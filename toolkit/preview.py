@@ -1,0 +1,44 @@
+"""Renders what is inside a .mu file (back faces hidden, like KSP). Usage: python preview.py FILE.mu TEXDIR OUT.png"""
+import sys, os, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+from mathutils import Vector as V, Quaternion as Q
+from io_object_mu.mu import Mu
+from PIL import Image
+f, tex, out = sys.argv[1:4]; mu = Mu().read(f); bpy.ops.wm.read_factory_settings(use_empty=True)
+S = bpy.context.scene; mat = bpy.data.materials.new('m'); mat.use_nodes = True; nt = mat.node_tree; N, K = nt.nodes, nt.links; N.clear()
+def node(t, **k): n = N.new('ShaderNode'+t); [setattr(n, a, b) for a, b in k.items()]; return n
+ti = lambda n, cs: node('TexImage', image=bpy.data.images.load(os.path.abspath(tex)+'/'+n)) if cs is None else ti2(n, cs)
+def ti2(n, cs): t = ti(n, None); t.image.colorspace_settings.name = cs; return t
+d = ti('kerbach.png', None); d.image.alpha_mode = 'CHANNEL_PACKED'; nr = ti('kerbach_NRM.png', 'Non-Color'); nm = node('NormalMap')
+p = node('BsdfPrincipled'); mr = node('MapRange'); mr.inputs[3].default_value = .75; mr.inputs[4].default_value = .3
+K.new(d.outputs[0], p.inputs['Base Color']); K.new(d.outputs[1], mr.inputs[0]); K.new(mr.outputs[0], p.inputs['Roughness']); K.new(nr.outputs[0], nm.inputs['Color']); K.new(nm.outputs[0], p.inputs['Normal'])
+me = node('Math', operation='MULTIPLY'); me.inputs[1].default_value = .5; K.new(d.outputs[1], me.inputs[0]); K.new(me.outputs[0], p.inputs['Metallic'])
+g = node('NewGeometry'); mx = node('MixShader'); tr = node('BsdfTransparent'); o = node('OutputMaterial')
+K.new(g.outputs['Backfacing'], mx.inputs[0]); K.new(p.outputs[0], mx.inputs[1]); K.new(tr.outputs[0], mx.inputs[2]); K.new(mx.outputs[0], o.inputs[0])
+objs = {}
+def walk(m, depth=0):
+    t = m.transform; q = Q(t.localRotation); mesh = getattr(m, 'shared_mesh', None)
+    print(' '*depth+t.name, [round(x, 3) for x in t.localPosition], 'unity-forward(blender axes)', [round(x, 2) for x in q@V((0, 1, 0))], 'collider' if hasattr(m, 'collider') else '', len(mesh.verts) if mesh else '')
+    if mesh and hasattr(m, 'renderer') and not hasattr(m, 'collider'):
+        b = bpy.data.meshes.new(t.name); b.from_pydata(mesh.verts, [], [x for s in mesh.submeshes for x in s]); u = b.uv_layers.new()
+        for l, k in zip(b.loops, u.data): k.uv = mesh.uvs[l.vertex_index][:2]
+        b.shade_smooth(); b.normals_split_custom_set_from_vertices([V(n) for n in mesh.normals]); b.materials.append(mat)
+        ob = bpy.data.objects.new(t.name, b); S.collection.objects.link(ob); objs[t.name] = ob
+        z = [V(v) for v in mesh.verts]; print('   size', [round(max(v[i] for v in z)-min(v[i] for v in z), 3) for i in range(3)])
+    for c in m.children: walk(c, depth+1)
+walk(mu.obj); print([(m.name, m.shaderName) for m in mu.materials], [(t.name, t.type) for t in mu.textures])
+cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 78
+K_ = max(v.co.length for o in objs.values() for v in o.data.vertices)/1.65     # frame any engine size
+for e, r in ((3.2, (50, 0, 35)), (1.2, (60, 0, -120)), (1.0, (120, 0, 160))):
+    l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .15; l.rotation_euler = [math.radians(a) for a in r]; S.collection.objects.link(l)
+S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.30, .34, .40, 1)
+S.render.engine = 'CYCLES'; S.cycles.samples = 24; S.cycles.use_denoising = True; S.render.resolution_x, S.render.resolution_y = 900, 560; S.view_settings.view_transform = 'Standard'; S.view_settings.exposure = -.35
+sheet = Image.new('RGB', (1800, 1120)); T = V((0, 0, 0))
+from mathutils import Matrix
+for y, hide in enumerate((('Cowl', 'Keel'), ('Bare',))):
+    for x, pos in enumerate((V((-4.5, 3.1, 6.1))*K_, V((5.2, 3.75, -5.2))*K_)):         # world: Y is up in the picture
+        for n, ob in objs.items(): ob.hide_render = n in hide
+        d = (T-pos).normalized(); r = d.cross(V((0, 1, 0))).normalized(); u = r.cross(d); cam.matrix_world = Matrix.Translation(pos)@Matrix((r, u, -d)).transposed().to_4x4()
+        S.render.filepath = f'/tmp/_p{os.getpid()}_{y}{x}.png'; bpy.ops.render.render(write_still=True); sheet.paste(Image.open(S.render.filepath).convert('RGB'), (x*900, y*560))
+sheet.save(out)

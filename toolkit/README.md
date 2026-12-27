@@ -1,0 +1,17 @@
+Setup: pip install bpy numpy pillow (built with Blender 5.3.1, Python 3.13)
+1. python paint_sheet.py OUT   -> shared texture sheet (once for all engines)
+2. python jumo004.py OUT       -> jumo004.mu (new engine: copy this file, change the measurements)
+3. python preview.py OUT/x.mu OUT x.jpg -> picture of the exported file, bare on top, cowled below
+Variants: put always-visible parts in Core, uncowled parts in Bare, cowl in Cowl; the .cfg toggles them.
+Surface attach is Unity +Z = Blender +Y = angle 90 (node_attach = 0,0,r, 0,0,-1, as in the stock pre-cooler).
+io_object_mu is the .mu add-on by Bill Currie (taniwha), GPL.
+Colours: painted panels use the 'paint' band (KSP off-white), so they follow the Main recolor. steel/alu = Second, cast = Detail.
+paint_sheet.py also writes the recolor mask, metal map and KerbachEngineering_Recolor.cfg, which covers every part named kerbach_* with objects Core/Bare/Cowl.
+Mod: Kerbach Engineering. OUT is GameData/KerbachEngineering/Parts; part names are kerbach_<engine>. All engines ship in one KerbachEngineering.zip.
+ne20.py has arc() for curved tanks. preview.py frames any engine length.
+hull(parent, name, profile or points, L): convex attachment/collision surfaces, children of Core/Bare/Cowl. List their names in the .cfg variants too. Mesh.loft() skins shapes that are not round.
+White is sampled from KSP wiki pictures of the Mk1/Mk2/Mk3 fuselages: neutral with a hint of blue.
+hwk509.py: first rocket (no intake; .cfg uses LiquidFuel+Oxidizer and stock rocket effects). Its K class adds sq() for square coordinates (sideways, up).
+hwk509 has a third look: Keel is a separate object under root, switched off in the CowledNoKeel variant. Recolor covers Core/Bare/Cowl/Keel.
+jumo_sounds.py OUT -> engine sounds (numpy only). Mod files: KerbachEngineering/Sounds/, named in the EFFECTS block of the .cfg. Both loops sit in running_turbine, so the roar is heard at idle too; engineSpoolTime there sets only how fast the sound follows the throttle.
+NOT IN THIS REPOSITORY: io_object_mu (third-party, GPL). Get it from https://github.com/taniwha/io_object_mu and put the io_object_mu folder next to these scripts.
