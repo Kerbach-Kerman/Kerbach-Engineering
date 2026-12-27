@@ -1,7 +1,9 @@
 """Mercedes D.IIIa, the Albatros D.Va's upright straight six, with its two-blade wooden propeller and round spinner. Usage: python mercedes_d3a.py OUTDIR
 Needs kerbach_mercedes.png (mercedes_sheet.py) next to the shared sheet. x = 0 is the tip of the spinner; the propeller sits straight on the crankshaft.
 Engine 1.65 m long, 0.49 m wide, 1.07 m high; propeller 2.78 m across with 2.05 m pitch. x = 2.05 is the firewall. Points are (x, side, up), side + = left.
-The cylinders stand out of a long opening in the top of the cowl, as on the aircraft. Exhaust on the right, carburettor on the left."""
+The cylinders stand out of a long opening in the top of the cowl, as on the aircraft. Exhaust on the right, carburettor on the left.
+A fifth look is the Fokker D.VII's nose, with its square radiator (kerbach_mercedes_grille.png from mercedes_grille_sheet.py) and a bare propeller hub:
+objects ExtraCowl, Radiator and PlainHub, shown instead of Cowl and Hub."""
 import sys
 from v12kit import *
 L, XP, RP, RS, XS = 2.05, .27, 1.39, .355, .42            # length, propeller, spinner radius and length
@@ -159,19 +161,106 @@ def tail(n, sec):                                        # behind the opening th
             n.quad(P[::-1], T[::-1])
 n, ring1 = nacelle(.22); z, ring0 = nacelle(-.03)
 
+# ---- the Fokker D.VII's nose: square radiator shell with a slight prow, flat sides, the same round flat end
+FW = [(.54, .355, .640, .360, 4.0), (.625, .368, .636, .410, 4.0), (.72, .385, .590, .450, 3.9), (.84, .402, .565, .490, 3.7), (1.05, .435, .557, .550, 3.3), (1.30, .475, .550, .605, 2.9), (1.55, .520, .540, .655, 2.5), (1.75, .562, .527, .695, 2.25), (1.90, .595, .516, .724, 2.1), (L, RE, ZE+RE, RE-ZE, 2.0)]
+FXO, FN = (.625, 1.90), NB+NT                              # ends of the opening, points round
+def fdim(x):                                               # half width, top, depth, squareness
+    for A, B in zip(FW, FW[1:]):
+        if x <= B[0]: return [lerp(a, b, (x-A[0])/(B[0]-A[0])) for a, b in zip(A[1:], B[1:])]
+def even(P, n):                                            # n+1 points at equal distances along a line of points
+    d = [0]; [d.append(d[-1]+math.dist(a, b)) for a, b in zip(P, P[1:])]; out = []; i = 0
+    for k in range(n+1):
+        q = d[-1]*k/n
+        while i < len(d)-2 and d[i+1] < q: i += 1
+        out.append(tuple(lerp(a, b, min(1, (q-d[i])/(d[i+1]-d[i]))) for a, b in zip(P[i], P[i+1])))
+    return out
+def fsection(x, dim=None, k=1):                            # like section(): body from the left edge of the opening round below, then the top
+    W, T_, B_, n = dim or fdim(x); m, H_ = (T_-B_)/2, (T_+B_)/2; a0 = math.acos((WO/W)**(n/2))
+    f = lambda a: (k*W*math.copysign(abs(math.cos(a))**(2/n), math.cos(a)), m+(H_-(1-k)*W)*math.copysign(abs(math.sin(a))**(2/n), math.sin(a)))
+    return even([f(a0-(math.pi+2*a0)*j/600) for j in range(601)], NB), even([f(math.pi-a0-(math.pi-2*a0)*j/200) for j in range(201)], NT)
+def loop_(x, dim=None, k=1): A, T = fsection(x, dim, k); return A+T[1:-1]
+prow = lambda s: .388+.074*abs(s)/.35                      # the front is a shallow V, seen from above
+fk, rad = Mesh(L), Mesh(L); FRONT = (.348, .632, .315, 4.0)
+def band(m, A, B, v0, v1):                                 # skin between two loops of (x, side, up)
+    p, q = m.bv('paint', v0), m.bv('paint', v1)
+    for j in range(FN): k = (j+1) % FN; m.quad([pt(m, *A[j]), pt(m, *A[k]), pt(m, *B[k]), pt(m, *B[j])], [(.62+.02*math.sin(2*math.pi*j_/FN), w_) for j_, w_ in ((j, p), (j+1, p), (j+1, q), (j, q))])      # plain paint, no rivets
+lip = [(prow(s)+.034, s, u) for s, u in loop_(0, FRONT)]; mid_ = [(prow(s)+.010, s, u) for s, u in loop_(0, FRONT, .975)]; face = [(prow(s), s, u) for s, u in loop_(0, FRONT, .925)]
+band(fk, face, mid_, .28, .285); band(fk, mid_, lip, .285, .29); band(fk, lip, [(.54, *p) for p in loop_(.54)], .29, .31)
+for (x0, *_), (x1, *_) in zip(FW, FW[1:]):
+    A, B = fsection(x0), fsection(x1); p, q = (fk.bv('paint', (x-.54)/(L-.54)) for x in (x0, x1))
+    for part, (P, Q) in enumerate(zip(A, B)):
+        if part and FXO[0] <= x0 and x1 <= FXO[1]: continue
+        for j in range(len(P)-1): k = j+part*NB; fk.quad([pt(fk, x0, *P[j]), pt(fk, x0, *P[j+1]), pt(fk, x1, *Q[j+1]), pt(fk, x1, *Q[j])], [(.25-k/FN, p), (.25-(k+1)/FN, p), (.25-(k+1)/FN, q), (.25-k/FN, q)])
+cap(fk, L, loop_(L), (.2, .5, fk.bv('steel', .1), fk.bv('steel', .9)), False)
+# the radiator: honeycomb with its lower edge cut away for the propeller hub
+HALF = [(0, .495), (.255, .483), (.290, .470), (.303, .435), (.306, .010), (.215, .010), (0, .195)]; GR = HALF+[(-s, u) for s, u in HALF[-2:0:-1]]; GC = (0, .30); BACK = .012
+ang = lambda p: math.atan2(p[1]-GC[1], p[0]-GC[0])
+def hit(P, a):                                             # where a ray from the middle of the grille meets the outline P
+    c, s = math.cos(a), math.sin(a)
+    for (x0, y0), (x1, y1) in zip(P, P[1:]+P[:1]):
+        x0, x1, y0, y1 = x0-GC[0], x1-GC[0], y0-GC[1], y1-GC[1]; n0, n1 = c*y0-s*x0, c*y1-s*x1
+        if n0*n1 <= 0 and n0 != n1:
+            t = n0/(n0-n1); x, y = lerp(x0, x1, t), lerp(y0, y1, t)
+            if x*c+y*s > 0: return x+GC[0], y+GC[1]
+OUT_ = [(s, u) for _, s, u in face]; angles = []
+for a in sorted([ang(p) for p in OUT_+GR]+[math.pi/2, -math.pi/2]):
+    if not angles or a-angles[-1] > 1e-4: angles.append(a)
+for a0, a1 in zip(angles, angles[1:]+[angles[0]+2*math.pi]):
+    (o0, o1), (g0, g1) = ([hit(P, a) for a in (a0, a1)] for P in (OUT_, GR)); f = lambda p, d=0: pt(fk, prow(p[0])+d, *p)
+    uv = lambda p: (.62+p[0]*.04, fk.bv('paint', .30+p[1]*.02))                       # a plain part of the paint
+    fk.quad([f(o0), f(o1), f(g1), f(g0)], [uv(o0), uv(o1), uv(g1), uv(g0)])
+    fk.quad([f(g0), f(g1), f(g1, BACK), f(g0, BACK)], [fk.sw('black', *t) for t in ((.3, .3), (.3, .6), (.6, .6), (.6, .3))])
+def cutter(p): return pt(rad, prow(p[0])+BACK, *p)
+for s in (1, -1):                                          # one flat pane on each side of the prow
+    P = [(s*a, u) for a, u in HALF]; P = P if s < 0 else P[::-1]
+    q = [cutter(p) for p in P]; rad.quad(q, [(.5+p[0]/.56, .02+p[1]/.56) for p in P])
+for (s0, u0), (s1, u1) in zip(GR, GR[1:]+GR[:1]):          # frame, one straight bar per edge with a little overlap
+    k = .005/math.dist((s0, u0), (s1, u1)); fk.pipe('iron', at(*[(prow(s)-.002, s, u) for s, u in ((lerp(s0, s1, -k), lerp(u0, u1, -k)), (lerp(s0, s1, 1+k), lerp(u0, u1, 1+k)))]), .0065, 6, 1)
+fk.pipe('iron', at((prow(0)-.001, 0, .492), (prow(0)-.001, 0, .197)), .005, 6, 1)      # joint of the two panes
+# opening for the cylinders
+fe = lambda x, s: fsection(x)[0][0 if s > 0 else -1]; I = [q[0] for q in FW if FXO[0] <= q[0] <= FXO[1]]
+for s in (1, -1):
+    for x0, x1 in zip(I, I[1:]):
+        (a, u0), (_, u1) = fe(x0, s), fe(x1, s); q = [pt(fk, x0, a, u0), pt(fk, x1, a, u1), pt(fk, x1, a, .03), pt(fk, x0, a, .03)]; q = q if (q[1]-q[0]).cross(q[2]-q[1]).x*s < 0 else q[::-1]; fk.quad(q, [fk.sw('iron', *t) for t in ((.3, .3), (.6, .3), (.6, .6), (.3, .6))])
+    fk.pipe('iron', at((I[0]-.007, *fe(I[0], s)), *[(x, *fe(x, s)) for x in I[1:-1]], (I[-1]+.007, *fe(I[-1], s))), .007, 5, 1)
+for x, front_ in ((FXO[0], False), (FXO[1], True)): T = fsection(x)[1]; cap(fk, x, [(-WO, .03)]+T+[(WO, .03)], flat('iron'), front_); fk.pipe('iron', at(*[(x, *p) for p in T]), .007, 5, 1)
+# rows of small scoops on the side panels, open to the rear; turn buttons; filler
+def side(x, u, o=0): W, T_, B_, n = fdim(x); return W*(1-min(1, abs((u-(T_-B_)/2)/((T_+B_)/2)))**n)**(1/n)+o
+for s in (1, -1):
+    for i in range(4):
+        for j in range(3):
+            x, u, r, h = .86+.135*i+.03*(j % 2), -.075-.10*j, .034, .020; A = [math.radians(90+30*k) for k in range(7)]; up = [u+r*math.sin(a) for a in A]
+            B = [pt(fk, x+r*math.cos(a), s*side(x+r*math.cos(a), w_, -.001), w_) for a, w_ in zip(A, up)]; E = [pt(fk, x, s*side(x, w_, h*abs(math.cos(a))**.7), w_) for a, w_ in zip(A, up)]; Z = [pt(fk, x, s*side(x, w_, -.001), w_) for w_ in up]
+            for k in range(6):
+                for q, sw_ in (([B[k], B[k+1], E[k+1], E[k]], 0), ([E[k], E[k+1], Z[k+1], Z[k]], 1)):
+                    n_ = sum(((q[a_]-q[0]).cross(q[a_+1]-q[0]) for a_ in (1, 2)), V((0, 0, 0))); want = V((s, 0, .3)) if not sw_ else V((0, 0, -1)); q = q if n_.dot(want) > 0 else q[::-1]
+                    fk.quad(q, [fk.sw('black', .4, .4)]*4 if sw_ else [(.62+.01*a_, fk.bv('paint', .30+.01*k)) for a_ in range(4)])
+    for x, u in ((.60, .33), (.60, -.06), (.76, .20), (1.42, .10), (1.42, -.34), (.80, -.34)): f = pt(fk, x, s*side(x, u, .004), u); fk.cyl('brass', x, *sq(f.x, u), .010, .012, 'out', 8)
+for s in (1, -1):
+    for z_ in (.09, .20): x = prow(z_); fk.cyl('brass', x-.004, *sq(s*z_, -.075), .009, .012, 'along', 8); fk.cyl('brass', x-.004, *sq(s*z_, -.115), .009, .012, 'along', 8)
+upright(fk, 'brass', .505, .175, .56, .715, .022, 12); upright(fk, 'brass', .505, .175, .715, .742, .036, 12); upright(fk, 'copper', .505, .175, .742, .752, .022, 10)
+
 # ---- propeller: round spinner, wooden blades
 h = Mesh(L)
 h.lathe('paint', [(0, 0), (.004, .045), (.018, .095), (.045, .150), (.085, .203), (.135, .249), (.195, .289), (.26, .319), (.33, .342), (.385, .352), (XS-.006, RS)], 40, v=(.04, .27)); h.lathe('steel', [(XS-.006, RS), (XS, RS-.006), (XS+.001, .06)], 40)
 for k in (90, 270): h.cyl('dark', XP, .292, k, .105, .060, 'out', 18)
 for i in range(12): a = 15+30*i; h.cyl('steel', .392, .352, a, .006, .006, 'out', 6)
 p = Mesh(L); pitch = lambda r: math.degrees(math.atan(2.05/(2*math.pi*r)))
-blades(p, XP, RP, 2, [(r, ch, t, wd or pitch(r)) for r, ch, t, wd in ((.24, .150, .100, 38), (.36, .165, .074, 0), (.50, .192, .054, 0), (.66, .212, .040, 0), (.84, .216, .030, 0), (1.02, .204, .023, 0), (1.18, .178, .017, 0), (1.29, .142, .012, 0), (1.35, .100, .009, 0), (1.38, .060, .007, 0), (RP, .026, .005, 0))], tex=(.001, .999, 261, 389, 118))
+blades(p, XP, RP, 2, [(r, ch, t, wd or pitch(r)) for r, ch, t, wd in ((.03, .170, .118, 8), (.12, .140, .114, 22), (.24, .150, .100, 38), (.36, .165, .074, 0), (.50, .192, .054, 0), (.66, .212, .040, 0), (.84, .216, .030, 0), (1.02, .204, .023, 0), (1.18, .178, .017, 0), (1.29, .142, .012, 0), (1.35, .100, .009, 0), (1.38, .060, .007, 0), (RP, .026, .005, 0))], tex=(.001, .999, 261, 389, 118))
+ph = Mesh(L); wood = lambda j: (.02+.10*abs((j/6) % 2-1))      # bare hub of the Fokker look: wooden boss between two plates (own picture)
+W_ = lambda k: rv(256+128*k)
+for (x0, r0), (x1, r1), v0, v1 in (((.200, .118), (.206, .126), .5, .55), ((.206, .126), (.334, .126), .1, .9), ((.334, .126), (.340, .118), .45, .5)):
+    for j in range(24): a, b_ = 15*j, 15*(j+1); ph.quad([ph.p(x0, r0, a), ph.p(x1, r1, a), ph.p(x1, r1, b_), ph.p(x0, r0, b_)], [(wood(j), W_(v0)), (wood(j), W_(v1)), (wood(j+1), W_(v1)), (wood(j+1), W_(v0))])
+ph2 = Mesh(L)
+ph2.lathe('steel', [(.092, 0), (.092, .034), (.100, .040), (.170, .040), (.172, .048), (.186, .050), (.186, .104), (.200, .106), (.200, .119)], 24); ph2.lathe('steel', [(.340, .119), (.340, .108), (.352, .106), (.354, .034)], 24)
+for i in range(8): ph2.cyl('black', .178, .083, 45*i, .013, .020, 'along', 6); ph2.cyl('dark', .1855, .077, 22.5+45*i, .012, .002, 'along', 8)
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 250))
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (fk, 'ExtraCowl')): O[k] = m.obj(k, mat, root)
 O['Cylinders'] = y.obj('Cylinders', mymat, root); hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
-O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
+grille = own_mat('kerbach_mercedes_grille', 'KSP/Specular', 'kerbach_mercedes_grille'); O['Radiator'] = rad.obj('Radiator', grille, O['ExtraCowl'])
+O['Hub'] = h.obj('Hub', mat, spin); O['PlainHub'] = ph2.obj('PlainHub', mat, spin); O['Boss'] = ph.obj('Boss', mymat, O['PlainHub']); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
 for name, sec in (('Cowl', body), ('Nacelle', ring1), ('Straight', ring0)):      # below the opening everything must stay inside the cowl
     bad = set()
@@ -193,6 +282,16 @@ for o, k, g in (('Cowl', 'CowlHull', body), ('AltCowl', 'AltHull', ring1), ('Str
     hull(O[o], k+'1', Rt(g, X0, .60, .92, 1.30), L)
     if o == 'Cowl': hull(O[o], k+'2', Rt(g, 1.30, 1.66, L, m=20), L)
     else: hull(O[o], k+'2', Rt(g, 1.30, 1.80, 2.30, 2.80), L); hull(O[o], k+'3', Rt(g, 2.80, 3.22, 3.54, 3.72, 3.7499), L)
+Rf = lambda *X, k=3: [pt(c, x, *p) for x in X for p in loop_(x)[::k]]
+hull(O['ExtraCowl'], 'ExtraHull1', [pt(c, *p) for p in lip[::3]+face[::4]]+Rf(.625), L); hull(O['ExtraCowl'], 'ExtraHull2', Rf(.625, .84, 1.30), L); hull(O['ExtraCowl'], 'ExtraHull3', Rf(1.30, 1.75, L), L)
+bad = set()                                                # what sticks out of the Fokker cowl below its opening (the exhaust pipe should)
+for m in (c, y):
+    for v in m.v:
+        x = L/2-v.z
+        if x < .39 or (abs(v.x) < WO+.001 and v.y > 0 and x > FXO[0]-.012 and x < FXO[1]+.01): continue
+        W, T_, B_, n = fdim(min(L, max(x, .54))); m_ = (T_-B_)/2; f = abs(v.x/W)**n+abs((v.y-m_)/((T_+B_)/2))**n
+        if f > .97 or x < prow(v.x)+.004: bad.add((round(x, 2), round(v.x, 1), round(v.y, 1)))
+print('outside Fokker', sorted(bad)[:60])
 empty('exhaustTransform', (-.265, .66, L/2-2.06), 180, root)
 f = sys.argv[1]+'/mercedes_d3a.mu'; finish(root, L, f, XP)
 animate(f, 'mercedes_d3a')
