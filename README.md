@@ -9,6 +9,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Rolls-Royce Derwent V (Gloster Meteor) | Jet |
 | General Electric J31 (Bell P-59) | Jet |
 | Allison J33 (Lockheed P-80) | Jet |
+| General Electric YJ93 (North American XB-70) | Afterburning jet |
 | Walter HWK 109-509A (Me 163B) | Rocket |
 | Pratt & Whitney R-1830 Twin Wasp (Grumman F4F Wildcat) | Propeller |
 
