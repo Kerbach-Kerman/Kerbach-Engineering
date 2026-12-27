@@ -8,6 +8,7 @@ Historic engines for Kerbal Space Program 1.12.5, at real-world size, thrust, we
 | Ishikawajima Ne-20 | Jet |
 | Rolls-Royce Derwent V (Gloster Meteor) | Jet |
 | General Electric J31 (Bell P-59) | Jet |
+| Allison J33 (Lockheed P-80) | Jet |
 | Walter HWK 109-509A (Me 163B) | Rocket |
 
 Each engine has bare and cowled looks on one part.

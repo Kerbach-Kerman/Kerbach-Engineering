@@ -19,3 +19,4 @@ derwent5.py: tilted() lays a lathe along a slanted line (combustion cans), trunk
 screen() in derwent5.py: wire mesh intake made of thin strips over a dark hollow, so the shared texture sheet needs no change.
 j31.py: reverse-flow engine (cans parallel to the axis, burner domes at the back). wrap() is a sheet pulled tight round the cans; shape()/skin() make a cowl that goes from a squarish intake to a round tail.
 NOSE in derwent5.py and j31.py: rounded cover over the accessories, part of Cowl, seen through the intake.
+j33.py: straight-through cans like the Derwent. Cowl uses the P-80's shapes: nose() is the pointed cover and inner duct wall, cheek() bulges the skin into two D-shaped intakes, grille() is the mesh inside them (close to the lips, because mesh deep in a duct is too dark to see).
