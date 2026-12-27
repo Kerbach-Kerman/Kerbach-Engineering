@@ -36,8 +36,6 @@ GUNS = [
 ]
 GUNS += [Gun(i, None, None, l, p, s, f, a, *[None]*14) for i, l, p, s, f, a in FIFTY]
 
-DOME = 'dome' in os.environ.get('PORT', '')              # trial: the two fronts of the gun port
-
 class S(G):
     """gunkit's G with cheap shapes on the guns' own picture (gun_bands.py, painted by gun_sheet.py).
     The body functions below are run twice: here they make the outline, in gun_sheet.py they paint. So rails, rivets,
@@ -100,24 +98,15 @@ class S(G):
         s.quad(R_[-1][::-1], [s.at('paint', .5+.4*math.cos(2*math.pi*j/n), .5+.4*math.sin(2*math.pi*j/n)) for j in range(n)])
     @staticmethod
     def outline(w, t, b): c = .62*min(w, t, b); return [(w, c-b), (w, t-c), (w-c, t), (c-w, t), (-w, t-c), (-w, c-b), (c-w, -b), (w-c, -b)]
-    def nose(s, st, r_barrel):
-        """Front of the gun port: the painted skin tapers from the shroud's first station to a thin lip round the barrel, with a dark gap inside.
-        No plate and no bolts (User). The lip never reaches past the muzzle."""
-        x, w, t, b = st; a, d, n = r_barrel+.007, min(.060, x-.01), 8; o = s.outline(w, t, b); L_ = a+.004
-        def ring(y, k): return [s.p(y, p*k+(1-k)*L_*p/math.hypot(p, q), q*k+(1-k)*L_*q/math.hypot(p, q)) for p, q in o]       # k = 0 round lip, 1 shroud
-        inner = lambda y, r: [s.p(y, r*p/math.hypot(p, q), r*q/math.hypot(p, q)) for p, q in o]
-        R_ = [(ring(x-d, 0), .10), (ring(x-d*.45, .68), .05), (ring(x, 1), 0)]
-        if DOME:                                        # round bubble, a little wider than the shroud
-            m, r, d = 12, 1.10*max(w, t, b), min(.050, x-.01); c = [(math.cos(2*math.pi*j/m), math.sin(2*math.pi*j/m)) for j in range(m+1)]
-            P = [(x+.012, r*.86)]+[(x-.002-(d-.002)*math.sin(q), L_+(r-L_)*math.cos(q)) for q in map(math.radians, (0, 32, 62, 90))]; U = (.70, .715, .74, .765, .79)
-            for (y0, r0), (y1, r1), u0, u1 in zip(P, P[1:], U, U[1:]):
-                for (p0, q0), (p1, q1), j in zip(c, c[1:], range(m)): s.quad([s.p(y1, r1*p0, r1*q0), s.p(y0, r0*p0, r0*q0), s.p(y0, r0*p1, r0*q1), s.p(y1, r1*p1, r1*q1)], [s.at('skin', u, .39+.08*v/m) for u, v in ((u1, j), (u0, j), (u0, j+1), (u1, j+1))])
-            R_ = [([s.p(x, *q) for q in o], 0), ([s.p(x+.001, *q) for q in o], .001)]; inner = lambda y, r, c=c, m=m: [s.p(y, r*p, r*q) for p, q in c[:m]]; o = c[:m]
-        for (A, ua), (B, ub) in zip(R_, R_[1:]):
-            for j in range(n): k = (j+1) % n; s.quad([A[j], B[j], B[k], A[k]], [s.at('skin', u, z) for u, z in ((ua, SKIN[j]), (ub, SKIN[j]), (ub, SKIN[j+1]), (ua, SKIN[j+1]))])
-        n = len(o)
-        for A, B, m in ((inner(x-d, L_), inner(x-d, a), 'steel'), (inner(x-d, a), inner(x-d+.030, r_barrel-.001), 'dark')):                     # lip, then the gap
-            for j in range(n): k = (j+1) % n; P = [A[j], B[j], B[k], A[k]]; c = [s.at(m, *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))]; s.face(P, c, V((0, 0, 1)))
+    def nose(s, st, r_barrel, m=12):
+        """Front of the gun port: a round painted dome, a little wider than the shroud's first station, with a thin steel lip and a dark gap round the barrel.
+        No plate and no bolts (User's choice). The lip never reaches past the muzzle."""
+        x, *size = st; a, r, d = r_barrel+.007, 1.10*max(size), min(.050, x-.01); lip = a+.004; c = [(math.cos(2*math.pi*j/m), math.sin(2*math.pi*j/m)) for j in range(m+1)]
+        P = [(x+.012, r*.86)]+[(x-.002-(d-.002)*math.sin(q), lip+(r-lip)*math.cos(q)) for q in map(math.radians, (0, 32, 62, 90))]; U = (.70, .715, .74, .765, .79)      # a stretch of skin without seams or rivets
+        for (y0, r0), (y1, r1), u0, u1 in zip(P, P[1:], U, U[1:]):
+            for (p0, q0), (p1, q1), j in zip(c, c[1:], range(m)): s.quad([s.p(y1, r1*p0, r1*q0), s.p(y0, r0*p0, r0*q0), s.p(y0, r0*p1, r0*q1), s.p(y1, r1*p1, r1*q1)], [s.at('skin', u, .39+.08*v/m) for u, v in ((u1, j), (u0, j), (u0, j+1), (u1, j+1))])
+        for y0, r0, y1, r1, n in ((x-d, lip, x-d, a, 'steel'), (x-d, a, x-d+.030, r_barrel-.001, 'dark')):
+            for (p0, q0), (p1, q1) in zip(c, c[1:]): s.face([s.p(y0, r0*p0, r0*q0), s.p(y1, r1*p0, r1*q0), s.p(y1, r1*p1, r1*q1), s.p(y0, r0*p1, r0*q1)], [s.at(n, *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 0, 1)))
     def uv_faces(s):
         i = 0
         for f in s.f: yield s.uv[i:i+len(f)]; i += len(f)
