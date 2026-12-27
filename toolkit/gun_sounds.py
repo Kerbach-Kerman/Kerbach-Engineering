@@ -12,7 +12,7 @@ dry either. Bigger calibers must differ in kind, not only in pitch: the cannons 
 import os, sys, subprocess, wave
 import numpy as np
 SR, SHOTS = 44100, 12
-MACHINE_GUNS = {'browning303': (1150, 1.0, .06, 1.5), 'anm2': (800, .86, .12, 1.6), 'ho103': (900, .93, .08, 1.5), 'breda': (700, .90, .10, 1.6)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
+MACHINE_GUNS = {'browning303': (1150, 1.0, .06, 1.5), 'anm2': (800, .86, .12, 1.6), 'ho103': (900, .93, .08, 1.5), 'breda': (700, .90, .10, 1.6), 'ubt': (1000, .88, .11, 1.6)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
 CANNONS = {     # rounds per minute; crack: recording, speed, high pass, low pass, level; blast: speed, fade time (s), level; bolt: speed, delay (s), level; drive
     'mg151': (720, ('rifle', .95, 250, None, .9), (1.7, .045, .75), (.8, .040, .10), 1.8),
     'vya23': (600, ('rifle', .84, 200, None, .8), (1.25, .070, 1.15), (.65, .055, .14), 2.2),
