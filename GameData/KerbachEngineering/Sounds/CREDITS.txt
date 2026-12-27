@@ -1,6 +1,6 @@
 Gun sounds (gun_*.wav), made with toolkit/gun_sounds.py
 
-Cannons (gun_mg151, gun_vya23, gun_mk108):
+Cannons (gun_mg151, gun_vya23, gun_mk108, gun_hispano, gun_shvak, gun_type99, gun_m4):
 "Tykki, laukaus / Big gun, cannon, 76 mm, single shots, gunshots" by YleArkisto, https://freesound.org/people/YleArkisto/sounds/332935
 Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Changes: cut, sped up, shortened and mixed with the recordings below.

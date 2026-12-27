@@ -19,6 +19,18 @@ GUNS = [
   '30x90Ammo', '30x90MineBullet', .50, 120, 'mk108', 400, 'rheinmetall borsig mk108 30mm cannon german me262 me163', "The short 30 mm cannon of the Me 262 and the Me 163B. A few hits bring down a bomber, but the slow shells drop quickly, so get close."),
  Gun('vya23', 'Volkov-Yartsev VYa-23 Cannon', 'VYa-23', 2.147, .55, [(.55, .056, .056, .056), (.68, .058, .130, .058), (1.24, .058, .150, .058), (1.36, .068, .150, .090), (2.13, .068, .130, .090), (2.17, .050, .095, .065)], -.112, 1.70, 71, 8, 600, .18, 2500, 4000,
   '23x152Ammo', '23x152APIBullet; 23x152HEBullet', .70, 126, 'vya23', 450, 'volkov yartsev vya23 23mm cannon soviet russian il2', "The long 23 mm cannon in the wings of the Il-2. Heavy, but its fast shells make it good against vehicles."),
+ Gun('hispano', 'Hispano Mk II Cannon', 'Hispano Mk II', 2.50, .70, [(.70, .052, .052, .052), (1.72, .054, .062, .054), (1.86, .092, .200, .082), (2.12, .092, .200, .082), (2.44, .066, .062, .082), (2.52, .045, .045, .055)], -.115, 2.00, 52, 6, 600, .18, 2300, 4000,
+  '20mmWW2Ammo', '20x110APBullet; 20x110HEBullet', .52, 120, 'hispano', 350, 'hispano suiza hs404 mk2 20mm cannon british spitfire typhoon', "The long 20 mm cannon of the Spitfire and the Typhoon. Its heavy, fast shells hit hard and fly flat, but it is a big gun to fit in a wing."),
+ Gun('shvak', 'ShVAK 20 mm Cannon', 'ShVAK', 1.679, .36, [(.36, .048, .048, .048), (.62, .048, .048, .068), (.90, .050, .050, .070), (.98, .076, .078, .078), (1.60, .070, .074, .078), (1.70, .045, .050, .055)], -.112, 1.30, 42, 5, 780, .20, 2100, 4000,
+  '20mmWW2Ammo', '20x99APIBullet; 20x99HEBullet', .47, 92, 'shvak', 320, 'shpitalny vladimirov shvak 20mm cannon soviet russian yak lavochkin', "The 20 mm cannon of the Yak and Lavochkin fighters. Light shells, but it fires faster than most cannons."),
+ Gun('type99', 'Type 99 Model 1 Cannon', 'Type 99-1', 1.331, .16, [(.16, .042, .042, .042), (.28, .042, .042, .042), (.40, .056, .060, .060), (.68, .060, .090, .088), (1.29, .060, .090, .088), (1.35, .042, .056, .056)], -.105, .90, 25, 4, 480, .24, 1200, 3000,
+  '20mmWW2Ammo', '20x72APBullet; 20x72HEBullet', .35, 150, 'type99', 220, 'type99 20mm cannon oerlikon japanese navy zero a6m', "The short 20 mm cannon in the wings of the early Zero. It weighs little more than a machine gun, but it fires slowly and its shells drop quickly, so get close."),
+ Gun('ho103', 'Ho-103 12.7 mm Machine Gun', 'Ho-103', 1.267, .30, [(.30, .040, .040, .040), (.60, .040, .040, .040), (.72, .056, .094, .092), (1.22, .056, .094, .092), (1.28, .036, .060, .060)], -.122, .90, 24.5, 3, 900, .22, 1700, 4000,
+  '12.7x81Ammo', '12.7x81APBullet; 12.7x81HEBullet', .38, 80, 'ho103', 160, 'ho103 type1 12.7mm machinegun japanese army ki43 ki61 ki84', "The heavy machine gun of the Ki-43 and the Ki-61. A light, quick relative of the American .50 cal with a weaker cartridge."),
+ Gun('breda', 'Breda-SAFAT 12.7 mm Machine Gun', 'Breda 12.7', 1.385, .20, [(.20, .044, .044, .044), (.56, .044, .044, .044), (.66, .068, .092, .096), (1.28, .062, .082, .092), (1.395, .042, .050, .055)], -.122, .92, 31, 4, 700, .22, 1700, 4000,
+  '12.7x81Ammo', '12.7x81APBullet; 12.7x81HEBullet', .38, 103, 'breda', 160, 'breda safat 12.7mm machinegun italian macchi fiat', "The heavy machine gun of the Italian Macchi and Fiat fighters. Reliable, but heavy for the punch it packs."),
+ Gun('m4', '37 mm Automatic Gun M4', 'M4 37 mm', 2.273, .40, [(.40, .062, .062, .062), (.88, .062, .062, .062), (1.00, .068, .068, .122), (1.40, .070, .070, .124), (1.50, .082, .092, .132), (2.24, .082, .092, .132), (2.30, .055, .060, .090)], -.160, 1.80, 100, 9, 150, .22, 1400, 3000,
+  '37x145Ammo', '37x145APBullet; 37x145HEBullet', .80, 480, 'm4', 550, 'm4 37mm autocannon american p39 airacobra p63', "The big gun that fires through the propeller hub of the P-39 Airacobra. One hit is often enough, but it fires slowly and its shells drop quickly."),
  Gun('browning303_turret', 'Browning .303 Flexible Mount', '.303 Flexible', 1.135, 0, None, 0, 0, 35, 0, 1150, .28, 1500, 4000,
   '303BritishAmmo', '303APBullet; 303IncBullet', .26, 62, 'browning303', 240, 'browning 303 7.7mm machinegun british turret flexible', "A single .303 on a swivelling post for a gunner's window or a rear seat. The can beside the gun holds 200 rounds, and it also draws from other .303 ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
 ]
@@ -156,6 +168,72 @@ def body23(m):
     m.blk('cast', 1.400, 2.080, .108, .116, .030, skip='b'); m.toprivets(span(1.520, 2.050, 7), .022); m.blk('iron', 1.440, 1.490, .116, .124, .018, skip='b')      # top cover and latch
     m.blk('iron', 2.105, 2.140, -.066, .104, .050, end='castplate'); m.end('t_steel', 2.140, 2.147, .022, up=.020); m.blk('iron', 1.892, 1.908, .044, .060, .017, .062, own=True, skip='l')
 
+def cut(pts, x1):
+    """The part of an outline in front of x1."""
+    a = [p for p in pts if p[0] < x1]
+    if len(a) < len(pts): (x0, r0), (x2, r2) = a[-1], pts[len(a)]; a.append((x1, r0+(r2-r0)*(x1-x0)/(x2-x0)))
+    return a
+def jacket(m, name, x0, x1, r, seg=10): m.tube(name if x1 > .5 else 't_cast', [(x0, r), (max(x1, x0+.012), r)], seg)
+
+def muzzle20(m, x1):
+    m.barrel('t_dark', [(0, .0195), (.085, .0195), (.088, .0155), (.430, .0160)], .010, 8); m.tube('t_steel', [(.430, .0160), (.432, .0255)], 8); m.tube('spring', [(.432, .0255), (.640, .0265)], 8); m.tube('t_steel', [(.640, .0265), (.642, .0320), (x1, .0320)])
+def body20(m):
+    m.tube('t_dark', [(.785, .0320), (.788, .0225), (1.210, .0290), (1.790, .0300)]); m.blk('iron', 1.205, 1.262, -.010, .060, .024, own=True)          # tapered barrel, gas block
+    for q in (1, -1): m.tube('t_steel', [(1.262, .0085), (1.835, .0085)], 6, up=.047, side=q*.013)                                                       # gas cylinders
+    m.blk('black', 1.785, 2.415, -.060, .026, .046, end='plate'); m.blk('black', 2.095, 2.400, .026, .034, .032, skip='b'); m.toprivets(span(2.120, 2.380, 6), .024)
+    m.rail('iron', 1.795, 2.405, -.058, -.042); m.rail('iron', 2.080, 2.405, .010, .023); m.rivets(span(1.810, 2.390, 11), -.050); m.hole(2.130, 2.230, -.028, -.004); m.rail('iron', 2.260, 2.390, -.026, -.006); m.rivets((1.800, 1.850), -.018, .007)
+    m.slab('cast', [(1.830, .026), (2.080, .026), (2.080, .140), (2.035, .180), (1.875, .180), (1.830, .140)], .072)                                     # belt feed on top
+    m.rail('iron', 1.838, 2.072, .030, .044); m.hole(1.860, 2.050, .072, .108); m.rail('iron', 1.850, 2.060, .118, .128); m.rivets(span(1.850, 2.060, 6), .037); m.rivets((1.900, 1.955, 2.010), .152); m.plate('iron', 1.945, 1.965, .060); m.toprivets((1.890, 1.920, 1.990, 2.020), .050)
+    m.blk('iron', 2.300, 2.330, -.022, -.006, .012, .056, own=True, skip='l'); m.end('t_steel', 2.415, 2.500, .0265, up=-.012)                           # cocking lug, buffer
+
+def muzzleS(m, x1): m.barrel('t_dark', cut([(0, .0210), (.040, .0210), (.042, .0178), (.300, .0185), (.303, .0215), (.50, .0220)], x1), .010)
+def bodyS(m):
+    m.tube('t_dark', [(.500, .0220), (.932, .0225)]); m.blk('iron', .425, .505, -.066, .027, .026, own=True); m.tube('t_steel', [(.505, .0170), (.700, .0170), (.703, .0140), (.932, .0140)], 8, up=-.046)      # gas block and cylinder
+    m.tube('t_steel', [(.930, .0200), (.932, .0600)], 12); m.tube('cage', [(.932, .0600), (1.155, .0600)], 12); m.cap('cast', 1.155, .0600, 12, front=False)      # the drum that turns the rounds into the gun
+    m.slab('black', [(1.150, -.062), (1.600, -.062), (1.600, .038), (1.570, .050), (1.150, .050)], .042, end='plate'); m.blk('iron', 1.200, 1.520, .050, .060, .018, skip='b')
+    m.rail('iron', 1.160, 1.595, -.060, -.044); m.rail('iron', 1.160, 1.565, .030, .044); m.rivets(span(1.175, 1.580, 8), -.052); m.rivets(span(1.175, 1.550, 7), .037); m.hole(1.200, 1.330, -.026, .012); m.rail('cast', 1.360, 1.580, -.030, .016); m.toprivets(span(1.180, 1.540, 7), .030)
+    m.cap('steel', 1.360, .0120, 6, -.008, .053, True, .44); m.tube('t_steel', [(1.360, .0120), (1.560, .0120)], 6, up=-.008, side=.053); m.cap('steel', 1.560, .0120, 6, -.008, .053, False, .44)      # air cylinder for cocking
+    m.end('t_steel', 1.600, 1.679, .0240, 10, up=.012); m.end('t_steel', 1.600, 1.640, .0130, 6, up=-.040)
+
+def muzzle99(m, x1): m.barrel('t_dark', cut([(0, .0215), (.030, .0150), (.320, .0190)], x1), .0105)
+def body99(m):
+    m.tube('t_cast', [(.319, .0190), (.322, .0365)]); m.tube('jacket99', [(.322, .0365), (.682, .0365)]); m.tube('t_dark', [(.710, .0370), (1.295, .0390)]); m.end('t_steel', 1.290, 1.331, .0430)      # slotted spring housing, receiver
+    m.blk('black', .714, 1.142, -.048, .004, .044); m.rail('iron', .725, 1.130, -.044, -.030); m.rail('iron', .725, 1.130, -.010, .001); m.rivets(span(.740, 1.120, 8), -.037); m.hole(.880, 1.040, -.026, -.014)
+    for x in (.680, 1.140): m.blk('iron', x, x+.036, -.074, .078, .046); m.rivets((x+.018,), .062, .007); m.rivets((x+.018,), -.058, .007)               # mounting brackets
+    m.blk('iron', 1.174, 1.300, .034, .074, .024); m.rivets((1.190, 1.285), .056)
+    m.blk('cast', .795, .950, .028, .060, .032, skip='tb', own=True); m.cap('drum', .800, .122, 14, .165); m.tube('t_cast', [(.800, .122), (.945, .122)], 14, up=.165); m.cap('drum', .945, .122, 14, .165, 0, False)      # 60 round drum
+
+def muzzle103(m, x1):
+    m.barrel('t_dark', [(0, .0280), (.135, .0170), (.150, .0195), (.220, .0205)], .0140); jacket(m, 'jacket103', .220, x1, .0210)
+def body103(m):
+    m.blk('black', .655, .728, -.042, .038, .037, end='plate'); m.slab('black', [(.720, -.076), (1.228, -.076), (1.228, .066), (.785, .066), (.720, .038)], .035, end='plate')
+    m.hole(.795, .905, .014, .050); m.rail('iron', .788, .914, .051, .059); m.rail('iron', .788, .914, .004, .012); m.rail('iron', .735, 1.224, -.074, -.056); m.rail('iron', .960, 1.222, .050, .063)
+    m.rivets(span(.750, 1.210, 9), -.065); m.rivets(span(.975, 1.210, 6), .056); m.rail('iron', 1.000, 1.170, -.010, .008); m.hole(1.006, 1.164, -.005, .003); m.rivets((.690,), 0, .009); m.rivets((.930,), -.020, .008)
+    m.slab('black', [(.795, .066), (1.000, .066), (.990, .078), (.803, .078)], .037, skip='b', w2=.031); m.blk('black', 1.006, 1.222, .066, .073, .029, skip='b'); m.toprivets(span(.820, .975, 4), .022); m.toprivets(span(1.025, 1.205, 5), .021); m.plate('iron', .880, .892, .026)
+    m.blk('iron', 1.020, 1.036, -.012, .004, .020, .055, own=True, skip='l'); m.end('t_steel', 1.228, 1.267, .0220, up=.020)
+
+def muzzleB(m, x1):
+    m.barrel('t_steel', [(0, .0150), (.090, .0170), (.092, .0260), (.140, .0260)], .0072); jacket(m, 'jacketbreda', .140, x1, .0245)
+def bodyB(m):
+    m.tube('t_steel', [(.578, .0245), (.580, .0300), (.645, .0310)]); m.slab('black', [(.640, -.080), (1.004, -.080), (1.004, .056), (.700, .056), (.682, .072), (.655, .072), (.640, .058)], .044)      # front plates
+    m.blk('black', .998, 1.298, -.072, .056, .036, end='plate'); m.blk('iron', .784, .900, -.046, .006, .056); m.hole(.800, .884, -.036, -.006)           # receiver, belt opening
+    m.rail('cast', .846, 1.000, .012, .054); m.rivets((.866, .980), .033, .008); m.rail('iron', .905, 1.000, -.076, -.060); m.rivets((.670,), .055, .008); m.rivets((.665, .725), -.062, .006)
+    m.rail('iron', 1.010, 1.290, -.068, -.052); m.rail('iron', 1.010, 1.290, .004, .012); m.rail('iron', 1.010, 1.290, .040, .052); m.hole(1.060, 1.200, -.030, -.016); m.rivets(span(1.025, 1.280, 6), -.060); m.rivets(span(1.025, 1.280, 6), .046)
+    m.blk('iron', 1.020, 1.270, .056, .063, .022, skip='b'); m.toprivets(span(1.030, 1.280, 6), .029); m.toprivets(span(.740, .980, 5), .034); m.plate('iron', .850, .990, .030); m.blk('iron', 1.236, 1.250, .062, .098, .006, own=True, skip='b')
+    m.tube('t_steel', [(1.298, .0220), (1.331, .0220), (1.334, .0320), (1.385, .0320)]); m.cap('steel', 1.385, .0320, 10, front=False, k=.44)              # buffer with its big cap
+
+def muzzle37(m, x1): m.barrel('t_dark', cut([(0, .0290), (.060, .0290), (.063, .0265), (1.36, .0330)], x1), .0185)
+def body37(m):
+    m.tube('t_steel', [(1.359, .0330), (1.362, .0450), (1.455, .0460)]); m.cap('steel', .950, .0280, 10, -.078, k=.44); m.tube('t_cast', [(.950, .0280), (1.455, .0280)], up=-.078); m.blk('iron', .985, 1.015, -.112, .038, .038, own=True)      # recoil cylinder under the barrel
+    m.slab('black', [(1.450, -.105), (2.250, -.105), (2.250, .030), (2.200, .046), (1.450, .046)], .052, end='plate')
+    m.rail('iron', 1.460, 2.240, -.102, -.082); m.rail('iron', 1.460, 2.190, .024, .040); m.rivets(span(1.480, 2.220, 12), -.092); m.rivets(span(1.480, 2.170, 10), .032); m.hole(1.620, 1.700, -.050, .006); m.rail('cast', 1.730, 1.990, -.060, .012); m.rail('iron', 2.020, 2.220, -.040, -.018); m.hole(2.030, 2.210, -.033, -.025); m.rivets((1.750, 1.970), -.024, .009)
+    m.toprivets(span(1.480, 1.690, 5), .038); m.toprivets(span(2.030, 2.170, 4), .038); m.plate('iron', 1.560, 1.580, .046); m.blk('iron', 2.120, 2.150, -.040, -.018, .018, .068, own=True, skip='l'); m.end('t_steel', 2.250, 2.273, .0260, 8, up=-.030)
+    r, q, n = .255, .165, 16; a = [(math.cos(2*math.pi*(j+.5)/n), math.sin(2*math.pi*(j+.5)/n)) for j in range(n+1)]; p = lambda x, r, j: m.p(x, r*a[j][0], .235+r*a[j][1])      # 30 round ring magazine
+    m.tube('t_cast', [(1.720, r), (1.995, r)], n, up=.235, a0=180/n)
+    for j in range(n):
+        m.face([p(1.720, q, j), p(1.995, q, j), p(1.995, q, j+1), p(1.720, q, j+1)], [m.at('cast', *c) for c in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((-a[j][0]-a[j+1][0], -a[j][1]-a[j+1][1], 0)))
+        for x, z in ((1.720, 1), (1.995, -1)): m.face([p(x, w, i) for w, i in ((q, j), (r, j), (r, j+1), (q, j+1))], [m.at('drum', .5+.5*w/r*a[i][0], .5-.5*w/r*a[i][1]) for w, i in ((q, j), (r, j), (r, j+1), (q, j+1))], V((0, 0, z)))
+
 J = lambda x: .0225+(x-.045)/.59*.0065                  # .50 cal: the jacket tapers towards the muzzle
 def muzzle50(m, x1):
     m.barrel('t_steel', [(0, .0145), (.004, .0155), (.045, .0155)], .0066); m.tube('t_cast', [(.045, .0155), (.0455, J(.045))]); m.tube('jacket50' if x1 > .5 else 't_cast', [(.0455, J(.045)), (x1, J(x1))])
@@ -171,7 +249,9 @@ def body50(m):
 # frame = length used for the origin (the .50 cal keeps its first version's); front = where the barrel ends and the body starts; under = height of the receiver's underside; feet = x of the mounts, half width; bore side radius at the port
 Look = namedtuple('Look', 'muzzle body front under feet wide r_port plate_r eject')
 DRAW = dict(browning303=Look(muzzle303, body303, .53, -.070, (.86,), .023, .018, .064, None), mg151=Look(muzzle151, body151, .74, -.060, (1.02, 1.36), .045, .0200, .078, None), mk108=Look(muzzle108, body108, .42, -.080, (.62, .97), .070, .0235, .086, None),
-            vya23=Look(muzzle23, body23, .83, -.040, (1.50, 1.98), .036, .0200, .084, None), anm2=Look(muzzle50, body50, .634, -.060, (.800, 1.290), .042, .0240, .097, (1.02, -.075)))
+            vya23=Look(muzzle23, body23, .83, -.040, (1.50, 1.98), .036, .0200, .084, None), hispano=Look(muzzle20, body20, .785, -.050, (1.84, 2.34), .036, .0325, .092, None), shvak=Look(muzzleS, bodyS, .50, -.052, (1.20, 1.54), .034, .0222, .080, None), type99=Look(muzzle99, body99, .32, -.040, (.79, 1.07), .036, .0175, .070, None),
+            ho103=Look(muzzle103, body103, .66, -.066, (.77, 1.17), .028, .0212, .070, None), breda=Look(muzzleB, bodyB, .58, -.066, (.72, 1.22), .030, .0247, .074, None), m4=Look(muzzle37, body37, 1.36, -.095, (1.54, 2.16), .044, .0290, .102, None),
+            anm2=Look(muzzle50, body50, .634, -.060, (.800, 1.290), .042, .0240, .097, (1.02, -.075)))
 
 def begin(name):
     root, mat = start(name); mat.name = 'kerbach_guns'
@@ -184,7 +264,7 @@ def fixed(g, out):
     O = b.make('Bare', mat, root, GUN), c.make('Cowl', mat, root, GUN)
     T = lambda pts: [GUN@q for q in pts]
     tube = lambda x0, x1, r, n=8: T([V((r*math.cos(2*math.pi*j/n), r*math.sin(2*math.pi*j/n), L/2-x)) for x in (x0, x1) for j in range(n)])
-    body_ = [q for q in b.v if L/2+q.y > k.front+.03]   # after the turn: forward = -Y, up = Z
+    body_ = [q for q in b.v if L/2+q.y > k.front+.03 and (g.id not in ('type99', 'm4') or abs(q.x) < .10 and q.z < .12)]   # magazines on top stay outside the collider; after the turn: forward = -Y, up = Z
     lo, hi = ([fn(q[i] for q in body_) for i in range(3)] for fn in (min, max))
     hull(O[0], 'BareHull1', tube(0, k.front+.05, .021), L); hull(O[0], 'BareHull2', [V((a, y, h)) for a in (lo[0], hi[0]) for y in (lo[1], hi[1]) for h in (lo[2], hi[2])], L)
     hull(O[1], 'CowlHull1', tube(max(0, g.plate-.045), g.plate, k.plate_r), L)
@@ -252,8 +332,8 @@ def config(g, here):
         text = g.text+' Mount it bare, or switch to the gun port and set it into a leading edge or nose so that only the barrel shows.'
     else:
         put('mass', f'{g.kg/1000:g}'); text = g.text; t = t.replace('name = 50CalAmmo', 'name = '+g.ammo); put('amount', 200); put('maxAmount', 200)
-    for k, v in dict(model='KerbachEngineering/Parts/'+g.id, title=g.title, description=text+f" Needs a supply of {'.303' if '303' in g.id else g.ammo[:2]+' mm'} ammunition.", tags=f'{g.tags} gun fixed weapon ww2 kerbach'.replace('fixed ', '' if g.port is None else 'fixed '), cost=g.cost, shortName=g.short,
-                     roundsPerMinute=g.rpm, maxDeviation=g.spread, maxEffectiveDistance=g.effective, maxTargetingRange=g.range, bulletType=g.shells, ammoName=g.ammo, shellScale=g.case, heatPerShot=g.heat, fireSoundPath=f'KerbachEngineering/Sounds/gun_{g.sound}_loop', overheatSoundPath=f'KerbachEngineering/Sounds/gun_{g.sound}_end', tracerInterval=4 if '303' in g.id else 2).items(): put(k, v)
+    for k, v in dict(model='KerbachEngineering/Parts/'+g.id, title=g.title, description=text+f" Needs a supply of {'.303' if '303' in g.id else g.ammo.split('x')[0].split('mm')[0]+' mm'} ammunition.", tags=f'{g.tags} gun fixed weapon ww2 kerbach'.replace('fixed ', '' if g.port is None else 'fixed '), cost=g.cost, shortName=g.short,
+                     roundsPerMinute=g.rpm, maxDeviation=g.spread, maxEffectiveDistance=g.effective, maxTargetingRange=g.range, bulletType=g.shells, ammoName=g.ammo, shellScale=g.case, heatPerShot=g.heat, fireSoundPath=f'KerbachEngineering/Sounds/gun_{g.sound}_'+('loop' if g.rpm > 300 else 'shot'), overheatSoundPath=f'KerbachEngineering/Sounds/gun_{g.sound}_end' if g.rpm > 300 else 'BDArmory/Parts/50CalTurret/sounds/turretOverheat', oneShotSound='false' if g.rpm > 300 else 'true', tracerInterval=4 if g.ammo[:3] in ('303', '12.') else 2).items(): put(k, v)
     return t.replace('kerbach_anm2_turret', 'kerbach_'+g.id).replace('kerbach_anm2', 'kerbach_'+g.id)
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once, so every gun gets its own run
