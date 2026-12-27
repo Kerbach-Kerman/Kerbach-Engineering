@@ -14,7 +14,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Pratt & Whitney R-1830 Twin Wasp (Grumman F4F Wildcat) | Propeller |
 | Nakajima Sakae 12 (Mitsubishi A6M2 Zero) | Propeller |
 | Rolls-Royce Merlin 61 (Supermarine Spitfire IX) | Propeller |
-| Allison V-1710-39 (Curtiss P-40E Warhawk) | Propeller |
+| Allison V-1710-39 (Curtiss P-40E Warhawk, also with the nacelle of the P-38J Lightning) | Propeller |
 | Daimler-Benz DB 605 (Messerschmitt Bf 109 G) | Propeller |
 | Wright R-1820 Cyclone (Boeing B-17 Flying Fortress) | Propeller |
 | Pratt & Whitney R-2800 Double Wasp (Vought F4U Corsair) | Propeller |
