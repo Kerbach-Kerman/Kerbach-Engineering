@@ -8,6 +8,7 @@ nk12: no recording of a Tu-95 that may be shared was found. High power: a U.S. N
 162446 by qubodup (CC0), slowed to the NK-12's 98 blades a second; idle: a Dash 8 Q400, 476932 by mycompasstv (CC0), with the E-2D underneath.
 The start and the stop are the idle winding up and down. Two slightly different copies give the slow beat of a contra-rotating pair.
 r1820: craigsmith's B-17 in flight 437862 (packs/24885), the B-25 start and the C-47 above, all CC0.
+bmw801: Fight2FlyPhoto's Fw 190 start 161104 and takeoff 161102 (CC BY-NC 3.0, need their credit); the C-47's stop.
 r2800: trouxel's F4U Corsair, 251314 taxi and 251315 take off (CC BY-NC 3.0, need credit); Fight2FlyPhoto's P-47 start 142900 (CC BY 3.0, needs credit); the C-47's stop.
 merlin: squashy555's Merlin 276597 (CC0) and mattew's Spitfire fly past 42968 (CC BY 4.0, not CC0: needs its credit).
 v1710: Fight2FlyPhoto's P-40C, 142899 trying to start (CC BY 3.0) and 161119 taking off (CC BY-NC 3.0), which need their credit; idle and stop: the Merlin 276597 (CC0).
@@ -67,6 +68,12 @@ ENGINES = {
                   steady=dict(roar_loop=([0, 1, 1.75, 2.5, 3.25, 4, 4.75, 5.5, 6.25, 7.75, 8.5, 9.25, 10, 11.2], [71.9, 72.8, 72.9, 72.4, 71.6, 70.2, 68.0, 66.7, 65.2, 63.6, 62.3, 61.4, 60.8, 60.3])), lift=([0, 4.5, 6, 7], [2.5, 2.5, 1, 1]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.72, .77, .87, 1.07, 1.3]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.62, .64, .74, .9, 1.0, 1.08])),
+    # a real Fw 190 starting, warming up (idle) and taking off (high power); stop: the C-47 again
+    "bmw801": dict(clips=dict(startup=("161104", 5.5, 19), whine_loop=("161104", 63, 82), roar_loop=("161102", 18.6, 26.2), shutdown=("437834", 53.2, 64.5)),
+                  steady=dict(roar_loop=([0, .9, 1.65, 2.4, 3.15, 3.9, 4.65, 5.4, 6.15, 6.9, 7.6], [276, 265.5, 255.7, 248, 243, 239.5, 237.8, 236.5, 232.5, 229.5, 229])),
+                  lift=([0, 1], [1, 1]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.85, .9, 1, 1.2, 1.45]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
     "j33": dict(clips=dict(startup=("479490", 7.5, 19.7), whine_loop=("437916", 96, 109.5), roar_loop=("437917", 12, 34), shutdown=("437916", 110.3, 124)),
                 lift=([0, .5, 2, 7], [0, 2.2, 2.0, 1]),
                 idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.4, 1.35, 1.1, .9, .75]), idle_pitch=([0, .05, .4, 1], [.75, .85, 1.05, 1.3]),
