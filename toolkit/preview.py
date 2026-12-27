@@ -18,6 +18,17 @@ K.new(d.outputs[0], p.inputs['Base Color']); K.new(d.outputs[1], mr.inputs[0]); 
 me = node('Math', operation='MULTIPLY'); me.inputs[1].default_value = .5; K.new(d.outputs[1], me.inputs[0]); K.new(me.outputs[0], p.inputs['Metallic'])
 g = node('NewGeometry'); mx = node('MixShader'); tr = node('BsdfTransparent'); o = node('OutputMaterial')
 K.new(g.outputs['Backfacing'], mx.inputs[0]); K.new(p.outputs[0], mx.inputs[1]); K.new(tr.outputs[0], mx.inputs[2]); K.new(mx.outputs[0], o.inputs[0])
+def extra(t):       # plain material for meshes with a picture of their own (kerbach_radial.png)
+    m = bpy.data.materials.new(t); m.use_nodes = True; m.use_backface_culling = True; b = m.node_tree.nodes['Principled BSDF']; i = m.node_tree.nodes.new('ShaderNodeTexImage')
+    i.image = bpy.data.images.load(os.path.abspath(tex)+'/'+t+'.png'); i.image.alpha_mode = 'CHANNEL_PACKED'; m.node_tree.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5; return m, i, b
+EXTRA = {}
+def material(r):
+    q = mu.materials[r.materials[0]]; t = mu.textures[q.textureProperties['_MainTex'].index].name.removesuffix('.png')
+    if t != 'kerbach_radial': return mat
+    if q.name not in EXTRA:
+        m, i, b = extra(t); EXTRA[q.name] = m
+        if 'Alpha' in q.shaderName: m.node_tree.links.new(i.outputs[1], b.inputs['Alpha'])
+    return EXTRA[q.name]
 from mathutils import Matrix, Euler
 objs = {}; links = []
 def walk(m, depth=0, up=None):
@@ -26,7 +37,7 @@ def walk(m, depth=0, up=None):
     if mesh and hasattr(m, 'renderer') and not hasattr(m, 'collider'):
         b = bpy.data.meshes.new(t.name); b.from_pydata(mesh.verts, [], [x for s in mesh.submeshes for x in s]); u = b.uv_layers.new()
         for l, k in zip(b.loops, u.data): k.uv = mesh.uvs[l.vertex_index][:2]
-        b.shade_smooth(); b.normals_split_custom_set_from_vertices([V(n) for n in mesh.normals]); b.materials.append(mat)
+        b.shade_smooth(); b.normals_split_custom_set_from_vertices([V(n) for n in mesh.normals]); b.materials.append(material(m.renderer))
         ob = bpy.data.objects.new(t.name, b); S.collection.objects.link(ob); objs[t.name] = ob; ob['link'] = me_
         z = [V(v) for v in mesh.verts]; print('   size', [round(max(v[i] for v in z)-min(v[i] for v in z), 3) for i in range(3)])
     for c in m.children: walk(c, depth+1, me_)
@@ -34,7 +45,7 @@ walk(mu.obj); print([(m.name, m.shaderName) for m in mu.materials], [(t.name, t.
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 78
 def fit(hide):      # frame each look by itself, whatever its size
     z = [v.co for n, o in objs.items() if n not in hide for v in o.data.vertices]; mid = V([(max(v[i] for v in z)+min(v[i] for v in z))/2 for i in range(3)])
-    return mid, max((v-mid).length for v in z)/1.4
+    return mid, max((v-mid).length for v in z)/(1.15 if 'Blur' in objs else 1.4)
 for e, r in ((3.2, (50, 0, 35)), (1.2, (60, 0, -120)), (1.0, (120, 0, 160))):
     l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .15; l.rotation_euler = [math.radians(a) for a in r]; S.collection.objects.link(l)
 S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.30, .34, .40, 1)
@@ -46,7 +57,11 @@ def pose(yaw=0, pitch=0):       # place every object where its parents put it; g
         world.append((world[up] if up is not None else (Matrix.Rotation(-math.pi/2, 4, 'X') if gun is not None else Matrix()))@m@turn.to_matrix().to_4x4())
     for ob in objs.values(): ob.data.transform(world[ob['link']]@Matrix(ob.get('was', Matrix())).inverted()); ob['was'] = [list(r) for r in world[ob['link']]]
 pose()
-LOOKS = [('Cowl', 'Keel', 'AltCowl'), ('Bare', 'AltCowl')]+[('Bare', 'Cowl')]*('AltCowl' in objs)      # what to hide for each look
+SPIN = 'spin' in sys.argv[4:]      # show the propeller's blurred disc in place of its blades
+PROP = ('Blades' if SPIN else 'Blur',)*('Blur' in objs)
+LOOKS = [('Cowl', 'Keel', 'AltCowl'), ('Bare', 'AltCowl')]+[('Bare', 'Cowl')]*('AltCowl' in objs)
+if 'StraightCowl' in objs: LOOKS = [k+('StraightCowl',) for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl')]
+LOOKS = [k+PROP for k in LOOKS]      # what to hide for each look
 if gun is not None: LOOKS = gun
 sheet = Image.new('RGB', (1800, 560*max(2, len(LOOKS)))); T = V((0, 0, 0))
 from mathutils import Matrix
