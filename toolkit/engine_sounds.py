@@ -68,11 +68,11 @@ def jet(name):
                 whine_loop=level(tones + air * rush(n, *e["air"]) + low * J.rumble(), -8.5), shutdown=J.shutdown(tones))
 
 def rocket():
-    """Walter 109-509A: harsh, crackling roar over a trace of turbopump whine."""
+    """Walter 109-509A: harsh roar with a slight crackle over a trace of turbopump whine."""
     J.rng = rng = np.random.default_rng(509)
     n = int(SR * LOOP); t = np.arange(n) / SR
     base = rush(n, [(150, 1.0, 1.3), (480, 1.3, 1), (2000, 1.3, .65)], 65)
-    hits = np.zeros(n); k = int(420 * LOOP)                 # crackle: many small sharp-fronted pops
+    hits = np.zeros(n); k = int(420 * LOOP)                 # slight crackle (keep it low): many small sharp-fronted pops
     np.add.at(hits, rng.integers(0, n, k), rng.lognormal(0, .6, k))
     s = t[:int(.02 * SR)]; pop = np.zeros(n)
     pop[:s.size] = np.exp(-s / .0012) - .30 * np.exp(-s / .004)
@@ -80,7 +80,7 @@ def rocket():
     f = np.fft.rfftfreq(n, 1 / SR)
     pops = np.fft.irfft(np.fft.rfft(pops) / (1 + (120 / np.maximum(f, 1e-3)) ** 6), n)
     pump = sum(a * np.sin(2 * np.pi * 280 * m * t + w * slow(n, 4)) for m, a, w in [(3, .6, .8), (6, 1, 1.2), (7, .5, 1.4)])
-    loop = level(base + .55 * pops / pops.std() + .07 * pump, -8.5)
+    loop = level(base + .12 * pops / pops.std() + .07 * pump, -8.5)
 
     # start: steam bursts into the turbopump, then both propellants meet
     m = int(SR * 2.6); t = np.arange(m) / SR
