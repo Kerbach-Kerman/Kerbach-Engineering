@@ -40,6 +40,9 @@ namespace KerbachEngineering
         // the outline of each end as drawn in the profile window (Outline.ToString); empty = a box rounded by the slider
         [KSPField(isPersistant = true)] public string frontProfile = "";
         [KSPField(isPersistant = true)] public string rearProfile = "";
+        // the loop cuts between the ends, from the rear: Station.ToString of each, with | between
+        [KSPField(isPersistant = true)] public string cuts = "";
+        [KSPField(isPersistant = true)] public bool smooth;      // a curve through the cuts instead of straight stretches
 
         [KSPField(guiActiveEditor = true, guiName = "Weight", groupName = Group, groupDisplayName = GroupTitle)]
         public string weightText = "";
@@ -48,22 +51,67 @@ namespace KerbachEngineering
         [KSPField] public float skinMass = .0135f;          // t per m2 of skin, frames and stringers included
         [KSPField] public float skinCost = 45f;             // funds per m2 of skin
 
-        Outline front, rear;
-        Mesh skinMesh, endsMesh, hullMesh;
+        List<Station> stations;                             // rear end, cuts, front end: read from the fields above when first needed
+        Mesh skinMesh, endsMesh;
+        readonly List<MeshCollider> colliders = new List<MeshCollider>();       // one for each stretch between two stations
+        readonly List<Mesh> hullMeshes = new List<Mesh>();
         SectionSize built;                                  // what the meshes show now
         bool isBuilt;
         float skinArea;                                     // 0 until measured
         float settleTime;
         bool settling;
 
+        List<Station> Stations
+        {
+            get
+            {
+                if (stations != null) return stations;
+                stations = new List<Station> { new Station { at = 0, width = rearWidth, height = rearHeight, outline = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100) } };
+                foreach (string text in cuts.Split('|'))
+                {
+                    Station cut = Station.Parse(text);
+                    if (cut != null && stations.Count <= MaxCuts) stations.Add(cut);
+                }
+                stations.Add(new Station { at = 1, width = frontWidth, height = frontHeight, outline = Outline.Parse(frontProfile) ?? Outline.Box(frontRoundness / 100) });
+                Tidy();
+                return stations;
+            }
+        }
+
+        public const int MaxCuts = 8;
+
+        // sizes within bounds, and every cut between its neighbours with a little room
+        void Tidy()
+        {
+            length = Mathf.Clamp(length, .1f, 30);
+            stations[0].at = 0; stations[stations.Count - 1].at = 1;
+            float room = Mathf.Min(.02f, .5f / stations.Count);
+            for (int i = 0; i < stations.Count; i++)
+            {
+                Station s = stations[i];
+                s.width = Mathf.Clamp(s.width, .05f, 15); s.height = Mathf.Clamp(s.height, .05f, 15);
+                if (i > 0 && i < stations.Count - 1) s.at = Mathf.Clamp(s.at, stations[i - 1].at + room, 1 - room * (stations.Count - 1 - i));
+            }
+        }
+
+        // the stations back into the fields that are saved with the craft
+        void Store()
+        {
+            Station rear = stations[0], front = stations[stations.Count - 1];
+            rearWidth = rear.width; rearHeight = rear.height; rearProfile = rear.outline.ToString();
+            frontWidth = front.width; frontHeight = front.height; frontProfile = front.outline.ToString();
+            var text = new List<string>();
+            for (int i = 1; i < stations.Count - 1; i++) text.Add(stations[i].ToString());
+            cuts = string.Join("|", text.ToArray());
+        }
+
         SectionSize Wanted
         {
             get
             {
-                if (front == null) front = Outline.Parse(frontProfile) ?? Outline.Box(frontRoundness / 100);
-                if (rear == null) rear = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100);
-                return new SectionSize { length = length, frontWidth = frontWidth, frontHeight = frontHeight, front = front.Clone(),
-                                         rearWidth = rearWidth, rearHeight = rearHeight, rear = rear.Clone() };
+                var copy = new List<Station>();
+                foreach (Station s in Stations) copy.Add(s.Clone());
+                return new SectionSize { length = length, smooth = smooth, stations = copy };
             }
         }
 
@@ -76,7 +124,8 @@ namespace KerbachEngineering
         void OnDestroy()
         {
             ProfileEditor.Close(this);
-            Destroy(skinMesh); Destroy(endsMesh); Destroy(hullMesh);
+            Destroy(skinMesh); Destroy(endsMesh);
+            foreach (Mesh mesh in hullMeshes) Destroy(mesh);
         }
 
         void Changed()
@@ -93,23 +142,42 @@ namespace KerbachEngineering
 
         void OnGUI() { ProfileEditor.Draw(this); }
 
-        public Vector2 EndSize(bool atFront) { return atFront ? new Vector2(frontWidth, frontHeight) : new Vector2(rearWidth, rearHeight); }
         public string WeightText { get { return weightText; } }
-        public Outline GetOutline(bool atFront) { SectionSize size = Wanted; return atFront ? size.front : size.rear; }
+        public int StationCount { get { return Stations.Count; } }
+        public Station GetStation(int index) { return Stations[Mathf.Clamp(index, 0, Stations.Count - 1)].Clone(); }
 
-        /// <summary>A new outline for one end, from the shape window.</summary>
-        public void SetOutline(bool atFront, Outline outline)
+        /// <summary>A changed end or cut, from the shape window.</summary>
+        public void SetStation(int index, Station station)
         {
-            if (atFront) { front = outline.Clone(); frontProfile = outline.ToString(); }
-            else { rear = outline.Clone(); rearProfile = outline.ToString(); }
+            Stations[index] = station.Clone();
             Edited();
         }
 
-        /// <summary>After the shape window changed a size or an outline: rebuild, and the part's copies in symmetry follow.</summary>
+        /// <summary>A new cut halfway between this station and the next (or the one before, at the front end), shaped as the skin is there.
+        /// Returns its number, or -1 if there are as many as allowed.</summary>
+        public int AddCut(int index)
+        {
+            if (Stations.Count - 2 >= MaxCuts) return -1;
+            int before = Mathf.Clamp(index, 0, stations.Count - 2);
+            Station a = stations[before], b = stations[before + 1];
+            stations.Insert(before + 1, new Station { at = (a.at + b.at) / 2, width = (a.width + b.width) / 2, height = (a.height + b.height) / 2, outline = a.outline.Clone() });
+            Edited();
+            return before + 1;
+        }
+
+        public void RemoveCut(int index)
+        {
+            if (index <= 0 || index >= Stations.Count - 1) return;
+            stations.RemoveAt(index);
+            Edited();
+        }
+
+        /// <summary>After the shape window changed something: rebuild, and the part's copies in symmetry follow.</summary>
         public void Edited(bool copies = true)
         {
-            length = Mathf.Clamp(length, .1f, 30); frontWidth = Mathf.Clamp(frontWidth, .05f, 15); frontHeight = Mathf.Clamp(frontHeight, .05f, 15);
-            rearWidth = Mathf.Clamp(rearWidth, .05f, 15); rearHeight = Mathf.Clamp(rearHeight, .05f, 15);
+            List<Station> all = Stations;           // read from the fields first, if they were not yet
+            Tidy();
+            Store();
             if (isBuilt) Changed();
             if (!copies) return;
             foreach (Part twin in part.symmetryCounterparts)
@@ -117,7 +185,7 @@ namespace KerbachEngineering
                 var module = twin.Modules.GetModule<KerbachProceduralFuselage>();
                 if (module == null) continue;
                 module.length = length; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
-                module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.front = null; module.rear = null;
+                module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.stations = null;
                 module.Edited(false);
             }
         }
@@ -153,8 +221,7 @@ namespace KerbachEngineering
                 if (cloud.Count >= 6) found = Outline.Fit(cloud, out width, out height);
             }
             if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
-            if (atFront) { frontWidth = width; frontHeight = height; } else { rearWidth = width; rearHeight = height; }
-            SetOutline(atFront, found);
+            SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, width = width, height = height, outline = found });
             return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
         }
 
@@ -165,28 +232,43 @@ namespace KerbachEngineering
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
 
-            Transform hull = part.FindModelTransform("Hull");
-            MeshCollider collider = hull == null ? null : hull.GetComponent<MeshCollider>();
-            if (collider != null)
+            // a collision shape for each stretch. A copy of the part (symmetry, Alt-drag) arrives with the shapes its original had
+            if (colliders.Count == 0)
+                foreach (Transform t in part.FindModelTransforms("Hull"))
+                    if (t.GetComponent<MeshCollider>() != null) colliders.Add(t.GetComponent<MeshCollider>());
+            while (colliders.Count > 0 && colliders.Count < body.hulls.Count)
             {
-                if (hullMesh == null) hullMesh = new Mesh { name = "KerbachHull" };
-                hullMesh.Clear();
-                hullMesh.SetVertices(body.hull.vertices);
-                hullMesh.SetTriangles(body.hull.triangles, 0);
-                hullMesh.RecalculateBounds();
-                collider.sharedMesh = null;
-                collider.convex = true;
-                collider.sharedMesh = hullMesh;
+                GameObject copy = Instantiate(colliders[0].gameObject, colliders[0].transform.parent, false);
+                copy.name = "Hull";
+                colliders.Add(copy.GetComponent<MeshCollider>());
+            }
+            while (colliders.Count > Mathf.Max(1, body.hulls.Count))
+            {
+                Destroy(colliders[colliders.Count - 1].gameObject);
+                colliders.RemoveAt(colliders.Count - 1);
+            }
+            for (int i = 0; i < colliders.Count && i < body.hulls.Count; i++)
+            {
+                if (hullMeshes.Count <= i) hullMeshes.Add(new Mesh { name = "KerbachHull" });
+                Mesh mesh = hullMeshes[i];
+                mesh.Clear();
+                mesh.SetVertices(body.hulls[i].vertices);
+                mesh.SetTriangles(body.hulls[i].triangles, 0);
+                mesh.RecalculateBounds();
+                colliders[i].sharedMesh = null;
+                colliders[i].convex = true;
+                colliders[i].sharedMesh = mesh;
             }
 
-            SetNode(part.FindAttachNode("top"), new Vector3(0, length / 2, 0), Mathf.Min(frontWidth, frontHeight));
-            SetNode(part.FindAttachNode("bottom"), new Vector3(0, -length / 2, 0), Mathf.Min(rearWidth, rearHeight));
+            SectionSize now = Wanted;
+            SetNode(part.FindAttachNode("top"), new Vector3(0, length / 2, 0), Mathf.Min(now.Front.width, now.Front.height));
+            SetNode(part.FindAttachNode("bottom"), new Vector3(0, -length / 2, 0), Mathf.Min(now.Rear.width, now.Rear.height));
             if (part.srfAttachNode != null)
-                part.srfAttachNode.position = part.srfAttachNode.originalPosition = Wanted.Belly;
+                part.srfAttachNode.position = part.srfAttachNode.originalPosition = now.Belly;
             part.CoMOffset = body.skinCentre;
             weightText = Mass.ToString("F3") + " t";
             part.UpdateMass();
-            built = Wanted;
+            built = now;
             isBuilt = true;
         }
 

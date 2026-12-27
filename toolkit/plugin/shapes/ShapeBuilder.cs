@@ -206,10 +206,10 @@ namespace KerbachEngineering.Shapes
             var o = new Outline();
             for (int i = 0; i < keep.Count; i++)
             {
-                // a gentle bend is part of a curve: round it; a real corner stays sharp
+                // a gentle bend among many is part of a curve: round it; a real corner stays sharp
                 float bend = 0;
                 if (i > 0 && i < keep.Count - 1) bend = Vector2.Angle(keep[i] - keep[i - 1], keep[i + 1] - keep[i]);
-                o.Add(Mathf.Clamp01(keep[i].x / (w / 2)), Mathf.Clamp(keep[i].y / (h / 2), -1, 1), bend > 0 && bend < 40 ? .5f : 0);
+                o.Add(Mathf.Clamp01(keep[i].x / (w / 2)), Mathf.Clamp(keep[i].y / (h / 2), -1, 1), bend > 0 && bend < 40 && keep.Count >= 6 ? .5f : 0);
             }
             return o.points.Count >= 3 ? o : null;
         }
@@ -309,25 +309,36 @@ namespace KerbachEngineering.Shapes
         /// <summary>The two ends of a section as profiles with matching points: each gets a point wherever either of them needs one.</summary>
         public static Profile[] Pair(Outline rear, float rearWidth, float rearHeight, Outline front, float frontWidth, float frontHeight)
         {
-            bool byCorner = rear.points.Count == front.points.Count;
-            var halves = new[] { new Half(rear, rearWidth, rearHeight, byCorner), new Half(front, frontWidth, frontHeight, byCorner) };
-            var places = new List<float>(halves[0].Places());
-            places.AddRange(halves[1].Places());
+            return Matched(new[] { rear, front }, new[] { rearWidth, frontWidth }, new[] { rearHeight, frontHeight });
+        }
+
+        /// <summary>Any number of outlines as profiles with matching points: each gets a point wherever any of them needs one.</summary>
+        public static Profile[] Matched(Outline[] outlines, float[] widths, float[] heights)
+        {
+            bool byCorner = true;
+            foreach (Outline o in outlines) byCorner &= o.points.Count == outlines[0].points.Count;
+            var halves = new Half[outlines.Length];
+            var places = new List<float>();
+            for (int h = 0; h < halves.Length; h++)
+            {
+                halves[h] = new Half(outlines[h], widths[h], heights[h], byCorner);
+                places.AddRange(halves[h].Places());
+            }
             places.Sort();
+            System.Func<float, bool> sharpAt = at => { foreach (Half half in halves) if (half.SharpAt(at)) return true; return false; };
             var kept = new List<float>();
             foreach (float at in places)
             {
                 if (kept.Count > 0 && at == kept[kept.Count - 1]) continue;
-                bool sharp = halves[0].SharpAt(at) || halves[1].SharpAt(at);
-                if (!sharp && kept.Count > 0 && at - kept[kept.Count - 1] < 5e-4f && at < 1) continue;             // a needless near double
-                if (kept.Count > 1 && at == 1 && 1 - kept[kept.Count - 1] < 5e-4f && !halves[0].SharpAt(kept[kept.Count - 1]) && !halves[1].SharpAt(kept[kept.Count - 1])) kept.RemoveAt(kept.Count - 1);
+                if (!sharpAt(at) && kept.Count > 0 && at - kept[kept.Count - 1] < 5e-4f && at < 1) continue;             // a needless near double
+                if (kept.Count > 1 && at == 1 && 1 - kept[kept.Count - 1] < 5e-4f && !sharpAt(kept[kept.Count - 1])) kept.RemoveAt(kept.Count - 1);
                 kept.Add(at);
             }
-            var result = new Profile[2];
-            for (int h = 0; h < 2; h++)
+            var result = new Profile[halves.Length];
+            for (int h = 0; h < halves.Length; h++)
             {
                 var points = new List<Vector2>(); var normals = new List<Vector2>();
-                foreach (float at in kept) halves[h].At(at, at > 0 && at < 1 && (halves[0].SharpAt(at) || halves[1].SharpAt(at)), points, normals);
+                foreach (float at in kept) halves[h].At(at, at > 0 && at < 1 && sharpAt(at), points, normals);
                 int n = points.Count;
                 points[0] = new Vector2(0, points[0].y); points[n - 1] = new Vector2(0, points[n - 1].y);
                 var loop = new Vector2[2 * n]; var loopNormals = new Vector2[2 * n];
@@ -372,76 +383,160 @@ namespace KerbachEngineering.Shapes
     public class Body
     {
         public MeshData skin = new MeshData(), ends = new MeshData();
-        public MeshData hull = new MeshData();                  // the collision shape: positions and faces only, the two end outlines joined.
-                                                                // Closed and outward facing, because Ferram Aerospace may measure it in place of the skin
+        public List<MeshData> hulls = new List<MeshData>();     // the collision shapes, one for each stretch between two outlines: positions and faces
+                                                                // only. Each closed and outward facing, because Ferram Aerospace may measure them in
+                                                                // place of the skin. The game wraps each in a shape without hollows, so a waist or a
+                                                                // curve along the part is only hit correctly because every stretch has its own
         public float skinArea, volume;                          // m2 without the end plates, m3
         public Vector3 skinCentre;                              // centre of the skin's area: the centre of mass of an empty shell
     }
 
     public static class ShapeBuilder
     {
-        const int Rings = 4;
+        const int Rings = 4, SmoothRings = 6;
         const float PanelSize = 1f;                             // metres one picture of the skin covers, before rounding to whole panels
 
         /// <summary>A straight blend between two outlines, the first at y = -length/2 and the second at +length/2.</summary>
-        public static Body Section(float length, Profile rear, Profile front)
+        public static Body Section(float length, Profile rear, Profile front) { return Section(length, new[] { 0f, 1f }, new[] { rear, front }, false); }
+
+        /// <summary>A skin through any number of outlines with matching points. at = where each stands, as a share of the length from the rear (0)
+        /// to the front (1), rising. Straight from one to the next, or smooth: a curve through all of them that never swings past any.</summary>
+        public static Body Section(float length, float[] at, Profile[] profiles, bool smooth)
         {
             var body = new Body();
-            int count = rear.points.Length;
-            float across = Mathf.Max(1, Mathf.Round((rear.perimeter + front.perimeter) / 2 / PanelSize)), lengthwise = Mathf.Max(1, Mathf.Round(length / PanelSize));
-            for (int ring = 0; ring <= Rings; ring++)
+            int stations = profiles.Length, count = profiles[0].points.Length;
+            var y = new float[stations];
+            float around = 0;
+            var u = new float[count];
+            for (int k = 0; k < stations; k++)
             {
-                float t = (float)ring / Rings;
+                y[k] = (at[k] - .5f) * length;
+                around += profiles[k].perimeter / stations;
+                for (int i = 0; i < count; i++) u[i] += profiles[k].along[i] / stations;
+            }
+            float across = Mathf.Max(1, Mathf.Round(around / PanelSize)), lengthwise = Mathf.Max(1, Mathf.Round(length / PanelSize));
+
+            // smooth: how fast each point moves sideways per metre along, at each outline: the mean of its ways from the outline before and to
+            // the one after, but nothing where the point turns back, and never more than three times the straight way to a neighbour. So no
+            // point ever swings out past the outlines it runs between. Every point takes its own way, though: between two outlines that
+            // differ a lot in size or rounding, neighbours near a corner can overtake each other and crease the skin there. Straight is exact
+            var lean = new Vector2[stations][];
+            for (int k = 0; k < stations; k++)
+            {
+                lean[k] = new Vector2[count];
+                if (!smooth) continue;
                 for (int i = 0; i < count; i++)
                 {
-                    Vector2 p = ring == 0 ? rear.points[i] : ring == Rings ? front.points[i] : Vector2.Lerp(rear.points[i], front.points[i], t);     // the ends exactly, to meet the end plates
-                    Vector2 n = Vector2.Lerp(rear.normals[i], front.normals[i], t).normalized;
-                    // two very different outlines: their blended normals can point well away from the skin between them, so measure it there
-                    int before = i == 0 ? count - 2 : i - 1, after = i == count - 1 ? 1 : i + 1;
-                    Vector2 round = Vector2.Lerp(rear.points[after], front.points[after], t) - Vector2.Lerp(rear.points[before], front.points[before], t);
-                    var measured = new Vector2(-round.y, round.x).normalized;
-                    if (round.sqrMagnitude > 1e-10f && Vector2.Dot(n, measured) < .8f) n = measured;
-                    Vector2 slope = (front.points[i] - rear.points[i]) / length;
-                    var normal = new Vector3(n.x, -Vector2.Dot(slope, n), n.y).normalized;
-                    float u = (rear.along[i] + front.along[i]) / 2;
-                    body.skin.Vertex(new Vector3(p.x, (t - .5f) * length, p.y), normal, new Vector3(n.y, 0, -n.x), Vector3.up, new Vector2(u * across, t * lengthwise));
+                    Vector2 here = profiles[k].points[i];
+                    Vector2 before = k > 0 ? (here - profiles[k - 1].points[i]) / (y[k] - y[k - 1]) : (profiles[1].points[i] - here) / (y[1] - y[0]);
+                    Vector2 after = k < stations - 1 ? (profiles[k + 1].points[i] - here) / (y[k + 1] - y[k]) : before;
+                    lean[k][i] = new Vector2(Lean(before.x, after.x), Lean(before.y, after.y));
                 }
             }
-            for (int ring = 0; ring < Rings; ring++)
-                for (int i = 0; i < count - 1; i++)
-                {
-                    int a = ring * count + i, b = a + 1, c = a + count, d = c + 1;
-                    body.skin.Triangle(a, b, d);
-                    body.skin.Triangle(a, d, c);
-                }
-            // the end plates and the collision shape use each place once; a place counts as one if both ends have their points together there
-            var once = new List<int>();
-            for (int i = 0; i < count - 1; i++)
-                if (once.Count == 0 || rear.points[i] != rear.points[once[once.Count - 1]] || front.points[i] != front.points[once[once.Count - 1]]) once.Add(i);
-            End(body.ends, rear, once, -length / 2, -1);
-            End(body.ends, front, once, length / 2, 1);
-            MeshData hull = body.hull;
-            var some = new List<int>();                         // a collision shape may have 255 points
-            for (int i = 0, step = (once.Count * 2 + 253) / 254; i < once.Count; i += step) some.Add(once[i]);
-            foreach (int i in some) hull.vertices.Add(new Vector3(rear.points[i].x, -length / 2, rear.points[i].y));
-            foreach (int i in some) hull.vertices.Add(new Vector3(front.points[i].x, length / 2, front.points[i].y));
-            for (int i = 0, n = some.Count; i < n; i++)
+
+            int rings = smooth && stations > 2 ? SmoothRings : Rings;
+            for (int k = 0; k < stations - 1; k++)
             {
-                int a = i, b = (i + 1) % n, c = n + i, d = n + b;
-                hull.Triangle(a, b, d);
-                hull.Triangle(a, d, c);
+                Profile rear = profiles[k], front = profiles[k + 1];
+                float reach = y[k + 1] - y[k];
+                int first = body.skin.vertices.Count;
+                var ringPoints = new List<Vector2[]>(); var ringY = new List<float>();
+                for (int ring = 0; ring <= rings; ring++)
+                {
+                    float t = (float)ring / rings;
+                    var points = new Vector2[count]; var slopes = new Vector2[count];
+                    for (int i = 0; i < count; i++)
+                    {
+                        Vector2 a = rear.points[i], b = front.points[i];
+                        if (smooth)
+                        {
+                            float t2 = t * t, t3 = t2 * t;
+                            points[i] = (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * reach * lean[k][i] + (-2 * t3 + 3 * t2) * b + (t3 - t2) * reach * lean[k + 1][i];
+                            slopes[i] = ((6 * t2 - 6 * t) * a + (3 * t2 - 4 * t + 1) * reach * lean[k][i] + (-6 * t2 + 6 * t) * b + (3 * t2 - 2 * t) * reach * lean[k + 1][i]) / reach;
+                        }
+                        else { points[i] = Vector2.Lerp(a, b, t); slopes[i] = (b - a) / reach; }
+                        if (ring == 0) points[i] = a; else if (ring == rings) points[i] = b;        // the outlines exactly, to meet the end plates and each other
+                    }
+                    float yy = ring == 0 ? y[k] : ring == rings ? y[k + 1] : Mathf.Lerp(y[k], y[k + 1], t);
+                    if (ring == 0 || ring == rings || smooth && ring == rings / 2) { ringPoints.Add(points); ringY.Add(yy); }
+                    for (int i = 0; i < count; i++)
+                    {
+                        Vector2 n = Vector2.Lerp(rear.normals[i], front.normals[i], t).normalized;
+                        // two very different outlines: their blended normals can point well away from the skin between them, so measure it there
+                        int before = i == 0 ? count - 2 : i - 1, after = i == count - 1 ? 1 : i + 1;
+                        Vector2 round = points[after] - points[before];
+                        var measured = new Vector2(-round.y, round.x).normalized;
+                        if (round.sqrMagnitude > 1e-10f && Vector2.Dot(n, measured) < .8f) n = measured;
+                        var normal = new Vector3(n.x, -Vector2.Dot(slopes[i], n), n.y).normalized;
+                        body.skin.Vertex(new Vector3(points[i].x, yy, points[i].y), normal, new Vector3(n.y, 0, -n.x), Vector3.up, new Vector2(u[i] * across, (yy / length + .5f) * lengthwise));
+                    }
+                }
+                for (int ring = 0; ring < rings; ring++)
+                    for (int i = 0; i < count - 1; i++)
+                    {
+                        int a = first + ring * count + i, b = a + 1, c = a + count, d = c + 1;
+                        body.skin.Triangle(a, b, d);
+                        body.skin.Triangle(a, d, c);
+                    }
+                body.hulls.Add(Hull(ringPoints, ringY));
             }
-            var rearPlate = new List<Vector2>(); var frontPlate = new List<Vector2>();
-            foreach (int i in some) { rearPlate.Add(rear.points[i]); frontPlate.Add(front.points[i]); }
-            foreach (int[] t in Plate(rearPlate)) hull.Triangle(t[0], t[2], t[1]);
-            foreach (int[] t in Plate(frontPlate)) hull.Triangle(some.Count + t[0], some.Count + t[1], some.Count + t[2]);
+            End(body.ends, profiles[0], y[0], -1);
+            End(body.ends, profiles[stations - 1], y[stations - 1], 1);
             Measure(body);
             return body;
         }
 
-        // a flat plate; the picture lies flat on it at its real size, a panel line half a metre either side of the middle
-        static void End(MeshData mesh, Profile profile, List<int> once, float y, int side)
+        static float Lean(float before, float after)
         {
+            if (before * after <= 0) return 0;
+            float most = 3 * Mathf.Min(Mathf.Abs(before), Mathf.Abs(after));
+            return Mathf.Clamp((before + after) / 2, -most, most);
+        }
+
+        // each place of an outline once: the points stacked in a sharp corner count as one
+        static List<int> Once(Vector2[] points)
+        {
+            var once = new List<int>();
+            for (int i = 0; i < points.Length - 1; i++)
+                if (once.Count == 0 || points[i] != points[once[once.Count - 1]]) once.Add(i);
+            return once;
+        }
+
+        // a closed shape through a few rings of points, with a plate at each end
+        static MeshData Hull(List<Vector2[]> rings, List<float> y)
+        {
+            var hull = new MeshData();
+            var once = new List<int>();
+            for (int i = 0; i < rings[0].Length - 1; i++)
+            {
+                bool moved = once.Count == 0;
+                foreach (Vector2[] ring in rings) moved |= ring[i] != ring[once.Count == 0 ? 0 : once[once.Count - 1]];
+                if (moved) once.Add(i);
+            }
+            var some = new List<int>();                         // a collision shape may have 255 points
+            for (int i = 0, step = (once.Count * rings.Count + 253) / 254; i < once.Count; i += step) some.Add(once[i]);
+            int n = some.Count;
+            for (int r = 0; r < rings.Count; r++)
+                foreach (int i in some) hull.vertices.Add(new Vector3(rings[r][i].x, y[r], rings[r][i].y));
+            for (int r = 0; r < rings.Count - 1; r++)
+                for (int i = 0; i < n; i++)
+                {
+                    int a = r * n + i, b = r * n + (i + 1) % n, c = a + n, d = b + n;
+                    hull.Triangle(a, b, d);
+                    hull.Triangle(a, d, c);
+                }
+            var rearPlate = new List<Vector2>(); var frontPlate = new List<Vector2>();
+            foreach (int i in some) { rearPlate.Add(rings[0][i]); frontPlate.Add(rings[rings.Count - 1][i]); }
+            int last = (rings.Count - 1) * n;
+            foreach (int[] t in Plate(rearPlate)) hull.Triangle(t[0], t[2], t[1]);
+            foreach (int[] t in Plate(frontPlate)) hull.Triangle(last + t[0], last + t[1], last + t[2]);
+            return hull;
+        }
+
+        // a flat plate; the picture lies flat on it at its real size, a panel line half a metre either side of the middle
+        static void End(MeshData mesh, Profile profile, float y, int side)
+        {
+            List<int> once = Once(profile.points);
             int first = mesh.vertices.Count;
             var normal = new Vector3(0, side, 0);
             var outline = new List<Vector2>();
@@ -513,27 +608,79 @@ namespace KerbachEngineering.Shapes
         }
     }
 
+    /// <summary>One outline of a part and where it stands: at = share of the length from the rear (0) to the front (1).</summary>
+    public class Station
+    {
+        public float at, width, height;
+        public Outline outline;
+
+        public Station Clone() { return new Station { at = at, width = width, height = height, outline = outline.Clone() }; }
+
+        /// <summary>As text for the craft file: where, width, height, outline, with colons between.</summary>
+        public override string ToString()
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            return at.ToString("0.####", culture) + ":" + width.ToString("0.####", culture) + ":" + height.ToString("0.####", culture) + ":" + outline;
+        }
+
+        /// <summary>Null if the text is no station.</summary>
+        public static Station Parse(string text)
+        {
+            string[] f = (text ?? "").Split(':');
+            var style = System.Globalization.NumberStyles.Float; var culture = System.Globalization.CultureInfo.InvariantCulture;
+            var s = new Station();
+            if (f.Length != 4 || !float.TryParse(f[0], style, culture, out s.at) || !float.TryParse(f[1], style, culture, out s.width) || !float.TryParse(f[2], style, culture, out s.height)) return null;
+            s.outline = Outline.Parse(f[3]);
+            return s.outline == null || float.IsNaN(s.at + s.width + s.height) || s.width <= 0 || s.height <= 0 ? null : s;
+        }
+    }
+
     /// <summary>The sizes and outlines of a fuselage section, and where things attached to it belong.</summary>
     public struct SectionSize
     {
-        public float length, frontWidth, frontHeight, rearWidth, rearHeight;
-        public Outline front, rear;
+        public float length;
+        public bool smooth;                                     // a curve through the outlines instead of straight from one to the next
+        public List<Station> stations;                          // from the rear end (at 0) to the front end (at 1), any cuts between
+
+        public Station Rear { get { return stations[0]; } }
+        public Station Front { get { return stations[stations.Count - 1]; } }
+
+        public static SectionSize Simple(float length, Station rear, Station front)
+        {
+            rear.at = 0; front.at = 1;
+            return new SectionSize { length = length, stations = new List<Station> { rear, front } };
+        }
 
         public Body Build()
         {
-            Profile[] ends = Outline.Pair(rear, rearWidth, rearHeight, front, frontWidth, frontHeight);
-            return ShapeBuilder.Section(length, ends[0], ends[1]);
+            int n = stations.Count;
+            var outlines = new Outline[n]; var widths = new float[n]; var heights = new float[n]; var at = new float[n];
+            for (int i = 0; i < n; i++) { outlines[i] = stations[i].outline; widths[i] = stations[i].width; heights[i] = stations[i].height; at[i] = stations[i].at; }
+            return ShapeBuilder.Section(length, at, Outline.Matched(outlines, widths, heights), smooth);
         }
 
         /// <summary>The middle of the belly halfway along: where the part's own surface attachment sits.</summary>
-        public Vector3 Belly { get { return new Vector3(0, 0, (front.points[front.points.Count - 1].y * frontHeight + rear.points[rear.points.Count - 1].y * rearHeight) / 4); } }
+        public Vector3 Belly { get { return new Vector3(0, 0, (Front.outline.points[Front.outline.points.Count - 1].y * Front.height + Rear.outline.points[Rear.outline.points.Count - 1].y * Rear.height) / 4); } }
+
+        /// <summary>Width (x) and height (y) at a share of the length, straight between the outlines.</summary>
+        public Vector2 SizeAt(float t)
+        {
+            for (int i = 1; i < stations.Count; i++)
+                if (t <= stations[i].at || i == stations.Count - 1)
+                {
+                    Station a = stations[i - 1], b = stations[i];
+                    float s = Mathf.Clamp01((t - a.at) / Mathf.Max(1e-6f, b.at - a.at));
+                    return new Vector2(Mathf.Lerp(a.width, b.width, s), Mathf.Lerp(a.height, b.height, s));
+                }
+            return new Vector2(Rear.width, Rear.height);
+        }
 
         /// <summary>Where a point on this section goes when the section becomes the other one: same share of the length, same side.</summary>
         public Vector3 Move(Vector3 point, SectionSize to)
         {
             float t = Mathf.Clamp01(point.y / length + .5f);
-            return new Vector3(point.x * Mathf.Lerp(to.rearWidth, to.frontWidth, t) / Mathf.Lerp(rearWidth, frontWidth, t), point.y * to.length / length,
-                               point.z * Mathf.Lerp(to.rearHeight, to.frontHeight, t) / Mathf.Lerp(rearHeight, frontHeight, t));
+            Vector2 was = SizeAt(t), now = to.SizeAt(t);
+            return new Vector3(point.x * now.x / was.x, point.y * to.length / length, point.z * now.y / was.y);
         }
     }
 }

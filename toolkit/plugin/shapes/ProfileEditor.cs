@@ -30,8 +30,10 @@ namespace KerbachEngineering
         };
 
         static KerbachProceduralFuselage target;
-        static bool atFront, snap = true, dragging;
-        static Outline outline;
+        static bool snap = true, dragging;
+        static int station;                                 // which end or cut is shown: 0 = rear end
+        static Station current;                             // a copy of it, changed here and handed back
+        static Outline outline { get { return current.outline; } set { current.outline = value; } }
         static int selected = -1;
         static Rect window = new Rect(120, 120, 620, 560);
         static string message = "";
@@ -45,7 +47,7 @@ namespace KerbachEngineering
 
         public static void Open(KerbachProceduralFuselage module)
         {
-            target = module; outline = module.GetOutline(atFront); selected = -1; dragging = false; message = ""; typing.Clear();
+            target = module; Show(station); dragging = false;
             if (saved == null) Load();
         }
 
@@ -90,7 +92,13 @@ namespace KerbachEngineering
             else InputLockManager.RemoveControlLock(Lock);
         }
 
-        static void Apply() { target.SetOutline(atFront, outline); }
+        static void Show(int index)
+        {
+            station = Mathf.Clamp(index, 0, target.StationCount - 1);
+            current = target.GetStation(station); selected = -1; message = ""; typing.Clear();
+        }
+
+        static void Apply() { target.SetStation(station, current); }
 
         // a slider with a box to type the exact number in; true if the number changed
         static bool Number(string label, ref float value, float least, float most)
@@ -120,9 +128,36 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
-            bool sized = Number("Length", ref target.length, .1f, 15);
-            int tab = GUILayout.Toolbar(atFront ? 1 : 0, new[] { "Rear end", "Front end" });
-            if (tab == 1 != atFront) { atFront = tab == 1; outline = target.GetOutline(atFront); selected = -1; message = ""; typing.Clear(); }
+            if (Number("Length", ref target.length, .1f, 15)) target.Edited();
+            // the ends and the cuts between them
+            int count = target.StationCount;
+            var names = new string[count];
+            for (int i = 0; i < count; i++) names[i] = i == 0 ? "Rear end" : i == count - 1 ? "Front end" : "Cut " + i;
+            int chosen = GUILayout.Toolbar(Mathf.Min(station, count - 1), names);
+            if (chosen != station) Show(chosen);
+            GUILayout.BeginHorizontal();
+            bool isCut = station > 0 && station < count - 1;
+            if (count - 2 < KerbachProceduralFuselage.MaxCuts && GUILayout.Button(station == count - 1 ? "Add a cut before this end" : "Add a cut after this", GUILayout.Width(190)))
+            {
+                int added = target.AddCut(station == count - 1 ? station - 1 : station);
+                if (added > 0) Show(added);
+            }
+            if (isCut && GUILayout.Button("Remove this cut", GUILayout.Width(130))) { target.RemoveCut(station); Show(station); }
+            if (count > 2)
+            {
+                bool smooth = GUILayout.Toggle(target.smooth, "Smooth curve through the cuts");
+                if (smooth != target.smooth) { target.smooth = smooth; target.Edited(); }
+            }
+            GUILayout.EndHorizontal();
+            count = target.StationCount; isCut = station > 0 && station < count - 1;
+            if (isCut)
+            {
+                float from = current.at * target.length;
+                if (Number("From rear", ref from, target.GetStation(station - 1).at * target.length + .05f, target.GetStation(station + 1).at * target.length - .05f))
+                {
+                    current.at = from / target.length; Apply(); current.at = target.GetStation(station).at;
+                }
+            }
 
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical(GUILayout.Width(Canvas));
@@ -138,8 +173,7 @@ namespace KerbachEngineering
                 GUILayout.EndHorizontal();
             }
             else GUILayout.Label("Click a corner to set its rounding.");
-            Vector2 size = target.EndSize(atFront);
-            if (outline.Crosses(size.x, size.y))
+            if (outline.Crosses(current.width, current.height))
             {
                 Color old = GUI.contentColor;
                 GUI.contentColor = new Color(1, .4f, .3f);
@@ -149,16 +183,17 @@ namespace KerbachEngineering
             GUILayout.EndVertical();
 
             GUILayout.BeginVertical();
-            if (atFront) sized |= Number("Width", ref target.frontWidth, .1f, 10) | Number("Height", ref target.frontHeight, .1f, 10);
-            else sized |= Number("Width", ref target.rearWidth, .1f, 10) | Number("Height", ref target.rearHeight, .1f, 10);
-            if (sized) target.Edited();
-            if (GUILayout.Button("Match the part attached here")) { message = target.Match(atFront); outline = target.GetOutline(atFront); selected = -1; typing.Clear(); }
-            if (message != "") GUILayout.Label(message);
-            if (GUILayout.Button("Copy the other end"))
+            if (Number("Width", ref current.width, .1f, 10) | Number("Height", ref current.height, .1f, 10)) Apply();
+            if (!isCut)
             {
-                Vector2 other = target.EndSize(!atFront);
-                if (atFront) { target.frontWidth = other.x; target.frontHeight = other.y; } else { target.rearWidth = other.x; target.rearHeight = other.y; }
-                outline = target.GetOutline(!atFront); selected = -1; typing.Clear(); Apply();
+                if (GUILayout.Button("Match the part attached here")) { string said = target.Match(station > 0); Show(station); message = said; }
+                if (message != "") GUILayout.Label(message);
+            }
+            if (GUILayout.Button(station == 0 ? "Copy the next one" : "Copy the one before"))
+            {
+                Station other = target.GetStation(station == 0 ? 1 : station - 1);
+                current.width = other.width; current.height = other.height; current.outline = other.outline;
+                selected = -1; typing.Clear(); Apply();
             }
             snap = GUILayout.Toggle(snap, "Snap corners to the grid");
             scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(190));
@@ -193,7 +228,8 @@ namespace KerbachEngineering
 
         static void DrawCanvas(Rect canvas)
         {
-            Vector2 size = target.EndSize(atFront), other = target.EndSize(!atFront);
+            Station neighbour = target.GetStation(station == 0 ? 1 : station - 1);
+            Vector2 size = new Vector2(current.width, current.height), other = new Vector2(neighbour.width, neighbour.height);
             float scale = (Canvas - 30) / Mathf.Max(size.x, size.y, other.x, other.y);          // pixels per metre: both ends fit
             Vector2 middle = canvas.center;
             System.Func<Vector2, Vector2> toScreen = p => middle + new Vector2(p.x * size.x / 2, p.y * size.y / 2) * scale;
@@ -242,7 +278,7 @@ namespace KerbachEngineering
                         Line(toScreen(new Vector2(i / 10f, -1)), toScreen(new Vector2(i / 10f, 1)), new Color(1, 1, 1, i == 0 ? .25f : .08f), 1);
                         Line(toScreen(new Vector2(-1, i / 10f)), toScreen(new Vector2(1, i / 10f)), new Color(1, 1, 1, i == 0 ? .25f : .08f), 1);
                     }
-                    Trace(target.GetOutline(!atFront), other, middle, scale, new Color(.45f, .7f, 1, .45f), 1.5f);
+                    Trace(neighbour.outline, other, middle, scale, new Color(.45f, .7f, 1, .45f), 1.5f);
                     for (int i = 0; i < outline.points.Count - 1; i++)
                         Line(toScreen(outline.points[i]), toScreen(outline.points[i + 1]), new Color(1, .8f, .2f, .35f), 1);
                     Trace(outline, size, middle, scale, Color.white, 2);
@@ -255,7 +291,7 @@ namespace KerbachEngineering
                         GUI.color = old;
                     }
                     GUI.Label(new Rect(canvas.x + 6, canvas.y + 4, 200, 20), "top");
-                    GUI.Label(new Rect(canvas.x + 6, canvas.yMax - 24, 300, 20), "belly      blue: the other end");
+                    GUI.Label(new Rect(canvas.x + 6, canvas.yMax - 24, 300, 20), station == 0 ? "belly      blue: the next one" : "belly      blue: the one before");
                     break;
             }
         }

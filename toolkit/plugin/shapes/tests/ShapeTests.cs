@@ -15,7 +15,7 @@ static class ShapeTests
 
     static SectionSize Size(float l, float fw, float fh, float fr, float rw, float rh, float rr)
     {
-        return new SectionSize { length = l, frontWidth = fw, frontHeight = fh, front = Outline.Box(fr), rearWidth = rw, rearHeight = rh, rear = Outline.Box(rr) };
+        return SectionSize.Simple(l, new Station { width = rw, height = rh, outline = Outline.Box(rr) }, new Station { width = fw, height = fh, outline = Outline.Box(fr) });
     }
 
     static string Key(Vector3 v) { return (v.x + 0f).ToString("R") + "," + (v.y + 0f).ToString("R") + "," + (v.z + 0f).ToString("R"); }      // + 0 turns -0 into 0
@@ -47,7 +47,7 @@ static class ShapeTests
                 Vector3 na = m.normals[a], nb = m.normals[b], nc = m.normals[c];
                 if (m == body.skin) { na.y = 0; nb.y = 0; nc.y = 0; }
                 bool good = m == body.skin ? Vector3.Dot(face, na) > 0 || Vector3.Dot(face, nb) > 0 || Vector3.Dot(face, nc) > 0 : Vector3.Dot(face, n) > 0;
-                Check(good, (m == body.skin ? "SKIN " : "END ") + name + ": a face looks inwards");
+                Check(good, (m == body.skin ? "SKIN " : "END ") + name + ": a face looks inwards" + (Environment.GetEnvironmentVariable("SHAPE_DEBUG") == null ? "" : " at " + m.vertices[a].ToString("F3") + m.vertices[b].ToString("F3") + m.vertices[c].ToString("F3") + " normals " + na + nb + nc + " " + string.Join("|", size.stations.Select(k => k.ToString()).ToArray())));
             }
         }
         var edges = new Dictionary<string, int>();                  // closed: every edge is used once in each direction
@@ -62,24 +62,28 @@ static class ShapeTests
                     int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
                 }
         Check(edges.Values.All(n => n == 0), name + ": the skin has gaps");
-        edges.Clear();
         float hullVolume = 0;
-        for (int i = 0; i < body.hull.triangles.Count; i += 3)
+        foreach (MeshData hull in body.hulls)
         {
-            for (int k = 0; k < 3; k++)
+            edges.Clear();
+            for (int i = 0; i < hull.triangles.Count; i += 3)
             {
-                string p = Key(body.hull.vertices[body.hull.triangles[i + k]]), q = Key(body.hull.vertices[body.hull.triangles[i + (k + 1) % 3]]);
-                bool forward = string.CompareOrdinal(p, q) < 0;
-                string e = forward ? p + "|" + q : q + "|" + p;
-                int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
+                for (int k = 0; k < 3; k++)
+                {
+                    string p = Key(hull.vertices[hull.triangles[i + k]]), q = Key(hull.vertices[hull.triangles[i + (k + 1) % 3]]);
+                    bool forward = string.CompareOrdinal(p, q) < 0;
+                    string e = forward ? p + "|" + q : q + "|" + p;
+                    int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
+                }
+                hullVolume += Vector3.Dot(hull.vertices[hull.triangles[i]], Vector3.Cross(hull.vertices[hull.triangles[i + 1]], hull.vertices[hull.triangles[i + 2]])) / 6;
             }
-            hullVolume += Vector3.Dot(body.hull.vertices[body.hull.triangles[i]], Vector3.Cross(body.hull.vertices[body.hull.triangles[i + 1]], body.hull.vertices[body.hull.triangles[i + 2]])) / 6;
+            Check(edges.Values.All(n => n == 0), name + ": a collision shape has gaps");
+            Check(hull.vertices.Count <= 255, name + ": too many points for a collision shape");
         }
-        Check(edges.Values.All(n => n == 0), name + ": the collision shape has gaps");
-        Near(hullVolume, body.volume, name.StartsWith("drawn") ? 8e-2 : 1e-3, name + ": volume of the collision shape");
-        Check(body.hull.vertices.Count <= 255, name + ": too many points for a collision shape");
+        Check(body.hulls.Count == size.stations.Count - 1, name + ": not one collision shape for each stretch");
+        Near(hullVolume, body.volume, size.smooth ? .2 : name.StartsWith("drawn") || name.StartsWith("cuts") ? 8e-2 : 1e-3, name + ": volume of the collision shapes");
         Check(body.volume > 0 && body.skinArea > 0, name + ": no volume");
-        int last = body.skin.uv.Count - 1, count = body.skin.uv.Count / 5;
+        int last = body.skin.uv.Count - 1, count = body.skin.uv.Count / (body.hulls.Count * ((size.smooth && size.stations.Count > 2 ? 6 : 4) + 1));
         Check(Math.Abs(body.skin.uv[count - 1].x - Math.Round(body.skin.uv[count - 1].x)) < 1e-4 && Math.Abs(body.skin.uv[last].y - Math.Round(body.skin.uv[last].y)) < 1e-4, name + ": the picture doesn't close");
     }
 
@@ -131,22 +135,46 @@ static class ShapeTests
         {
             SectionSize s = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f, pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f), t = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), 1, pick(.1f, 10), pick(.1f, 10), 1);
             Sound(s, "random " + i);
-            var at = new Vector3(0, pick(-.5f, .5f) * s.length, 0); at.x = Mathf.Lerp(s.rearWidth, s.frontWidth, at.y / s.length + .5f) / 2;
+            var at = new Vector3(0, pick(-.5f, .5f) * s.length, 0); at.x = Mathf.Lerp(s.Rear.width, s.Front.width, at.y / s.length + .5f) / 2;
             Vector3 to = s.Move(at, t);
-            Near(to.x, Mathf.Lerp(t.rearWidth, t.frontWidth, to.y / t.length + .5f) / 2, 1e-3, "an attached part leaves the skin");
+            Near(to.x, Mathf.Lerp(t.Rear.width, t.Front.width, to.y / t.length + .5f) / 2, 1e-3, "an attached part leaves the skin");
             Check((t.Move(to, s) - at).magnitude < 1e-2, "an attached part doesn't come back");
         }
         // drawn outlines: random corners down the right side, some hollow, with random roundings
         for (int i = 0; i < 1500; i++)
         {
             SectionSize s = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), 1, pick(.1f, 10), pick(.1f, 10), random.Next(3) / 2f);
-            s.front = Drawn(random, pick);
-            if (i % 3 == 0) s.rear = Drawn(random, pick); else if (i % 3 == 1) s.rear = s.front;
-            Outline back = Outline.Parse(s.front.ToString());
-            Check(back != null && back.ToString() == s.front.ToString(), "an outline changes when saved and loaded: " + s.front);
+            s.Front.outline = Drawn(random, pick);
+            if (i % 3 == 0) s.Rear.outline = Drawn(random, pick); else if (i % 3 == 1) s.Rear.outline = s.Front.outline;
+            Outline back = Outline.Parse(s.Front.outline.ToString());
+            Check(back != null && back.ToString() == s.Front.outline.ToString(), "an outline changes when saved and loaded: " + s.Front.outline);
             // two very different drawn outlines can cross each other on the way from one to the other: there the skin is only checked for gaps
-            Sound(s, "drawn " + i + " " + s.front + " / " + s.rear, i % 3 == 1);
+            Sound(s, "drawn " + i + " " + s.Front.outline + " / " + s.Rear.outline, i % 3 == 1);
         }
+        // loop cuts: one to four outlines between the ends, straight or as a curve
+        for (int i = 0; i < 600; i++)
+        {
+            SectionSize s = Size(pick(.5f, 15), pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f, pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f);
+            int cuts = 1 + random.Next(4);
+            for (int k = 0; k < cuts; k++)
+                s.stations.Insert(1 + k, new Station { at = (k + pick(.2f, .8f)) / cuts, width = pick(.1f, 10), height = pick(.1f, 10), outline = i % 3 == 0 ? Hull(random, pick) : Outline.Box(random.Next(21) / 20f) });
+            s.smooth = i % 2 == 0;
+            // every fourth: a gentle shape, the same outline all along and each size within a third of the one before, as a fuselage is
+            bool gentle = i % 4 == 0;
+            for (int k = 1; gentle && k < s.stations.Count; k++)
+            {
+                s.stations[k].outline = s.stations[0].outline.Clone();
+                s.stations[k].width = s.stations[k - 1].width * pick(.75f, 1.33f); s.stations[k].height = s.stations[k - 1].height * pick(.75f, 1.33f);
+            }
+            Station copy = Station.Parse(s.stations[1].ToString());
+            Check(copy != null && copy.ToString() == s.stations[1].ToString(), "a cut changes when saved and loaded: " + s.stations[1]);
+            // a curve between very different outlines can crease near a corner (see Section): those are only checked for gaps
+            Sound(s, "cuts " + i + (s.smooth ? " smooth" : " straight"), gentle || !s.smooth && i % 3 != 0);
+            Body cut = s.Build();
+            float widest = s.stations.Max(k => k.width), highest = s.stations.Max(k => k.height);
+            Check(cut.skin.vertices.All(v => Math.Abs(v.x) <= widest / 2 + 1e-3f && Math.Abs(v.z) <= highest / 2 + 1e-3f), "cuts " + i + ": the skin swings out past its outlines");
+        }
+        Check(Station.Parse("") == null && Station.Parse("0.5:1:1") == null && Station.Parse("0.5:0:1:0,-1,0 1,-1,1 1,1,1 0,1,0") == null, "a broken cut is accepted");
         // matching another part: the outline found from points on a shape is that shape again
         for (int i = 0; i < 300; i++)
         {
@@ -174,15 +202,22 @@ static class ShapeTests
         if (args.Length == 10)          // and two drawn outlines, front and rear
         {
             SectionSize drawn = Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7));
-            drawn.front = Outline.Parse(args[8]); drawn.rear = Outline.Parse(args[9]);
-            Check(drawn.front != null && drawn.rear != null && !drawn.front.Crosses(drawn.frontWidth, drawn.frontHeight) && !drawn.rear.Crosses(drawn.rearWidth, drawn.rearHeight), "not a proper outline");
+            drawn.Front.outline = Outline.Parse(args[8]); drawn.Rear.outline = Outline.Parse(args[9]);
+            Check(drawn.Front.outline != null && drawn.Rear.outline != null && !drawn.Front.outline.Crosses(drawn.Front.width, drawn.Front.height) && !drawn.Rear.outline.Crosses(drawn.Rear.width, drawn.Rear.height), "not a proper outline");
             Sound(drawn, "the outlines given");
             File.WriteAllText(args[0], Json(drawn.Build()));
+        }
+        else if (args.Length == 3)      // a section with cuts: length, then its stations with | between, a leading ~ for smooth
+        {
+            var cut = new SectionSize { length = arg(1), smooth = args[2].StartsWith("~"), stations = args[2].TrimStart('~').Split('|').Select(Station.Parse).ToList() };
+            Sound(cut, "cuts given", false);
+            Body all = cut.Build();
+            File.WriteAllText(args[0], "{\"Skin\":" + Json(all.skin) + ",\"Ends\":" + Json(all.ends) + "}");
         }
         else if (args.Length == 8) File.WriteAllText(args[0], Json(Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7)).Build()));
         else if (args.Length > 0) File.WriteAllText(args[0], Json(Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build()));
         b = Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
-        Console.WriteLine("default section: skin " + b.skinArea + " m2, " + b.skin.triangles.Count / 3 + " + " + b.ends.triangles.Count / 3 + " triangles, " + b.hull.vertices.Count + " hull points");
+        Console.WriteLine("default section: skin " + b.skinArea + " m2, " + b.skin.triangles.Count / 3 + " + " + b.ends.triangles.Count / 3 + " triangles, " + b.hulls[0].vertices.Count + " hull points");
         Console.WriteLine(failed == 0 ? "all checks passed" : failed + " checks FAILED");
         return failed == 0 ? 0 : 1;
     }
@@ -194,5 +229,5 @@ static class ShapeTests
              + ",\"tangents\":" + List(m.tangents.Select(v => new[] { v.x, v.y, v.z, v.w })) + ",\"uv\":" + List(m.uv.Select(v => new[] { v.x, v.y }))
              + ",\"tris\":[" + string.Join(",", Enumerable.Range(0, m.triangles.Count / 3).Select(i => "[" + m.triangles[3 * i] + "," + m.triangles[3 * i + 1] + "," + m.triangles[3 * i + 2] + "]").ToArray()) + "]}";
     }
-    static string Json(Body b) { return "{\"Skin\":" + Json(b.skin) + ",\"Ends\":" + Json(b.ends) + ",\"Hull\":" + Json(b.hull) + "}"; }
+    static string Json(Body b) { return "{\"Skin\":" + Json(b.skin) + ",\"Ends\":" + Json(b.ends) + ",\"Hull\":" + Json(b.hulls[0]) + "}"; }
 }
