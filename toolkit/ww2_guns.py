@@ -325,6 +325,8 @@ def turret(g, out):
     yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
     f = S(0)                                            # only the flared post stands on the aircraft: no light disk under it (User's choice)
     upright(f, 't_cast', [(.150, .044), (.075, .050), (.045, .068), (0, R*.56)])
+    rim = sorted({(round(q.x, 5), round(q.z, 5)) for q in f.v if abs(q.y) < 1e-5}, key=lambda q: math.atan2(q[1], q[0]))       # closed underneath, in dark metal: seen through glass or a cargo bay without it one looks into the turret
+    f.face([V((x, 0, z)) for x, z in rim], [f.at('black', .5+.4*x/R/.56, .5+.4*z/R/.56) for x, z in rim], V((0, -1, 0)))
     y = S(0); upright(y, 't_steel', [(.202, .044), (.148, .046)]); y.blk('red', -.066, -.042, .170, .186, .008, skip='k'); y.blk('steel', -.038, .038, .200, .226, w+.012)
     for q in (1, -1): y.slab('steel', [(-.030, .226), (.030, .226), (.020, H+.020), (-.020, H+.020)], .007, q*w, skip='b'); y.bar('iron', 0, q*(w+.013), H, .016, .007, 6, 'r' if q > 0 else 'l')
     L = 2*P; m = S(L, k.gun); d = DRAW[k.gun]; d.muzzle(m, d.front); d.body(m); B, F = k.back, k.low; m.gun = None                                          # from here on everything is plain

@@ -109,6 +109,7 @@ def fixed2(g, out):
 def config2(g, here):
     t = config(g, here); a = AMMO2[g.ammo]; u = f'Needs a supply of {g.ammo[:2]} mm ammunition.'; assert u in t; i = t.rindex('}'); n = ROUNDS[g.id]
     t = t[:i]+f'\tRESOURCE\n\t{{\n\t\tname = {g.ammo}\n\t\tamount = {n}\n\t\tmaxAmount = {n}\n\t}}\n'+t[i:]
+    if g.rpm <= 80: t = t.replace('\t\toneShotSound = true\n', '\t\toneShotSound = true\n\t\tshowReloadMeter = true\n'); assert 'showReloadMeter' in t       # BDArmory's grey reload bar; faster guns would only make it flicker
     return t.replace(u, f'It carries {n} rounds and also draws from other {a} ammunition boxes.')
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
