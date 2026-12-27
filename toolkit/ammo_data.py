@@ -11,11 +11,11 @@ BOXES = [
   Shell('12.7x81APBullet', '12.7x81 AP', 12.7, 760, .0354, 0, False, 1), Shell('12.7x81HEBullet', '12.7x81 HE', 12.7, 770, .033, .00073, True, .6)]),
  Box('20mm', '20mmWW2Ammo', '20 mm', 210, 120, 'KAL 20MM', '120 SHELLS', (226, 190, 44), 120, 'all our 20 mm guns: Hispano, MG 151/20, ShVAK and Type 99', [      # one ammo for every 20 mm gun (User); 210 g = average of their real cartridges (257, 205, 183, 200)
   Shell('20x110APBullet', '20x110 AP', 20, 860, .130, 0, False, 1), Shell('20x110HEBullet', '20x110 HE-I', 20, 860, .130, .0104, True, .5),              # Hispano. AP: estimate, weight of the HE shell
-  Shell('20x82APIBullet', '20x82 API', 20, 720, .117, 0, True, 1), Shell('20x82HEBullet', '20x82 HE', 20, 720, .115, .0037, False, .5), Shell('20x82MineBullet', '20x82 Mine Shell', 20, 800, .092, .0202, False, .3),      # MG 151/20
+  Shell('20x82APIBullet', '20x82 API', 20, 705, .117, 0, True, 1), Shell('20x82HEBullet', '20x82 HE', 20, 705, .115, .0037, False, .5), Shell('20x82MineBullet', '20x82 Mine Shell', 20, 805, .092, .0202, False, .3),      # MG 151/20
   Shell('20x99APIBullet', '20x99R API', 20, 750, .096, 0, True, 1), Shell('20x99HEBullet', '20x99R HE-I', 20, 790, .095, .0057, True, .5),              # ShVAK
   Shell('20x72APBullet', '20x72 AP', 20, 600, .128, 0, False, 1), Shell('20x72HEBullet', '20x72 HE', 20, 600, .128, .0077, False, .5)]),                 # Type 99. AP: estimate, weight of the HE shell
  Box('23x152', '23x152Ammo', '23x152 mm', None, 45, 'KAL 23MM', '45 SHELLS', (92, 150, 66), 140, 'the VYa-23', [
-  Shell('23x152APIBullet', '23x152 API', 23, 880, .200, 0, True, 1), Shell('23x152HEBullet', '23x152 HE-I', 23, 880, .200, .014, True, .5)]),
+  Shell('23x152APIBullet', '23x152 API', 23, 905, .200, 0, True, 1), Shell('23x152HEBullet', '23x152 HE-I', 23, 905, .200, .014, True, .5)]),
  Box('30x90', '30x90Ammo', '30x90 mm', 480, 55, 'KAL 30MM', '55 SHELLS', (28, 28, 28), 160, 'the MK 108', [
   Shell('30x90MineBullet', '30x90 Mine Shell', 30, 505, .330, .0825, False, .3)]),
  Box('37x145', '37x145Ammo', '37x145 mm', 900, 20, 'KAL 37MM', '20 SHELLS', (122, 74, 160), 180, 'the M4 cannon', [
