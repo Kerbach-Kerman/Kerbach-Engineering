@@ -15,6 +15,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Nakajima Sakae 12 (Mitsubishi A6M2 Zero) | Propeller |
 | Wright R-1820 Cyclone (Boeing B-17 Flying Fortress) | Propeller |
 | Pratt & Whitney R-2800 Double Wasp (Vought F4U Corsair) | Propeller |
+| Shvetsov ASh-82FN (Lavochkin La-5FN) | Propeller |
 
 Each engine has bare and cowled looks on one part. The propeller engines come with a flat end for a fuselage, or as a skewed or straight nacelle for a wing.
 
