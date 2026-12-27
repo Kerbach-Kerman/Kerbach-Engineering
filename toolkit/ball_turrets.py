@@ -33,11 +33,16 @@ def sperry(out, id='twin50_turret'):
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
     # collar in the aircraft's skin, with the two brackets that carry the ball
     y = B(0); n = 18; c = [(math.cos(2*math.pi*j/n), math.sin(2*math.pi*j/n)) for j in range(n+1)]
-    for (h0, r0), (h1, r1), v0, v1 in ((( .012, .625), (-.170, .625), .12, .98), ((.030, .605), (.012, .625), .0, .10), ((-.060, .580), (.030, .605), .0, .10)):
+    for (h0, r0), (h1, r1), v0, v1 in ((( .012, .625), (-.170, .625), .12, .98), ((.030, .605), (.012, .625), .0, .10)):
         for j in range(n):
             (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 6)/6, (j % 6+1)/6; P4 = [V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))]
-            y.face(P4, [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 0, q0+q1))*(-1 if h0 < 0 else 1)+V((0, .01, 0)))
-    for (a0, b0), (a1, b1) in zip(c, c[1:]): y.face([V((x, .008, z)) for x, z in ((.595*a0, .595*b0), (.595*a1, .595*b1), (.390*a1, .520*b1), (.390*a0, .520*b0))], [y.at('dark', *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 1, 0)))      # dark floor round the ball; open in the middle, or it would block the gunner's view
+            y.face(P4, [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 0, q0+q1))+V((0, .01, 0)))
+    for (a0, b0), (a1, b1) in zip(c, c[1:]): y.face([V((x, h, z)) for x, h, z in ((.605*a0, .030, .605*b0), (.605*a1, .030, .605*b1), (.390*a1, .008, .520*b1), (.390*a0, .008, .520*b0))], [y.at('dark', *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 1, 0)))      # dark floor from the collar's lip to the ball; open in the middle, or it would block the gunner's view
+    low = [(.36*c[2*j][0], .36*c[2*j][1]) for j in range(n//2+1)]; dk = lambda *z: y.at('dark', .5+.4*z[0], .5+.4*z[1])                      # closed tub underneath: the ball reaches lower than the collar. Seen from inside it is invisible
+    for j in range(n//2):
+        o3 = [(.625*p, .625*q) for p, q in c[2*j:2*j+3]]; (x0, z0), (x1, z1) = low[j], low[j+1]
+        for tri in ([(*o3[0], 0), (*o3[1], 0), (x0, z0, 1)], [(*o3[1], 0), (x1, z1, 1), (x0, z0, 1)], [(*o3[1], 0), (*o3[2], 0), (x1, z1, 1)]): y.face([V((x, -.170-.285*d, z)) for x, z, d in tri], [dk(x, z) for x, z, d in tri], V((x0+x1, -1, z0+z1)))
+    y.face([V((x, -.455, z)) for x, z in low[:-1]], [dk(x, z) for x, z in low[:-1]], V((0, -1, 0)))
     arc = [(.125*math.cos(math.radians(a)), H+.125*math.sin(math.radians(a))) for a in (0, 45, 90, 135, 180)]; shape = [(-.165, -.060), (.165, -.060)]+arc
     for q in (1, -1):
         s_ = q*(HALF+.034); w = .024; y.slab('metal', shape, w, s_, own=True, skip='lr'); y.face([y.p(x, s_+q*w, h) for x, h in shape], [y.at('bracket', .5+x/.36, (H+.135-h)/.33) for x, h in shape], V((q, 0, 0)))

@@ -100,6 +100,7 @@ def dome(out, id):
     for (h0, r0), (h1, r1), v0, v1 in (((.012, R_+.060), (-.170, R_+.060), .12, .98), ((.034, R_+.038), (.012, R_+.060), 0, .10), ((.034, R_-.004), (.034, R_+.038), 0, .10)):
         for j in range(n):
             (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 5)/5, (j % 5+1)/5; y.face([V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))], [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 1, q0+q1)))
+    y.face([V(((R_+.060)*p, -.170, (R_+.060)*q)) for p, q in c[:-1]], [y.at('dark', .5+.4*p, .5+.4*q) for p, q in c[:-1]], V((0, -1, 0)))       # closed underneath; seen from inside it is invisible, so it never blocks the gunner's view
     b = C(0); shell(b, k, id); g, L = barrels(k)
     O = [y.make('TurretRing', skin, yaw, AIM), b.make('TurretDome', skin, yaw, AIM), g.make('Cowl', mat, pitch, AIM)]; total = sum(len(o.data.polygons) for o in O); print(id, 'total', total, 'triangles'); assert total <= 700
     if k.look: b2 = C(0); k2 = DOMES[k.look[1]]; assert (k2.H, k2.P, k2.guns) == (H, P, k.guns); shell(b2, k2, k.look[1]); o2 = b2.make('TurretDome2', skin, yaw, AIM)
