@@ -30,12 +30,19 @@ const large = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 640">
 <text x="440" y="522" font-size="46" font-family="Michroma" fill="${WHITE}" textLength="470">ENGINEERING</text>
 </g></svg>`;
 
-// Catalog button: the K alone, with a shorter wing of fewer, thicker feathers.
+// Winged K alone, for the second flag and the catalog button: with a shorter wing of fewer, thicker feathers.
 const small = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 640">
 <rect width="1024" height="640" fill="${NAVY}"/>
 <path fill="${WHITE}" d="M235 90H375L340 322C440 200 520 110 640 92C750 76 860 84 980 40C950 110 890 156 790 166L870 178C830 232 760 250 670 254L740 268C690 320 600 306 540 316C510 322 490 336 470 350L640 570H480L345 392L318 570H165Z"/>
 <path fill="${NAVY}" d="M600 200C680 172 740 174 794 165L890 160L870 180C750 206 690 200 600 200ZM530 278C590 254 640 262 674 253L760 250L740 270C650 290 590 280 530 278Z"/>
 </svg>`;
+
+// The catalog button must be a bare shape on a transparent background, with real holes between the feathers.
+// With a filled background KSP shows a solid rectangle.
+const icon = small.replace('viewBox="0 0 1024 640"', 'viewBox="135 32 874 546"')
+  .replace(/<rect .*?\/>/, '<mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="640"><rect width="1024" height="640" fill="#fff"/><path fill="#000" d="' + small.match(/<path fill="#12305c" d="(.*?)"/)[1] + '"/></mask>')
+  .replace(/<path fill="#12305c".*?\/>/, '')
+  .replace('<path fill="#f4f1ea"', '<path mask="url(#cut)" fill="#ffffff"');
 
 (async () => {
   const out = path.join(process.argv[2], 'Agencies'), preview = process.argv[3];
@@ -55,7 +62,7 @@ const small = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 640">
   fs.mkdirSync(path.join(process.argv[2], 'Flags'), { recursive: true });
   fs.copyFileSync(path.join(out, 'kerbach.png'), path.join(process.argv[2], 'Flags', 'kerbach.png'));
   await shot(small.replace('viewBox="0 0 1024 640"', 'viewBox="60 -15 1024 640"').replace('<rect ', '<rect x="60" y="-15" '), 256, 160, path.join(process.argv[2], 'Flags', 'kerbach_k.png'));
-  await shot(small, 64, 40, path.join(out, 'kerbach_scaled.png'));
+  await shot(icon, 64, 40, path.join(out, 'kerbach_scaled.png'));
   fs.writeFileSync(path.join(out, 'Agents.cfg'), CFG);
   if (preview) {
     const img = f => 'data:image/png;base64,' + fs.readFileSync(path.join(out, f)).toString('base64');
