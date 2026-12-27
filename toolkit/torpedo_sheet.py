@@ -18,9 +18,9 @@ def plate(x, a, w, h, mat, bolts=4):
 def hatch(x, a, r, mat, n=8):
     cx, cy = px(x), py(a); shade((cx-r-2, cy-r-1, cx+r+3, cy+r+4), 125, 'ellipse'); shade((cx-r, cy-r, cx+r, cy+r), 255, 'ellipse'); fill('ellipse', (cx-r, cy-r, cx+r, cy+r), mat, 155)
     for i in range(n): t = 2*np.pi*(i+.5)/n; bolt(cx+(r-6)*np.cos(t), cy+(r-6)*np.sin(t), 2.6, 'iron')
-def label(x, a, words, size, turn):
+def label(x, a, words, size, turn, color=(226, 226, 220)):
     f = ImageFont.truetype(os.path.dirname(os.path.abspath(__file__))+'/SairaStencilOne-Regular.ttf', size*K); b = f.getbbox(words); m = Image.new('L', (b[2]+8, b[3]+8), 0); ImageDraw.Draw(m).text((4, 4), words, font=f, fill=235)
-    m = m.rotate(180) if turn else m; IM['col'].paste((226, 226, 220), (int(px(x)*K-m.width/2), int(py(a)*K-m.height/2)), m)
+    m = m.rotate(180) if turn else m; IM['col'].paste(color, (int(px(x)*K-m.width/2), int(py(a)*K-m.height/2)), m)
 
 def paint():
     y0, y1 = Y0-10, Y0+BH+10

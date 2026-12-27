@@ -15,14 +15,14 @@ for f in sorted(os.listdir(P)):
     if not f.endswith('.cfg') or 'weaponType = rocket' not in open(f'{P}/{f}').read(): continue
     cfg = open(f'{P}/{f}').read(); assert cfg.count('{') == cfg.count('}'); one = lambda k, s=cfg: re.search(rf'(?m)^\s*{k} = (.+?)\s*$', s).group(1)
     mu, t = tree(f'{P}/{one("model").split("/")[-1]}.mu'); rack, up = t['rockets'][0]; n = int(one('maxAmount')); names = sorted(c.transform.name for c in rack.children)
-    assert names == [f'rocket_{i+1}' for i in range(n)] and still(rack) and one('fireTransformName') == 'rockets' and one('name = ModuleWeapon\n\t\tshortName')
-    assert t['Posts'][0][1] == 'rocket_1' and sorted(k for k in t if k.endswith('Hull') or k.startswith('PostHull')) == ['PostHull1', 'PostHull2', 'RocketHull']          # nothing visible stays behind
+    assert names == sorted(f'rocket_{i+1}' for i in range(n)) and still(rack) and one('fireTransformName') == 'rockets' and one('name = ModuleWeapon\n\t\tshortName')
+    lit = [k for k, l in t.items() for o, _ in l if hasattr(o, 'renderer')]; assert t['Posts'][0][1] == 'rocket_1' and sorted(lit) == sorted(names+['Posts']) and all(k.endswith('Hull') or k.startswith('PostHull') for k, l in t.items() for o, _ in l if hasattr(o, 'collider'))          # nothing visible stays behind
     parts = cfg.split('\nROCKET\n')[1:]; assert parts and sorted(one('name', s) for s in parts) == sorted(x.strip() for x in one('bulletType').split(';'))
     assert one('ammoName') == re.search(r'RESOURCE\n\t\{\n\t\tname = (.+)', cfg).group(1) == re.search(r'RESOURCE_DEFINITION:NEEDS\[BDArmory\]\n\{\n\tname = (.+)', cfg).group(1)
     for s in parts:
         m, th, tt = (float(one(k, s)) for k in ('rocketMass', 'thrust', 'thrustTime')); assert abs(m-float(one('density'))) < 1e-9
-        g, q = tree(f'{P}/{one("rocketModelPath", s).split("/")[-1]}.mu'); r = q['Rocket'][0][0]; a, b = r.shared_mesh.verts, rack.children[0].shared_mesh.verts
-        assert still(r) and len(a) == len(b) and max(math.dist(x, y) for x, y in zip(a, b)) < 1e-6          # the launched rocket starts exactly where the hanging one was
+        g, q = tree(f'{P}/{one("rocketModelPath", s).split("/")[-1]}.mu'); r = q['Rocket'][0][0]; a, b = r.shared_mesh.verts, next(c for c in rack.children if c.transform.name == 'rocket_1').shared_mesh.verts          # folding fins are only on the launched rocket
+        assert still(r) and (len(a) == len(b) or n > 1 and len(b) < len(a)) and max(min(math.dist(x, y) for x in a) for y in b) < 1e-6          # the launched rocket starts exactly where the hanging one was
         em = [(o.particles.useUorldSpace, g.materials[o.particles.count].name) for l in q.values() for o, _ in l if hasattr(o, 'particles') and o.particles.emit]; assert len(em) == 2, em
         f2 = lambda v: 9.4776185184e-7*v*v; c = float(one('caliber', s)); L = (m*1e6*400/(c*c*math.pi*11.34)+1)*10
         pen = lambda v: ((L-c)*(1-math.exp(-f2(v)*.656060636))*1.2019093+c*1.77791929*math.log(1+f2(v)))*float(one('apMod', s))

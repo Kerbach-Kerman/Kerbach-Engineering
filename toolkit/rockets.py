@@ -51,15 +51,16 @@ def material():
     i = p.float3.properties.add(); i.name, i.value = '_Shininess', .3; return mat
 def save(root, path):
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=path))
-def exhaust(path):
-    """Flame that travels with the rocket and a trail of smoke that stays behind; BDArmory stops both when the motor burns out."""
+def exhaust(path, k=1.):
+    """k scales the pictures for thinner rockets. Flame that travels with the rocket and a trail of smoke that stays behind; BDArmory stops both when the motor burns out."""
     mu = Mu().read(path); base = len(mu.materials)
     for k, (name, shader, col) in enumerate((('kerbach_flash', 'KSP/Particles/Additive', (.5, .5, .5, .5)), ('kerbach_smoke', 'KSP/Particles/Alpha Blended', (.5, .5, .5, .5)))):
         a = MuMaterial(); a.name, a.shaderName = name, shader; a.colorProperties = {'_TintColor': col}; a.vectorProperties = {}; a.floatProperties2 = {}; a.floatProperties3 = {'_InvFade': 1.0}
         t = MuTexture(); t.name, t.type = name, 0; mu.textures.append(t); x = MuMatTex(); x.index, x.scale, x.offset = len(mu.textures)-1, (1., 1.), (0., 0.); a.textureProperties = {'_MainTex': x}; mu.materials.append(a)
+    k_ = k
     def emitter(k, world, size, energy, emission, vel, rnd, cols, grow):
         p = MuParticles(); z = (0., 0., 0.)
-        p.emit = 1; p.shape = 0; p.shape3d = (.03, .03, .03); p.shape2d = (1., 1.); p.shape1d = 1.; p.color = (1.,)*4; p.useUorldSpace = world; p.size = size; p.energy = energy; p.emission = emission
+        p.emit = 1; p.shape = 0; p.shape3d = (.03, .03, .03); p.shape2d = (1., 1.); p.shape1d = 1.; p.color = (1.,)*4; p.useUorldSpace = world; p.size = tuple(k_*v for v in size); p.energy = energy; p.emission = emission
         p.worldVelocity = z; p.localVelocity = vel; p.rndVelocity = rnd; p.emitterVelocityScale = .05; p.angularVelocity = 0.; p.rndAngularVelocity = .05; p.rndRotation = 1; p.doesAnimateColor = 1
         p.colorAnimation = cols; p.worldRotationAxis = p.localRotationAxis = p.rndForce = p.force = z; p.sizeGrow = grow; p.damping = 1.; p.castShadows = p.recieveShadows = 0
         p.lengthScale = p.velocityScale = 0.; p.maxParticleSize = 1.; p.particleRenderMode = 0; p.uvAnimation = (1, 1, 1); p.count = base+k; return p          # count is the material's number
