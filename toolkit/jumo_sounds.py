@@ -14,13 +14,14 @@ LOOP = 8.0             # seconds; SHAFT * LOOP is a whole number of turns
 STARTER = 105.0        # average firing rate of the two-stroke starter at speed, Hz
 rng = np.random.default_rng(4)
 
-# throttle -> value: the volume/pitch keys in the part's .cfg
+# throttle -> value: the volume/pitch keys in the part's .cfg. KSP multiplies volume by the
+# player's Ship volume setting, so values above 1 count (the stock basic jet uses 1.5).
 CURVES = {
-    "turbine_vol": ([0, .05, 1], [0, .70, .66]), "turbine_pitch": ([0, .05, 1], [.35, .50, .80]),
-    "roar_vol": ([0, .05, 1], [0, .14, .95]), "roar_pitch": ([0, 1], [.75, 1.0]),
+    "turbine_vol": ([0, .05, 1], [0, 1.55, 1.45]), "turbine_pitch": ([0, .05, 1], [.35, .50, .80]),
+    "roar_vol": ([0, .05, 1], [0, .30, 2.1]), "roar_pitch": ([0, 1], [.75, 1.0]),
 }
 
-ONESHOT = .80          # volume of startup and shutdown in the .cfg
+ONESHOT = 1.80         # volume of startup and shutdown in the .cfg
 
 def noise(n, shape):
     """Periodic noise with amplitude spectrum shape(f), unit RMS."""
@@ -47,13 +48,19 @@ def rush(n, bands, cut):
     return x / np.sqrt(np.mean(x ** 2))
 
 def level(x, db):
-    """Set RMS in dBFS, rounding off the rare peaks."""
-    x = x * 10 ** (db / 20) / np.sqrt(np.mean(x ** 2))
-    return .9 * np.tanh(x / .9)
+    """Set RMS in dBFS. Peaks are held under 0.95 by brief, smooth dips in gain, which keeps the tone."""
+    for _ in range(6):                          # limiting lowers the RMS a little, so repeat
+        x = x * 10 ** (db / 20) / np.sqrt(np.mean(x ** 2))
+        need = np.minimum(1, .95 / np.maximum(np.abs(x), 1e-9))
+        k = 132                                 # 3 ms either side
+        w = np.lib.stride_tricks.sliding_window_view(np.r_[need[-k:], need, need[:k]], 2 * k + 1).min(axis=1)
+        h = np.hanning(2 * k + 1); h /= h.sum()
+        x = x * np.convolve(np.r_[w[-k:], w, w[:k]], h, "valid")
+    return x
 
 def roar_loop():
     n = int(SR * LOOP)
-    return level(rush(n, [(180, .9, 1.1), (520, 1.1, 1), (1700, 1.1, .45)], 85), -11)
+    return level(rush(n, [(180, .9, 1.1), (520, 1.1, 1), (1700, 1.1, .45)], 85), -8.5)
 
 def spool_tones():
     n = int(SR * LOOP); t = np.arange(n) / SR
@@ -74,7 +81,7 @@ def rumble():
     return x + .45 * grit
 
 def turbine_loop(tones):
-    return level(tones + .40 * rush(tones.size, [(520, .9, 1), (1400, 1.0, .7)], 230) + .45 * rumble(), -11)
+    return level(tones + .40 * rush(tones.size, [(520, .9, 1), (1400, 1.0, .7)], 230) + .45 * rumble(), -8.5)
 
 def play(loop, rate):
     """Play a loop at a varying speed, as the game does with pitch."""
