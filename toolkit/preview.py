@@ -43,8 +43,9 @@ def walk(m, depth=0, up=None):
     for c in m.children: walk(c, depth+1, me_)
 walk(mu.obj); print([(m.name, m.shaderName) for m in mu.materials], [(t.name, t.type) for t in mu.textures])
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 78
+def parent(ob): up = links[ob['link']][1]; return links[up][0] if up is not None else None
 def fit(hide):      # frame each look by itself, whatever its size
-    z = [v.co for n, o in objs.items() if n not in hide for v in o.data.vertices]; mid = V([(max(v[i] for v in z)+min(v[i] for v in z))/2 for i in range(3)])
+    z = [v.co for n, o in objs.items() if n not in hide and parent(o) not in hide for v in o.data.vertices]; mid = V([(max(v[i] for v in z)+min(v[i] for v in z))/2 for i in range(3)])
     return mid, max((v-mid).length for v in z)/(1.15 if 'Blur' in objs else 1.4)
 for e, r in ((3.2, (50, 0, 35)), (1.2, (60, 0, -120)), (1.0, (120, 0, 160))):
     l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .15; l.rotation_euler = [math.radians(a) for a in r]; S.collection.objects.link(l)
@@ -59,7 +60,7 @@ def pose(yaw=0, pitch=0):       # place every object where its parents put it; g
 pose()
 SPIN = 'spin' in sys.argv[4:]      # show the propeller's blurred disc in place of its blades
 PROP = tuple(n for n in objs if n.startswith('Blades' if SPIN else 'Blur'))+(('Cylinders', 'CylParts') if SPIN else ('CylBlur',))*('CylBlur' in objs)      # a rotary's cylinders blur too
-LOOKS = [('Cowl', 'Keel', 'AltCowl'), ('Bare', 'AltCowl')]+[('Bare', 'Cowl')]*('AltCowl' in objs)
+LOOKS = [('Cowl', 'Keel', 'AltCowl', 'Radiator'), ('Bare', 'AltCowl')]+[('Bare', 'Cowl')]*('AltCowl' in objs)
 if 'StraightCowl' in objs: LOOKS = [k+('StraightCowl',) for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl')]
 LOOKS = [k+PROP for k in LOOKS]      # what to hide for each look
 if gun is not None: LOOKS = gun
@@ -71,7 +72,7 @@ for y, hide in enumerate(LOOKS):
         else: hide = (hide,)
     T, K_ = fit(hide)
     for x, pos in enumerate((T+V((-4.5, 3.1, 6.1))*K_, T+V((5.2, 3.75, -5.2))*K_)):         # world: Y is up in the picture
-        for n, ob in objs.items(): ob.hide_render = n in hide
+        for n, ob in objs.items(): ob.hide_render = n in hide or parent(ob) in hide      # a hidden object takes its children along
         d = (T-pos).normalized(); r = d.cross(V((0, 1, 0))).normalized(); u = r.cross(d); cam.matrix_world = Matrix.Translation(pos)@Matrix((r, u, -d)).transposed().to_4x4()
         S.render.filepath = f'/tmp/_p{os.getpid()}_{y}{x}.png'; bpy.ops.render.render(write_still=True); sheet.paste(Image.open(S.render.filepath).convert('RGB'), (x*900, y*560))
 sheet.save(out)

@@ -14,11 +14,18 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Pratt & Whitney R-1830 Twin Wasp (Grumman F4F Wildcat) | Propeller |
 | Nakajima Sakae 12 (Mitsubishi A6M2 Zero) | Propeller |
 | Rolls-Royce Merlin 61 (Supermarine Spitfire IX) | Propeller |
+| Allison V-1710-39 (Curtiss P-40E Warhawk) | Propeller |
 | Daimler-Benz DB 605 (Messerschmitt Bf 109 G) | Propeller |
 | Wright R-1820 Cyclone (Boeing B-17 Flying Fortress) | Propeller |
 | Pratt & Whitney R-2800 Double Wasp (Vought F4U Corsair) | Propeller |
 | Shvetsov ASh-82FN (Lavochkin La-5FN) | Propeller |
+| BMW 801 D-2 (Focke-Wulf Fw 190 A) | Propeller |
+| Klimov VK-105 (Yakovlev Yak-9) | Propeller |
+| Napier Sabre IIA (Hawker Typhoon) | Propeller |
+| Liberty L-12 (American DH-4) | Propeller |
 | Clerget 9B (Sopwith Camel) | Propeller, rotary: the whole engine spins |
+| Oberursel UR.II (Fokker Dr.I) | Propeller, rotary: the whole engine spins |
+| Rolls-Royce Falcon III (Bristol F.2B Fighter) | Propeller |
 | Kuznetsov NK-12 (Tupolev Tu-95) | Turboprop, two propellers turning opposite ways |
 
 Each engine has bare and cowled looks on one part. The propeller engines come with a flat end for a fuselage, or as a skewed or straight nacelle for a wing.
