@@ -6,6 +6,7 @@ Historic engines for Kerbal Space Program 1.12.5, at real-world size, thrust, we
 | --- | --- |
 | Junkers Jumo 004 | Jet |
 | Ishikawajima Ne-20 | Jet |
+| Rolls-Royce Derwent V (Gloster Meteor) | Jet |
 | Walter HWK 109-509A (Me 163B) | Rocket |
 
 Each engine has bare and cowled looks on one part.
