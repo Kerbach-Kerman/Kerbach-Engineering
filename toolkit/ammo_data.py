@@ -21,4 +21,12 @@ BOXES = [
   Shell('30x90MineBullet', '30x90 Mine Shell', 30, 505, .330, .0825, False, .3)]),
  Box('37x145', '37x145Ammo', '37x145 mm', 900, 20, 'KAL 37MM', '20 SHELLS', (122, 74, 160), 180, 'the M4 cannon', [
   Shell('37x145APBullet', '37x145 AP', 37, 556, .753, 0, False, 1), Shell('37x145HEBullet', '37x145 HE', 37, 610, .608, .045, False, .5)]),                 # AP (M80 shot): estimate
+ Box('57mm', '57mmWW2Ammo', '40-57 mm', 3400, 8, 'KAL 57MM', '8 SHELLS', (62, 150, 150), 260, 'the Molins 57 mm, NS-45 and Ho-401 cannons', [      # one ammo for every big gun below 75 mm; 3.4 kg = average of the complete rounds, estimate
+  Shell('57x441RAPBullet', '57x441R AP', 57, 831, 3.2, 0, False, 1.1), Shell('57x441RHEBullet', '57x441R HE', 57, 820, 2.72, .45, False, .5),            # Molins (six-pounder). HE speed and filling: estimate
+  Shell('45x186APBullet', '45x186 AP', 45, 850, 1.065, 0, False, 1), Shell('45x186HEBullet', '45x186 HE', 45, 850, 1.065, .052, True, .5),              # NS-45. AP: estimate, weight and speed of the HE shell; filling: estimate
+  Shell('57x121RHEATBullet', '57x121R HEAT', 57, 495, 1.5, .16, False, 1), Shell('57x121RHEBullet', '57x121R HE', 57, 495, 1.5, .16, False, .5)]),       # Ho-401. Filling: estimate
+ Box('75mm', '75mmWW2Ammo', '75-102 mm', 13000, 4, 'KAL 75MM', '4 SHELLS', (236, 236, 230), 420, 'the T13E1 75 mm, BK 7,5 and Ansaldo 102 mm cannons', [      # 13 kg = average of the complete rounds, estimate
+  Shell('75x350RAPBullet', '75x350R AP', 75, 619, 6.79, 0, False, 1), Shell('75x350RHEBullet', '75x350R HE', 75, 588, 6.67, .67, False, .4),            # T13E1: the M61 and M48 shells of the Sherman's 75 mm
+  Shell('75x714RAPBullet', '75x714R AP', 75, 790, 6.8, 0, False, 1.1), Shell('75x714RHEBullet', '75x714R HE', 75, 550, 5.74, .68, False, .4),           # BK 7,5: Pzgr. 39 and Sprgr. 34 of the Pak 40
+  Shell('102x649RAPBullet', '102 mm AP', 102, 700, 13.75, 0, False, 1), Shell('102x649RHEBullet', '102 mm HE', 102, 700, 13.75, 1.1, False, .4)]),      # Ansaldo naval gun. Speed and filling: estimate
 ]
