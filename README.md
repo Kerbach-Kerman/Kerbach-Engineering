@@ -65,6 +65,7 @@ Each engine has bare and cowled looks on one part. The propeller engines come wi
 | NS-45 | The Yak-9K's 45 mm cannon, bare or as a gun port |
 | Ho-401 | The Ki-102's light 57 mm cannon with its drum, bare or as a gun port |
 | Ansaldo 102 mm | The P.108A's 102 mm naval cannon, bare or as a gun port |
+| Mark 13 Torpedo | American aircraft torpedo, 600 lb of Torpex: no homing, runs straight at a depth you set |
 | Ammunition boxes | Eight cheap-to-draw boxes: .50 (shared by every .50 cal, 12.7 mm and 13 mm gun), .303, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm, 40 to 57 mm, and 75 to 102 mm |
 
 ## Install
