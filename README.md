@@ -27,6 +27,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Hispano-Suiza 8Be (SPAD S.XIII) | Propeller |
 | Oberursel UR.II (Fokker Dr.I) | Propeller, rotary: the whole engine spins |
 | Rolls-Royce Falcon III (Bristol F.2B Fighter) | Propeller |
+| Mercedes D.IIIa (Albatros D.Va) | Propeller, upright straight six |
 | Kuznetsov NK-12 (Tupolev Tu-95) | Turboprop, two propellers turning opposite ways |
 
 Each engine has bare and cowled looks on one part. The propeller engines come with a flat end for a fuselage, or as a skewed or straight nacelle for a wing.
