@@ -21,6 +21,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Klimov VK-105 (Yakovlev Yak-9) | Propeller |
 | Napier Sabre IIA (Hawker Typhoon) | Propeller |
 | Clerget 9B (Sopwith Camel) | Propeller, rotary: the whole engine spins |
+| Rolls-Royce Falcon III (Bristol F.2B Fighter) | Propeller |
 | Kuznetsov NK-12 (Tupolev Tu-95) | Turboprop, two propellers turning opposite ways |
 
 Each engine has bare and cowled looks on one part. The propeller engines come with a flat end for a fuselage, or as a skewed or straight nacelle for a wing.
