@@ -11,7 +11,7 @@ Country = where it was designed or, for a licensed type, whose version it is; ''
 import glob, os, re, sys
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
-ROLES = 'engine gun turret bomb rocket torpedo ammo'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit'.split()
 
 # role: part name, era, country
 PARTS = {name: (era, country, role) for role, table in dict(
@@ -52,6 +52,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late de
         kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late''',
+    cockpit='''
+        kerbachCockpit_spitfire ww2early uk''',
     # structure has no role word of its own: era only
     none='''
         kerbachShape_procedural_fuselage ww1''',
