@@ -1,0 +1,71 @@
+"""Engine sounds cut from real recordings. Usage: python3 real_sounds.py RECDIR OUTDIR [CFG ...]
+Writes the WAVs, and the audio into each part .cfg named. DEMO=folder also writes a listening clip of each. Keep with jumo_sounds.py and engine_sounds.py.
+RECDIR holds the high quality previews (437833.mp3 ...) of these CC0 recordings by craigsmith on freesound.org:
+r1830: packs/24884, a C-47 on the ground, whose engines are R-1830 Twin Wasps like the Wildcat's.
+j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
+User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
+whine_loop = idle (running_turbine), roar_loop = high power (running_thrust), joining in as the throttle opens."""
+import os, re, sys, subprocess
+import numpy as np
+import jumo_sounds as J
+from jumo_sounds import SR, level, norm, play
+from engine_sounds import audio
+
+# clips: recording, start, end (seconds). lift: gain over time for the quiet beginning of the start. Curves: throttle -> volume or pitch.
+ENGINES = {
+    "r1830": dict(clips=dict(startup=("437833", 19.8, 28.5), whine_loop=("437833", 66, 88), roar_loop=("437836", 88.3, 100.3), shutdown=("437834", 53.2, 64.5)),
+                  lift=([0, .1, 1.4, 4.2], [0, 3.2, 3.2, 1]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.9, 1, 1.12, 1.35, 1.6]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
+    "j33": dict(clips=dict(startup=("479490", 7.5, 19.7), whine_loop=("437916", 96, 109.5), roar_loop=("437917", 12, 34), shutdown=("437916", 110.3, 124)),
+                lift=([0, .5, 2, 7], [0, 2.2, 2.0, 1]),
+                idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.4, 1.35, 1.1, .9, .75]), idle_pitch=([0, .05, .4, 1], [.75, .85, 1.05, 1.3]),
+                power_vol=([0, .05, .15, .4, .7, 1], [0, .3, .5, 1.0, 1.55, 2.1]), power_pitch=([0, .05, 1], [.7, .72, 1.0]))}
+
+def load(rec, name, a, b):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(a), "-t", str(b-a), "-i", f"{rec}/{name}.mp3", "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, "<i2")/32768; f = np.fft.rfftfreq(x.size, 1/SR)
+    return np.fft.irfft(np.fft.rfft(x)/(1+(45/np.maximum(f, 1e-3))**8), x.size)        # no rumble below the engine
+
+def loop(x, fade=1.2, shortest=6):
+    """Join the end to the start where the two match best, over a cross-fade, so that it repeats without a bump."""
+    n = int(fade*SR); step = x[::4]; m = n//4; head = step[:m]; best = (-9, 0)
+    for i in range(int(shortest*SR/4), step.size-m):
+        if i % 2: continue
+        y = step[i:i+m:3]; c = float(y@head[::3])/(np.linalg.norm(y)*np.linalg.norm(head[::3])+1e-9); best = max(best, (c, i))
+    c, i = best; i *= 4; t = np.linspace(0, 1, n); a, b = 1-t, t                         # gains that keep the loudness for this match c
+    g = 1/np.sqrt(a*a+b*b+2*a*b*max(0, c)); out = x[:i].copy(); out[:n] = (x[i:i+n]*a+x[:n]*b)*g
+    print(f"   loop {i/SR:.2f} s, match {c:.2f}"); return out
+
+def even(x, w=2.0):
+    """Take out slow loudness drift of a loop, keep everything quicker."""
+    f = np.fft.rfftfreq(x.size, 1/SR); e = np.sqrt(np.maximum(1e-9, np.fft.irfft(np.fft.rfft(x*x)*np.exp(-(f*w)**2), x.size))); return x/e
+
+def make(rec, e):
+    c = {k: load(rec, *v) for k, v in e["clips"].items()}
+    for k in ("whine_loop", "roar_loop"): c[k] = level(even(loop(c[k])), -10.5)
+    s = c["startup"]; t = np.arange(s.size)/SR                                       # the starter is far quieter than the running engine
+    s = s*np.interp(t, *e["lift"])*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
+    s = c["shutdown"]; t = np.arange(s.size)/SR
+    c["shutdown"] = norm(s*np.interp(t, [0, .12], [0, 1])*np.interp(t, [t[-1]-4, t[-1]], [1, 0]), .8); return c
+
+def demo(c, e, end=58, off=46):
+    n = SR*end; t = np.arange(n)/SR; up = 1; thr = np.interp(t, [0, 14, 20, 28, 31, 38, 42], [0, 0, 1, 1, .4, .4, 0])
+    spool = np.interp(t, [0, up, up+4], [0, 0, .05])+.95*thr; spool = np.where(t > off, .05*np.exp(-6*np.maximum(t-off, 0)), spool); x = np.zeros(n)
+    for clip, k, p in (("whine_loop", "idle", spool), ("roar_loop", "power", thr)): x += play(c[clip], np.interp(p, *e[k+"_pitch"]))*np.interp(p, *e[k+"_vol"])
+    x[:c["startup"].size] += J.ONESHOT*c["startup"]; s = c["shutdown"][:n-off*SR]; x[off*SR:off*SR+s.size] += J.ONESHOT*s; return norm(x, .89)
+
+def write_cfg(path):
+    name = os.path.basename(path)[:-4]; e = ENGINES[name]; s = open(path, newline="").read()
+    new = dict(running_thrust=audio(name+"_roar_loop", e["power_vol"], e["power_pitch"], True), running_turbine=audio(name+"_whine_loop", e["idle_vol"], e["idle_pitch"], True),
+               engage=audio(name+"_startup", J.ONESHOT, 1, False), disengage=audio(name+"_shutdown", J.ONESHOT, 1, False))
+    for effect, block in new.items():
+        s, k = re.subn(r"(?<=\t)("+effect+r"\n\t\t\{\n)(?:\t\t\tAUDIO\n\t\t\t\{\n[^}]*\}\n)?", lambda m: m[1]+block, s); assert k == 1, (path, effect)
+    open(path, "w", newline="").write(s)
+
+if __name__ == "__main__":
+    for name, e in ENGINES.items():
+        c = make(sys.argv[1], e)
+        for part, x in c.items(): J.save(f"{sys.argv[2]}/{name}_{part}.wav", x)
+        if os.environ.get("DEMO"): J.save(f"{os.environ['DEMO']}/{name}.wav", demo(c, e))
+    for path in sys.argv[3:]: write_cfg(path)

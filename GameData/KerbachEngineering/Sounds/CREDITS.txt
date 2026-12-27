@@ -6,3 +6,8 @@ Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Changes: cut, sped up, shortened and mixed with the recordings below.
 
 All guns: The Free Firearm Sound Library, https://opengameart.org/content/the-free-firearm-sound-library, CC0 1.0 (public domain).
+
+Engine sounds from real recordings (r1830_*.wav, j33_*.wav), made with toolkit/real_sounds.py
+R-1830: C-47 recordings by craigsmith, https://freesound.org/people/craigsmith/packs/24884/ (sounds 437833, 437834, 437836), CC0 1.0 (public domain).
+J33: early jet recordings by craigsmith, https://freesound.org/people/craigsmith/packs/24886/ (437916, 437917) and https://freesound.org/people/craigsmith/sounds/479490, CC0 1.0. The type of jet is not named.
+Changes: cut, filtered, levelled and looped.
