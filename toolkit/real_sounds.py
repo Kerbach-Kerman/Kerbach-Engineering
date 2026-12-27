@@ -3,6 +3,7 @@ Writes the WAVs, and the audio into each part .cfg named. ONLY=name makes a sing
 RECDIR holds the high quality previews (437833.mp3 ...) of these recordings on freesound.org, CC0 and by craigsmith unless noted:
 r1830: packs/24884, a C-47 on the ground, whose engines are R-1830 Twin Wasps like the Wildcat's.
 sakae12: LOVEBURD's B-25 start 329617 (CC0), the C-47 above, and Fight2FlyPhoto's A6M3 Zero takeoff 161110 (CC BY-NC 3.0, not CC0: needs its credit).
+db605: Fight2FlyPhoto's Bf 109 recordings 161101 and 242179 (CC BY-NC 3.0) and 142898 (CC BY 3.0), which need their credit, and 103187, a DB 605 being shut down (CC0).
 nk12: no recording of a Tu-95 that may be shared was found. High power: a U.S. Navy E-2D (two turboprops with eight blades each) running up for launch,
 162446 by qubodup (CC0), slowed to the NK-12's 98 blades a second; idle: a Dash 8 Q400, 476932 by mycompasstv (CC0), with the E-2D underneath.
 The start and the stop are the idle winding up and down. Two slightly different copies give the slow beat of a contra-rotating pair.
@@ -30,6 +31,11 @@ ENGINES = {
                   lift=([0, 5, 10], [1, 1, 2.2]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.8, .85, .95, 1.15, 1.4]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
+    # start and idle: Bf 109 E-3 and Bf 109 recordings; high power: the E-3's run-up (DB 601, the DB 605's older sister); stop: a real DB 605
+    "db605": dict(clips=dict(startup=("161101", 8.3, 18.3), whine_loop=("242179", 62, 88), roar_loop=("142898", 61.5, 69.4), shutdown=("103187", 3.6, 7.9)),
+                  lift=([0, .3, 1.5, 2.6], [0, 1, 1, 1]), even_start=-17,
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.95, 1, 1.1, 1.35, 1.6]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.6, .64, .74, .92, 1.05, 1.15])),
     # speed: how much slower than recorded. pair: a second copy, this much faster, for the two propellers. under: recording mixed below the idle, its speed and gain.
     # wind: speed of the idle over time (seconds) for a start and a stop made from it
     "nk12": dict(clips=dict(whine_loop=("476932", 80, 106), roar_loop=("162446", .3, 14.6)), speed=dict(roar_loop=.67, whine_loop=.85), pair=dict(roar_loop=1.013, whine_loop=1.009),
@@ -109,6 +115,8 @@ def make(rec, e):
     for k, (at, v) in e.get("wind", {}).items():
         t = np.arange(int(at[-1]*SR))/SR; v = np.interp(t, at, v); c[k] = play(c["whine_loop"], v)*v**1.3
     s = c["startup"]; t = np.arange(s.size)/SR                                       # the starter is far quieter than the running engine
+    if "even_start" in e: s = level(s, e["even_start"])                             # tame the bangs of the first cylinders, which hide the rest
+    s = s*np.interp(t, *e["lift"])*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
     s = s*np.interp(t, *e.get("lift", ([0], [1])))*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
     s = c["shutdown"]; t = np.arange(s.size)/SR
     c["shutdown"] = norm(s*np.interp(t, [0, .12], [0, 1])*np.interp(t, [t[-1]-4, t[-1]], [1, 0]), .8); return c
