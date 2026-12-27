@@ -266,10 +266,10 @@ t.lathe('alu', [(EX-.004, skin(EX, 0)[1]), (EX, .682), (EX, .676), (EX-.004, .67
 red = [t.sw('red', *k) for k in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))]
 for j in range(72):                                               # red line painted round the turbine
     f = lambda x, a: t.p(*skin(x, a, .0015), a); t.quad([f(RX, 5*j), f(RX+.034, 5*j), f(RX+.034, 5*j+5), f(RX, 5*j+5)], red)
-def scoop(m, x, r, a, k=1.):
+def scoop(m, x, r, a, k=1., band='paint'):
     g = bmesh.new(); q = [g.verts.new(V(p)*k) for p in ((-.040, -.01, .05), (.040, -.01, .05), (.030, .036, .042), (-.030, .036, .042), (0, -.020, -.12))]
     for n in ((0, 1, 2, 3), (1, 0, 4), (2, 1, 4), (3, 2, 4), (0, 3, 4)): g.faces.new([q[j] for j in n])
-    bmesh.ops.recalc_face_normals(g, faces=g.faces); m.add(g, 'paint', m.frame(x, r, a), .2); m.box('black', x-.052*k, r+.014*k, a, (.050*k, .024*k, .004), .001)
+    bmesh.ops.recalc_face_normals(g, faces=g.faces); m.add(g, band, m.frame(x, r, a), .2); m.box('black', x-.052*k, r+.014*k, a, (.050*k, .024*k, .004), .001)
 for side in (0, 180):
     f = lambda a: a if side == 0 else 180-a
     for x, a in ((3.60, 36), (3.60, 26), (2.05, 42)): scoop(t, x, skin(x, f(a))[1], f(a), 1.5)                                        # cooling scoops
@@ -339,7 +339,59 @@ for s0, s1 in ((.30, 1.76), (1.80, 3.38)):
 for s in (3.75, 4.15, 4.55):
     for x in (-.51, -.17, .17, .51): bl(x-.11, x+.11, s-.022, s+.022)
 
-for m, n in ((c, 'Core'), (b, 'Bare'), (t, 'Cowl'), (e, 'AltCowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
+# ================ shown with the NB-58A pod: the test pod that hung under a B-58 Hustler, after photos of 55-0662
+# Bare metal and round, with a square intake cut off at a slant: the flat roof reaches furthest forward and the sides sweep back to a rounded lower lip.
+# The mesh is called StraightCowl because the recolour patch knows that name.
+d9 = Mesh(L)
+LO, TIP, MW, MT, MB, MC = -.80, -1.70, .49, .51, -.42, .17         # lower lip, roof edge, half width, roof, floor, floor corners
+PX = [-.45, .05, .55, 1.00, 2.70, 3.50, 4.30, EX]
+PW, PT, PB = [.690, .725, .750, .760, .760, .738, .706, .684], [.690, .728, .752, .760, .760, .738, .706, .684], [.700, .750, .782, .794, .794, .760, .714, .684]
+def mouth(a, d=0.):                                               # distance from the centre line to the edge of the intake at one angle
+    k, v = abs(cos(rad(a))), sin(rad(a)); w, up, dn, q = MW-d, MT-d, -MB-d, MC-d; r = min(w/max(k, 1e-9), (up if v > 0 else dn)/max(abs(v), 1e-9))
+    if v < 0 and k*r > w-q and -v*r > dn-q: B = k*(w-q)-v*(dn-q); r = B+math.sqrt(B*B-(w-q)**2-(dn-q)**2+q*q)
+    return r
+def lip(a): return LO+(TIP-LO)*max(0, min(1, (mouth(a)*sin(rad(a))-(MB+MC))/(MT-MB-MC)))
+ease = lambda k: (lambda k: k*k*(3-2*k))(max(0, min(1, k)))
+def pod(x, a, d=0):
+    y = max(x, PX[0]); r = oval(a, curve(PX, PW, y), curve(PX, PT if a % 360 < 180 else PB, y), 2); k = max(0, min(1, (.02-x)/(.02-lip(a))))**1.7; return x, r+(mouth(a)-r)*k+d      # bulges out all the way to the edge
+co, cl = math.degrees(math.atan2(MT, MW)), math.degrees(math.atan2(-MB-MC, MW)); PA = sorted({*range(0, 360, 5), co, 180-co, 360-cl, 180+cl})+[360]
+def wrap(m, band, fn, n, v, uo=0., rep=1., back=False):           # skin with ends that follow the slant: fn(t, a) gives (x, r)
+    for i in range(n):
+        for a0, a1 in zip(PA, PA[1:]):
+            q = [(i/n, a0), ((i+1)/n, a0), ((i+1)/n, a1), (i/n, a1)]; P = [m.p(*fn(t, a), a) for t, a in q]; uv = [(uo+rep*a/360, m.bv(band, v[0]+(v[1]-v[0])*t)) for t, a in q]; m.quad(P[::-1] if back else P, uv[::-1] if back else uv)
+wrap(d9, 'steel', lambda t, a: pod(lip(a)+(-.036-lip(a))*t, a), 14, (0, 1), .15, 1.05)
+wrap(d9, 'alu', lambda t, a: (lip(a), mouth(a)-.014*t), 1, (.3, .4), back=True)                                                       # edge of the lip
+def pipe_in(t, a): x = lip(a)+(.004-lip(a))*t; k = ease((x-LO)/(-.06-LO)); return x, (mouth(a)-.014)*(1-k)+.507*k
+wrap(d9, 'alu', pipe_in, 14, (.05, .95), .4, back=True)
+for x0, x1, n, u in ((.064, 1.00, 4, .37), (1.00, 2.45, 3, .12), (2.45, 3.60, 4, .6), (3.60, 4.42, 4, .85)):
+    d9.loft('steel', pod, span(x0+(.004 if x0 > .1 else 0), x1-.004, n), v=(.03, .97), uo=u, seg=72); d9.loft('dark', lambda x, a: pod(x, a, 0 if abs(x-x1) > .0035 else -.008), [x1-.004, x1-.003, x1+.003, x1+.004], seg=72)
+d9.loft('blade', pod, span(4.424, EX-.004, 4), v=(.05, .95), seg=72)                                                                  # dark, heat-stained tail
+d9.lathe('alu', [(EX-.004, .684), (EX, .682), (EX, .676), (EX-.004, .673)], 72, v=(.1, .3)); d9.lathe('dark', [(EX-.004, .673), (EX-.10, .668), (EX-.10, .560)], 60)
+def patch(sw, x0, x1, a0, a1, off, nx=1, na=1):                   # flat marking that follows the skin
+    uv = [d9.sw(sw, *k) for k in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))]
+    for i in range(nx):
+        for j in range(na):
+            xs, an = (x0+(x1-x0)*i/nx, x0+(x1-x0)*(i+1)/nx), (a0+(a1-a0)*j/na, a0+(a1-a0)*(j+1)/na); d9.quad([d9.p(*pod(x, a, off), a) for x, a in ((xs[0], an[0]), (xs[1], an[0]), (xs[1], an[1]), (xs[0], an[1]))], uv)
+d9.loft('cast', lambda x, a: pod(x, a, .004 if abs(x-.014) < .049 else -.002), [-.036, -.0345, .0625, .064], v=(.1, .5), seg=72)      # riveted strap behind the intake
+for a in ring(48, 3):
+    for x in (-.012, .040): peg(d9, 'iron', d9.frame(x, pod(x, a)[1]+.003, a), .012, .005, .012, False)
+GLYPH = {'J': ((3, 0, 4, 7), (0, 0, 3, 1), (0, 1, 1, 2.4), (2, 6, 3, 7)), '-': ((.3, 3, 2.2, 4),), '9': ((0, 0, 4, 1), (3, 1, 4, 7), (0, 6, 3, 7), (0, 3, 1, 6), (1, 3, 3, 4)), '3': ((0, 0, 4, 1), (3, 1, 4, 7), (0, 6, 3, 7), (1, 3, 3, 4))}
+for side in (0, 180):                                             # markings, scoops and hatches on both sides
+    m1 = lambda a: a if side == 0 else 180-a
+    def mark(sw, x0, x1, a0, a1, off, nx=1, na=1): q = sorted((m1(a0), m1(a1))); patch(sw, x0, x1, *q, off, nx, na)
+    mark('black', 1.12, 2.18, -14, 30, .002, 4, 12); U, wd = .052, .16
+    for ch in 'J-93':
+        for u0, v0, u1, v1 in GLYPH[ch]:
+            x0, x1 = (1.12+wd+u*U if side == 0 else 2.18-wd-u*U for u in (u0, u1)); mark('white', *sorted((x0, x1)), *(8+math.degrees((v-3.5)*U/.765) for v in (v0, v1)), .004, 1, max(1, round((v1-v0)*.9)))      # the word reads towards the tail on one side and the nose on the other
+        wd += U*(2.5 if ch == '-' else 5)
+    for x in (.24, .46, .68): scoop(d9, x, pod(x, m1(50))[1], m1(50), 1.5, 'steel')                                                    # three cooling scoops on each shoulder
+    for x, a, k in ((2.62, -12, 'white'), (4.62, -4, 'orange')): mark(k, x-.055, x+.055, a-5.5, a+5.5, .002, 1, 3); mark('black', x-.030, x+.030, a-3, a+3, .004, 1, 2)
+    for x0, x1 in ((.12, .99), (1.01, 2.44), (2.46, 3.59)): mark('black', x0, x1, -32.2, -31.8, .0015, 3)                              # edge of the engine doors
+    for x in span(1.20, 3.40, 8): peg(d9, 'iron', d9.frame(x, pod(x, m1(-34))[1]-.002, m1(-34)), .050, .007, .020)
+for x in (.95, 3.05): d9.box('iron', x, pod(x, 90)[1]+.004, 90, (.20, .03, .30), .008)                                                   # hooks that held it to the bomber
+for i in range(12): face(d9, 'brass', [(x, MT-.017, -1.02+q) for x, q in ((-.42+.07*i+.004, 0), (-.42+.07*i+.004, .07), (-.42+.07*i+.066, .07), (-.42+.07*i+.066, 0))], (0, -1, 0))      # bleed strip in the roof of the intake
+
+for m, n in ((c, 'Core'), (b, 'Bare'), (t, 'Cowl'), (e, 'AltCowl'), (d9, 'StraightCowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
 O = h.obj('HotTailpipe', glow, nozzle); print('HotTailpipe', len(O.data.polygons), 'tris'); print('flaps', sum(len(bpy.data.objects[n].data.polygons) for n, *_ in flaps), 'tris')
 # attachment surfaces: one set for each look, and the nozzle, which every look has
 for i, p in enumerate(([(0, .546), (.30, .546), (1.78, .536)], [(1.78, .50), (2.10, .562), (3.00, .580), (3.61, .578)], [(3.61, .570), (4.00, .576), (4.97, .600)])): hull(Bare, f'BareHull{i+1}', p, L)
@@ -348,6 +400,8 @@ hull(Bare, 'BareHull4', box8(-.036, .036, .56, .752, 1.06, 3.41), L); hull(Bare,
 hull(Bare, 'BareHull6', box8(-.39, .41, -.70, -.48, .02, 1.23)+box8(-.24, .24, -.735, -.6, .02, 1.23), L)
 for i, st in enumerate(((FX, -.30, .28), (.28, .80, 1.30, 1.78), (1.78, 2.30, 3.40), (3.40, 4.30, EX))): hull(Cowl, f'CowlHull{i+1}', [t.p(*skin(x, a), a) for x in st for a in range(0, 360, 18)], L)
 hull(AltCowl, 'AltHull1', box8(-HW, HW, DN, UP, FX, 1.78), L); hull(AltCowl, 'AltHull2', box8(-HW, HW, DN, UP, 1.78, BE), L); hull(AltCowl, 'AltHull3', box8(-HW, HW, UN, UP, BE, DE), L)
+hull(StraightCowl, 'StraightHull1', [d9.p(lip(a), mouth(a), a) for a in PA[:-1] if a % 15 == 0 or a % 5]+[d9.p(*pod(LO, a), a) for a in range(0, 360, 15)], L)
+for i, st in enumerate(((LO, -.40, .0, .55), (.55, 1.0, 1.78), (1.78, 2.7, 3.4), (3.4, 4.3, EX))): hull(StraightCowl, f'StraightHull{i+2}', [d9.p(*pod(x, a), a) for x in st for a in range(0, 360, 18)], L)
 hull(Core, 'NozzleHull', [(4.97, .620), (5.12, .668), (5.35, .664), (5.99, .565)], L)
 empty('flamePoint', (0, 0, z0-5.30), -90, root)                   # just behind the throat, where the afterburner flame starts
 finish(root, L, OUT+'/yj93.mu')
