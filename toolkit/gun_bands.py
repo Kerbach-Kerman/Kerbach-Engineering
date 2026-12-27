@@ -6,6 +6,7 @@ VIEW = dict(browning303=(.590, 1.045, -.081, .064, .034), anm2=(.772, 1.378, -.0
             hispano=(1.783, 2.417, -.062, .182, .074), shvak=(1.148, 1.602, -.064, .062, .044), type99=(.678, 1.302, -.077, .080, .048), ho103=(.653, 1.230, -.078, .080, .040), breda=(.638, 1.300, -.082, .074, .058), m4=(1.448, 2.252, -.107, .048, .054))
 FINE = dict.fromkeys(('hispano', 'shvak', 'type99', 'ho103', 'breda', 'm4'), .64)      # these are painted at 640 px per metre, or they would not fit
 MATS = ('steel', 'iron', 'black', 'cast', 'dark', 'paint', 'brass', 'red', 'plate', 'castplate')
+# 'flange' is unused: the gun ports lost their bolted plate. Its 170 px square is free for something new
 ISLANDS = [('skin', 900, 380), ('flange', 170, 170), ('foot', 256, 256), ('can50', 240, 200), ('can303', 210, 160), ('disc', 100, 100)]
 for g in ('vya23', 'mg151', 'mk108', 'anm2', 'browning303'):
     a, b, lo, hi, w = VIEW[g]; ISLANDS += [(g+'_side', round((b-a)*1000), round((hi-lo)*1000)), (g+'_top', round((b-a)*1000), round(w*2000))]

@@ -36,6 +36,8 @@ GUNS = [
 ]
 GUNS += [Gun(i, None, None, l, p, s, f, a, *[None]*14) for i, l, p, s, f, a in FIFTY]
 
+DOME = 'dome' in os.environ.get('PORT', '')              # trial: the two fronts of the gun port
+
 class S(G):
     """gunkit's G with cheap shapes on the guns' own picture (gun_bands.py, painted by gun_sheet.py).
     The body functions below are run twice: here they make the outline, in gun_sheet.py they paint. So rails, rivets,
@@ -90,22 +92,32 @@ class S(G):
         s.cap('disc', 0, pts[0][1], seg, k=.21*pts[0][1]/bore); s.tube(strip, pts, seg)
     def skin(s, st):
         """Eight-sided painted shroud through stations (x, half width, top, bottom)."""
-        def ring(x, w, t, b): c = .62*min(w, t, b); return [s.p(x, a, y) for a, y in ((w, c-b), (w, t-c), (w-c, t), (c-w, t), (-w, t-c), (-w, c-b), (c-w, -b), (w-c, -b))]
-        R_ = [ring(*q) for q in st]; d = SKIN; n = 8
+        R_ = [[s.p(x, *q) for q in s.outline(w, t, b)] for x, w, t, b in st]; d = SKIN; n = 8
         X0, X1 = st[0][0], st[-1][0]
         for A, B, qa, qb in zip(R_, R_[1:], st, st[1:]):
             ua, ub = ((q[0]-X0)/(X1-X0) for q in (qa, qb))
             for j in range(n): k = (j+1) % n; s.quad([A[j], B[j], B[k], A[k]], [s.at('skin', u, z) for u, z in ((ua, d[j]), (ub, d[j]), (ub, d[j+1]), (ua, d[j+1]))])
         s.quad(R_[-1][::-1], [s.at('paint', .5+.4*math.cos(2*math.pi*j/n), .5+.4*math.sin(2*math.pi*j/n)) for j in range(n)])
-    def collar(s, x, r_barrel, r_plate, seg=12):
-        """Gun port on the aircraft's skin: dark gap round the barrel, painted cone, steel flange with painted bolts. The lip never reaches past the muzzle."""
-        a, d = r_barrel+.010, min(.045, x-.01); q = r_plate*.70
-        s.tube('t_dark', [(x, r_barrel), (x-d+.002, a)], seg); s.tube('t_steel', [(x-d+.002, a), (x-d+.004, a+.007)], seg)
-        t = [2*math.pi*j/seg for j in range(seg+1)]; ring = lambda y, r, w: s.p(y, r*math.cos(w), r*math.sin(w))
-        for j in range(seg):
-            c = t[j:j+2]; s.quad([ring(x-d+.004, a+.007, c[0]), ring(x-.008, q, c[0]), ring(x-.008, q, c[1]), ring(x-d+.004, a+.007, c[1])], [s.at('skin', u, .38+.10*z/seg) for u, z in ((.72, j), (.76, j), (.76, j+1), (.72, j+1))])
-            s.quad([ring(x-.008, q, c[0]), ring(x-.008, r_plate, c[0]), ring(x-.008, r_plate, c[1]), ring(x-.008, q, c[1])], [s.at('flange', .5+.49*r*math.cos(w), .5-.49*r*math.sin(w)) for r, w in ((.70, c[0]), (1, c[0]), (1, c[1]), (.70, c[1]))])
-        s.tube('t_steel', [(x-.008, r_plate), (x+.003, r_plate), (x+.004, r_barrel)], seg)
+    @staticmethod
+    def outline(w, t, b): c = .62*min(w, t, b); return [(w, c-b), (w, t-c), (w-c, t), (c-w, t), (-w, t-c), (-w, c-b), (c-w, -b), (w-c, -b)]
+    def nose(s, st, r_barrel):
+        """Front of the gun port: the painted skin tapers from the shroud's first station to a thin lip round the barrel, with a dark gap inside.
+        No plate and no bolts (User). The lip never reaches past the muzzle."""
+        x, w, t, b = st; a, d, n = r_barrel+.007, min(.060, x-.01), 8; o = s.outline(w, t, b); L_ = a+.004
+        def ring(y, k): return [s.p(y, p*k+(1-k)*L_*p/math.hypot(p, q), q*k+(1-k)*L_*q/math.hypot(p, q)) for p, q in o]       # k = 0 round lip, 1 shroud
+        inner = lambda y, r: [s.p(y, r*p/math.hypot(p, q), r*q/math.hypot(p, q)) for p, q in o]
+        R_ = [(ring(x-d, 0), .10), (ring(x-d*.45, .68), .05), (ring(x, 1), 0)]
+        if DOME:                                        # round bubble, a little wider than the shroud
+            m, r, d = 12, 1.10*max(w, t, b), min(.050, x-.01); c = [(math.cos(2*math.pi*j/m), math.sin(2*math.pi*j/m)) for j in range(m+1)]
+            P = [(x+.012, r*.86)]+[(x-.002-(d-.002)*math.sin(q), L_+(r-L_)*math.cos(q)) for q in map(math.radians, (0, 32, 62, 90))]; U = (.70, .715, .74, .765, .79)
+            for (y0, r0), (y1, r1), u0, u1 in zip(P, P[1:], U, U[1:]):
+                for (p0, q0), (p1, q1), j in zip(c, c[1:], range(m)): s.quad([s.p(y1, r1*p0, r1*q0), s.p(y0, r0*p0, r0*q0), s.p(y0, r0*p1, r0*q1), s.p(y1, r1*p1, r1*q1)], [s.at('skin', u, .39+.08*v/m) for u, v in ((u1, j), (u0, j), (u0, j+1), (u1, j+1))])
+            R_ = [([s.p(x, *q) for q in o], 0), ([s.p(x+.001, *q) for q in o], .001)]; inner = lambda y, r, c=c, m=m: [s.p(y, r*p, r*q) for p, q in c[:m]]; o = c[:m]
+        for (A, ua), (B, ub) in zip(R_, R_[1:]):
+            for j in range(n): k = (j+1) % n; s.quad([A[j], B[j], B[k], A[k]], [s.at('skin', u, z) for u, z in ((ua, SKIN[j]), (ub, SKIN[j]), (ub, SKIN[j+1]), (ua, SKIN[j+1]))])
+        n = len(o)
+        for A, B, m in ((inner(x-d, L_), inner(x-d, a), 'steel'), (inner(x-d, a), inner(x-d+.030, r_barrel-.001), 'dark')):                     # lip, then the gap
+            for j in range(n): k = (j+1) % n; P = [A[j], B[j], B[k], A[k]]; c = [s.at(m, *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))]; s.face(P, c, V((0, 0, 1)))
     def uv_faces(s):
         i = 0
         for f in s.f: yield s.uv[i:i+len(f)]; i += len(f)
@@ -247,11 +259,11 @@ def body50(m):
     m.blk('black', 1.360, 1.376, -.064, .072, .036, end='plate'); m.end('t_steel', 1.376, 1.430, .0205, up=.025)                                            # back plate, buffer
 
 # frame = length used for the origin (the .50 cal keeps its first version's); front = where the barrel ends and the body starts; under = height of the receiver's underside; feet = x of the mounts, half width; bore side radius at the port
-Look = namedtuple('Look', 'muzzle body front under feet wide r_port plate_r eject')
-DRAW = dict(browning303=Look(muzzle303, body303, .53, -.070, (.86,), .023, .018, .064, None), mg151=Look(muzzle151, body151, .74, -.060, (1.02, 1.36), .045, .0200, .078, None), mk108=Look(muzzle108, body108, .42, -.080, (.62, .97), .070, .0235, .086, None),
-            vya23=Look(muzzle23, body23, .83, -.040, (1.50, 1.98), .036, .0200, .084, None), hispano=Look(muzzle20, body20, .785, -.050, (1.84, 2.34), .036, .0325, .092, None), shvak=Look(muzzleS, bodyS, .50, -.052, (1.20, 1.54), .034, .0222, .080, None), type99=Look(muzzle99, body99, .32, -.040, (.79, 1.07), .036, .0175, .070, None),
-            ho103=Look(muzzle103, body103, .66, -.066, (.77, 1.17), .028, .0212, .070, None), breda=Look(muzzleB, bodyB, .58, -.066, (.72, 1.22), .030, .0247, .074, None), m4=Look(muzzle37, body37, 1.36, -.095, (1.54, 2.16), .044, .0290, .102, None),
-            anm2=Look(muzzle50, body50, .634, -.060, (.800, 1.290), .042, .0240, .097, (1.02, -.075)))
+Look = namedtuple('Look', 'muzzle body front under feet wide r_port eject')
+DRAW = dict(browning303=Look(muzzle303, body303, .53, -.070, (.86,), .023, .018, None), mg151=Look(muzzle151, body151, .74, -.060, (1.02, 1.36), .045, .0200, None), mk108=Look(muzzle108, body108, .42, -.080, (.62, .97), .070, .0235, None),
+            vya23=Look(muzzle23, body23, .83, -.040, (1.50, 1.98), .036, .0200, None), hispano=Look(muzzle20, body20, .785, -.050, (1.84, 2.34), .036, .0325, None), shvak=Look(muzzleS, bodyS, .50, -.052, (1.20, 1.54), .034, .0222, None), type99=Look(muzzle99, body99, .32, -.040, (.79, 1.07), .036, .0175, None),
+            ho103=Look(muzzle103, body103, .66, -.066, (.77, 1.17), .028, .0212, None), breda=Look(muzzleB, bodyB, .58, -.066, (.72, 1.22), .030, .0247, None), m4=Look(muzzle37, body37, 1.36, -.095, (1.54, 2.16), .044, .0290, None),
+            anm2=Look(muzzle50, body50, .634, -.060, (.800, 1.290), .042, .0240, (1.02, -.075)))
 
 def begin(name):
     root, mat = start(name); mat.name = 'kerbach_guns'
@@ -260,14 +272,14 @@ def begin(name):
 
 def fixed(g, out):
     k = DRAW[g.id]; L = g.length; root, mat = begin(g.id); b, c = S(L, g.id), S(L)
-    k.muzzle(b, k.front); k.body(b); feet(b, k.feet, k.wide, k.under, g.foot); k.muzzle(c, g.plate); c.collar(g.plate, k.r_port, k.plate_r); c.skin(g.port)
+    k.muzzle(b, k.front); k.body(b); feet(b, k.feet, k.wide, k.under, g.foot); k.muzzle(c, g.plate); c.nose(g.port[0], k.r_port); c.skin(g.port)
     O = b.make('Bare', mat, root, GUN), c.make('Cowl', mat, root, GUN)
     T = lambda pts: [GUN@q for q in pts]
     tube = lambda x0, x1, r, n=8: T([V((r*math.cos(2*math.pi*j/n), r*math.sin(2*math.pi*j/n), L/2-x)) for x in (x0, x1) for j in range(n)])
     body_ = [q for q in b.v if L/2+q.y > k.front+.03 and (g.id not in ('type99', 'm4') or abs(q.x) < .10 and q.z < .12)]   # magazines on top stay outside the collider; after the turn: forward = -Y, up = Z
     lo, hi = ([fn(q[i] for q in body_) for i in range(3)] for fn in (min, max))
     hull(O[0], 'BareHull1', tube(0, k.front+.05, .021), L); hull(O[0], 'BareHull2', [V((a, y, h)) for a in (lo[0], hi[0]) for y in (lo[1], hi[1]) for h in (lo[2], hi[2])], L)
-    hull(O[1], 'CowlHull1', tube(max(0, g.plate-.045), g.plate, k.plate_r), L)
+    hull(O[1], 'CowlHull1', tube(max(0, g.plate-.045), g.plate, g.port[0][1]), L)
     hull(O[1], 'CowlHull2', T([V((i*w_, y, L/2-x)) for x, w_, t, d in g.port for i in (1, -1) for y in (t, -d)]), L)
     points(root, 0, L=L, eject=k.eject or (g.attach, g.foot))
     export(root, f'{out}/{g.id}.mu')

@@ -86,9 +86,6 @@ def paint():
     for v, q in zip(SKIN[1:6], (-7, 7, -7, 7, -7)): seam(x0, y0+h*v, x0+w, y0+h*v); [bolt(x0+14+i*24, y0+h*v+q, 1.8, 'paint') for i in range(37)]
     for v in ((SKIN[0]+SKIN[1])/2, (SKIN[4]+SKIN[5])/2):
         a, b = x0+w*.55, y0+h*v; q = [(a-0)*K, (b-26)*K, (a+230)*K, (b+26)*K]; D['hi'].rounded_rectangle(q, 26*K, outline=36, width=3*K); D['col'].rounded_rectangle(q, 26*K, outline=(122, 124, 128), width=2*K); [bolt(a+22+i*37, b+j*17, 2.4, 'steel') for i in range(6) for j in (-1, 1)]
-    # gun port flange: bolts at 70 to 100 per cent of the radius
-    x0, y0, w, h = RECT['flange']; cx, cy = x0+w/2, y0+h/2; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'steel'); D['hi'].ellipse([(cx-62)*K, (cy-62)*K, (cx+62)*K, (cy+62)*K], outline=70, width=3*K)
-    for i in range(8): t = 2*np.pi*(i+.5)/8; bolt(cx+71*np.cos(t), cy+71*np.sin(t), 6.5)
     # foot of the flexible mounts
     x0, y0, w, h = RECT['foot']; cx, cy = x0+w/2, y0+h/2; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'paint'); fill('ellipse', (cx-72, cy-72, cx+72, cy+72), 'cast', 150); shade((cx-88, cy-88, cx+88, cy+88), 175, 'ellipse')
     for i in range(4): t = np.pi*i/2+.4; D['hi'].line([(cx+90*np.cos(t))*K, (cy+90*np.sin(t))*K, (cx+130*np.cos(t))*K, (cy+130*np.sin(t))*K], fill=40, width=2*K); D['col'].line([(cx+90*np.cos(t))*K, (cy+90*np.sin(t))*K, (cx+130*np.cos(t))*K, (cy+130*np.sin(t))*K], fill=(128, 130, 134), width=2*K)
