@@ -99,7 +99,7 @@ X = [0, .30, .62, 1.0, 1.3, 1.6, 1.9, 2.2, 2.50]                    # stations, 
 T = [.57, .545, .495, .420, .362, .305, .248, .190, .136]
 D = [.57, .550, .500, .425, .366, .308, .250, .191, .136]
 B = [.57, .570, .550, .505, .455, .390, .310, .218, .136]
-def curve(Y, x):
+def curve(Y, x, X=X):
     i = max(0, min(len(X)-2, sum(x >= q for q in X)-1)); h = X[i+1]-X[i]; t = (x-X[i])/h
     m = [(Y[min(k+1, len(X)-1)]-Y[max(k-1, 0)])/(X[min(k+1, len(X)-1)]-X[max(k-1, 0)])*h for k in (i, i+1)]
     return (2*t**3-3*t*t+1)*Y[i]+(t**3-2*t*t+t)*m[0]+(3*t*t-2*t**3)*Y[i+1]+(t**3-t*t)*m[1]
@@ -135,8 +135,39 @@ w.pipe('iron', [(.72, .44, 270), (.76, .55, 270), (.86, .575, 270)], .030, 10); 
 w.pipe('white', [(1.98, .20, 236), (2.05, .29, 236), (2.42, .24, 236)], .011, 7)
 w.cyl('red', .56, skin(.56, 62)[1], 62, .030, .010, 'out', 14); w.cyl('brass', .56, skin(.56, 118)[1], 118, .030, .010, 'out', 14)
 
+# ---- shown as the Bachem Natter's tail (three-view drawing, 91 pixels a metre): deep and slab-sided, cut off blunt round the nozzle
+t = K(L); NE = 2.56                                                 # rear edge; the front is round so that it stacks, the real one is an oval
+NX = [0, .28, .54, .95, 1.4, 1.85, 2.25, NE]
+NT = [.57, .567, .555, .515, .462, .400, .342, .298]
+NS = [.57, .505, .465, .450, .418, .362, .305, .255]
+NB = [.57, .592, .598, .575, .515, .432, .352, .292]
+def nat(x, a, d=0):
+    si, co = math.sin(math.radians(a)), math.cos(math.radians(a)); e = 2+.45*math.sin(math.pi*min(1, max(0, x/NE)))     # flatter sides in the middle
+    return x, (abs(co/curve(NS, x, NX))**e+abs(si/curve(NT if si > 0 else NB, x, NX))**e)**(-1/e)+d
+def nseam(x, h=.006):
+    t.loft('dark', lambda y, a: nat(x-h if y < x else x+h, a, 0 if abs(y-x) > h*.99 else -.010), [x-h, x-h*.98, x+h*.98, x+h])
+NC = [0, .54, 1.62, NE]
+for i, (p, q) in enumerate(zip(NC, NC[1:])): t.loft('paint', nat, span(p+(.006 if i else 0), q-(.006 if i < 2 else 0), (4, 8, 7)[i]), uo=.31*i+.12)
+for x in NC[1:-1]: nseam(x)
+t.lathe('cast', [(0, 0), (0, .50)], 48, v=(0, .9)); t.lathe('steel', [(0, .50), (0, .57)], 48, v=(0, .3)); t.bolts(.002, .535, 32, .010)
+wall = {0: (NE, 0), 1: (NE, -.022), 2: (2.47, -.030), 3: (2.30, -.040)}  # blunt rim, then the open well with the nozzle in it
+t.loft('steel', lambda k, a: (wall[k][0], nat(wall[k][0], a, wall[k][1])[1]), [0, 1], v=(0, .3)); t.loft('dark', lambda k, a: (wall[k][0], nat(wall[k][0], a, wall[k][1])[1]), [1, 2, 3])
+t.loft('dark', lambda k, a: (2.30, nat(2.30, a, -.040)[1] if k == 0 else .098), [0, 1])
+for k in range(4): t.box('cast', 2.40, .165, 45+90*k, (.020, .13, .05), .004)                 # stays that hold the chamber
+for a in (22, 58, 90, 122, 158, 202, 238, 270, 302, 338):         # couplings where the tail came off for the parachute
+    t.box('iron', .60, nat(.60, a)[1], a, (.046, .018, .075), .005); t.cyl('brass', .60, nat(.60, a)[1]+.010, a, .010, .010, 'out', 8, bev=.002)
+for a in (-13, 13, 167, 193):                                      # fittings for the take-off boosters
+    for x in (1.18, 2.02): t.box('cast', x, nat(x, a)[1], a, (.06, .030, .10), .008); t.cyl('iron', x, nat(x, a)[1]+.014, a, .014, .045, 'along', 8, bev=.003)
+for a in (0, 180):
+    x0, x1, h = .74, 1.04, 13
+    for e in (-h, h): t.pipe('black', [(x, nat(x, a+e)[1]+.0005, a+e) for x in span(x0, x1, 5)], .0035, 5, 1)
+    for x in (x0, x1): t.pipe('black', [(x, nat(x, a+e)[1]+.0005, a+e) for e in span(-h, h, 6)], .0035, 5, 1)
+    for x in (x0+.025, x1-.025):
+        for e in (3-h, h-3): t.cyl('iron', x, nat(x, a+e)[1], a+e, .009, .006, 'out', 8, bev=.002)
+t.cyl('red', .36, nat(.36, 62)[1], 62, .030, .010, 'out', 14); t.cyl('brass', .36, nat(.36, 118)[1], 118, .030, .010, 'out', 14)
+
 O = {}
-for m, n in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (kl, 'Keel')): O[n] = m.obj(n, mat, root); print(n, len(O[n].data.polygons), 'tris')
+for m, n in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (kl, 'Keel'), (t, 'AltCowl')): O[n] = m.obj(n, mat, root); print(n, len(O[n].data.polygons), 'tris')
 hull(O['Core'], 'CoreHull1', [(2.28, .100), (2.45, .113), (2.485, .113), (2.578, .1015)], L)
 box = lambda x0, x1, wx, y0, y1: [V((i*wx, y, L/2-x)) for i in (-1, 1) for y in (y0, y1) for x in (x0, x1)]
 hull(O['Bare'], 'BareHull1', box(.0, .47, .242, -.255, .155), L)
@@ -147,4 +178,6 @@ hull(O['Bare'], 'BareHull5', [(1.51, .082), (1.82, .124), (2.06, .138), (2.20, .
 for i, xs in enumerate(((0, .3, .62, 1.0), (1.0, 1.3, 1.6, 1.9), (1.9, 2.2, 2.50))):
     hull(O['Cowl'], f'CowlHull{i+1}', [w.p(*skin(x, a), a) for x in xs for a in range(0, 360, 18)], L)
 hull(O['Keel'], 'CowlHull4', keel, L)
+for i, xs in enumerate(((0, .28, .54, .95), (.95, 1.4, 1.85), (1.85, 2.25, NE))):
+    hull(O['AltCowl'], f'AltHull{i+1}', [t.p(*nat(x, a), a) for x in xs for a in range(0, 360, 18)], L)
 finish(root, L, sys.argv[1]+'/hwk509.mu')

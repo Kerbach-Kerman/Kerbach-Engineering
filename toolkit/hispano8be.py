@@ -2,7 +2,8 @@
 Needs kerbach_hispano8.png (hispano8be_sheet.py) next to the shared sheet. x = 0 is the front of the propeller hub, heights are measured from the propeller line.
 Engine 1.36 m long, 0.86 m wide, 0.90 m high; propeller 2.50 m across with 2.15 m pitch. x = 1.55 is the firewall.
 The reduction gear lifts the propeller above the crankshaft and turns it the other way round: clockwise seen from the FRONT, so the blades are
-mirrored and reverse() turns the spin clip round. Radiator belongs to the three cowled looks."""
+mirrored and reverse() turns the spin clip round. Radiator belongs to the three SPAD looks.
+ExtraCowl with SideRadiator is the nose of the Sopwith Dolphin, which had the geared Hispano-Suiza too."""
 import sys
 from v12kit import *
 L, XP, RP, TAIL = 1.55, .10, 1.25, 3.00
@@ -158,6 +159,66 @@ for i in range(7):                                       # shutters: thin uprigh
         block(g, .262, .306, [(s-.004, a), (s+.004, a), (s+.004, b_), (s-.004, b_)], PLAIN)
 for u in (GAP[1]+.012, GAP[2]-.012): r = math.sqrt(RR**2-(u+.05)**2)-.01; block(g, .246, .262, [(-r, u-.007), (r, u-.007), (r, u+.007), (-r, u+.007)], PLAIN)
 
+# ---- Sopwith Dolphin: domed nose cap, cylinder blocks out in the open, radiators on the sides behind the engine. Its flat end is further back, at x = LD
+d, sr = Mesh(L), Mesh(L); LD, XN, XB = 2.25, .572, 1.312      # XN to XB: the stretch where the blocks stand free
+SILL = -.06
+def dolphin(x):
+    q = math.sqrt(1-(1-min(1, max(0, (x-.200)/(XN-.200))))**2.3)
+    e_ = ease((x-2.0)/(LD-2.0)); b_ = lerp(.205, .555, q)+.105*ease((x-XN)/.7)
+    return [lerp(lerp(.165, .402, q), RE, e_), lerp(lerp(.125, .345, q), ZE+RE, e_), lerp(b_, RE-ZE, e_), lerp(lerp(-.04, SILL, q), ZE, e_), lerp(lerp(2, 2.7, q), 2, e_)]
+def dring(x, n=48): return oval(*dolphin(x), n)
+DV = lambda X: [(x-.2)/(LD-.2) for x in X]
+X = [.200, .202, .209, .222, .245, .280, .330, .395, .475, XN]; paintskin(d, X, dring, DV(X)); X = [XB, 1.50, 1.75, 2.0, 2.08, 2.17, LD]; paintskin(d, X, dring, DV(X))
+cap(d, LD, dring(LD), (.2, .5, d.bv('steel', .1), d.bv('steel', .9)), False)
+DECK = [(.285, .200), (.262, .243), (.215, .283), (.150, .316), (.075, .338), (0, .345)]; DECK += [(-a, b_) for a, b_ in DECK[-2::-1]]
+def strip(X, sec, a0, a1):                               # painted skin that is open along one side; a0, a1: place across the paint sheet
+    for x0, x1 in zip(X, X[1:]):
+        A, B = sec(x0), sec(x1); va, vb = (d.bv('paint', v) for v in DV((x0, x1))); k = len(A)-1; mid = sum((V(p_) for p_ in A+B), V((0, 0)))/(2*k+2); c3 = pt(d, (x0+x1)/2, *mid)
+        for j in range(k):
+            P = [pt(d, x0, *A[j]), pt(d, x1, *B[j]), pt(d, x1, *B[j+1]), pt(d, x0, *A[j+1])]; u0, u1 = (a0+(a1-a0)*i/k for i in (j, j+1)); T = [(u0, va), (u0, vb), (u1, vb), (u1, va)]
+            (P[2]-P[0]).cross(P[3]-P[1]).dot(sum(P, V((0, 0, 0)))/4-c3) < 0 and (P.reverse(), T.reverse()); d.quad(P, T)
+def lower(x): W_, T_, B_, m_, k_ = dolphin(x); return [(math.copysign(abs(math.cos(t))**(2/k_), math.cos(t))*W_, m_-max(0, math.sin(t))**(2/k_)*(B_+m_)) for t in (math.pi*i/26 for i in range(27))]
+X = [XN, .75, .95, 1.13, XB]; strip(X, lower, 1.25, .75); strip(X, lambda x: DECK, .392, .608)
+for s in (1, -1):                                        # sill beside each block, and the inner edge below it
+    for (a, b_), (a1, b1) in (((s*.402, SILL), (s*.288, -.035)), ((s*.288, -.035), (s*.200, .010))):
+        P = [pt(d, XN, a, b_), pt(d, XB, a, b_), pt(d, XB, a1, b1), pt(d, XN, a1, b1)]; d.quad(P if s > 0 else P[::-1], [(q_, PV(v)) for q_, v in ((.36, .72), (.47, .72), (.47, .83), (.36, .83))][::1 if s > 0 else -1])
+    wall(d, XN, XB, [(s*.285, .200), (s*.235, .165)], (0, .25), main('paint', .72, .83, .1))
+cap(d, XN, dring(XN), flat('white'), False); cap(d, XB, dring(XB), flat('white'))      # bulkheads in front of and behind the blocks
+def inside(sec, X):                                      # dark lining, so that the openings look into something
+    for x0, x1 in zip(X, X[1:]):
+        A, B = ([(p_[0]*.97, p_[1]*.97) for p_ in sec(x)] for x in (x0, x1))
+        for j in range(48): k = (j+1) % 48; q_ = [pt(d, x0, *A[j]), pt(d, x1, *B[j]), pt(d, x1, *B[k]), pt(d, x0, *A[k])]; d.quad(q_[::-1], [d.sw('black', *t) for t in ((.3, .3), (.6, .3), (.6, .6), (.3, .6))])
+inside(dring, [.202, .245, .330, .475, .530]); cap(d, .530, dring(.530), flat('black')); d.pipe('white', at(*[(.201, p_[0], p_[1]) for p_ in dring(.201)+[dring(.201)[0]]]), .007, 5, 1)
+def on_dome(a, b_, o=.004):                              # place on the nose cap straight behind the point (a, b_), seen from in front
+    lo, hi = .2, XN
+    for _ in range(30):
+        x = (lo+hi)/2; W_, T_, B_, m_, k_ = dolphin(x); f_ = (abs(a)/W_)**k_+(abs(b_-m_)/((T_-m_) if b_ > m_ else (B_+m_)))**k_
+        if f_ > 1: lo = x
+        else: hi = x
+    return hi-o, a, b_
+def on_side(s, x, b_, o=.004): W_, T_, B_, m_, k_ = dolphin(x); return x, s*(W_*max(0, 1-(abs(b_-m_)/((T_-m_) if b_ > m_ else (B_+m_)))**k_)**(1/k_)+o), b_
+def hole(at_, front):                                    # dark round hole with a rim; at_(cos, sin) gives the place on the skin
+    n_ = 18; R0 = [pt(d, *at_(0, 0))]; rings = [[pt(d, *at_(f_*math.cos(2*math.pi*j/n_), f_*math.sin(2*math.pi*j/n_))) for j in range(n_)] for f_ in (.5, 1)]; c_ = [(u_, Mesh.bv('dark', v_)) for u_, v_ in ((.40, .3), (.42, .3), (.42, .6), (.40, .6))]
+    for j in range(n_):
+        l_ = (j+1) % n_
+        for q_ in ([R0[0], rings[0][j], rings[0][l_]], [rings[0][j], rings[1][j], rings[1][l_], rings[0][l_]]): d.quad(q_ if front else q_[::-1], c_[:len(q_)])
+    r_ = [at_(math.cos(2*math.pi*j/n_), math.sin(2*math.pi*j/n_)) for j in range(n_+1)]; d.pipe('iron', at(*r_), .0045, 4, 1)
+for s in (1, -1):
+    hole(lambda c_, s_: on_dome(s*.175+.062*c_, -.300+.050*s_), True)                                               # two eyes low in the nose cap
+    for x0, b0, r0 in ((.655, -.155, .050), (.690, -.310, .050)): hole(lambda c_, s_: on_side(s, x0+r0*c_*.8, b0+r0*s_), s < 0)      # and two holes on each side
+    cx, cy = bp(s, 0, .505)                              # fairings in front of and behind each cam cover
+    for F_ in ([(.262, .010), (.275, .030), (.305, .050), (.355, .066), (.430, .080), (.510, .088), (.578, .090)], [(1.268, .090), (1.33, .089), (1.42, .078), (1.52, .055), (1.62, .024), (1.68, .004)]):
+        fwd = F_[0][0] < 1; sec = [(x, [(cx-s*(.060*(1-r/.09)+.02*(not fwd)*(x-1.268))+r*math.cos(t), cy-(.045*(1-r/.09))+r*math.sin(t)) for t in (2*math.pi*j/20 for j in range(20))]) for x, r in F_]
+        skin(d, sec, (.36, .47, PV(.72), PV(.83)), True); cap(d, *(sec[-1] if fwd else sec[0]), flat('white'), not fwd)
+    # radiator: honeycomb facing forwards in a black case, and the flap in front of it that steers the air
+    RX, RY, RS = (1.80, 1.93), (-.44, .04), (.385, .555); q_ = [(s*RS[0], RY[0]), (s*RS[1], RY[0]), (s*RS[1], RY[1]), (s*RS[0], RY[1])]
+    f0 = [(a+(-s*.012 if abs(a) > .5 else 0), b_+(.012 if b_ < -.2 else -.012)) for a, b_ in q_]; cap(sr, RX[0]+.012, f0, (520/1024, 670/1024, rv(520), rv(940)))
+    for a, b_, h1, w1 in ((s*(RS[1]-.006), sum(RY)/2, RY[1]-RY[0], .012), (s*sum(RS)/2, RY[0]+.006, .012, RS[1]-RS[0]), (s*sum(RS)/2, RY[1]-.006, .012, RS[1]-RS[0])): block(d, *RX, [(a-w1/2, b_-h1/2), (a+w1/2, b_-h1/2), (a+w1/2, b_+h1/2), (a-w1/2, b_+h1/2)], flat('black'))
+    block(d, RX[1]-.02, RX[1], q_, flat('black'))
+    for b_ in (-.38, -.02): d.pipe('iron', at((RX[1]-.03, s*.545, b_), (RX[1]+.10, s*.41, b_)), .010, 6, 1)
+    skin(d, [(1.60, [(s*.398, RY[0]+.02), (s*.408, RY[0]+.02), (s*.408, RY[1]-.02), (s*.398, RY[1]-.02)]), (1.785, [(s*.425, RY[0]+.02), (s*.435, RY[0]+.02), (s*.435, RY[1]-.02), (s*.425, RY[1]-.02)])], (.36, .47, PV(.72), PV(.83)), True)
+    cap(d, 1.785, [(s*.425, RY[0]+.02), (s*.435, RY[0]+.02), (s*.435, RY[1]-.02), (s*.425, RY[1]-.02)], flat('white'), False)
+
 # ---- propeller hub, wooden boss and blades
 h = Mesh(L)
 h.lathe('steel', [(-.045, 0), (-.045, .016), (-.048, .018), (-.048, .026), (-.040, .030), (-.022, .030), (-.020, .042), (-.004, .042), (-.002, .050), (.014, .054), (.018, .098), (.030, .100)], 24)
@@ -175,8 +236,8 @@ blades(p, XP, RP, 2, [(r, c_, t, w_ or pitch(r)) for r, c_, t, w_ in ((.04, .160
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 250))
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat, root)
-O['Cylinders'] = y.obj('Cylinders', mymat, root); O['Radiator'] = g.obj('Radiator', mymat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (d, 'ExtraCowl')): O[k] = m.obj(k, mat, root)
+O['Cylinders'] = y.obj('Cylinders', mymat, root); O['Radiator'] = g.obj('Radiator', mymat, root); O['SideRadiator'] = sr.obj('SideRadiator', mymat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 for m, k, t in ((h, 'Hub', mat), (w0, 'Boss', mymat), (p, 'Blades', mymat), (q, 'Blur', blurmat)): O[k] = m.obj(k, t, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
@@ -201,6 +262,9 @@ for o, k, f in (('Cowl', 'CowlHull', flare), ('AltCowl', 'AltHull', ring1), ('St
     hull(O[o], k+'1', R(ring, .165, .208, .285, .44, .60), L); hull(O[o], k+'2', R(ring, .53, .79, 1.25)+BLIS, L)
     if o == 'Cowl': hull(O[o], k+'3', R(f, 1.25, 1.41, L), L)
     else: hull(O[o], k+'3', R(f, 1.25, 1.65, 2.08), L); hull(O[o], k+'4', R(f, 2.08, 2.47, 2.77, 2.95, 2.9999), L)
+hull(O['ExtraCowl'], 'ExtraHull1', R(dring, .200, .222, .280, .395, XN), L); hull(O['ExtraCowl'], 'ExtraHull2', [pt(c, x, *a) for x in (XN, XB) for a in lower(x)[::3]+DECK[::2]+[bp(s, *q_) for s in (1, -1) for q_ in ((.082, .33), (.075, .52), (.03, .575), (-.05, .56))]], L)
+hull(O['ExtraCowl'], 'ExtraHull3', R(dring, XB, 1.75, 2.0), L); hull(O['ExtraCowl'], 'ExtraHull4', R(dring, 2.0, 2.17, LD), L)
+for s, k in ((1, 'ExtraHull5'), (-1, 'ExtraHull6')): hull(O['ExtraCowl'], k, [pt(c, x, s*a, b_) for x in (1.80, 1.93) for a in (.38, .555) for b_ in (-.44, .04)], L)
 for s in (1, -1): empty('exhaustTransform', (s*.489, -.085, L/2-1.55), 180, root)
 
 def reverse(path):
