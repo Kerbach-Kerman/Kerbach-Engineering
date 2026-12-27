@@ -66,8 +66,8 @@ def paint():
                 b = (x0+x*1000, y-q, x0+(x+long)*1000, y+q); D['hi'].rounded_rectangle([(b[0]-2)*K, (b[1]-2)*K, (b[2]+2)*K, (b[3]+2)*K], 5*K, fill=160); fill('rounded_rectangle', b, 'hole', 50, 4.5); D['col'].arc([b[0]*K, b[1]*K, b[2]*K, b[3]*K], 60, 120, fill=(90, 92, 95), width=K); x += step
         fill('rectangle', (x0-5, y0-5, x0+18, y0+h+5), 'cast', 165); shade((x0+18, y0-5, x0+23, y0+h+5), 140)
     # the same for the guns painted smaller: name, radius, first hole and end (m), long and wide (m), step, rows, stagger
-    for n, r, first, last, long, wide, step, rows, stag in (('jacket103', .021, .025, .430, .020, .009, .040, 6, 1), ('jacketbreda', .0245, .020, .432, .013, .013, .0275, 8, 1), ('jacket99', .0365, .030, .345, .011, .040, .026, 4, 0), ('cage', .060, .030, .205, .150, .020, .170, 9, 0)):
-        x0, y0, w, h = RECT[n]; kx, ky = 640, h/(2*np.pi*r); fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black' if n == 'jacket99' else 'cast')
+    for n, r, first, last, long, wide, step, rows, stag in (('jacket131', .0175, .012, .176, .009, .009, .0185, 8, 1), ('jacket131b', .032, .010, .078, .011, .013, .022, 8, 1), ('jacket103', .021, .025, .430, .020, .009, .040, 6, 1), ('jacketbreda', .0245, .020, .432, .013, .013, .0275, 8, 1), ('jacket99', .0365, .030, .345, .011, .040, .026, 4, 0), ('cage', .060, .030, .205, .150, .020, .170, 9, 0)):
+        x0, y0, w, h = RECT[n]; kx, ky = 1000 if '131' in n else 640, h/(2*np.pi*r); fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black' if n in ('jacket99', 'jacket131', 'jacket131b') else 'cast')
         for i in range(rows):
             y = y0+h*(i+.5)/rows; x = first+step/2*(i % 2)*stag
             while x+long < last: b = (x0+x*kx, y-wide*ky/2, x0+(x+long)*kx, y+wide*ky/2); D['hi'].rounded_rectangle([(b[0]-1.5)*K, (b[1]-1.5)*K, (b[2]+1.5)*K, (b[3]+1.5)*K], 4*K, fill=165); fill('rounded_rectangle', b, 'hole', 50, min(b[2]-b[0], b[3]-b[1])*.45); x += step
@@ -91,7 +91,7 @@ def paint():
     for i in range(4): t = np.pi*i/2+.4; D['hi'].line([(cx+90*np.cos(t))*K, (cy+90*np.sin(t))*K, (cx+130*np.cos(t))*K, (cy+130*np.sin(t))*K], fill=40, width=2*K); D['col'].line([(cx+90*np.cos(t))*K, (cy+90*np.sin(t))*K, (cx+130*np.cos(t))*K, (cy+130*np.sin(t))*K], fill=(128, 130, 134), width=2*K)
     for i in range(8): t = np.pi*(i+.5)/4; bolt(cx+103*np.cos(t), cy+103*np.sin(t), 8)
     # ammunition cans
-    for n, a, b in (('can50', 'KAL .50', '200 ROUNDS'), ('can303', 'KAL .303', '200 ROUNDS')):
+    for n, a, b in (('can50', 'KAL .50', '100 ROUNDS'), ('can303', 'KAL .303', '200 ROUNDS')):
         x0, y0, w, h = RECT[n]; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'paint'); worn(rect(x0+1, y0+1, x0+w-1, y0+h-1), 'steel', 2); shade((x0, y0, x0+w, y0+12), 165)
         D['hi'].rectangle([(x0+12)*K, (y0+h*.30)*K, (x0+w-12)*K, (y0+h-12)*K], outline=80, width=3*K); fill('rectangle', (x0+w*.42, y0+4, x0+w*.58, y0+h*.24), 'iron', 190); bolt(x0+w*.5, y0+h*.17, 5, 'steel')
         text(x0+w/2, y0+h*.54, a, int(w*.19), (52, 54, 58)); text(x0+w/2, y0+h*.77, b, int(w*.095), (52, 54, 58))
@@ -119,7 +119,7 @@ def save(out):
     lum = rgb@np.array((.299, .587, .114), 'f4'); mean = lambda a: ','.join(f'{float((a*mask[..., i]).sum()/mask[..., i].sum()):.3f}' for i in range(3))
     # the engines' recolor file, turned towards the guns: same colors to pick from, own picture
     src = open(out+'/../KerbachEngineering_Recolor.cfg').read(); cut = src.index('KSP_COLOR_PRESET'); t = src[src.index('@PART'):cut].replace('Kerbach_Default', 'Kerbach_Gun_Default').replace('Kerbach_Paint', 'Kerbach_Gun_Paint').replace('Parts/kerbach', 'Parts/kerbach_guns')
-    t = t.replace('\t\tmesh = Keel\n\t\tmesh = AltCowl\n', '').replace(':HAS[!MODULE[ModuleWeapon]]', ':HAS[@MODULE[ModuleWeapon]]'); assert t.count('kerbach_guns') == 6 and ':HAS[@MODULE[ModuleWeapon]]' in t, t.count('kerbach_guns')
+    t = t.replace('\t\tmesh = Keel\n\t\tmesh = AltCowl\n', '').replace('\t\tmesh = StraightCowl\n\t\tmesh = Hub\n', '').replace(':HAS[!MODULE[ModuleWeapon]]', ':HAS[@MODULE[ModuleWeapon]]'); assert t.count('kerbach_guns') == 6 and ':HAS[@MODULE[ModuleWeapon]]' in t, t.count('kerbach_guns')
     import re
     for k, a in (('_DiffuseNorm', lum), ('_MetalNorm', metal), ('_SmoothnessNorm', shine)): t, c = re.subn(rf'(vector = {k},).*', rf'\g<1>{mean(a)}', t); assert c == 1
     open(out+'/../KerbachEngineering_Recolor_Guns.cfg', 'w').write('// Recolor support for the guns, which have a picture of their own. Needs Textures Unlimited and Module Manager; ignored without them.\n// Main = painted skin, Second = bare metal, Detail = castings. The colors to pick from are in KerbachEngineering_Recolor.cfg. Written by gun_sheet.py.\n'+t)

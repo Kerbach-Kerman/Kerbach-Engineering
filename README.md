@@ -21,6 +21,10 @@ Each engine has bare and cowled looks on one part. The R-1830 comes with a flat 
 | Browning AN/M2 .50 cal Flexible Mount | Single-gun turret on a post |
 | Browning .303 Mk II | Fixed gun, bare or as a gun port |
 | Browning .303 Flexible Mount | Single-gun turret on a post |
+| MG 131 Flexible Mount | German 13 mm single-gun turret on a post |
+| Berezin UBT Flexible Mount | Soviet 12.7 mm single-gun turret on a post |
+| Ho-103 Flexible Mount | Japanese 12.7 mm single-gun turret on a post |
+| Breda-SAFAT 12.7 Flexible Mount | Italian 12.7 mm single-gun turret on a post |
 | Mauser MG 151/20 | 20 mm cannon, bare or as a gun port |
 | Rheinmetall-Borsig MK 108 | 30 mm cannon, bare or as a gun port |
 | Volkov-Yartsev VYa-23 | 23 mm cannon, bare or as a gun port |
@@ -30,7 +34,7 @@ Each engine has bare and cowled looks on one part. The R-1830 comes with a flat 
 | Ho-103 | 12.7 mm machine gun, bare or as a gun port |
 | Breda-SAFAT 12.7 mm | machine gun, bare or as a gun port |
 | M4 | 37 mm cannon with its ring magazine, bare or as a gun port |
-| Ammunition boxes | Six cheap-to-draw boxes: .50 (shared by every .50 cal and 12.7 mm gun), .303, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm |
+| Ammunition boxes | Six cheap-to-draw boxes: .50 (shared by every .50 cal, 12.7 mm and 13 mm gun), .303, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm |
 
 ## Install
 Copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.
