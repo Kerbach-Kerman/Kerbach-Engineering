@@ -28,7 +28,7 @@ Each engine has bare and cowled looks on one part.
 | Ho-103 | 12.7 mm machine gun, bare or as a gun port |
 | Breda-SAFAT 12.7 mm | machine gun, bare or as a gun port |
 | M4 | 37 mm cannon with its ring magazine, bare or as a gun port |
-| Ammunition boxes | Seven cheap-to-draw boxes: .50, .303, 12.7x81, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm |
+| Ammunition boxes | Six cheap-to-draw boxes: .50 (shared by every .50 cal and 12.7 mm gun), .303, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm |
 
 ## Install
 Copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.

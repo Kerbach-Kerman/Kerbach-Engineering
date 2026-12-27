@@ -4,11 +4,10 @@ from collections import namedtuple
 Box = namedtuple('Box', 'id ammo title grams rounds big small stripe cost guns shells')      # grams = one complete cartridge; None = BDArmory's own ammo type
 Shell = namedtuple('Shell', 'name label caliber speed mass tnt fire ap')                      # m/s, kg, kg of explosive, incendiary, penetration factor
 BOXES = [
- Box('50cal', '50CalAmmo', '.50 cal', None, 200, 'KAL .50', '200 CARTRIDGES', (178, 52, 40), 80, 'the Browning AN/M2 and every other .50 cal gun', []),        # shells: BDArmory's 12.7mm ones
+ Box('50cal', '50CalAmmo', '.50 cal', None, 200, 'KAL .50', '200 CARTRIDGES', (178, 52, 40), 80, 'every .50 cal and 12.7 mm gun: Browning AN/M2, Ho-103 and Breda-SAFAT', [      # one box for all of them (User); the AN/M2 fires BDArmory's 12.7mm shells
+  Shell('12.7x81APBullet', '12.7x81 AP', 12.7, 760, .0354, 0, False, 1), Shell('12.7x81HEBullet', '12.7x81 HE', 12.7, 770, .033, .00073, True, .6)]),      # Ho-103 and Breda
  Box('303', '303BritishAmmo', '.303 British', 24, 800, 'KAL .303', '800 CARTRIDGES', (60, 104, 168), 60, 'the Browning .303', [
   Shell('303APBullet', '.303 AP', 7.7, 762, .0113, 0, False, 1), Shell('303IncBullet', '.303 Incendiary', 7.7, 747, .0098, 0, True, .7)]),
- Box('127x81', '12.7x81Ammo', '12.7x81 mm', 82, 250, 'KAL 12.7MM', '250 CARTRIDGES', (214, 120, 36), 80, 'the Ho-103 and the Breda-SAFAT', [
-  Shell('12.7x81APBullet', '12.7x81 AP', 12.7, 760, .0354, 0, False, 1), Shell('12.7x81HEBullet', '12.7x81 HE', 12.7, 770, .033, .00073, True, .6)]),
  Box('20mm', '20mmWW2Ammo', '20 mm', 210, 120, 'KAL 20MM', '120 SHELLS', (226, 190, 44), 120, 'all our 20 mm guns: Hispano, MG 151/20, ShVAK and Type 99', [      # one ammo for every 20 mm gun (User); 210 g = average of their real cartridges (257, 205, 183, 200)
   Shell('20x110APBullet', '20x110 AP', 20, 860, .130, 0, False, 1), Shell('20x110HEBullet', '20x110 HE-I', 20, 860, .130, .0104, True, .5),              # Hispano. AP: estimate, weight of the HE shell
   Shell('20x82APIBullet', '20x82 API', 20, 705, .117, 0, True, 1), Shell('20x82HEBullet', '20x82 HE', 20, 705, .115, .0037, False, .5), Shell('20x82MineBullet', '20x82 Mine Shell', 20, 805, .092, .0202, False, .3),      # MG 151/20
