@@ -3,8 +3,6 @@ so that the barrel points along Unity -Z with +Y up, the way BDArmory's own guns
 import os
 from jetkit import *
 from io_object_mu.mu import Mu, MuEnum, MuParticles, MuMaterial, MuMatTex, MuTexture
-PIVOT = 1.0                                             # where the flexible gun is held, behind the muzzle
-LENGTH = 1.43                                           # AN/M2 with the 36 inch barrel
 GUN = M.Rotation(math.pi/2, 4, 'X')                     # forward = Blender -Y
 AIM = M(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))      # forward = local +Y, for children of a turned empty
 
@@ -18,51 +16,6 @@ class G(Mesh):
         """Lathe round an upright axis: pts = [(height, radius), ...] from the top down."""
         s.lathe(band, [(-h, r) for h, r in pts], seg, at=M.Translation(V((side, 0, s.L/2-x)))@M.Rotation(-math.pi/2, 4, 'X'), **k)
     def put(s, name, mat, parent, turn): s.v = [turn@q for q in s.v]; return s.obj(name, mat, parent)
-
-def holes(m, x0, x1, n, r0, r1):
-    """Cooling holes of the barrel jacket: dark discs in staggered rows."""
-    for i in range(n):
-        x = x0+(x1-x0)*i/(n-1); r = r0+(r1-r0)*i/(n-1)+.0008; w = .0085
-        for k in range(6):
-            f = Mesh.frame(m, x, r, 60*k+30*(i % 2)); pts = [f@V((w*math.cos(t), -(w*math.cos(t))**2/(2*r), w*math.sin(t))) for t in (math.pi/4*j for j in range(8))]
-            m.quad(pts[::-1], [m.sw('black', .5+.1*math.cos(j), .5+.1*math.sin(j)) for j in range(8)])
-
-R = lambda x: .0225+(x-.045)/.59*.0065                  # the jacket tapers towards the muzzle
-def muzzle(m, x1):
-    """Muzzle and the front of the jacket, back to x1."""
-    m.ring('lathe', 'dark', [(.05, 0), (.05, .0065), (0, .0068)][::-1], 14); m.ring('lathe', 'steel', [(0, .0068), (0, .0135), (.004, .0155), (.045, .0155)], 18, v=(0, .3))
-    m.ring('lathe', 'cast', [(.045, .0155), (.045, R(.045)-.002), (.048, R(.045)), (x1, R(x1))], 20, v=(0, .8))
-def jacket(m, x0):
-    """The rest of the jacket and the sleeve that screws into the receiver."""
-    m.ring('lathe', 'cast', [(x0, R(x0)), (.635, R(.635))], 20, v=(.1, .9), uo=.3)
-    m.ring('lathe', 'cast', [(.635, .028), (.635, .037), (.640, .040), (.770, .040), (.778, .036)], 24, v=(0, .6), uo=.6)
-    for s in (1, -1): m.cyl('iron', .745, s*.040, 0, .012, .012, 'around', 12, bev=.002)
-def receiver(m):
-    B = m.box
-    B('black', 1.068, 0, .006, (.068, .140, .588), .004)                               # side plates and body
-    B('black', .800, 0, 0, (.080, .098, .050), .006)                                   # trunnion block
-    B('black', .955, 0, .079, (.076, .020, .270), .006); B('black', 1.225, 0, .078, (.060, .012, .262), .004)      # feed cover, top plate
-    B('iron', .835, 0, .092, (.050, .012, .022), .003); B('iron', 1.075, 0, .092, (.030, .010, .030), .003)          # cover hinge and latch
-    for s in (1, -1):
-        B('dark', .915, s*.0345, .045, (.004, .042, .105), .001)                       # feed opening
-        B('iron', .915, s*.039, .070, (.012, .006, .118), .002); B('iron', .915, s*.039, .020, (.012, .006, .118), .002)
-        B('iron', 1.068, s*.035, -.055, (.005, .016, .580), .001); B('iron', 1.230, s*.035, .066, (.005, .012, .250), .001)       # riveted rails
-        for k in range(9): m.cyl('iron', .80+.0655*k, s*.0385, -.055, .0045, .004, 'around', 6, bev=.001)
-        for k in range(4): m.cyl('iron', 1.13+.065*k, s*.0385, .066, .0040, .004, 'around', 6, bev=.001)
-        B('dark', 1.225, s*.0345, .010, (.003, .010, .170), .001)                      # charging slot
-    B('iron', 1.150, .046, .010, (.022, .012, .016), .003); m.cyl('iron', 1.150, .068, .010, .008, .036, 'around', 8, bev=.002)       # charging handle
-    B('black', 1.368, 0, .004, (.072, .136, .016), .004)                               # back plate
-def fixed_back(m): m.cyl('iron', 1.402, 0, .025, .019, .056, 'along', 14, bev=.004)
-def grips(m):
-    m.cyl('iron', 1.402, 0, .025, .019, .056, 'along', 14, bev=.004)
-    for y in (.062, -.050): m.box('iron', 1.428, 0, y, (.150, .012, .020), .003); m.box('iron', 1.402, 0, y, (.030, .012, .050), .003)
-    for s in (1, -1): m.cyl('black', 1.428, s*.066, .006, .0145, .104, 'out', 10, bev=.004)
-    m.box('iron', 1.392, 0, -.012, (.050, .012, .026), .003)                           # trigger
-def sights(m):
-    m.box('iron', .700, 0, .066, (.006, .056, .010), .001); m.cyl('brass', .700, 0, .150, .005, .010, 'along', 8, bev=.001); m.pipe('iron', [(.700, 0, .09), (.700, 0, .150)], .0022, 5)
-    m.pipe('iron', [(1.270, 0, .080), (1.270, 0, .108)], .004, 6)
-    for r in (.042, .018): m.pipe('iron', [(1.270, r*math.cos(t), .150+r*math.sin(t)) for t in (math.pi/8*k for k in range(17))], .0024, 5, 1)
-    for a in (0, 90): c, q = (.042, 0) if a == 0 else (0, .042); m.pipe('iron', [(1.270, -c, .150-q), (1.270, c, .150+q)], .0014, 4)
 
 def points(parent, x, y=0, turn=180, L=1.7, eject=(1.02, -.075)):
     """The transforms BDArmory looks for by name: +Z of each points where the bullet, flash or shell goes."""
