@@ -96,3 +96,4 @@ plugin/Torpedo.cs -> GameData/KerbachEngineering/Plugins/KerbachTorpedo.dll, bui
 r2800.py OUT four -> r2800_four.mu, the F4U-4's four-blade version (part kerbach_r2800_four): scoop() makes the smiling intake in the lower lip, fwd() moves the cowl's nose forward. Ratings from the US Navy's F4U-4 data sheet.
 
 hwk509.py: AltCowl is the blunt tail of the Bachem Natter (variant NatterTail, shown as Nubbin), without its fins and take-off boosters. nat() gives its outline, wall the open well round the nozzle.
+yj93.py, NB-58A pod (mesh StraightCowl, variant NB58Pod, shown as Barnacle): mouth() is the intake's section, lip() the slant it is cut off at, pod() the skin. patch() lays flat markings on the skin; GLYPH holds the J-93 lettering, built from flat strips because the shared picture has no letters. Sizes are judged from photos, the 0.32 t is an estimate. Preview: look pod.
