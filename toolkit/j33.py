@@ -118,18 +118,21 @@ def curve(X, R, x):                                               # smooth line 
     return (2*t**3-3*t*t+1)*R[i]+(t**3-2*t*t+t)*m[0]+(3*t*t-2*t**3)*R[i+1]+(t**3-t*t)*m[1]
 def oval(a, p, q, n=2.15): s, k = math.sin(math.radians(a)), math.cos(math.radians(a)); return (abs(k/p)**n+abs(s/q)**n)**(-1/n)
 def span(a, b, n): return [a+(b-a)*i/n for i in range(n+1)]
+def ease(t): t = max(0, min(1, t)); return t*t*(3-2*t)
 t = Mesh(L)
-BX, JX, EX = -.11, 1.42, 5.46                                     # bulkhead, joint where the tail came off, end of the fuselage
+BX, JX, RX, EX = -.11, 1.42, 1.95, 5.46                           # bulkhead, joint where the tail came off, red turbine line, end of the fuselage
 QX = [BX, .60, JX, 2.20, 3.00, 3.80, 4.60, 5.20, EX]
 QW, QT, QB = [.735, .740, .725, .665, .585, .500, .420, .365, .338], [.775, .775, .768, .718, .630, .540, .455, .385, .345], [.770, .770, .765, .710, .615, .525, .430, .362, .336]      # half width, up, down
 def hull_skin(x, a, d=0): return x, oval(a, curve(QX, QW, x), curve(QX, QT if a % 360 < 180 else QB, x), 2.1)+d
+def joint(a): return JX-.42*ease((-math.sin(math.radians(a))-.25)/.6)     # the tail section reaches further forward underneath
 S = [(BX, JX, 10, 0), (JX, 2.75, 9, .37), (2.75, 4.10, 9, .12), (4.10, EX, 10, .6)]
 for i, (p, q, n, u) in enumerate(S):
-    t.loft('paint', hull_skin, span(p+(.006 if i else .015), q-(.006 if i < 3 else 0), n), uo=u, seg=72)
-    if i: t.loft('dark', lambda x, a: hull_skin(x, a, 0 if abs(x-p) > .0055 else -.010), [p-.006, p-.005, p+.005, p+.006], seg=72)       # panel seams
+    edge = lambda x, a: joint(a) if x == JX else x
+    t.loft('paint', lambda k, a: hull_skin((edge(p, a)+(.006 if i else .015))*(1-k)+(edge(q, a)-(.006 if i < 3 else 0))*k, a), span(0, 1, n), uo=u, seg=72)
+    if i: t.loft('dark', lambda k, a: hull_skin(edge(p, a)+k, a, 0 if abs(k) > .0055 else -.010), [-.006, -.005, .005, .006], seg=72)       # panel seams
 red = [t.sw('red', *z) for z in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))]
-for j in range(72):                                               # red line painted round the joint
-    a0, a1 = 5*j, 5*j+5; f = lambda x, a: t.p(*hull_skin(x, a, .0015), a); t.quad([f(JX+.012, a0), f(JX+.042, a0), f(JX+.042, a1), f(JX+.012, a1)], red)
+for j in range(72):                                               # red line painted round the turbine
+    a0, a1 = 5*j, 5*j+5; f = lambda x, a: t.p(*hull_skin(x, a, .0015), a); t.quad([f(RX, a0), f(RX+.032, a0), f(RX+.032, a1), f(RX, a1)], red)
 face = [(.030, None), (.030, -.045), (0, -.040), (0, -.010), (.015, 0)]                                                                    # closed front bulkhead with a raised rim
 t.loft('cast', lambda i, a: (BX+face[int(i)][0], hull_skin(BX, a, face[int(i)][1])[1] if i else .0005), range(5), seg=72)
 for k in range(12): t.box('cast', BX+.022, .39, 30*k+15, (.028, .60, .018), .004)
@@ -145,7 +148,8 @@ for s in (0, 180):
     f = lambda a: a if s == 0 else 180-a
     for x, a in ((1.12, 32), (1.12, 24), (1.75, 40)): scoop(t, x, hull_skin(x, f(a))[1], f(a))                                             # cooling scoops either side of the joint
     for x in (.15, .50, .85, 1.20): t.box('iron', x, hull_skin(x, f(-40))[1], f(-40), (.050, .010, .020), .003)                            # catches of the engine doors
-    for a in (75, 0, -62): t.box('iron', JX, hull_skin(JX, f(a))[1]-.004, f(a), (.045, .022, .075), .005)                                   # bolts that held the tail on
+    for a in (75, 0, -62): t.box('iron', joint(a), hull_skin(joint(a), f(a))[1]-.004, f(a), (.045, .022, .075), .005)
+    t.box('white', 1.74, hull_skin(1.74, f(-6))[1], f(-6), (.10, .008, .12), .003)                                                             # small hatch ahead of the red line
 t.box('white', 3.45, hull_skin(3.45, 270)[1], 270, (.14, .012, .30), .005); t.box('dark', 3.45, hull_skin(3.45, 270)[1]+.006, 270, (.09, .006, .22), .002)      # compass sender cover under the tail
 for x, a in ((.40, 268), (1.05, 272), (2.10, 266)): t.cyl('iron', x, hull_skin(x, a)[1], a, .018, .03, 'out', 10, bev=.004)               # drains
 
@@ -159,7 +163,6 @@ PX, PW, PH = [FX, .10, .60, 1.10, 1.60, 2.10, 2.60, 3.10, 3.45, TX], [.70, .725,
 PN = [8, 6.5, 4.6, 3.4, 2.7, 2.35, 2.2, 2.1, 2, 2]                    # boxy at the front, round at the tail
 def mouth(a): return max(nose(FX, a)[1]+.010, oval(a, .70, .43, 9))         # box across the nose cone: its two ends are the intakes
 def cheek(a): return max(0, mouth(a)-nose(FX, a)[1]-.05)              # how wide the intake is open at this angle
-def ease(t): t = max(0, min(1, t)); return t*t*(3-2*t)
 def skin(x, a, d=0):
     k = ease((x-FX)/1.05); return x, mouth(a)*(1-k)+oval(a, curve(PX, PW, x), curve(PX, PH, x), curve(PX, PN, x))*k+d
 SEG = 180
