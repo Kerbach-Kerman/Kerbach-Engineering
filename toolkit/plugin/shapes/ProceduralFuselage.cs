@@ -2,6 +2,7 @@
 // Ferram Aerospace (or KSP's own drag system) about the new shape. Finds Ferram by message only, so the mod still loads without it.
 // Build: see the toolkit README.
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using KerbachEngineering.Shapes;
 using UnityEngine;
@@ -15,32 +16,25 @@ namespace KerbachEngineering
     {
         const string Group = "kerbachShape", GroupTitle = "Shape";
 
-        [KSPField(isPersistant = true, guiActiveEditor = true, guiName = "Length", guiFormat = "F3", guiUnits = "m", groupName = Group, groupDisplayName = GroupTitle),
-         UI_FloatEdit(scene = UI_Scene.Editor, minValue = .1f, maxValue = 15f, incrementLarge = .625f, incrementSmall = .125f, incrementSlide = .005f, sigFigs = 3, unit = "m")]
-        public float length = 1.875f;
+        [KSPField(isPersistant = true)]
+        public float length = 1.875f;                       // these are set in the shape window (ProfileEditor)
 
-        [KSPField(isPersistant = true, guiActiveEditor = true, guiName = "Front width", guiFormat = "F3", guiUnits = "m", groupName = Group, groupDisplayName = GroupTitle),
-         UI_FloatEdit(scene = UI_Scene.Editor, minValue = .1f, maxValue = 10f, incrementLarge = .625f, incrementSmall = .125f, incrementSlide = .005f, sigFigs = 3, unit = "m")]
+        [KSPField(isPersistant = true)]
         public float frontWidth = 1.25f;
 
-        [KSPField(isPersistant = true, guiActiveEditor = true, guiName = "Front height", guiFormat = "F3", guiUnits = "m", groupName = Group, groupDisplayName = GroupTitle),
-         UI_FloatEdit(scene = UI_Scene.Editor, minValue = .1f, maxValue = 10f, incrementLarge = .625f, incrementSmall = .125f, incrementSlide = .005f, sigFigs = 3, unit = "m")]
+        [KSPField(isPersistant = true)]
         public float frontHeight = 1.25f;
 
-        [KSPField(isPersistant = true, guiActiveEditor = true, guiName = "Front roundness", guiFormat = "F0", guiUnits = "%", groupName = Group, groupDisplayName = GroupTitle),
-         UI_FloatRange(scene = UI_Scene.Editor, minValue = 0f, maxValue = 100f, stepIncrement = 5f)]
+        [KSPField(isPersistant = true)]
         public float frontRoundness = 100f;
 
-        [KSPField(isPersistant = true, guiActiveEditor = true, guiName = "Rear width", guiFormat = "F3", guiUnits = "m", groupName = Group, groupDisplayName = GroupTitle),
-         UI_FloatEdit(scene = UI_Scene.Editor, minValue = .1f, maxValue = 10f, incrementLarge = .625f, incrementSmall = .125f, incrementSlide = .005f, sigFigs = 3, unit = "m")]
+        [KSPField(isPersistant = true)]
         public float rearWidth = 1.25f;
 
-        [KSPField(isPersistant = true, guiActiveEditor = true, guiName = "Rear height", guiFormat = "F3", guiUnits = "m", groupName = Group, groupDisplayName = GroupTitle),
-         UI_FloatEdit(scene = UI_Scene.Editor, minValue = .1f, maxValue = 10f, incrementLarge = .625f, incrementSmall = .125f, incrementSlide = .005f, sigFigs = 3, unit = "m")]
+        [KSPField(isPersistant = true)]
         public float rearHeight = 1.25f;
 
-        [KSPField(isPersistant = true, guiActiveEditor = true, guiName = "Rear roundness", guiFormat = "F0", guiUnits = "%", groupName = Group, groupDisplayName = GroupTitle),
-         UI_FloatRange(scene = UI_Scene.Editor, minValue = 0f, maxValue = 100f, stepIncrement = 5f)]
+        [KSPField(isPersistant = true)]
         public float rearRoundness = 100f;
 
         // the outline of each end as drawn in the profile window (Outline.ToString); empty = a box rounded by the slider
@@ -53,8 +47,6 @@ namespace KerbachEngineering
         // set in the .cfg
         [KSPField] public float skinMass = .0135f;          // t per m2 of skin, frames and stringers included
         [KSPField] public float skinCost = 45f;             // funds per m2 of skin
-
-        static readonly string[] Sliders = { "length", "frontWidth", "frontHeight", "frontRoundness", "rearWidth", "rearHeight", "rearRoundness" };
 
         Outline front, rear;
         Mesh skinMesh, endsMesh, hullMesh;
@@ -77,12 +69,6 @@ namespace KerbachEngineering
 
         public override void OnStart(StartState state)
         {
-            foreach (string name in Sliders)
-            {
-                UI_Control control = Fields[name].uiControlEditor;
-                control.onFieldChanged = OnSlider;
-                control.onSymmetryFieldChanged = OnSlider;
-            }
             Rebuild();
             if (HighLogic.LoadedSceneIsFlight) StartCoroutine(DragCube());
         }
@@ -91,15 +77,6 @@ namespace KerbachEngineering
         {
             ProfileEditor.Close(this);
             Destroy(skinMesh); Destroy(endsMesh); Destroy(hullMesh);
-        }
-
-        void OnSlider(BaseField field, object before)
-        {
-            if (!isBuilt) return;
-            // the roundness slider rounds every corner of that end's outline alike
-            if (field.name == "frontRoundness") { front.RoundAll(frontRoundness / 100); frontProfile = front.ToString(); }
-            if (field.name == "rearRoundness") { rear.RoundAll(rearRoundness / 100); rearProfile = rear.ToString(); }
-            Changed();
         }
 
         void Changed()
@@ -111,29 +88,74 @@ namespace KerbachEngineering
             if (!settling) StartCoroutine(Settle());
         }
 
-        [KSPEvent(guiActiveEditor = true, guiName = "Draw front profile", groupName = Group, groupDisplayName = GroupTitle)]
-        public void DrawFront() { ProfileEditor.Open(this, true); }
-
-        [KSPEvent(guiActiveEditor = true, guiName = "Draw rear profile", groupName = Group, groupDisplayName = GroupTitle)]
-        public void DrawRear() { ProfileEditor.Open(this, false); }
+        [KSPEvent(guiActiveEditor = true, guiName = "Shape...", groupName = Group, groupDisplayName = GroupTitle)]
+        public void EditShape() { ProfileEditor.Open(this); }
 
         void OnGUI() { ProfileEditor.Draw(this); }
 
-        public Outline GetOutline(bool atFront) { SectionSize size = Wanted; return atFront ? size.front : size.rear; }
         public Vector2 EndSize(bool atFront) { return atFront ? new Vector2(frontWidth, frontHeight) : new Vector2(rearWidth, rearHeight); }
+        public string WeightText { get { return weightText; } }
+        public Outline GetOutline(bool atFront) { SectionSize size = Wanted; return atFront ? size.front : size.rear; }
 
-        /// <summary>A new outline for one end, from the profile window; the part's copies in symmetry follow.</summary>
-        public void SetOutline(bool atFront, Outline outline, bool copies = true)
+        /// <summary>A new outline for one end, from the shape window.</summary>
+        public void SetOutline(bool atFront, Outline outline)
         {
             if (atFront) { front = outline.Clone(); frontProfile = outline.ToString(); }
             else { rear = outline.Clone(); rearProfile = outline.ToString(); }
+            Edited();
+        }
+
+        /// <summary>After the shape window changed a size or an outline: rebuild, and the part's copies in symmetry follow.</summary>
+        public void Edited(bool copies = true)
+        {
+            length = Mathf.Clamp(length, .1f, 30); frontWidth = Mathf.Clamp(frontWidth, .05f, 15); frontHeight = Mathf.Clamp(frontHeight, .05f, 15);
+            rearWidth = Mathf.Clamp(rearWidth, .05f, 15); rearHeight = Mathf.Clamp(rearHeight, .05f, 15);
             if (isBuilt) Changed();
             if (!copies) return;
             foreach (Part twin in part.symmetryCounterparts)
             {
                 var module = twin.Modules.GetModule<KerbachProceduralFuselage>();
-                if (module != null) module.SetOutline(atFront, outline, false);
+                if (module == null) continue;
+                module.length = length; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
+                module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.front = null; module.rear = null;
+                module.Edited(false);
             }
+        }
+
+        /// <summary>Gives one end the outline and size of the part attached there, read from that part's skin where the two meet.
+        /// Returns what to tell the player.</summary>
+        public string Match(bool atFront)
+        {
+            AttachNode node = part.FindAttachNode(atFront ? "top" : "bottom");
+            Part other = node == null ? null : node.attachedPart;
+            if (other == null) return "Nothing is attached to this end.";
+            float plane = atFront ? length / 2 : -length / 2, side = atFront ? 1 : -1;
+            Matrix4x4 toMe = part.transform.worldToLocalMatrix;
+            Outline found = null; float width = 0, height = 0;
+            // the other part's skin within a slice beyond the joint; a thicker slice if the first holds too little
+            for (float slice = .12f; found == null && slice < 1.1f; slice *= 2)
+            {
+                var cloud = new List<Vector2>();
+                foreach (MeshFilter filter in other.GetComponentsInChildren<MeshFilter>(false))
+                {
+                    Mesh mesh = filter.sharedMesh;
+                    Renderer renderer = filter.GetComponent<Renderer>();
+                    if (mesh == null || !mesh.isReadable || renderer == null || !renderer.enabled) continue;
+                    if (filter.GetComponentInParent<Part>() != other) continue;                 // a part attached to it in turn
+                    Matrix4x4 m = toMe * filter.transform.localToWorldMatrix;
+                    foreach (Vector3 vertex in mesh.vertices)
+                    {
+                        Vector3 p = m.MultiplyPoint3x4(vertex);
+                        float beyond = (p.y - plane) * side;
+                        if (beyond > -.03f && beyond < slice) cloud.Add(new Vector2(p.x, p.z));
+                    }
+                }
+                if (cloud.Count >= 6) found = Outline.Fit(cloud, out width, out height);
+            }
+            if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
+            if (atFront) { frontWidth = width; frontHeight = height; } else { rearWidth = width; rearHeight = height; }
+            SetOutline(atFront, found);
+            return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
         }
 
         void Rebuild()

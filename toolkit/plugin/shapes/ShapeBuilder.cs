@@ -137,6 +137,96 @@ namespace KerbachEngineering.Shapes
             return false;
         }
 
+        /// <summary>The outline that wraps a cloud of points, such as the corners of another part's skin near where it joins: x sideways, y towards the
+        /// belly, in metres from the axis. The cloud is taken as the same left and right, and hollows are bridged. Gives a rounded box where one
+        /// fits, otherwise up to MaxPoints corners. Null if there are too few points. width and height are what the end must be set to.</summary>
+        public static Outline Fit(List<Vector2> cloud, out float width, out float height)
+        {
+            width = height = 0;
+            var all = new List<Vector2>();
+            foreach (Vector2 p in cloud) { all.Add(new Vector2(Mathf.Abs(p.x), p.y)); all.Add(new Vector2(-Mathf.Abs(p.x), p.y)); }
+            if (all.Count < 6) return null;
+            // the string round the cloud: sorted, then the lower and upper halves swept, keeping only left turns
+            all.Sort((p, q) => p.x != q.x ? p.x.CompareTo(q.x) : p.y.CompareTo(q.y));
+            var hull = new List<Vector2>();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int start = hull.Count;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    Vector2 p = pass == 0 ? all[i] : all[all.Count - 1 - i];
+                    while (hull.Count >= start + 2 && ShapeBuilder.Twice(hull[hull.Count - 2], hull[hull.Count - 1], p) <= 0) hull.RemoveAt(hull.Count - 1);
+                    hull.Add(p);
+                }
+                hull.RemoveAt(hull.Count - 1);
+            }
+            float top = float.MaxValue, bottom = float.MinValue;
+            foreach (Vector2 p in hull) { width = Mathf.Max(width, 2 * p.x); top = Mathf.Min(top, p.y); bottom = Mathf.Max(bottom, p.y); }
+            height = 2 * Mathf.Max(-top, bottom);
+            if (width < .01f || bottom - top < .01f || height < .01f) return null;
+            // its right half from the top middle to the bottom middle, in shares of half the width and height
+            float middle = (top + bottom) / 2, w = width, h = height;
+            var half = hull.FindAll(p => p.x >= 0);
+            half.Sort((p, q) => Mathf.Atan2(Mathf.Abs(p.x), middle - p.y).CompareTo(Mathf.Atan2(Mathf.Abs(q.x), middle - q.y)));       // Abs: -0 would count as the far side
+            if (half[0].x > 0) half.Insert(0, new Vector2(0, half[0].y));
+            if (half[half.Count - 1].x > 0) half.Add(new Vector2(0, half[half.Count - 1].y));
+            float size = Mathf.Max(width, height);
+
+            // a rounded box, if one lies within 1.5 % of the size everywhere
+            Outline best = null; float bestMiss = .015f * size;
+            for (int step = 0; step <= 20; step++)
+            {
+                Outline box = Box(step / 20f);
+                var line = new List<Vector2>();
+                box.Trace(width, height, line, new List<bool>(), new List<float>());
+                float miss = 0;
+                foreach (Vector2 p in half) miss = Mathf.Max(miss, Away(p, line));
+                foreach (Vector2 p in line) miss = Mathf.Max(miss, Away(p, half));
+                if (miss < bestMiss) { bestMiss = miss; best = box; }
+            }
+            if (best != null) return best;
+
+            // otherwise its corners, leaving out those that stand out least until few enough are left
+            var keep = new List<Vector2>(half);
+            for (float allowed = .003f * size; ; allowed *= 1.5f)
+            {
+                for (bool removed = true; removed;)
+                {
+                    removed = false;
+                    int least = -1; float leastOut = allowed;
+                    for (int i = 1; i < keep.Count - 1; i++)
+                    {
+                        float stands = Away(keep[i], new List<Vector2> { keep[i - 1], keep[i + 1] });
+                        if (stands < leastOut) { leastOut = stands; least = i; }
+                    }
+                    if (least > 0) { keep.RemoveAt(least); removed = true; }
+                }
+                if (keep.Count <= MaxPoints) break;
+            }
+            var o = new Outline();
+            for (int i = 0; i < keep.Count; i++)
+            {
+                // a gentle bend is part of a curve: round it; a real corner stays sharp
+                float bend = 0;
+                if (i > 0 && i < keep.Count - 1) bend = Vector2.Angle(keep[i] - keep[i - 1], keep[i + 1] - keep[i]);
+                o.Add(Mathf.Clamp01(keep[i].x / (w / 2)), Mathf.Clamp(keep[i].y / (h / 2), -1, 1), bend > 0 && bend < 40 ? .5f : 0);
+            }
+            return o.points.Count >= 3 ? o : null;
+        }
+
+        // how far a point is from a line of points
+        static float Away(Vector2 p, List<Vector2> line)
+        {
+            float nearest = float.MaxValue;
+            for (int i = 0; i < line.Count - 1; i++)
+            {
+                Vector2 ab = line[i + 1] - line[i];
+                float t = ab.sqrMagnitude < 1e-12f ? 0 : Mathf.Clamp01(Vector2.Dot(p - line[i], ab) / ab.sqrMagnitude);
+                nearest = Mathf.Min(nearest, (p - (line[i] + ab * t)).magnitude);
+            }
+            return nearest;
+        }
+
         // one half outline, measured
         class Half
         {
@@ -365,7 +455,7 @@ namespace KerbachEngineering.Shapes
                 if (side > 0) mesh.Triangle(first + t[0], first + t[1], first + t[2]); else mesh.Triangle(first + t[0], first + t[2], first + t[1]);
         }
 
-        static float Twice(Vector2 a, Vector2 b, Vector2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }      // twice the area of a triangle, with its sign
+        public static float Twice(Vector2 a, Vector2 b, Vector2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }      // twice the area of a triangle, with its sign
 
         /// <summary>Cuts an outline, which may have hollows, into triangles by cutting off one corner after another. The triangles turn the way the
         /// front plate needs. Every edge of the outline is the edge of one triangle, flat ones included, so the plate meets the skin without gaps.</summary>

@@ -93,6 +93,26 @@ static class ShapeTests
         return o.Crosses(1, 1) || o.Crosses(10, 1) || o.Crosses(1, 10) ? Drawn(random, pick) : o;
     }
 
+    static float Segment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float t = ab.sqrMagnitude < 1e-12f ? 0 : Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return (p - (a + ab * t)).magnitude;
+    }
+
+    // an outline without hollows: corners on an ellipse, some rounded
+    static Outline Hull(System.Random random, Func<float, float, float> pick)
+    {
+        int n = 1 + random.Next(6);
+        var o = new Outline().Add(0, -1, 0);
+        for (int i = 0; i < n; i++)
+        {
+            float a = Mathf.PI * (i + pick(.2f, .8f)) / n;
+            o.Add(Mathf.Sin(a), -Mathf.Cos(a), random.Next(2) == 0 ? 0 : pick(0, 1));
+        }
+        return Outline.Parse(o.Add(0, 1, 0).ToString());
+    }
+
     static int Main(string[] args)
     {
         Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
@@ -127,6 +147,27 @@ static class ShapeTests
             // two very different drawn outlines can cross each other on the way from one to the other: there the skin is only checked for gaps
             Sound(s, "drawn " + i + " " + s.front + " / " + s.rear, i % 3 == 1);
         }
+        // matching another part: the outline found from points on a shape is that shape again
+        for (int i = 0; i < 300; i++)
+        {
+            float w = pick(.3f, 6), h = pick(.3f, 6); bool box = i % 2 == 0;
+            Outline shape = box ? Outline.Box(random.Next(21) / 20f) : Hull(random, pick);
+            var line = new List<Vector2>(); var cloud = new List<Vector2>();
+            shape.Trace(w, h, line, new List<bool>(), new List<float>());
+            foreach (Vector2 p in line) { cloud.Add(random.Next(2) == 0 ? p : new Vector2(-p.x, p.y)); cloud.Add(p * pick(0, 1)); }      // and points inside, which must not matter
+            float fw, fh;
+            Outline found = Outline.Fit(cloud, out fw, out fh);
+            Check(found != null && !found.Crosses(fw, fh), "no outline found for " + shape);
+            if (found == null) continue;
+            Near(fw, 2 * line.Max(p => p.x), 1e-3, "width of a matched outline"); Near(fh, 2 * line.Max(p => Math.Abs(p.y)), 1e-3, "height of a matched outline");
+            var back = new List<Vector2>();
+            found.Trace(fw, fh, back, new List<bool>(), new List<float>());
+            float miss = 0;
+            foreach (Vector2 p in line) { float near = float.MaxValue; for (int k = 0; k < back.Count - 1; k++) near = Math.Min(near, Segment(p, back[k], back[k + 1])); miss = Math.Max(miss, near); }
+            Check(miss < .03f * Math.Max(w, h), "a matched outline is " + miss + " m off on " + w + " x " + h + ": " + shape + " became " + found);
+            if (box) Check(found.points.Count == 4, "a rounded box is not matched as one: " + shape + " became " + found);
+        }
+        float none; Check(Outline.Fit(new List<Vector2>(), out none, out none) == null, "an outline from nothing");
         Check(Outline.Parse("") == null && Outline.Parse("1,2;3") == null && Outline.Parse("0,-1,0;0,1,0") == null, "a broken outline is accepted");
         // file name: writes the section a new part starts as; with length, front width, height, roundness, rear width, height, roundness: that one
         Func<int, float> arg = i => float.Parse(args[i], CultureInfo.InvariantCulture);

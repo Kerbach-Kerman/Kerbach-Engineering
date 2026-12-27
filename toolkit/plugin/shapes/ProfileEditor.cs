@@ -1,5 +1,6 @@
-// The window in which a player draws the outline of one end of a procedural part: drag corners, click the line for a new one, right-click one to
-// remove it, and give each a rounding. Outlines can be saved under a name for other parts and craft.
+// The shape window of a procedural part: its length, and for each end the width, the height and the outline, which the player draws: drag corners,
+// click the line for a new one, right-click one to remove it, and give each a rounding. An end can take the shape of the part attached to it.
+// Outlines can be saved under a name for other parts and craft.
 using System.Collections.Generic;
 using System.IO;
 using KerbachEngineering.Shapes;
@@ -32,7 +33,9 @@ namespace KerbachEngineering
         static bool atFront, snap = true, dragging;
         static Outline outline;
         static int selected = -1;
-        static Rect window = new Rect(120, 120, 590, 470);
+        static Rect window = new Rect(120, 120, 620, 560);
+        static string message = "";
+        static readonly Dictionary<string, string> typing = new Dictionary<string, string>();       // number boxes being typed in
         static Vector2 scroll;
         static string saveName = "";
         static List<KeyValuePair<string, string>> saved;
@@ -40,9 +43,9 @@ namespace KerbachEngineering
 
         static string SavedFile { get { return Path.Combine(KSPUtil.ApplicationRootPath, "GameData/KerbachEngineering/PluginData/profiles.cfg"); } }
 
-        public static void Open(KerbachProceduralFuselage module, bool front)
+        public static void Open(KerbachProceduralFuselage module)
         {
-            target = module; atFront = front; outline = module.GetOutline(front); selected = -1; dragging = false;
+            target = module; outline = module.GetOutline(atFront); selected = -1; dragging = false; message = ""; typing.Clear();
             if (saved == null) Load();
         }
 
@@ -81,7 +84,7 @@ namespace KerbachEngineering
             if (target != module) return;
             if (!HighLogic.LoadedSceneIsEditor) { Close(module); return; }
             GUI.skin = HighLogic.Skin;
-            window = GUILayout.Window(module.GetInstanceID(), window, Window, (atFront ? "Front" : "Rear") + " profile", GUILayout.Width(590));
+            window = GUILayout.Window(module.GetInstanceID(), window, Window, "Shape of " + module.part.partInfo.title, GUILayout.Width(620));
             // while the pointer is over the window, clicks must not reach the craft behind it
             if (window.Contains(Event.current.mousePosition) || dragging) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, Lock);
             else InputLockManager.RemoveControlLock(Lock);
@@ -89,8 +92,38 @@ namespace KerbachEngineering
 
         static void Apply() { target.SetOutline(atFront, outline); }
 
+        // a slider with a box to type the exact number in; true if the number changed
+        static bool Number(string label, ref float value, float least, float most)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(62));
+            float now = value;
+            float slid = Mathf.Round(GUILayout.HorizontalSlider(Mathf.Clamp(now, least, most), least, most, GUILayout.Width(120)) * 40) / 40;        // steps of 2.5 cm
+            if (Mathf.Abs(slid - Mathf.Clamp(now, least, most)) > .001f) { now = slid; typing.Remove(label); }
+            string shown, plain = now.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            float typedValue;
+            // what is being typed stays as typed ("1." or "1.50") for as long as it still means the number shown
+            if (!typing.TryGetValue(label, out shown)) shown = plain;
+            else if (float.TryParse(shown.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out typedValue) && typedValue >= .05f && Mathf.Abs(typedValue - now) > .0005f) shown = plain;
+            string typed = GUILayout.TextField(shown, 7, GUILayout.Width(58));
+            if (typed != shown)
+            {
+                typing[label] = typed;
+                if (float.TryParse(typed.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out typedValue) && typedValue >= .05f) now = typedValue;
+            }
+            GUILayout.Label("m");
+            GUILayout.EndHorizontal();
+            if (now == value) return false;
+            value = now;
+            return true;
+        }
+
         static void Window(int id)
         {
+            bool sized = Number("Length", ref target.length, .1f, 15);
+            int tab = GUILayout.Toolbar(atFront ? 1 : 0, new[] { "Rear end", "Front end" });
+            if (tab == 1 != atFront) { atFront = tab == 1; outline = target.GetOutline(atFront); selected = -1; message = ""; typing.Clear(); }
+
             GUILayout.BeginHorizontal();
             GUILayout.BeginVertical(GUILayout.Width(Canvas));
             Rect canvas = GUILayoutUtility.GetRect(Canvas, Canvas, GUILayout.Width(Canvas), GUILayout.Height(Canvas));
@@ -116,9 +149,19 @@ namespace KerbachEngineering
             GUILayout.EndVertical();
 
             GUILayout.BeginVertical();
-            snap = GUILayout.Toggle(snap, "Snap to the grid");
-            if (GUILayout.Button("Copy the other end")) { outline = target.GetOutline(!atFront); selected = -1; Apply(); }
-            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(270));
+            if (atFront) sized |= Number("Width", ref target.frontWidth, .1f, 10) | Number("Height", ref target.frontHeight, .1f, 10);
+            else sized |= Number("Width", ref target.rearWidth, .1f, 10) | Number("Height", ref target.rearHeight, .1f, 10);
+            if (sized) target.Edited();
+            if (GUILayout.Button("Match the part attached here")) { message = target.Match(atFront); outline = target.GetOutline(atFront); selected = -1; typing.Clear(); }
+            if (message != "") GUILayout.Label(message);
+            if (GUILayout.Button("Copy the other end"))
+            {
+                Vector2 other = target.EndSize(!atFront);
+                if (atFront) { target.frontWidth = other.x; target.frontHeight = other.y; } else { target.rearWidth = other.x; target.rearHeight = other.y; }
+                outline = target.GetOutline(!atFront); selected = -1; typing.Clear(); Apply();
+            }
+            snap = GUILayout.Toggle(snap, "Snap corners to the grid");
+            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(190));
             GUILayout.Label("Start from");
             for (int i = 0; i < Presets.GetLength(0); i++)
                 if (GUILayout.Button(Presets[i, 0])) { outline = Outline.Parse(Presets[i, 1]); selected = -1; Apply(); }
@@ -141,6 +184,7 @@ namespace KerbachEngineering
                 Save();
             }
             GUILayout.EndHorizontal();
+            GUILayout.Label("Weight " + target.WeightText);
             if (GUILayout.Button("Close")) Close(target);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
