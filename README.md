@@ -18,3 +18,7 @@ Recoloring needs Textures Unlimited and Module Manager.
 - `GameData/`: the mod itself
 - `toolkit/`: the scripts that build the models, textures and sounds
 - `previews/`: pictures of each engine
+
+## License
+- The mod (models, textures, sounds, configs and previews): [CC BY-NC-SA 4.0](LICENSE). Credit Kerbach-Kerman, no commercial use, and share changed versions under the same license.
+- The Python scripts in `toolkit/`: [MIT](toolkit/LICENSE).
