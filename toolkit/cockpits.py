@@ -22,7 +22,7 @@ COCKPITS = dict(
  spitfire=Cockpit('Supermarine Spitfire Mk IX Cockpit', 'ww2early', 'uk', 2.80, (END(0), (.50, .60, .66, R, 2, 1.75), (1.00, .57, .70, R, 2, 1.6), (2.00, .57, .70, R, 2, 1.6), (2.45, .60, .66, R, 2, 1.75), END(2.80)),
   ((.66, .19, .04, 2.6), (1.04, .265, .395, 2.7), (1.10, .295, .42, 2.3), (1.45, .31, .445, 2.2), (1.84, .295, .42, 2.3), (1.90, .27, .385, 2.3), (2.38, .17, .15, 2), (2.52, .10, .02, 2)),
   ((.66, 1.04, (0, .56, 1), False), (1.10, 1.84, (0, 1), False), (1.90, 2.38, (0, 1), False)),
-  (.035, .62, 1.07, 1.87, 2.42, 2.765), (.5, .80), ((1.22, 1.72, .70, .835),), ((.30, .93),), (1.50, .20), 290, 278, 480,
+  (.035, .62, 1.07, 1.87, 2.42, 2.765), (.5, .80), ((1.22, 1.72, .70, .835),), ((.30, .93),), (1.50, .20), 290, 278, 260,
   'spitfire supermarine merlin fighter british raf cockpit canopy pilot command',
   "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing behind it. The main fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons.",
   (112, 132, 108), (34, 35, 37)))
