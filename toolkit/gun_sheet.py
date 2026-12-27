@@ -8,8 +8,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from gun_bands import SIZE, RECT, VIEW, SKIN, FINE
 import ww2_guns as guns
 K = 2; S = SIZE*K; rng = np.random.default_rng(7)       # painted at double size
-COLOR = dict(steel=(149, 150, 151), iron=(104, 106, 108), black=(41, 41, 43), cast=(104, 107, 110), dark=(34, 34, 37), paint=(222, 223, 225), brass=(168, 142, 84), red=(140, 46, 38), hole=(13, 13, 14), copper=(150, 96, 62))
-SHINE = dict(steel=110, iron=100, black=50, cast=56, dark=66, paint=50, brass=120, red=60, hole=0, copper=110); METAL = dict(steel=190, iron=150, cast=90, brass=200, copper=200)
+COLOR = dict(steel=(149, 150, 151), iron=(104, 106, 108), black=(41, 41, 43), cast=(104, 107, 110), dark=(34, 34, 37), paint=(222, 223, 225), brass=(168, 142, 84), red=(140, 46, 38), hole=(13, 13, 14), copper=(150, 96, 62), olive=(84, 86, 56))      # olive = the ammunition boxes' color; not recolorable
+SHINE = dict(steel=110, iron=100, black=50, cast=56, dark=66, paint=50, brass=120, red=60, hole=0, copper=110, olive=50); METAL = dict(steel=190, iron=150, cast=90, brass=200, copper=200)
 REGION = dict(paint=(255, 0, 0), steel=(0, 255, 0), cast=(0, 0, 255))
 def noise(b): a = np.asarray(Image.fromarray((rng.random((b, b))*255).astype('u1')).resize((S, S), Image.BICUBIC), 'f4')/255-.5; return a/a.std()*.2
 new = lambda m, c: Image.new(m, (S, S), c)
@@ -95,9 +95,9 @@ def paint():
     for i in range(8): t = np.pi*(i+.5)/4; bolt(cx+103*np.cos(t), cy+103*np.sin(t), 8)
     # ammunition cans
     for n, a, b in (('can50', 'KAL .50', '100 ROUNDS'), ('can303', 'KAL .303', '200 ROUNDS')):
-        x0, y0, w, h = RECT[n]; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'paint'); worn(rect(x0+1, y0+1, x0+w-1, y0+h-1), 'steel', 2); shade((x0, y0, x0+w, y0+12), 165)
+        x0, y0, w, h = RECT[n]; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'olive'); worn(rect(x0+1, y0+1, x0+w-1, y0+h-1), 'olive', 2); shade((x0, y0, x0+w, y0+12), 165)
         D['hi'].rectangle([(x0+12)*K, (y0+h*.30)*K, (x0+w-12)*K, (y0+h-12)*K], outline=80, width=3*K); fill('rectangle', (x0+w*.42, y0+4, x0+w*.58, y0+h*.24), 'iron', 190); bolt(x0+w*.5, y0+h*.17, 5, 'steel')
-        text(x0+w/2, y0+h*.54, a, int(w*.19), (52, 54, 58)); text(x0+w/2, y0+h*.77, b, int(w*.095), (52, 54, 58))
+        text(x0+w/2, y0+h*.54, a, int(w*.19), (226, 222, 200)); text(x0+w/2, y0+h*.77, b, int(w*.095), (226, 222, 200))
     # belt: cartridges side by side, bullets to the left (front), with links
     x0, y0, w, h = RECT['belt']; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black')
     x0, y0, w, h = RECT['belt']; n = 9
@@ -107,7 +107,7 @@ def paint():
         for u in (.45, .72): fill('rectangle', (x0+w*u, y-h/n/2, x0+w*(u+.07), y+h/n/2), 'iron', 180)
     # muzzle: hole 21 px in radius
     x0, y0, w, h = RECT['disc']; cx, cy = x0+w/2, y0+h/2; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'steel'); fill('ellipse', (cx-21, cy-21, cx+21, cy+21), 'hole', 40)
-    for m in ('steel', 'iron', 'black', 'cast', 'dark', 'paint', 'brass', 'red', 'plate', 'castplate'):
+    for m in ('steel', 'iron', 'black', 'cast', 'dark', 'paint', 'brass', 'red', 'plate', 'castplate', 'olive'):
         x0, y0, w, h = RECT[m]; c = dict(plate='black', castplate='cast').get(m, m); fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), c); worn(rect(x0+4, y0+4, x0+w-4, y0+h-4), c, 2)
         if 'plate' in m: [bolt(x0+a, y0+b, 4) for a in (13, w-13) for b in (13, h-13)]
 
