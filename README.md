@@ -20,7 +20,7 @@ Each engine has bare and cowled looks on one part. The R-1830 and the Sakae 12 c
 | --- | --- |
 | Browning AN/M2 .50 cal | Fixed gun, bare or as a gun port |
 | Browning AN/M2 .50 cal Flexible Mount | Single-gun turret on a post |
-| Sperry Ball Turret | Two .50 cal guns in the B-17's belly ball, with room for one kerbal |
+| Sperry Ball Turret | Two .50 cal guns in the B-17's belly ball, with room for one kerbal and a view from inside |
 | Browning .303 Mk II | Fixed gun, bare or as a gun port |
 | Browning .303 Flexible Mount | Single-gun turret on a post |
 | MG 131 Flexible Mount | German 13 mm single-gun turret on a post |

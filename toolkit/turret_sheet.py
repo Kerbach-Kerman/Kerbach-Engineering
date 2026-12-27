@@ -3,7 +3,7 @@ Places are in ball_turrets.RECT_T; brushes come from gun_sheet.py."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gun_sheet import *
-from ball_turrets import RECT_T, LAT, R
+from ball_turrets import RECT_T, LAT, R, PANES
 COLOR.update(metal=(158, 160, 162), glass=(38, 46, 55)); SHINE.update(metal=120, glass=235); METAL.update(metal=170); REGION.update(metal=(0, 255, 0))
 def pad(n, m): x, y, w, h = RECT_T[n]; fill('rectangle', (x-6, y-6, x+w+6, y+h+6), m); return x, y, w, h
 def seam(*p, c=(126, 128, 132)): q = [(x*K, y*K) for x, y in p]; D['hi'].line(q, fill=40, width=3*K, joint='curve'); D['col'].line(q, fill=c, width=2*K, joint='curve')
@@ -27,8 +27,8 @@ def paint_turrets():
     row = lambda a, t0, t1, side=1: [bolt(x, y+side*8, 2.2, 'paint') for x, y in between((U(t0), Vv(a)), (U(t1), Vv(a)), 30)]
     for a in (-33, 33): seam((x0, Vv(a)), (x0+w, Vv(a))); row(a, -180, 180, 1 if a > 0 else -1)
     for t in (-150, -90, -38, 143): seam((U(t), y0), (U(t), y0+h)); [bolt(U(t)+q, y, 2.2, 'paint') for q in (-8, 8) for _, y in between((0, y0), (0, y0+h), 30)]
-    for t0, t1, a0, a1 in ((33, 50, 5, 21), (61, 100, 4, 27), (109, 133, 4, 27)):      # the windows below the big one, two by two
-        for q in (1, -1): k = 4 if t0 == 33 else 0; pane([(U(t0), Vv(q*a0)), (U(t1), Vv(q*a0)), (U(t1), Vv(q*a1)), (U(t0), Vv(q*(a1-k)))])
+    for t0, t1, a0, a1, k in PANES:      # the windows below the big one, two by two
+        for q in (1, -1): pane([(U(t0), Vv(q*a0)), (U(t1), Vv(q*a0)), (U(t1), Vv(q*a1)), (U(t0), Vv(q*(a1-k)))])
     for t0, t1, s in ((-180, -156, 1), (148, 180, 1)): fill('rectangle', (U(t0), Vv(-28), U(t1), Vv(28)), 'paint', 142)      # entry door at the back
     for t in (-172,): [fill('rectangle', (U(t)-9, Vv(a)-7, U(t)+9, Vv(a)+7), 'metal', 190) for a in (-24, 24)]
     [bolt(U(t), Vv(a), 5, 'steel') for t in (-168,) for a in (-12, 12)]
