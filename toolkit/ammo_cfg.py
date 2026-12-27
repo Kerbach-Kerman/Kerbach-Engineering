@@ -80,7 +80,7 @@ def ammo(b): return f"""RESOURCE_DEFINITION:NEEDS[BDArmory]
 """
 def shell(s): 
     color = '255, 60, 10, 160' if s.tnt else '255, 190, 40, 160' if s.fire else '255, 235, 170, 140'
-    return f"""BULLET:NEEDS[BDArmory]
+    return f"""BULLET
 {{
 	name = {s.name}
 	DisplayName = {s.label}
@@ -102,4 +102,4 @@ def shell(s):
 if __name__ == '__main__':
     note = '// Written by ammo_cfg.py from ammo_data.py. Needs BDArmory Plus and Module Manager; skipped without them.\n'
     open(sys.argv[1]+'/ammo_boxes.cfg', 'w').write(note+''.join(cfg(b) for b in BOXES))
-    open(sys.argv[1]+'/ammo_types.cfg', 'w').write(note+'// Cartridges. The .50 cal and 23x152 boxes use the ammo types that BDArmory already has.\n'+''.join(ammo(b) for b in BOXES if b.grams)+'// Shells, for bulletType in the guns.\n'+''.join(shell(s) for b in BOXES for s in b.shells))
+    open(sys.argv[1]+'/ammo_types.cfg', 'w').write(note+'// Cartridges. The .50 cal and 23x152 boxes use the ammo types that BDArmory already has.\n'+''.join(ammo(b) for b in BOXES if b.grams)+'// Shells, for bulletType in the guns. Keep the plain name BULLET: BDArmory reads them before Module Manager runs, so with :NEEDS[...] it never sees them and the guns will not fire.\n'+''.join(shell(s) for b in BOXES for s in b.shells))

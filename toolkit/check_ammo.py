@@ -9,7 +9,7 @@ from ammo_sheet import slot, SW, SH, S
 o = sys.argv[1]; parts, types = (open(f'{o}/{n}.cfg').read() for n in ('ammo_boxes', 'ammo_types'))
 for t in (parts, types): assert t.count('{') == t.count('}') and t.isascii()
 names = lambda kind, t: re.findall(rf'^\s*{kind}(?::\S+)?\s*(?://.*)?\n*\s*\{{[^{{}}]*?^\s*name\s*=\s*([^\s/]+)', t, re.M)
-own, shells = names('RESOURCE_DEFINITION', types), names('BULLET', types); assert len(set(own)) == len(own) and len(set(shells)) == len(shells) == types.count('BULLET:')
+own, shells = names('RESOURCE_DEFINITION', types), names('BULLET', types); assert len(set(own)) == len(own) and len(set(shells)) == len(shells) == len(re.findall(r'(?m)^BULLET$', types)), 'BDArmory only finds nodes called exactly BULLET'
 used = re.findall(r'RESOURCE\n\t\{\n\t\tname = (\S+)', parts); assert len(used) == len(BOXES) == len(set(names('PART', parts)) | set(re.findall(r'name = (kerbachAmmo_\S+)', parts)))
 if len(sys.argv) > 2:
     bda = '\n'.join(open(f, encoding='utf-8-sig', errors='ignore').read() for d in ('Resources', 'BulletDefs') for f in glob.glob(f'{sys.argv[2]}/{d}/*.cfg'))

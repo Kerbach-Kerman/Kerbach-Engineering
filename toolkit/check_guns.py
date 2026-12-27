@@ -14,7 +14,7 @@ for n in [f[:-4] for f in sorted(os.listdir(sys.argv[1])) if f.endswith('.cfg') 
     missing = [w for w in want if w not in found]; assert want and not missing, (n, missing)
     own = os.path.join(sys.argv[1], '../Ammo/ammo_types.cfg')
     if os.path.exists(own):                             # ammo and shells: ours, or the ones BDArmory brings
-        have = set(re.findall(r'\bname = (.+)', open(own).read()))|{'50CalAmmo', '23x152Ammo', '12.7mmAPIBullet', '12.7mmBullet'}
+        have = set(re.findall(r'(?m)^(?:BULLET|RESOURCE_DEFINITION:NEEDS\[BDArmory\])\n\{\n\tname = (.+)', open(own).read()))|{'50CalAmmo', '23x152Ammo', '12.7mmAPIBullet', '12.7mmBullet'}
         ask = [w.strip() for k in ('ammoName', 'bulletType') for s in re.findall(rf'\b{k} = (.+)', cfg) for w in s.split(';')]; assert ask and set(ask) <= have, (n, set(ask)-have)
     fwd = found['fireTransform'][0][1]@V((0, 1, 0)); assert (fwd-V((0, -1, 0))).length < 1e-4, fwd                # Unity -Z, as in BDArmory's guns
     assert len(found['fireTransform']) == 1 and all(hasattr(o, 'particles') and o.particles.emit == 0 for o, *_ in found['muzzleTransform'])
