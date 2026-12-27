@@ -24,13 +24,23 @@ def trunk(m, sw, a, st, seg=14):
         for j in range(seg):
             k = (j+1) % seg; m.quad([A[j], B[j], B[k], A[k]], [m.sw(sw, *z) for z in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))])
 
+def screen(m, x0, r0, x1, r1, n, k, depth=.03, wire=.0045, seg=40):
+    """Wire mesh intake: n wires lengthways and k round, standing clear of a dark hollow behind them."""
+    m.lathe('dark', [(x0, r0), (x0+.004, r0-depth), (x1-.004, r1-depth), (x1, r1)], seg)
+    R = lambda x: r0+(r1-r0)*(x-x0)/(x1-x0); uv = [m.sw('iron', *z) for z in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))]
+    strip = lambda xa, xb, a, b, h: m.quad([m.p(xa, R(xa)+h, a), m.p(xb, R(xb)+h, a), m.p(xb, R(xb)+h, b), m.p(xa, R(xa)+h, b)], uv)
+    for i in range(n): a = 360*i/n; w = math.degrees(wire/2/max(r0, r1)); strip(x0, x1, a-w, a+w, 0)
+    for i in range(1, k+1):
+        x = x0+(x1-x0)*i/(k+1)
+        for j in range(seg): strip(x-wire/2, x+wire/2, 360*j/seg, 360*(j+1)/seg, .001)
+
 # ---- always shown: accessory case and intake screen at the front, turbine and jet pipe at the back
 c = Mesh(L)
 c.lathe('dark', [(.075, 0), (.075, .20), (.085, .325)], 40)
 c.lathe('alu', [(.085, .325), (.078, .345), (.085, .358), (.105, .358), (.105, .345)], 40, v=(0, .4))
 c.lathe('dark', [(.105, .345), (.175, .345)], 40)
 c.lathe('alu', [(.175, .345), (.175, .368), (.20, .368), (.20, .352)], 40, v=(0, .4))
-c.lathe('cast', [(.20, .352), (.445, .405)], 40)                                              # intake screen
+screen(c, .20, .352, .445, .405, 120, 11)                                                     # front intake
 c.lathe('alu', [(.445, .405), (.445, .43), (.47, .43)], 40, v=(0, .4))
 for k in range(12):                                                                            # bracing over the screen
     a = 30*k; c.pipe('white', [(.20, .362, a), (.45, .418, a+15)], .008, 6); c.pipe('white', [(.20, .362, a+30), (.45, .418, a+15)], .008, 6)
@@ -49,7 +59,8 @@ for a in (45, 135, 225, 315): c.box('dark', 1.68, .185, a, (.016, .13, .09), .00
 # ---- shown without the cowl
 b = Mesh(L)
 b.lathe('dark', [(.47, .43), (.485, .455), (.60, .455), (.64, .40), (.66, .28)], 40)           # compressor case
-b.lathe('cast', [(.66, .28), (.93, .235), (1.20, .215), (1.36, .235)], 32)                     # rear intake and centre casing
+screen(b, .66, .285, .93, .240, 88, 12, .025)                                                  # rear intake, between the cans
+b.lathe('cast', [(.93, .240), (1.20, .215), (1.36, .235)], 32)                                 # centre casing
 for k in range(18): b.box('iron', .80, .262, 20*k, (.008, .012, .26), .002)                     # rear screen ribs
 for i, a in enumerate(CANS):
     trunk(b, 'black', a, [(.50, .425, .115, .050), (.57, .455, .118, .072), (.66, .462, .105, .080), (.76, .450, .100, .088), (.85, .432, .112, .106), (.915, .418, .120, .118)])
