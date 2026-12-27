@@ -4,6 +4,7 @@ Usage: python ww2_guns.py OUTDIR [id]   writes <id>.mu, and <id>.cfg except for 
 New gun = one Gun line, a muzzle and a body function, a DRAW entry, its VIEW in gun_bands.py and its body in gun_sheet.paint(). Never move plate, foot, attach, length or a mount's H and P of a finished gun: saved craft depend on them.
 Coordinates: x = metres behind the muzzle, then sideways, then up from the bore. Shapes measured off side photos."""
 from gunkit import *
+from strategy_tags import tagged
 from gun_bands import SIZE, RECT, VIEW, SKIN
 from collections import namedtuple
 Gun = namedtuple('Gun', 'id title short length plate port foot attach kg port_kg rpm spread effective range ammo shells case heat sound cost tags text')
@@ -381,5 +382,5 @@ if __name__ == '__main__':                              # the .mu add-on can onl
     import subprocess
     if len(sys.argv) > 2:
         g = next(g for g in GUNS if g.id == sys.argv[2]); print('==', g.id); (fixed if g.port else turret)(g, sys.argv[1])
-        if g.title: open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(config(g, os.path.dirname(os.path.abspath(__file__))))
+        if g.title: open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged(config(g, os.path.dirname(os.path.abspath(__file__)))))
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], g.id], check=True) for g in GUNS]

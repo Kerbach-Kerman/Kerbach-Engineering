@@ -3,6 +3,7 @@ Writes id.mu and id.cfg (made from mark13.cfg). Shapes and tools come from torpe
 x = metres behind the nose. Type 91 measured off the photo of two on the Akagi's deck, November 1941; Mark XII off paintings and a model kit."""
 import torpedo as t
 from torpedo import *
+from strategy_tags import tagged
 TEX = 'kerbach_torpedo2'
 SMALL = dict(fin=(12, 926, 380, 86), blade=(412, 926, 240, 86), bronze=(672, 926, 150, 86), steel=(842, 926, 150, 86), dark=(1012, 926, 150, 86))
 KIND = dict(
@@ -50,7 +51,7 @@ def config(name, out):
     for key, v in dict(name_=0, model=f'KerbachEngineering/Parts/{name}', node_attach=node+'0', node_stack_top=node+'1', cost=c['cost'], title=c['title'], description=c['text']+TAIL_TEXT, tags=c['tags']+' aerial ship naval bomb weapon ww2 kerbach', mass=c['mass'], runSpeed=c['speed'], runRange=c['rng'],
                        shortName=c['short'], cruiseTime=c['time'], optimumAirspeed=c['speed'], maxStaticLaunchRange=c['rng'], tntMass=c['tnt']).items():
         if key != 'name_': put(key, v)
-    s = s.replace('kerbachTorpedo_mark13', 'kerbachTorpedo_'+name); assert 'ark13' not in s and 'Mark 13' not in s; open(f'{out}/{name}.cfg', 'w').write(s)
+    s = s.replace('kerbachTorpedo_mark13', 'kerbachTorpedo_'+name); assert 'ark13' not in s and 'Mark 13' not in s; open(f'{out}/{name}.cfg', 'w').write(tagged(s))
 
 if __name__ == '__main__':
     import re

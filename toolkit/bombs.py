@@ -5,6 +5,7 @@ BDArmory bombs point along Unity +Z with +Y towards the aircraft. The origin is 
 Sources: OP 1664 (US), OP 1665 (British), OP 1666 (German), OP 1667 (Japanese), all US Navy handbooks on bulletpicker.com. The two Soviet bombs: see their notes."""
 import subprocess
 from jetkit import *
+from strategy_tags import tagged
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 IN, S, SHEET = .0254, 2048, 'kerbach_bombs'
@@ -171,7 +172,7 @@ def model(name, out):
 def config(name, top, m, out):
     b = m.b; width = 2*max(r for _, r in b['case'])*IN; length = m.end*IN if not b['fin'] else max(x for x, _ in b['fin'])*IN; t = b['kg']/1000
     drag = max(b['cd']*math.pi*width**2/4/(8*t), 2*9.81*1000/(1.225*8*380**2)); fall = math.sqrt(2*9.81/(1.225*8*drag/1000)); blast = 14.8*b['tnt']**(1/3); size = 0 if t < .3 else 1 if t < 1.5 else 2; node = f'0.0, {top:.4f}, 0.0, 0.0, 1.0, 0.0, {size}'
-    open(f'{out}/bomb_{name}.cfg', 'w').write(f"""// Written by toolkit/bombs.py: change it there. Needs BDArmory Plus and Module Manager; skipped without them.
+    open(f'{out}/bomb_{name}.cfg', 'w').write(tagged(f"""// Written by toolkit/bombs.py: change it there. Needs BDArmory Plus and Module Manager; skipped without them.
 // {b['source']}
 PART:NEEDS[BDArmory]
 {{
@@ -246,7 +247,7 @@ PART:NEEDS[BDArmory]
 		tntMass = {b['tnt']}
 	}}
 }}
-"""); print('   ', round(fall), 'm/s, blast', round(blast), 'm, simpleDrag', round(drag, 4))
+""")); print('   ', round(fall), 'm/s, blast', round(blast), 'm, simpleDrag', round(drag, 4))
 
 def paint(out):
     Q = 2; N = S*Q; rng = np.random.default_rng(50); im = Image.new('RGB', (N, N), (90, 92, 90)); D = ImageDraw.Draw(im); shade = Image.new('L', (N, N), 0); H = ImageDraw.Draw(shade)

@@ -2,6 +2,7 @@
 Part names start with kerbachAmmo_, not kerbach_, so the engines' recolor file leaves the boxes alone."""
 import sys
 from ammo_data import BOXES
+from strategy_tags import tagged
 def cfg(box):
     return f"""PART:NEEDS[BDArmory]
 {{
@@ -101,5 +102,5 @@ def shell(s):
 """
 if __name__ == '__main__':
     note = '// Written by ammo_cfg.py from ammo_data.py. Needs BDArmory Plus and Module Manager; skipped without them.\n'
-    open(sys.argv[1]+'/ammo_boxes.cfg', 'w').write(note+''.join(cfg(b) for b in BOXES))
+    open(sys.argv[1]+'/ammo_boxes.cfg', 'w').write(tagged(note+''.join(cfg(b) for b in BOXES)))
     open(sys.argv[1]+'/ammo_types.cfg', 'w').write(note+'// Cartridges. The .50 cal and 23x152 boxes use the ammo types that BDArmory already has.\n'+''.join(ammo(b) for b in BOXES if b.grams)+'// Shells, for bulletType in the guns. Keep the plain name BULLET: BDArmory reads them before Module Manager runs, so with :NEEDS[...] it never sees them and the guns will not fire.\n'+''.join(shell(s) for b in BOXES for s in b.shells))

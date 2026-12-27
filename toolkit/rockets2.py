@@ -4,6 +4,7 @@ How BDArmory fires them is at the top of rockets.py. The mount is a child of roc
 Coordinates as in rockets.py: x = metres behind the nose, side, up from the rocket's centre line. All figures are in ROCKETS below."""
 import subprocess
 from rockets import *
+from strategy_tags import tagged
 from rocket2_sheet import RECT, W, H, LEN
 uv = lambda n, u, v: ((RECT[n][0]+u*RECT[n][2])/W, 1-(RECT[n][1]+v*RECT[n][3])/H)
 c_ = lambda j, seg: (math.sin(2*math.pi*j/seg), math.cos(2*math.pi*j/seg))      # j = 0 on top, then towards +side
@@ -118,7 +119,7 @@ def config(n, out):
     flight = '\n'.join(l for l in ('// The rocket in flight.'+flight).split('\n') if not l.startswith('// 134') and not l.startswith('// apMod'))
     flight = flight.replace('\nROCKET\n', f"\n// {d['kg']} kg, {d['cal']} mm, {d['tnt']} kg of TNT or its equal, {d['speed']} m/s added to the aircraft's speed. Burn time ({d['burn']} s), spread and armor ({d['armor']} mm at 500 m/s) are partly estimates, see rockets2.py.\nROCKET\n")
     flight = put(flight, name=d['id'], DisplayName=d['short']+' HE', rocketMass=round(d['kg']/1000, 5), caliber=d['cal'], apMod=round(d['armor']/penetration(d), 3), thrust=round(d['kg']/1000*d['speed']/d['burn'], 3), thrustTime=d['burn'], flak=d['flak'], tntMass=d['tnt'], thrustDeviation=d['dev'], rocketModelPath=f'KerbachEngineering/Parts/{n}_flight')
-    open(f'{out}/{n}.cfg', 'w').write(part+flight)
+    open(f'{out}/{n}.cfg', 'w').write(tagged(part+flight))
 import re
 if __name__ == '__main__':                              # each model gets its own run, see rockets.py
     if len(sys.argv) > 2 and sys.argv[2].removesuffix('_flight') != sys.argv[2] or len(sys.argv) > 3: build(sys.argv[2], sys.argv[1])
