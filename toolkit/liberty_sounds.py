@@ -1,4 +1,4 @@
-"""Proposed sounds of the Liberty L-12, cut from a real V12 with real_sounds.py. Usage: python3 liberty_sounds.py RECDIR OUTDIR [CFG]
+"""Sounds of the Liberty L-12, cut from a real V12 with real_sounds.py. Usage: python3 liberty_sounds.py RECDIR OUTDIR [CFG]
 DEMO=folder also writes a listening clip. With CFG it also writes the sounds into the part's .cfg.
 No recording of a Liberty that may be shared was found. RECDIR holds the high quality preview of freesound.org 276597 by squashy555 (CC0):
 a Spitfire's Merlin on a stand, also twelve cylinders with open exhausts and 27 litres. Played at the Liberty's own speeds:

@@ -11,7 +11,7 @@ r1820: craigsmith's B-17 in flight 437862 (packs/24885), the B-25 start and the 
 bmw801: Fight2FlyPhoto's Fw 190 start 161104 and takeoff 161102 (CC BY-NC 3.0, need their credit); the C-47's stop.
 r2800: trouxel's F4U Corsair, 251314 taxi and 251315 take off (CC BY-NC 3.0, need credit); Fight2FlyPhoto's P-47 start 142900 (CC BY 3.0, needs credit); the C-47's stop.
 merlin: squashy555's Merlin 276597 (CC0) and mattew's Spitfire fly past 42968 (CC BY 4.0, not CC0: needs its credit).
-falcon: the Merlin recording 276597 (CC0), slowed; not a Falcon. Waits for approval.
+falcon: the Merlin recording 276597 (CC0), slowed; not a Falcon.
 v1710: Fight2FlyPhoto's P-40C, 142899 trying to start (CC BY 3.0) and 161119 taking off (CC BY-NC 3.0), which need their credit; idle and stop: the Merlin 276597 (CC0).
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
@@ -146,7 +146,7 @@ def demo(c, e, end=58, off=46):
     x[:c["startup"].size] += J.ONESHOT*c["startup"]; s = c["shutdown"][:n-off*SR]; x[off*SR:off*SR+s.size] += J.ONESHOT*s; return norm(x, .89)
 
 def write_cfg(path):
-    name = os.path.basename(path)[:-4]; e = ENGINES[name]; s = open(path, newline="").read()
+    name = os.path.basename(path)[:-4].removesuffix("_four"); e = ENGINES[name]; s = open(path, newline="").read()
     new = dict(running_thrust=audio(name+"_roar_loop", e["power_vol"], e["power_pitch"], True), running_turbine=audio(name+"_whine_loop", e["idle_vol"], e["idle_pitch"], True),
                engage=audio(name+"_startup", J.ONESHOT, 1, False), disengage=audio(name+"_shutdown", J.ONESHOT, 1, False))
     for effect, block in new.items():

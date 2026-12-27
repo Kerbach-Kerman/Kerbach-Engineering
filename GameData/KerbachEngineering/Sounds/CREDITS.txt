@@ -7,7 +7,7 @@ Changes: cut, sped up, shortened and mixed with the recordings below.
 
 All guns: The Free Firearm Sound Library, https://opengameart.org/content/the-free-firearm-sound-library, CC0 1.0 (public domain).
 
-Engine sounds from real recordings (r1830_*.wav, j33_*.wav, sakae12_*.wav, bmw801_*.wav), made with toolkit/real_sounds.py
+Engine sounds from real recordings (all propeller engines and j33_*.wav), made with toolkit/real_sounds.py and the *_sounds.py scripts that use it
 R-1830: C-47 recordings by craigsmith, https://freesound.org/people/craigsmith/packs/24884/ (sounds 437833, 437834, 437836), CC0 1.0 (public domain).
 J33: early jet recordings by craigsmith, https://freesound.org/people/craigsmith/packs/24886/ (437916, 437917) and https://freesound.org/people/craigsmith/sounds/479490, CC0 1.0. The type of jet is not named.
 Sakae 12 (sakae12_*.wav), high power: "A6M3-22 Zero Takeoff" by Fight2FlyPhoto, https://freesound.org/people/Fight2FlyPhoto/sounds/161110/
@@ -15,4 +15,25 @@ Licensed under CC BY-NC 3.0, https://creativecommons.org/licenses/by-nc/3.0/ (no
 Sakae 12, start and idle: "B-25 ENGINE START" by LOVEBURD, https://freesound.org/people/LOVEBURD/sounds/329617/, CC0 1.0. Stop: the C-47 recording 437834 above.
 BMW 801 (bmw801_*.wav), start, idle and high power: "Fw-190 Engine Start", https://freesound.org/people/Fight2FlyPhoto/sounds/161104/ and "Fw-190 Takeoff", https://freesound.org/people/Fight2FlyPhoto/sounds/161102/, both by Fight2FlyPhoto
 Licensed under CC BY-NC 3.0, https://creativecommons.org/licenses/by-nc/3.0/ (no commercial use). The takeoff's changing pitch was evened out. Stop: the C-47 recording 437834 above.
-Changes: cut, filtered, levelled and looped.
+Merlin 61 (merlin_*.wav), high power: "spitfire fly past.mp3" by mattew, https://freesound.org/people/mattew/sounds/42968/
+Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Merlin 61, start, idle and stop: "merlin engine.wav" by squashy555, https://freesound.org/people/squashy555/sounds/276597/, CC0 1.0.
+Falcon III (falcon_*.wav) and Liberty L-12 (liberty_*.wav): the same Merlin recording 276597, played slower or at another pitch. Neither is a recording of the real engine.
+DB 605 (db605_*.wav), start: "Bf-109 Startup", https://freesound.org/people/Fight2FlyPhoto/sounds/161101/ and idle: "Messerschmitt Bf 109 Startup and Taxiing", https://freesound.org/people/Fight2FlyPhoto/sounds/242179/, both by Fight2FlyPhoto
+Licensed under CC BY-NC 3.0, https://creativecommons.org/licenses/by-nc/3.0/ (no commercial use).
+DB 605, high power: "Bf-109 - Daimler-Benz Run-Up" by Fight2FlyPhoto, https://freesound.org/people/Fight2FlyPhoto/sounds/142898/
+Licensed under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+DB 605, stop: "DB605start-run-off.mp3", https://freesound.org/s/103187/ (the author's account has been deleted), CC0 1.0.
+R-2800 (r2800_*.wav), idle: "Corsair_taxi.wav", https://freesound.org/people/trouxel/sounds/251314/ and high power: "Corsair_take off.wav", https://freesound.org/people/trouxel/sounds/251315/, both by trouxel
+Licensed under CC BY-NC 3.0, https://creativecommons.org/licenses/by-nc/3.0/ (no commercial use). The takeoff's changing pitch was evened out and its tone adjusted.
+R-2800, start: "P-47 Thunderbolt Startup" by Fight2FlyPhoto, https://freesound.org/people/Fight2FlyPhoto/sounds/142900/, mains hum taken out
+Licensed under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+R-2800, stop: the C-47 recording 437834 above.
+R-1820 (r1820_*.wav), high power: "G07-18_B-17 4 Engine Prop Steady Engine Noise.wav" by craigsmith, https://freesound.org/people/craigsmith/sounds/437862/, CC0 1.0. Start and idle: the B-25 recording 329617, stop: the C-47 recording 437834, both above and slowed.
+ASh-82FN (ash82_*.wav), high power: "B-25s Taking Off" by Fight2FlyPhoto, https://freesound.org/people/Fight2FlyPhoto/sounds/143559/
+Licensed under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+ASh-82FN, start and idle: the B-25 recording 329617, stop: the C-47 recording 437834, both above.
+NK-12 (nk12_*.wav): "EMALS E-2D Advanced Hawkeye Lauch.flac" by qubodup, https://freesound.org/people/qubodup/sounds/162446/ and "turboprop engine take off" by mycompasstv, https://freesound.org/people/mycompasstv/sounds/476932/, both CC0 1.0, slowed and doubled.
+Clerget 9B (clerget9b_*.wav) and Oberursel UR.II (oberursel_*.wav), idle and high power: "G02-15-Nieuport Biplane Fly By.wav", https://freesound.org/people/craigsmith/sounds/437739/, start: "G02-20-Biplane Engine Sputters.wav", https://freesound.org/people/craigsmith/sounds/437744/, both by craigsmith, CC0 1.0. Stop: the C-47 recording 437834 above.
+Mercedes D.IIIa (mercedes_d3a_*.wav), high power: "G01-14-Fokker Biplane Lands.wav", https://freesound.org/people/craigsmith/sounds/437721/, idle: "G01-15-Fokker Biplane idles and Guns Engine.wav", https://freesound.org/people/craigsmith/sounds/437722/, start: "G02-07-Biplane Motor Starts and Idles.wav", https://freesound.org/people/craigsmith/sounds/437730/, all by craigsmith, CC0 1.0. Stop: the C-47 recording 437834 above.
+Changes to all of the engine recordings: cut, filtered, levelled and looped.

@@ -85,4 +85,4 @@ In the editor, open the advanced part list (arrow at the top left), then Filter 
 - The mod (models, textures, sounds, configs and previews): [CC BY-NC-SA 4.0](LICENSE). Credit Kerbach-Kerman, no commercial use, and share changed versions under the same license.
 - The Python scripts in `toolkit/`: [MIT](toolkit/LICENSE).
 
-The gun sounds and some engine sounds are made from other people's recordings (one is CC BY 4.0 and one CC BY-NC 3.0, so they need their credit): see `GameData/KerbachEngineering/Sounds/CREDITS.txt`.
+The gun sounds and some engine sounds are made from other people's recordings (some are CC BY 3.0, CC BY 4.0 or CC BY-NC 3.0, so they need their credit): see `GameData/KerbachEngineering/Sounds/CREDITS.txt`.

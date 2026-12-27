@@ -1,4 +1,4 @@
-"""Proposed sounds of the Mercedes D.IIIa, cut from real recordings with real_sounds.py. Usage: python3 mercedes_sounds.py RECDIR OUTDIR [CFG]
+"""Sounds of the Mercedes D.IIIa, cut from real recordings with real_sounds.py. Usage: python3 mercedes_sounds.py RECDIR OUTDIR [CFG]
 DEMO=folder also writes a listening clip. With CFG it also writes the sounds into the part's .cfg.
 RECDIR holds high quality previews from freesound.org, all CC0 and by craigsmith:
 437721 a "Fokker biplane" flying by; its engine is not named, so it is not known to be a Mercedes. Its deepest strong tone sits at 70 Hz,
