@@ -1,6 +1,9 @@
 """Synthesise Jumo 004 sounds (mono 44.1 kHz WAV). Usage: python3 jumo_sounds.py OUTDIR
 Loops are recorded at full power (pitch 1.0) and are periodic, so they repeat without a seam.
-The demo plays them through DEMO_CURVES the way KSP's EFFECTS block would."""
+In KSP each loop has an effect of its own: turbine = running_turbine (heard from idle up),
+roar = running_thrust (silent at idle). Each must sound like a jet when heard alone.
+Keep energy below about 120 Hz and loudness flutter low: deep, fluttering noise sounds
+like wind hitting a microphone."""
 import sys, wave
 import numpy as np
 
@@ -11,11 +14,13 @@ LOOP = 8.0             # seconds; SHAFT * LOOP is a whole number of turns
 STARTER = 105.0        # average firing rate of the two-stroke starter at speed, Hz
 rng = np.random.default_rng(4)
 
-# throttle -> value, usable as volume/pitch keys in the part's .cfg
-DEMO_CURVES = {
-    "whine_vol": ([0, .05, 1], [0, .34, .50]), "whine_pitch": ([0, .05, 1], [.18, .38, .80]),
-    "roar_vol": ([0, .05, 1], [0, .28, 1.0]), "roar_pitch": ([0, .05, 1], [.45, .60, 1.0]),
+# throttle -> value: the volume/pitch keys in the part's .cfg
+CURVES = {
+    "turbine_vol": ([0, .05, 1], [0, .40, .50]), "turbine_pitch": ([0, .05, 1], [.35, .50, .80]),
+    "roar_vol": ([0, .05, 1], [0, .08, .60]), "roar_pitch": ([0, 1], [.75, 1.0]),
 }
+
+ONESHOT = .30          # volume of startup and shutdown in the .cfg
 
 def noise(n, shape):
     """Periodic noise with amplitude spectrum shape(f), unit RMS."""
@@ -33,25 +38,34 @@ def bump(f, c, w):
 def norm(x, peak):
     return x * peak / np.abs(x).max()
 
-def roar_loop():
-    n = int(SR * LOOP); t = np.arange(n) / SR
-    low = noise(n, lambda f: bump(f, 95, 1.1) / np.sqrt(f))
-    mid = noise(n, lambda f: bump(f, 420, 1.3) / np.sqrt(f))
-    hiss = noise(n, lambda f: bump(f, 2200, 1.2) / np.sqrt(f))
-    flutter = 1 + .22 * slow(n, 9) + .12 * slow(n, 35)          # uneven burning
-    turn = 1 + .25 * np.sin(2 * np.pi * SHAFT * t) + .12 * np.sin(2 * np.pi * SHAFT / 2 * t)
-    x = (low + .55 * mid * turn) * flutter + .13 * hiss * (1 + .3 * slow(n, 20))
-    return norm(np.tanh(.75 * x), .85)
+def rush(n, bands, cut):
+    """Steady broadband noise: bands of (centre Hz, octaves, level), nothing below cut Hz."""
+    x = sum(a * noise(n, lambda f: bump(f, c, w) / np.sqrt(f) / (1 + (cut / f) ** 8)) for c, w, a in bands)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    level = np.fft.irfft(np.fft.rfft(x ** 2) * np.exp(-(f / 12) ** 2), n)      # slow loudness
+    x = x / np.sqrt(level)                                                     # level it out
+    return x / np.sqrt(np.mean(x ** 2))
 
-def whine_loop():
+def level(x, db):
+    """Set RMS in dBFS, rounding off the rare peaks."""
+    x = x * 10 ** (db / 20) / np.sqrt(np.mean(x ** 2))
+    return .9 * np.tanh(x / .9)
+
+def roar_loop():
+    n = int(SR * LOOP)
+    return level(rush(n, [(180, .9, 1.1), (520, 1.1, 1), (1700, 1.1, .45)], 85), -14)
+
+def spool_tones():
     n = int(SR * LOOP); t = np.arange(n) / SR
     x = np.zeros(n)
     # (multiple of shaft speed, level, wander in radians)
-    for m, a, w in [(1, .30, .2), (2, .22, .2), (3, .12, .3), (9, .20, .8), (13, .10, .8),
-                    (BLADES, .20, 1.6), (BLADES + 1, .10, 1.2), (2 * BLADES, .07, 1.5), (TURBINE, .06, 1.5)]:
-        x += a * (1 + .18 * slow(n, 4)) * np.sin(2 * np.pi * SHAFT * m * t + w * slow(n, 3))
-    x += .12 * noise(n, lambda f: bump(f, SHAFT * BLADES, .35) / np.sqrt(f))
-    return norm(np.tanh(.9 * x), .8)
+    for m, a, w in [(2, .06, .3), (3, .08, .4), (5, .10, .6), (9, .17, .9), (13, .10, 1.0),
+                    (BLADES, .13, 1.6), (BLADES + 1, .08, 1.4), (2 * BLADES, .04, 1.5), (TURBINE, .03, 1.5)]:
+        x += a * (1 + .10 * slow(n, 3)) * np.sin(2 * np.pi * SHAFT * m * t + w * slow(n, 3))
+    return x + .06 * noise(n, lambda f: bump(f, SHAFT * BLADES, .35) / np.sqrt(f))
+
+def turbine_loop(tones):
+    return level(tones + .42 * rush(tones.size, [(520, .9, 1), (1400, 1.0, .7)], 230), -16)
 
 def play(loop, rate):
     """Play a loop at a varying speed, as the game does with pitch."""
@@ -90,23 +104,25 @@ def startup():
     x = np.tanh(1.1 * (buzz + air + boom + burn)) * np.interp(t, [6, 7], [1, 0])
     return norm(x, .8)
 
-def shutdown(whine):
+def shutdown(tones):
     n = int(SR * 9); t = np.arange(n) / SR
     spin = np.exp(-t / 3.2)
-    w = play(whine, .40 * spin + .02) * np.interp(t, [0, .8, 2, 9], [0, .45, .60, 0])
+    w = play(tones, .50 * spin + .02) * np.interp(t, [0, .8, 2, 9], [0, .45, .60, 0])
     thump = noise(n, lambda f: bump(f, 60, .8) / np.sqrt(f)) * np.exp(-t / .22) * (1 - np.exp(-t / .01)) * .5
     air = noise(n, lambda f: bump(f, 500, 1.1) / np.sqrt(f)) * np.exp(-t / 1.8) * (1 - np.exp(-t / .05)) * .12
     return norm((w + thump + air) * np.interp(t, [8, 9], [1, 0]), .7)
 
-def demo(roar, whine, start, stop):
+def demo(roar, turbine, start, stop):
     end, off = 50, 39
     n = SR * end; t = np.arange(n) / SR
-    thr = np.interp(t, [0, 2, 6.5, 9, 18, 24, 27, 30, 33, off, off + 4], [0, 0, .05, .05, 1, 1, .4, .4, .05, .05, 0])
-    c = {k: np.interp(thr, *v) for k, v in DEMO_CURVES.items()}
-    c["roar_vol"] = c["roar_vol"] * np.interp(t, [0, 3, 4.5, off, off + .8], [0, 0, 1, 1, 0])
-    x = play(roar, c["roar_pitch"]) * c["roar_vol"] + play(whine, c["whine_pitch"]) * c["whine_vol"]
-    x[:start.size] += .6 * start
-    x[off * SR:off * SR + stop.size] += .6 * stop
+    thr = np.interp(t, [0, 9, 18, 24, 27, 30, 33], [0, 0, 1, 1, .4, .4, 0])
+    spool = np.interp(t, [0, 1, 5], [0, 0, .05]) + .95 * thr                    # the game idles this at 0.05
+    spool = np.where(t > off, .05 * np.exp(-.6 * np.maximum(t - off, 0)), spool)
+    x = np.zeros(n)
+    for loop, name, power in ((roar, "roar", thr), (turbine, "turbine", spool)):
+        x += play(loop, np.interp(power, *CURVES[name + "_pitch"])) * np.interp(power, *CURVES[name + "_vol"])
+    x[:start.size] += ONESHOT * start
+    x[off * SR:off * SR + stop.size] += ONESHOT * stop
     return norm(x, .89)
 
 def save(path, x):
@@ -116,8 +132,12 @@ def save(path, x):
 
 if __name__ == "__main__":
     out = sys.argv[1]
-    roar, whine = roar_loop(), whine_loop()
-    start, stop = startup(), shutdown(whine)
-    for name, x in dict(jumo004_startup=start, jumo004_roar_loop=roar, jumo004_whine_loop=whine,
-                        jumo004_shutdown=stop, jumo004_demo=demo(roar, whine, start, stop)).items():
+    rng = np.random.default_rng(11)
+    roar, tones = roar_loop(), spool_tones()
+    turbine = turbine_loop(tones)
+    rng = np.random.default_rng(4)
+    rng.bit_generator.advance(25 * 176401)      # keeps the approved startup sound unchanged
+    start, stop = startup(), shutdown(tones)
+    for name, x in dict(jumo004_startup=start, jumo004_roar_loop=roar, jumo004_whine_loop=turbine,
+                        jumo004_shutdown=stop, jumo004_demo=demo(roar, turbine, start, stop)).items():
         save(f"{out}/{name}.wav", x)
