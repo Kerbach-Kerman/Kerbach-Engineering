@@ -63,6 +63,8 @@ const icon = small.replace('viewBox="0 0 1024 640"', 'viewBox="135 32 874 546"')
   fs.copyFileSync(path.join(out, 'kerbach.png'), path.join(process.argv[2], 'Flags', 'kerbach.png'));
   await shot(small.replace('viewBox="0 0 1024 640"', 'viewBox="60 -15 1024 640"').replace('<rect ', '<rect x="60" y="-15" '), 256, 160, path.join(process.argv[2], 'Flags', 'kerbach_k.png'));
   await shot(icon, 64, 40, path.join(out, 'kerbach_scaled.png'));
+  // The parts tab made by plugin/PartsTab.cs needs a square picture: the same K, centered.
+  await shot(icon.replace('viewBox="135 32 874 546"', 'viewBox="120 -147 904 904"'), 64, 64, path.join(out, 'kerbach_tab.png'));
   fs.writeFileSync(path.join(out, 'Agents.cfg'), CFG);
   if (preview) {
     const img = f => 'data:image/png;base64,' + fs.readFileSync(path.join(out, f)).toString('base64');

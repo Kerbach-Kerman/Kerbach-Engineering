@@ -1,7 +1,8 @@
 """Napier Sabre IIA with the Hawker Typhoon's three-blade propeller, spinner and chin radiator. Usage: python sabre.py OUTDIR
 Needs kerbach_sabre.png (sabre_sheet.py) next to the shared sheet. x = 0 is the tip of the spinner, heights are measured from the propeller line.
 24 cylinders lying down in an H: two blocks, each with an upper and a lower row of six, and two crankshafts one above the other.
-Engine 2.06 m long, 1.02 m wide, 1.17 m high; propeller 4.27 m (14 ft). x = 2.85 is the firewall. Looks are the same as the R-1830's."""
+Engine 2.06 m long, 1.02 m wide, 1.17 m high; propeller 4.27 m (14 ft). x = 2.85 is the firewall. Looks are the same as the R-1830's,
+plus RingCowl: the ring radiator tried on Tempest V NV768, which makes the nose look like a radial engine's."""
 import sys
 from v12kit import *
 L, XP, RP, TAIL = 2.85, .50, 2.134, 4.95
@@ -151,10 +152,11 @@ def front(w):
     # outlet with its flap
     O2 = bath(XO, .005); zo = interp(XO, BATH)[1]; sh = lambda k: [(a*k, zo+(u-zo)*k) for a, u in O2]; tube(w, [(XO, sh(1)), (XO, sh(.94)), (2.20, sh(.90))], d); cap(w, 2.20, sh(.905), flat('black'), False)
     skin(w, [(XO-.02, [(.30, -.925), (0, -.948), (-.30, -.925), (-.30, -.915), (0, -.938), (.30, -.915)]), (XO+.13, [(.29, -.945), (0, -.965), (-.29, -.945), (-.29, -.938), (0, -.958), (.29, -.938)])], main('paint', .60, .64, .4), True); cap(w, XO+.13, [(.29, -.945), (0, -.965), (-.29, -.945), (-.29, -.938), (0, -.958), (.29, -.938)], flat('iron'), False)
-    # dark slot the stubs come out of, lying on the skin
+    stubslot(w, full)
+def stubslot(w, sec):                                    # dark slot the stubs come out of, lying on the skin
     for s in (1, -1):
         X = [1.195, 1.215]+[1.215+.95*i/6 for i in range(1, 7)]+[2.185]
-        def edge(x, u, o=.004): r = ray(full(x), (0, u), 0)[1]; return s*(r+o), u
+        def edge(x, u, o=.004): r = ray(sec(x), (0, u), 0)[1]; return s*(r+o), u
         skin(w, [(x, [edge(x, -.066*h), edge(x, 0, .007), edge(x, .066*h)]) for x, h in zip(X, [.5]+[1]*7+[.5])], flat('black'))
         for z_ in (.072, -.072): w.pipe('iron', at(*[(x, *edge(x, z_, .002)) for x in X]), .006, 4, 1)
 z = -.722
@@ -179,6 +181,22 @@ def nacelle(lift):
 n, ring1 = nacelle(.34); s0, ring0 = nacelle(0.)
 rad = Mesh(L); cap(rad, 1.379, K, RAD)                    # radiator core, on the engine's own picture; shown with every cowl
 
+# ---- ring radiator of the test Tempest V: an open ring cowl round the spinner, a gap for the air to leave, a gill ring, then a slim body
+def slim(x, n=N):                                        # body behind the ring: round at the front, then the same as the other looks without the bath
+    t = ease((x-1.04)/.36); f = ease((x-2.05)/(L-2.05)); W, T_, B_, m, k = lerp(.625, .548, t), lerp(.635, .600, t), lerp(.640, .655, t), 0, lerp(2, 2.75, t)
+    return oval(lerp(W, RE, f), lerp(T_, ZE+RE, f), lerp(B_, RE-ZE, f), lerp(m, ZE, f), lerp(k, 2, f), n)
+t = Mesh(L); X = [1.10, 1.17, 1.25, 1.33, 1.42, 1.60, 1.80, 2.05, 2.20, 2.35, 2.50, 2.65, 2.75, L]; paintskin(t, X, slim, [VX(x) for x in X]); stubslot(t, lambda x: slim(x, 96))
+cap(t, L, slim(L), (.2, .5, t.bv('steel', .1), t.bv('steel', .9)), False)
+t.lathe('dark', [(.90, .425), (1.04, .60), (1.10, .640)], N)                                                                                                  # throat behind the radiator, seen through the gap
+t.lathe('paint', [(.676, .562), (.668, .580), (.672, .602), (.69, .630), (.73, .662), (.79, .688), (.87, .703), (.96, .708), (1.085, .704)], N, v=(.04, .17))      # ring cowl
+t.lathe('steel', [(.89, .602), (.80, .572), (.72, .555), (.676, .562)], N, v=(.3, .6)); t.lathe('dark', [(1.085, .704), (1.085, .692), (.98, .672), (.90, .610)], N)
+t.lathe('steel', [(SB-.004, .385), (.80, .398), (.88, .420), (.905, .425)], N, v=(.1, .4))                                                                     # inner wall, from the spinner to the radiator
+t.lathe('paint', [(1.122, .690), (1.128, .700), (1.150, .699), (1.188, .682)], N, v=(.08, .15)); t.lathe('dark', [(1.188, .682), (1.186, .664), (1.140, .668), (1.122, .690)], N)      # gill ring
+for k in range(24): t.box('iron', 1.105, .678, 15*k+7.5, (.012, .026, .07), .003)                                                                              # links holding the gill
+u = Mesh(L)                                              # ring radiator, on the engine's own picture
+for k in range(24):
+    a0, a1 = 15*k, 15*k+15; u.quad([u.p(.885, .425, a0), u.p(.885, .610, a0), u.p(.885, .610, a1), u.p(.885, .425, a1)][::-1], [(RAD[0]+.01, RAD[2]), (RAD[0]+.01, RAD[3]), (RAD[1]-.12, RAD[3]), (RAD[1]-.12, RAD[2])][::-1])
+
 # ---- propeller
 h = Mesh(L)
 SPIN = [(0, 0), (.006, .030), (.03, .078), (.08, .138), (.16, .204), (.26, .264), (.36, .310), (.47, .350), (.58, .379), (.69, .396), (SB-.012, RS)]
@@ -192,9 +210,11 @@ O = {}
 for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (s0, 'StraightCowl')): O[k] = m.obj(k, mat, root)
 O['Cylinders'] = y.obj('Cylinders', mymat, root)
 O['Radiator'] = rad.obj('Radiator', mymat, root)
+O['RingCowl'] = grp = empty('RingCowl', parent=root); ringm = t.obj('Keel', mat, grp); u.obj('RingRadiator', mymat, grp)      # the painted part is called Keel because the recolor file knows that name
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
-for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
+for k, o in O.items(): o.data and print(k, len(o.data.polygons), 'tris')
+print('RingCowl', len(ringm.data.polygons), 'tris')
 # everything always shown must fit inside the cowl, except the stubs
 for name, m in (('Core', c), ('Cylinders', y)):
     out = {}
@@ -203,6 +223,7 @@ for name, m in (('Core', c), ('Cylinders', y)):
         if x < SB+.005: continue
         P = body(x) if x < XL else full(x) if x < XO else fl(x); a = math.atan2(v.y+.12, v.x); f = math.hypot(v.x, v.y+.12)/ray(P, (0, -.12), a)[1]
         if f > .985: out[(round(x, 1), round(v.x, 2), round(v.y, 2))] = round(f, 2)
+        if x > .905: f = math.hypot(v.x, v.y+.03)/ray(slim(x, 96) if x > 1.10 else oval(*[lerp(.43, .64, (x-.905)/.195)]*3, 0, 2, 96), (0, -.03), math.atan2(v.y+.03, v.x))[1]; f > .985 and out.update({('ring', round(x, 1), round(v.x, 2), round(v.y, 2)): round(f, 2)})
     print('sticks out', name, len(out), dict(list(out.items())[:60 if name == 'Core' else 8]))
 # attachment surfaces. The propeller blades have none, so they cannot hit anything.
 R = lambda f, *X, n=16: [pt(c, x, *p) for x in X for p in f(x)[::max(1, N//n)]]
@@ -214,6 +235,7 @@ for o, k, g in (('Cowl', 'CowlHull', fl), ('AltCowl', 'AltHull', ring1), ('Strai
     hull(O[o], k+'1', R(ring, SB, XL-.0001, XL, 1.20, 1.50, 1.90, XO), L)
     if o == 'Cowl': hull(O[o], k+'2', R(g, XO, 2.55, L), L)
     else: hull(O[o], k+'2', R(g, XO, 2.95, 3.55), L); hull(O[o], k+'3', R(g, 3.55, 4.13, 4.58, 4.86, TAIL-.0001), L)
+hull(grp, 'RingHull1', [(.67, .58), (.73, .662), (.87, .703), (1.10, .705), (1.188, .682)], L, 18); hull(grp, 'RingHull2', R(slim, 1.19, 1.42, 2.05, 2.35, L), L)
 for s in (1, -1): empty('exhaustTransform', (s*.60, 0, L/2-1.95), 180, root)
 f = sys.argv[1]+'/sabre.mu'; finish(root, L, f, XP)
 animate(f, 'sabre')

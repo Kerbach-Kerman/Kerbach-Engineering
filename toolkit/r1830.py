@@ -7,7 +7,7 @@ L, XP, RP = 2.15, .40, 1.486
 root, mat = start('r1830'); cylmat = radial_mat('kerbach_radial', 'KSP/Specular'); blurmat = radial_mat('kerbach_blur', 'KSP/Alpha/Translucent')
 
 # looks: Bare, Cowl = standard with a flat end, AltCowl / StraightCowl = nacelles for radial attachment, skewed and straight,
-# WideCowl = the B-24 Liberator's wide oval nacelle, for radial attachment too
+# ExtraCowl = the B-24 Liberator's wide oval nacelle, for radial attachment too
 # ---- cylinders: two rows of seven, fins painted
 y = Mesh(L)
 FRONT, REAR = 1.08, 1.30
@@ -159,7 +159,7 @@ blades(p, XP, RP, 3, [(r, ch, t, min(62, pitch(r))) for r, ch, t in ((.20, .098,
 q = Mesh(L); disc(q, XP, RP)
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (B, 'WideCowl')): O[k] = m.obj(k, mat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (B, 'ExtraCowl')): O[k] = m.obj(k, mat, root)
 O['Cylinders'] = y.obj('Cylinders', cylmat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', cylmat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
@@ -172,8 +172,8 @@ for o, k, g in (('AltCowl', 'AltHull', ring), ('StraightCowl', 'StraightHull', r
     hull(O[o], k+'1', [(.763, .508), (.85, .606), (1.05, .662), (1.47, .672), (1.70, .672)], L)
     hull(O[o], k+'2', [v for x in (1.70, 1.901, 2.35, 2.85) for v in g(x, 18)], L); hull(O[o], k+'3', [v for x in (2.85, 3.32, 3.66, 3.88, TAIL) for v in g(x, 18)], L)
 g = [20*i for i in range(18)]; W = lambda x, r=0: [B.p(x, r or WIDE(a), a) for a in g]
-hull(O['WideCowl'], 'WideHull1', W(.763, .52)+[B.p(*bend(.44)(a), a) for a in g]+W(1.07)+W(1.70), L)
-hull(O['WideCowl'], 'WideHull2', [v for x in (1.70, 1.901, 2.35, 2.85) for v in oring(x, g)], L); hull(O['WideCowl'], 'WideHull3', [v for x in (2.85, 3.32, 3.66, 3.88, TAIL) for v in oring(x, g)], L)
+hull(O['ExtraCowl'], 'WideHull1', W(.763, .52)+[B.p(*bend(.44)(a), a) for a in g]+W(1.07)+W(1.70), L)
+hull(O['ExtraCowl'], 'WideHull2', [v for x in (1.70, 1.901, 2.35, 2.85) for v in oring(x, g)], L); hull(O['ExtraCowl'], 'WideHull3', [v for x in (2.85, 3.32, 3.66, 3.88, TAIL) for v in oring(x, g)], L)
 empty('exhaustTransform', (0, -.60, L/2-1.92), 180, root)
 f = sys.argv[1]+'/r1830.mu'; finish(root, L, f, XP)
 animate(f, 'r1830')
