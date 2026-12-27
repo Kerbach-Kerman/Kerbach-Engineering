@@ -13,9 +13,10 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Walter HWK 109-509A (Me 163B) | Rocket |
 | Pratt & Whitney R-1830 Twin Wasp (Grumman F4F Wildcat) | Propeller |
 | Nakajima Sakae 12 (Mitsubishi A6M2 Zero) | Propeller |
+| Wright R-1820 Cyclone (Boeing B-17 Flying Fortress) | Propeller |
 | Pratt & Whitney R-2800 Double Wasp (Vought F4U Corsair) | Propeller |
 
-Each engine has bare and cowled looks on one part. The R-1830 and the Sakae 12 come with a flat end for a fuselage, or as a skewed or straight nacelle for a wing.
+Each engine has bare and cowled looks on one part. The propeller engines come with a flat end for a fuselage, or as a skewed or straight nacelle for a wing.
 
 | Weapon (needs BDArmory Plus and Module Manager) | Type |
 | --- | --- |

@@ -1,8 +1,9 @@
 """Engine sounds cut from real recordings. Usage: python3 real_sounds.py RECDIR OUTDIR [CFG ...]
-Writes the WAVs, and the audio into each part .cfg named. DEMO=folder also writes a listening clip of each. Keep with jumo_sounds.py and engine_sounds.py.
+Writes the WAVs, and the audio into each part .cfg named. ONLY=name makes a single engine. DEMO=folder also writes a listening clip of each. Keep with jumo_sounds.py and engine_sounds.py.
 RECDIR holds the high quality previews (437833.mp3 ...) of these recordings on freesound.org, CC0 and by craigsmith unless noted:
 r1830: packs/24884, a C-47 on the ground, whose engines are R-1830 Twin Wasps like the Wildcat's.
 sakae12: LOVEBURD's B-25 start 329617 (CC0), the C-47 above, and Fight2FlyPhoto's A6M3 Zero takeoff 161110 (CC BY-NC 3.0, not CC0: needs its credit).
+r1820: craigsmith's B-17 in flight 437862 (packs/24885), the B-25 start and the C-47 above, all CC0.
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
 whine_loop = idle (running_turbine), roar_loop = high power (running_thrust), joining in as the throttle opens."""
@@ -22,6 +23,12 @@ ENGINES = {
     "sakae12": dict(clips=dict(startup=("329617", 26.4, 38.5), whine_loop=("329617", 50, 76), roar_loop=("161110", 10.3, 20.3), shutdown=("437834", 53.2, 64.5)),
                   steady=dict(roar_loop=([0, 5, 10], [110.5, 104.0, 93.0])),
                   lift=([0, 5, 10], [1, 1, 2.2]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.8, .85, .95, 1.15, 1.4]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
+    # high power: a B-17 in flight; start and idle: a B-25's engine, also a Wright Cyclone but with 14 cylinders, slowed down for the bigger, fewer cylinders; stop: the C-47
+    "r1820": dict(clips=dict(startup=("329617", 26.4, 38.5), whine_loop=("329617", 50, 76), roar_loop=("437862", 7, 34.3), shutdown=("437834", 53.2, 64.5)),
+                  speed=dict(startup=.82, whine_loop=.82, shutdown=.9),
+                  lift=([0, 6, 12], [1, 1, 2.2]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.8, .85, .95, 1.15, 1.4]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
     "j33": dict(clips=dict(startup=("479490", 7.5, 19.7), whine_loop=("437916", 96, 109.5), roar_loop=("437917", 12, 34), shutdown=("437916", 110.3, 124)),
@@ -55,6 +62,7 @@ def steady(x, at, hz):
 
 def make(rec, e):
     c = {k: load(rec, *v) for k, v in e["clips"].items()}
+    for k, v in e.get("speed", {}).items(): c[k] = np.interp(np.arange(0, c[k].size-1, v), np.arange(c[k].size), c[k])      # slower and deeper
     for k, (at, hz) in e.get("steady", {}).items(): c[k] = steady(c[k], at, hz)
     for k in ("whine_loop", "roar_loop"): c[k] = level(even(loop(c[k])), -10.5)
     s = c["startup"]; t = np.arange(s.size)/SR                                       # the starter is far quieter than the running engine
@@ -78,6 +86,7 @@ def write_cfg(path):
 
 if __name__ == "__main__":
     for name, e in ENGINES.items():
+        if os.environ.get("ONLY", name) != name: continue
         c = make(sys.argv[1], e)
         for part, x in c.items(): J.save(f"{sys.argv[2]}/{name}_{part}.wav", x)
         if os.environ.get("DEMO"): J.save(f"{os.environ['DEMO']}/{name}.wav", demo(c, e))
