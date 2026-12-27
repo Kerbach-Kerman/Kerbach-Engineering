@@ -22,6 +22,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | BMW 801 D-2 (Focke-Wulf Fw 190 A) | Propeller |
 | Klimov VK-105 (Yakovlev Yak-9) | Propeller |
 | Napier Sabre IIA (Hawker Typhoon) | Propeller |
+| Liberty L-12 (American DH-4) | Propeller |
 | Clerget 9B (Sopwith Camel) | Propeller, rotary: the whole engine spins |
 | Oberursel UR.II (Fokker Dr.I) | Propeller, rotary: the whole engine spins |
 | Rolls-Royce Falcon III (Bristol F.2B Fighter) | Propeller |
