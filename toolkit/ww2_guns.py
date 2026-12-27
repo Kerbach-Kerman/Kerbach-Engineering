@@ -244,15 +244,15 @@ def body37(m):
         for x, z in ((1.720, 1), (1.995, -1)): m.face([p(x, w, i) for w, i in ((q, j), (r, j), (r, j+1), (q, j+1))], [m.at('drum', .5+.5*w/r*a[i][0], .5-.5*w/r*a[i][1]) for w, i in ((q, j), (r, j), (r, j+1), (q, j+1))], V((0, 0, z)))
 
 def muzzle131(m, x1):
-    m.barrel('t_dark', [(0, .0170), (.044, .0115), (.046, .0190), (.106, .0190), (.110, .0155), (.164, .0155)], .0080); m.tube('jacket131', [(.165, .0175), (.347, .0175)])
-    m.tube('t_dark', [(.347, .0178), (.404, .0182), (.408, .0320)]); m.tube('jacket131b', [(.408, .0320), (.491, .0320)]); m.tube('t_steel', [(.491, .0300), (.534, .0300)]); m.tube('t_dark', [(.534, .0330), (.616, .0330), (.618, .0345), (x1, .0345)])
+    m.barrel('t_dark', [(0, .0170), (.044, .0115), (.046, .0190), (.106, .0190), (.110, .0155), (.164, .0155)], .0080, 8); m.tube('jacket131', [(.165, .0175), (.347, .0175)], 8)
+    m.tube('t_dark', [(.347, .0178), (.404, .0182), (.408, .0320)], 8); m.tube('jacket131b', [(.408, .0320), (.491, .0320)], 8); m.tube('t_steel', [(.491, .0300), (.534, .0300)], 8); m.tube('t_dark', [(.534, .0330), (.616, .0330), (.618, .0345), (x1, .0345)], 8)
 def body131(m):
     m.blk('black', .663, 1.110, -.057, -.012, .024, end='plate', skip='f'); m.slab('black', [(.660, -.050), (.955, -.050), (.955, .030), (.940, .040), (.660, .040)], .034, end='plate')      # rail with the grip, receiver
     m.blk('iron', .672, .706, -.060, .046, .038); m.slab('black', [(.722, .040), (.838, .040), (.832, .054), (.728, .054)], .036, skip='b', w2=.028)                                             # mounting lug, feed cover
     m.hole(.745, .822, -.008, .026); m.rail('iron', .738, .830, .027, .035); m.rail('iron', .738, .830, -.017, -.009); m.rail('iron', .845, .950, -.004, .010); m.rivets((.862, .935), .024, .005); m.rivets((.689,), .030, .006); m.rivets((.689,), -.044, .006)
     m.rail('iron', .720, 1.100, -.034, -.018); [m.hole(x, x+.008, -.030, -.022) for x in span(.845, 1.075, 13)]; m.rivets(span(.730, 1.095, 9), -.049, .0035)      # slide with its teeth
     m.blk('iron', .850, .945, .040, .047, .022, skip='b'); m.toprivets((.740, .820), .018); m.toprivets(span(.860, .935, 3), .015); m.plate('iron', .765, .795, .026)
-    m.tube('t_dark', [(.955, .0225), (1.136, .0225), (1.138, .0310), (1.185, .0310)]); m.cap('black', 1.185, .0310, 10, front=False, k=.44)      # rear tube and buffer cap
+    m.tube('t_dark', [(.955, .0225), (1.136, .0225), (1.138, .0310), (1.185, .0310)], 8); m.cap('black', 1.185, .0310, 8, front=False, k=.44)      # rear tube and buffer cap
 
 def muzzleUB(m, x1): m.barrel('t_dark', [(0, .0115), (.170, .0125), (x1, .0145)], .0066)
 def bodyUB(m):
@@ -303,7 +303,7 @@ def fixed(g, out):
     points(root, 0, L=L, eject=k.eject or (g.attach, g.foot))
     export(root, f'{out}/{g.id}.mu')
 
-# Flexible mounts. H = height of the pitch axis, P = where the gun is held; R = foot radius, w = half width between the arms, back = end of the receiver; can = (x0, x1, y0, y1, half width, sideways); feed = (x, height) of the belt; case = cartridge half length
+# Flexible mounts. H = height of the pitch axis, P = where the gun is held; R = foot size (the post is 0.56 R wide at the bottom), w = half width between the arms, back = end of the receiver; can = (x0, x1, y0, y1, half width, sideways); feed = (x, height) of the belt; case = cartridge half length
 # hold = length of the cradle; bead = (x, height it stands on) of the front sight, or None for just behind the barrel; grip = x of a pistol grip instead of the spade grips
 Mount = namedtuple('Mount', 'gun H P R w back low can feed case eject hold bead grip', defaults=(.200, None, None))
 MOUNTS = dict(browning303_turret=Mount('browning303', .42, .70, .150, .062, 1.043, -.077, (.600, .800, -.110, .040, .050, -.125), (.695, .044), .040, (.85, -.095)),
@@ -319,11 +319,9 @@ def upright(s, strip, pts, seg=10):
 def turret(g, out):
     """BDArmory turns yawTransform and pitchTransform, which must rest at zero rotation. Mesh names follow the recolor file: Core = foot, Bare = yoke, Cowl = gun."""
     k = MOUNTS[g.id]; H, P, R, w = k.H, k.P, k.R, k.w; root, mat = begin(g.id); base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi)
-    yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw); n = 16; ring = [(math.cos(2*math.pi*j/n), math.sin(2*math.pi*j/n)) for j in range(n)]
-    f = S(0); f.face([f.p(R*.96*a, R*.96*b, .026) for a, b in ring], [f.at('foot', .5+.5*a, .5-.5*b) for a, b in ring], V((0, 1, 0)))                       # round plate, bolts painted
-    for j in range(n):
-        (a, b), (c, d) = ring[j], ring[(j+1) % n]; f.face([f.p(R*.96*a, R*.96*b, .026), f.p(R*.96*c, R*.96*d, .026), f.p(R*c, R*d, 0), f.p(R*a, R*b, 0)], [f.at('skin', u, .38+.1*v) for u, v in ((.30, 0), (.30, 1), (.33, 1), (.33, 0))], V((b+d, 0, -a-c)))
-    upright(f, 't_cast', [(.150, .044), (.075, .050), (.045, .068), (.025, R*.56)])
+    yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
+    f = S(0)                                            # only the flared post stands on the aircraft: no light disk under it (User's choice)
+    upright(f, 't_cast', [(.150, .044), (.075, .050), (.045, .068), (0, R*.56)])
     y = S(0); upright(y, 't_steel', [(.202, .044), (.148, .046)]); y.blk('red', -.066, -.042, .170, .186, .008, skip='k'); y.blk('steel', -.038, .038, .200, .226, w+.012)
     for q in (1, -1): y.slab('steel', [(-.030, .226), (.030, .226), (.020, H+.020), (-.020, H+.020)], .007, q*w, skip='b'); y.bar('iron', 0, q*(w+.013), H, .016, .007, 6, 'r' if q > 0 else 'l')
     L = 2*P; m = S(L, k.gun); d = DRAW[k.gun]; d.muzzle(m, d.front); d.body(m); B, F = k.back, k.low; m.gun = None                                          # from here on everything is plain
@@ -352,7 +350,7 @@ def turret(g, out):
         for z, x in ((1, fx-h), (-1, fx+h)): m.face([m.p(x, q0, h0), m.p(x, q1, h1), m.p(x, q1, h1-.008), m.p(x, q0, h0-.008)], [m.at('brass', *q) for q in ((.2, .2), (.8, .2), (.8, .8), (.2, .8))], V((0, 0, z)))
     O = [q.make(n, mat, par, AIM) for q, n, par in ((f, 'Core', base), (y, 'Bare', yaw), (m, 'Cowl', pitch))]
     box = lambda l, x0, x1, a0, a1, y0, y1: [AIM@V((r, q, l/2-x)) for r in (a0, a1) for q in (y0, y1) for x in (x0, x1)]
-    hull(O[0], 'CoreHull1', [AIM@V((r*math.cos(math.pi/6*j), q, r*math.sin(math.pi/6*j))) for q, r in ((0, R), (.028, R*.92), (.150, .042)) for j in range(12)], 0)
+    hull(O[0], 'CoreHull1', [AIM@V((r*math.cos(math.pi/6*j), q, r*math.sin(math.pi/6*j))) for q, r in ((0, R*.56), (.045, .068), (.150, .042)) for j in range(12)], 0)
     hull(O[1], 'BareHull1', box(0, -.035, .035, -w-.010, w+.010, .15, H+.02), 0)
     hull(O[2], 'CowlHull1', box(L, 0, d.front+.04, -.024, .024, -.024, .024), L); hull(O[2], 'CowlHull2', box(L, d.front+.04, B+.07, -.040, .040, F-.015, .085), L); hull(O[2], 'CowlHull3', box(L, x0, x1, s_-a, s_+a, y0, y1+.008), L)
     points(pitch, 0, turn=0, L=L, eject=k.eject)
