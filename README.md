@@ -22,6 +22,13 @@ Each engine has bare and cowled looks on one part. The R-1830 and the Sakae 12 c
 | Browning AN/M2 .50 cal | Fixed gun, bare or as a gun port |
 | Browning AN/M2 .50 cal Flexible Mount | Single-gun turret on a post |
 | Sperry Ball Turret | Two .50 cal guns in the B-17's belly ball, with room for one kerbal and a view from inside |
+| Boulton Paul Turret | British, four .303 guns; second look: the Lancaster's tail turret |
+| HDL 151 Turret | German, one 20 mm MG 151/20 |
+| MV-3 Turret | Soviet, one 12.7 mm Berezin |
+| G4M Dorsal Turret | Japanese, one 20 mm Type 99 |
+| Caproni-Lanciani Delta Turret | Italian, one 12.7 mm Breda |
+| Bristol B.17 Turret | British, two 20 mm Hispano cannons |
+| Pe-8 Cannon Turret | Soviet, one 20 mm ShVAK |
 | Browning .303 Mk II | Fixed gun, bare or as a gun port |
 | Browning .303 Flexible Mount | Single-gun turret on a post |
 | MG 131 Flexible Mount | German 13 mm single-gun turret on a post |

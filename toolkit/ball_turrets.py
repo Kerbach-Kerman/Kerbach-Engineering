@@ -19,7 +19,7 @@ Ball = namedtuple('Ball', 'title short kg rounds rpm cost tags text pitch_speed 
 BALLS = dict(twin50_turret=Ball('Sperry Ball Turret', 'Sperry Ball', 400, 1000, 1600, 1100, 'sperry ball turret browning m2 50cal 12.7mm machinegun american b17 b24 belly ww2 kerbach',
     "The ball under the belly of the B-17, with two .50 caliber guns. It turns all the way round and swings from level to straight out, but it can not aim back at the aircraft it hangs from. There is room for one kerbal, who climbs in at the back; the guns also fire without one. It holds 1,000 rounds and also draws from other .50 cal ammunition boxes. Works on the belly, the back or the nose. Needs a supply of .50 cal ammunition.", 30, 45))      # kg is my estimate, without ammunition; speeds from the 1944 handbook
 
-def hatch(yaw, H, a=25):
+def hatch(yaw, H, a=25, R=R):
     """Way in and out for the gunner: KSP looks for trigger boxes with these tags on layer 21. They sit on the back of the ball, a degrees out from level so that a kerbal clears the aircraft,
     and turn with the turret but not with the guns. Local Z (Blender Y) points into the part, local Y (Blender Z) towards the aircraft, which is up on a belly turret."""
     c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); d, u = V((0, c, -s)), V((0, -s, -c))
