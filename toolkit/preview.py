@@ -31,7 +31,7 @@ walk(mu.obj); print([(m.name, m.shaderName) for m in mu.materials], [(t.name, t.
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 78
 def fit(hide):      # frame each look by itself, whatever its size
     z = [v.co for n, o in objs.items() if n not in hide for v in o.data.vertices]; mid = V([(max(v[i] for v in z)+min(v[i] for v in z))/2 for i in range(3)])
-    return mid, max((v-mid).length for v in z)/1.5
+    return mid, max((v-mid).length for v in z)/1.4
 for e, r in ((3.2, (50, 0, 35)), (1.2, (60, 0, -120)), (1.0, (120, 0, 160))):
     l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .15; l.rotation_euler = [math.radians(a) for a in r]; S.collection.objects.link(l)
 S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.30, .34, .40, 1)

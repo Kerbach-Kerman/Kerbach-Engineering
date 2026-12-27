@@ -17,3 +17,4 @@ jumo_sounds.py OUT -> engine sounds (numpy only). Mod files: KerbachEngineering/
 NOT IN THIS REPOSITORY: io_object_mu (third-party, GPL). Get it from https://github.com/taniwha/io_object_mu and put the io_object_mu folder next to these scripts.
 derwent5.py: tilted() lays a lathe along a slanted line (combustion cans), trunk() sweeps a cast duct. Its nacelle is longer than the engine, so everything of the nacelle is in Cowl, and the .cfg moves the front node per look with NODES. preview.py frames each look by itself.
 screen() in derwent5.py: wire mesh intake made of thin strips over a dark hollow, so the shared texture sheet needs no change.
+j31.py: reverse-flow engine (cans parallel to the axis, burner domes at the back). wrap() is a sheet pulled tight round the cans; shape()/skin() make a cowl that goes from a squarish intake to a round tail.
