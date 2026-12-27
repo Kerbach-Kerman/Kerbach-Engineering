@@ -5,7 +5,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-from gun_bands import SIZE, RECT, VIEW, SKIN
+from gun_bands import SIZE, RECT, VIEW, SKIN, FINE
 import ww2_guns as guns
 K = 2; S = SIZE*K; rng = np.random.default_rng(7)       # painted at double size
 COLOR = dict(steel=(149, 150, 151), iron=(104, 106, 108), black=(41, 41, 43), cast=(104, 107, 110), dark=(34, 34, 37), paint=(222, 223, 225), brass=(168, 142, 84), red=(140, 46, 38), hole=(13, 13, 14), copper=(150, 96, 62))
@@ -29,10 +29,10 @@ def bolt(x, y, r=4.5, mat='iron'):
 
 class Painter:
     """Answers the calls of a body function with paint: side view on one island, top view on the other."""
-    def __init__(s, gun): s.v = VIEW[gun]; s.S, s.T = RECT[gun+'_side'], RECT[gun+'_top']; [fill('rectangle', (r[0]-5, r[1]-5, r[0]+r[2]+5, r[1]+r[3]+5), 'cast' if gun == 'vya23' else 'black') for r in (s.S, s.T)]
+    def __init__(s, gun): s.k = 1000*FINE.get(gun, 1); s.v = VIEW[gun]; s.S, s.T = RECT[gun+'_side'], RECT[gun+'_top']; [fill('rectangle', (r[0]-5, r[1]-5, r[0]+r[2]+5, r[1]+r[3]+5), 'cast' if gun == 'vya23' else 'black') for r in (s.S, s.T)]
     def __getattr__(s, n): return lambda *a, **k: None   # round parts have their own strips
-    def side(s, x, y): return s.S[0]+(x-s.v[0])*1000, s.S[1]+(s.v[3]-y)*1000
-    def top(s, x, q): return s.T[0]+(x-s.v[0])*1000, s.T[1]+(q+s.v[4])*1000
+    def side(s, x, y): return s.S[0]+(x-s.v[0])*s.k, s.S[1]+(s.v[3]-y)*s.k
+    def top(s, x, q): return s.T[0]+(x-s.v[0])*s.k, s.T[1]+(q+s.v[4])*s.k
     def raised(s, box, mat, h=150, w=2, sh=120):
         (x0, y0), (x1, y1) = box; shade((x0-2, y0-1, x1+3, y1+6), sh); shade((x0, y0, x1, y1), 255); fill('rectangle', (x0, y0, x1, y1), mat, h); worn(rect(x0, y0, x1, y1), mat, w)
     def slab(s, mat, pts, w, side=0, own=False, skip='', w2=None, **k):
@@ -47,8 +47,8 @@ class Painter:
     def rail(s, mat, x0, x1, y0, y1): a, b = s.side(x0, y1), s.side(x1, y0); s.raised((a, b), mat, 175)
     def hole(s, x0, x1, y0, y1):
         a, b = s.side(x0, y1), s.side(x1, y0); D['hi'].rectangle([(a[0]-2)*K, (a[1]-2)*K, (b[0]+2)*K, (b[1]+2)*K], fill=165); fill('rounded_rectangle', (*a, *b), 'hole', 60, 2); D['col'].line([a[0]*K, b[1]*K, b[0]*K, b[1]*K], fill=(86, 88, 90), width=2*K)
-    def rivets(s, xs, y, r=.0045, sw='iron'): [bolt(*s.side(x, y), r*1000, sw) for x in xs]
-    def toprivets(s, xs, q, r=.0032): [bolt(*s.top(x, i*q), r*1000) for x in xs for i in (1, -1)]
+    def rivets(s, xs, y, r=.0045, sw='iron'): [bolt(*s.side(x, y), r*s.k, sw) for x in xs]
+    def toprivets(s, xs, q, r=.0032): [bolt(*s.top(x, i*q), r*s.k) for x in xs for i in (1, -1)]
     def plate(s, mat, x0, x1, w): s.raised((s.top(x0, -w), s.top(x1, w)), mat, 190)
     def rib(s, mat, x0, x1, q0, q1): a, b = s.top(x0, q0), s.top(x1, q1); fill('rectangle', (a[0], b[1]+1, b[0], b[1]+13), 'hole', 90) if q1 < .055 else None; s.raised((a, b), mat, 185)
 
@@ -56,7 +56,7 @@ def text(cx, cy, words, size, c):
     f = ImageFont.truetype(os.path.dirname(os.path.abspath(__file__))+'/SairaStencilOne-Regular.ttf', size*K); D['col'].text((cx*K, cy*K), words, font=f, fill=c, anchor='mm')
 
 def paint():
-    for g, body in dict(browning303=guns.body303, anm2=guns.body50, mg151=guns.body151, mk108=guns.body108, vya23=guns.body23).items(): body(Painter(g))
+    for g, look in guns.DRAW.items(): look.body(Painter(g))
     # cooling jackets, unrolled: name, radius, first slot, length, step, half width
     for n, x_, first, long, step, half in (('jacket303', .0185, .058, .065, .11, .0046), ('jacket50', .0455, .078, .018, .046, .0085)):
         x0, y0, w, h = RECT[n]; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'cast')
@@ -65,6 +65,17 @@ def paint():
             while x+long < w/1000-.004:
                 b = (x0+x*1000, y-q, x0+(x+long)*1000, y+q); D['hi'].rounded_rectangle([(b[0]-2)*K, (b[1]-2)*K, (b[2]+2)*K, (b[3]+2)*K], 5*K, fill=160); fill('rounded_rectangle', b, 'hole', 50, 4.5); D['col'].arc([b[0]*K, b[1]*K, b[2]*K, b[3]*K], 60, 120, fill=(90, 92, 95), width=K); x += step
         fill('rectangle', (x0-5, y0-5, x0+18, y0+h+5), 'cast', 165); shade((x0+18, y0-5, x0+23, y0+h+5), 140)
+    # the same for the guns painted smaller: name, radius, first hole and end (m), long and wide (m), step, rows, stagger
+    for n, r, first, last, long, wide, step, rows, stag in (('jacket103', .021, .025, .430, .020, .009, .040, 6, 1), ('jacketbreda', .0245, .020, .432, .013, .013, .0275, 8, 1), ('jacket99', .0365, .030, .345, .011, .040, .026, 4, 0), ('cage', .060, .030, .205, .150, .020, .170, 9, 0)):
+        x0, y0, w, h = RECT[n]; kx, ky = 640, h/(2*np.pi*r); fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black' if n == 'jacket99' else 'cast')
+        for i in range(rows):
+            y = y0+h*(i+.5)/rows; x = first+step/2*(i % 2)*stag
+            while x+long < last: b = (x0+x*kx, y-wide*ky/2, x0+(x+long)*kx, y+wide*ky/2); D['hi'].rounded_rectangle([(b[0]-1.5)*K, (b[1]-1.5)*K, (b[2]+1.5)*K, (b[3]+1.5)*K], 4*K, fill=165); fill('rounded_rectangle', b, 'hole', 50, min(b[2]-b[0], b[3]-b[1])*.45); x += step
+    x0, y0, w, h = RECT['spring']; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black')                                # recoil spring round a barrel
+    for i in range(12): a = x0+w*i/12; q = [(a, y0-5), (a+6, y0-5), (a+6+w/12, y0+h+5), (a+w/12, y0+h+5)]; fill('polygon', q, 'steel', 200)
+    x0, y0, w, h = RECT['drum']; cx, cy = x0+w/2, y0+h/2; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'cast')           # ends of the magazines: rim, bolts, hub
+    for r, v in ((.90, 60), (.62, 60), (.22, 60)): D['hi'].ellipse([(cx-r*w/2)*K, (cy-r*w/2)*K, (cx+r*w/2)*K, (cy+r*w/2)*K], outline=v, width=3*K); D['col'].ellipse([(cx-r*w/2)*K, (cy-r*w/2)*K, (cx+r*w/2)*K, (cy+r*w/2)*K], outline=(70, 72, 75), width=2*K)
+    for i in range(12): t = 2*np.pi*i/12; bolt(cx+.76*w/2*np.cos(t), cy+.76*w/2*np.sin(t), 3.5)
     for n, m in (('t_steel', 'steel'), ('t_dark', 'dark'), ('t_cast', 'cast'), ('t_iron', 'iron')):                    # turned parts: faint rings
         x0, y0, w, h = RECT[n]; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), m)
         for i in range(0, w, 32 if m == 'cast' else 24): v = int(rng.integers(118, 139)); D['hi'].rectangle([(x0+i)*K, (y0-5)*K, (x0+i+14)*K, (y0+h+5)*K], fill=v)
@@ -75,9 +86,6 @@ def paint():
     for v, q in zip(SKIN[1:6], (-7, 7, -7, 7, -7)): seam(x0, y0+h*v, x0+w, y0+h*v); [bolt(x0+14+i*24, y0+h*v+q, 1.8, 'paint') for i in range(37)]
     for v in ((SKIN[0]+SKIN[1])/2, (SKIN[4]+SKIN[5])/2):
         a, b = x0+w*.55, y0+h*v; q = [(a-0)*K, (b-26)*K, (a+230)*K, (b+26)*K]; D['hi'].rounded_rectangle(q, 26*K, outline=36, width=3*K); D['col'].rounded_rectangle(q, 26*K, outline=(122, 124, 128), width=2*K); [bolt(a+22+i*37, b+j*17, 2.4, 'steel') for i in range(6) for j in (-1, 1)]
-    # gun port flange: bolts at 70 to 100 per cent of the radius
-    x0, y0, w, h = RECT['flange']; cx, cy = x0+w/2, y0+h/2; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'steel'); D['hi'].ellipse([(cx-62)*K, (cy-62)*K, (cx+62)*K, (cy+62)*K], outline=70, width=3*K)
-    for i in range(8): t = 2*np.pi*(i+.5)/8; bolt(cx+71*np.cos(t), cy+71*np.sin(t), 6.5)
     # foot of the flexible mounts
     x0, y0, w, h = RECT['foot']; cx, cy = x0+w/2, y0+h/2; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'paint'); fill('ellipse', (cx-72, cy-72, cx+72, cy+72), 'cast', 150); shade((cx-88, cy-88, cx+88, cy+88), 175, 'ellipse')
     for i in range(4): t = np.pi*i/2+.4; D['hi'].line([(cx+90*np.cos(t))*K, (cy+90*np.sin(t))*K, (cx+130*np.cos(t))*K, (cy+130*np.sin(t))*K], fill=40, width=2*K); D['col'].line([(cx+90*np.cos(t))*K, (cy+90*np.sin(t))*K, (cx+130*np.cos(t))*K, (cy+130*np.sin(t))*K], fill=(128, 130, 134), width=2*K)

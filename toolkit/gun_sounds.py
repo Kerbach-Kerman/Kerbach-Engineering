@@ -12,11 +12,15 @@ dry either. Bigger calibers must differ in kind, not only in pitch: the cannons 
 import os, sys, subprocess, wave
 import numpy as np
 SR, SHOTS = 44100, 12
-MACHINE_GUNS = {'browning303': (1150, 1.0, .06, 1.5), 'anm2': (800, .86, .12, 1.6)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
+MACHINE_GUNS = {'browning303': (1150, 1.0, .06, 1.5), 'anm2': (800, .86, .12, 1.6), 'ho103': (900, .93, .08, 1.5), 'breda': (700, .90, .10, 1.6)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
 CANNONS = {     # rounds per minute; crack: recording, speed, high pass, low pass, level; blast: speed, fade time (s), level; bolt: speed, delay (s), level; drive
     'mg151': (720, ('rifle', .95, 250, None, .9), (1.7, .045, .75), (.8, .040, .10), 1.8),
     'vya23': (600, ('rifle', .84, 200, None, .8), (1.25, .070, 1.15), (.65, .055, .14), 2.2),
-    'mk108': (600, ('shotgun', .80, 120, 1800, .75), (1.45, .055, .85), (.55, .048, 0), 1.9)}      # slow shells: a thump with little crack
+    'mk108': (600, ('shotgun', .80, 120, 1800, .75), (1.45, .055, .85), (.55, .048, 0), 1.9),
+    'hispano': (600, ('rifle', .91, 230, None, .9), (1.45, .058, .95), (.7, .050, .11), 2.0),
+    'shvak': (780, ('rifle', 1.0, 280, None, .95), (1.85, .040, .70), (.85, .036, .10), 1.7),
+    'type99': (480, ('shotgun', .95, 150, 2400, .80), (1.70, .050, .75), (.8, .060, 0), 1.7),        # weak cartridge: more thump than crack
+    'm4': (150, ('rifle', .72, 150, None, .7), (1.05, .150, 1.3), (.55, .170, .12), 2.4)}      # slow shells: a thump with little crack
 
 def load(path): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout, '<i2')/32768
 def shots(x, long):
@@ -59,8 +63,12 @@ def cannon(name, takes, blast, clack, out):
     def shot(i):                                        # -> crack, blast, bolt as (sound, level, delay)
         q = rng.uniform(.99, 1.01); s = high(speed(takes[source][0], k*q), hp); s = low(s, lp) if lp else s
         if source == 'shotgun': s = decay(s, .045)      # its echo comes back after 0.3 s; slowed down it sounds like water
-        b = norm(decay(speed(blast[i % 2], bk*q), bt)[:int(.4*SR)]); b[-2000:] *= np.linspace(1, 0, 2000)
+        b = norm(decay(speed(blast[i % 2], bk*q), bt)[:int((.4 if rpm > 300 else .7)*SR)]); b[-2000:] *= np.linspace(1, 0, 2000)
         return [(norm(s), crack*rng.uniform(.93, 1), 0), (b, bg, 0), (norm(speed(clack, ck)), cg*rng.uniform(.8, 1), int(wait*SR))]
+    if rpm < 300:                                       # slow gun: one clip per shot, because releasing the trigger between shots would play the loop's fade as an extra boom
+        x = np.zeros(int(.8*SR))
+        for part, g, d in shot(0): part = part[:len(x)-d]; x[d:d+len(part)] += part*g
+        x = np.tanh(drive*x/np.abs(x).max()); return save(f'{out}/gun_{name}_shot.wav', fade(.95*x/np.abs(x).max(), .8))
     n = round(SHOTS*60/rpm*SR); x = np.zeros(n)
     for i in range(SHOTS):
         at = round(i*n/SHOTS)+(int(rng.integers(-50, 51)) if i else 0)
