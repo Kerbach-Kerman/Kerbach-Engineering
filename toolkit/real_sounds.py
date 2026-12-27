@@ -10,6 +10,7 @@ The start and the stop are the idle winding up and down. Two slightly different 
 r1820: craigsmith's B-17 in flight 437862 (packs/24885), the B-25 start and the C-47 above, all CC0.
 r2800: trouxel's F4U Corsair, 251314 taxi and 251315 take off (CC BY-NC 3.0, need credit); Fight2FlyPhoto's P-47 start 142900 (CC BY 3.0, needs credit); the C-47's stop.
 merlin: squashy555's Merlin 276597 (CC0) and mattew's Spitfire fly past 42968 (CC BY 4.0, not CC0: needs its credit).
+v1710: Fight2FlyPhoto's P-40C, 142899 trying to start (CC BY 3.0) and 161119 taking off (CC BY-NC 3.0), which need their credit; idle and stop: the Merlin 276597 (CC0).
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
 whine_loop = idle (running_turbine), roar_loop = high power (running_thrust), joining in as the throttle opens."""
@@ -61,6 +62,11 @@ ENGINES = {
                   lift=([0, 1], [1, 1]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.75, .8, .9, 1.1, 1.35]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.66, .68, .78, .95, 1.08, 1.18])),
+    # start and high power: a real P-40's Allison, the falling pitch of its passing taken out (72 = three blades at 1,440 turns a minute); idle and stop: a Merlin, a V12 of nearly the same size
+    "v1710": dict(clips=dict(startup=("142899", 37.0, 46.6), whine_loop=("276597", 45, 70), roar_loop=("161119", 12.0, 23.2), shutdown=("276597", 265.2, 272)),
+                  steady=dict(roar_loop=([0, 1, 1.75, 2.5, 3.25, 4, 4.75, 5.5, 6.25, 7.75, 8.5, 9.25, 10, 11.2], [71.9, 72.8, 72.9, 72.4, 71.6, 70.2, 68.0, 66.7, 65.2, 63.6, 62.3, 61.4, 60.8, 60.3])), lift=([0, 4.5, 6, 7], [2.5, 2.5, 1, 1]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.72, .77, .87, 1.07, 1.3]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.62, .64, .74, .9, 1.0, 1.08])),
     "j33": dict(clips=dict(startup=("479490", 7.5, 19.7), whine_loop=("437916", 96, 109.5), roar_loop=("437917", 12, 34), shutdown=("437916", 110.3, 124)),
                 lift=([0, .5, 2, 7], [0, 2.2, 2.0, 1]),
                 idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.4, 1.35, 1.1, .9, .75]), idle_pitch=([0, .05, .4, 1], [.75, .85, 1.05, 1.3]),
@@ -116,7 +122,6 @@ def make(rec, e):
         t = np.arange(int(at[-1]*SR))/SR; v = np.interp(t, at, v); c[k] = play(c["whine_loop"], v)*v**1.3
     s = c["startup"]; t = np.arange(s.size)/SR                                       # the starter is far quieter than the running engine
     if "even_start" in e: s = level(s, e["even_start"])                             # tame the bangs of the first cylinders, which hide the rest
-    s = s*np.interp(t, *e["lift"])*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
     s = s*np.interp(t, *e.get("lift", ([0], [1])))*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
     s = c["shutdown"]; t = np.arange(s.size)/SR
     c["shutdown"] = norm(s*np.interp(t, [0, .12], [0, 1])*np.interp(t, [t[-1]-4, t[-1]], [1, 0]), .8); return c
