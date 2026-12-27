@@ -17,7 +17,7 @@ Each engine has bare and cowled looks on one part.
 | --- | --- |
 | Browning AN/M2 .50 cal | Fixed gun, bare or as a gun port |
 | Browning AN/M2 .50 cal Flexible Mount | Single-gun turret on a post |
-| Ammunition boxes | Ten cheap-to-draw boxes: .50, .303, 12.7x81, 20 mm (Hispano, MG 151, ShVAK, Type 99), 23, 30 and 37 mm |
+| Ammunition boxes | Seven cheap-to-draw boxes: .50, .303, 12.7x81, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm |
 
 ## Install
 Copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.
