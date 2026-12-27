@@ -22,6 +22,9 @@ Each engine has bare and cowled looks on one part.
 Copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.
 Recoloring needs Textures Unlimited and Module Manager.
 
+## Find the parts
+In the editor, open the advanced part list (arrow at the top left), then Filter by Manufacturer, then Kerbach Engineering.
+
 ## Folders
 - `GameData/`: the mod itself
 - `toolkit/`: the scripts that build the models, textures and sounds
