@@ -7,10 +7,12 @@ Changes: cut, sped up, shortened and mixed with the recordings below.
 
 All guns: The Free Firearm Sound Library, https://opengameart.org/content/the-free-firearm-sound-library, CC0 1.0 (public domain).
 
-Engine sounds from real recordings (r1830_*.wav, j33_*.wav, sakae12_*.wav), made with toolkit/real_sounds.py
+Engine sounds from real recordings (r1830_*.wav, j33_*.wav, sakae12_*.wav, bmw801_*.wav), made with toolkit/real_sounds.py
 R-1830: C-47 recordings by craigsmith, https://freesound.org/people/craigsmith/packs/24884/ (sounds 437833, 437834, 437836), CC0 1.0 (public domain).
 J33: early jet recordings by craigsmith, https://freesound.org/people/craigsmith/packs/24886/ (437916, 437917) and https://freesound.org/people/craigsmith/sounds/479490, CC0 1.0. The type of jet is not named.
 Sakae 12 (sakae12_*.wav), high power: "A6M3-22 Zero Takeoff" by Fight2FlyPhoto, https://freesound.org/people/Fight2FlyPhoto/sounds/161110/
 Licensed under CC BY-NC 3.0, https://creativecommons.org/licenses/by-nc/3.0/ (no commercial use). Its falling pitch was evened out.
 Sakae 12, start and idle: "B-25 ENGINE START" by LOVEBURD, https://freesound.org/people/LOVEBURD/sounds/329617/, CC0 1.0. Stop: the C-47 recording 437834 above.
+BMW 801 (bmw801_*.wav), start, idle and high power: "Fw-190 Engine Start", https://freesound.org/people/Fight2FlyPhoto/sounds/161104/ and "Fw-190 Takeoff", https://freesound.org/people/Fight2FlyPhoto/sounds/161102/, both by Fight2FlyPhoto
+Licensed under CC BY-NC 3.0, https://creativecommons.org/licenses/by-nc/3.0/ (no commercial use). The takeoff's changing pitch was evened out. Stop: the C-47 recording 437834 above.
 Changes: cut, filtered, levelled and looped.
