@@ -29,7 +29,9 @@ def walk(m, depth=0):
     for c in m.children: walk(c, depth+1)
 walk(mu.obj); print([(m.name, m.shaderName) for m in mu.materials], [(t.name, t.type) for t in mu.textures])
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 78
-K_ = max(v.co.length for o in objs.values() for v in o.data.vertices)/1.65     # frame any engine size
+def fit(hide):      # frame each look by itself, whatever its size
+    z = [v.co for n, o in objs.items() if n not in hide for v in o.data.vertices]; mid = V([(max(v[i] for v in z)+min(v[i] for v in z))/2 for i in range(3)])
+    return mid, max((v-mid).length for v in z)/1.4
 for e, r in ((3.2, (50, 0, 35)), (1.2, (60, 0, -120)), (1.0, (120, 0, 160))):
     l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .15; l.rotation_euler = [math.radians(a) for a in r]; S.collection.objects.link(l)
 S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.30, .34, .40, 1)
@@ -37,7 +39,8 @@ S.render.engine = 'CYCLES'; S.cycles.samples = 24; S.cycles.use_denoising = True
 sheet = Image.new('RGB', (1800, 1120)); T = V((0, 0, 0))
 from mathutils import Matrix
 for y, hide in enumerate((('Cowl', 'Keel'), ('Bare',))):
-    for x, pos in enumerate((V((-4.5, 3.1, 6.1))*K_, V((5.2, 3.75, -5.2))*K_)):         # world: Y is up in the picture
+    T, K_ = fit(hide)
+    for x, pos in enumerate((T+V((-4.5, 3.1, 6.1))*K_, T+V((5.2, 3.75, -5.2))*K_)):         # world: Y is up in the picture
         for n, ob in objs.items(): ob.hide_render = n in hide
         d = (T-pos).normalized(); r = d.cross(V((0, 1, 0))).normalized(); u = r.cross(d); cam.matrix_world = Matrix.Translation(pos)@Matrix((r, u, -d)).transposed().to_4x4()
         S.render.filepath = f'/tmp/_p{os.getpid()}_{y}{x}.png'; bpy.ops.render.render(write_still=True); sheet.paste(Image.open(S.render.filepath).convert('RGB'), (x*900, y*560))
