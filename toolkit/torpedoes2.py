@@ -3,6 +3,7 @@ Writes id.mu and id.cfg (made from mark13.cfg). Shapes and tools come from torpe
 x = metres behind the nose. Type 91 measured off the photo of two on the Akagi's deck, November 1941; Mark XII off paintings and a model kit."""
 import torpedo as t
 from torpedo import *
+from strategy_tags import tagged
 TEX = 'kerbach_torpedo2'
 SMALL = dict(fin=(12, 926, 380, 86), blade=(412, 926, 240, 86), bronze=(672, 926, 150, 86), steel=(842, 926, 150, 86), dark=(1012, 926, 150, 86))
 KIND = dict(
@@ -10,9 +11,9 @@ KIND = dict(
     mark12=dict(r=.225, length=4.953, cg=2.35, body=(12, 470, 2024, 436), hull=[(.10, .035), (.13, .125), (.24, .200), (.42, .225), (3.25, .225), (3.75, .205), (4.15, .160), (4.45, .100), (4.62, .062)], props=(4.70, 4.79)))
 # figures: navweaps.com. Arming run: not found for either, so the Mark 13's. TNT equivalent: Type 97 explosive (205 kg) x 1.07, my estimate; the Mark XII's 176 kg is TNT.
 CFG = dict(
-    type91=dict(title='Type 91 Torpedo', short='Type 91', mass=.835, speed=21.6, rng=2000, tnt=219, cost=1800, time=103,
+    type91=dict(title='Type 91 Torpedo', short='Type 91', mass=.835, speed=21.6, rng=2000, tnt=219, cost=700, time=103,
         text='The torpedo of the B5N Kate, in the Mod 2 version that was dropped in Pearl Harbor. It is light and fast, with a 205 kg warhead and no homing head: it runs straight ahead at 42 knots, for 2,000 m, at the depth you set in the editor.', tags='type 91 kai 2 torpedo japanese japan b5n kate g4m betty pearl harbor'),
-    mark12=dict(title='18-inch Mark XII Torpedo', short='Mark XII', mass=.702, speed=20.6, rng=1370, tnt=176, cost=1600, time=77,
+    mark12=dict(title='18-inch Mark XII Torpedo', short='Mark XII', mass=.702, speed=20.6, rng=1370, tnt=176, cost=600, time=77,
         text='The torpedo of the Swordfish and the Beaufort, the lightest of the three, with 176 kg of TNT and no homing head: it runs straight ahead at 40 knots, for 1,370 m, at the depth you set in the editor.', tags='18 inch mark 12 xii mk12 torpedo british uk royal navy swordfish beaufort bismarck taranto'))
 TAIL_TEXT = ' Point the aircraft at where the ship is going to be, fly level and let go. It explodes on contact, but only after its first 180 m through the water, so do not drop it too close. It dives before it settles at its depth, so it needs deep water under it.'
 
@@ -50,7 +51,7 @@ def config(name, out):
     for key, v in dict(name_=0, model=f'KerbachEngineering/Parts/{name}', node_attach=node+'0', node_stack_top=node+'1', cost=c['cost'], title=c['title'], description=c['text']+TAIL_TEXT, tags=c['tags']+' aerial ship naval bomb weapon ww2 kerbach', mass=c['mass'], runSpeed=c['speed'], runRange=c['rng'],
                        shortName=c['short'], cruiseTime=c['time'], optimumAirspeed=c['speed'], maxStaticLaunchRange=c['rng'], tntMass=c['tnt']).items():
         if key != 'name_': put(key, v)
-    s = s.replace('kerbachTorpedo_mark13', 'kerbachTorpedo_'+name); assert 'ark13' not in s and 'Mark 13' not in s; open(f'{out}/{name}.cfg', 'w').write(s)
+    s = s.replace('kerbachTorpedo_mark13', 'kerbachTorpedo_'+name); assert 'ark13' not in s and 'Mark 13' not in s; open(f'{out}/{name}.cfg', 'w').write(tagged(s))
 
 if __name__ == '__main__':
     import re

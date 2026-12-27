@@ -5,6 +5,7 @@ BDArmory bombs point along Unity +Z with +Y towards the aircraft. The origin is 
 Sources: OP 1664 (US), OP 1665 (British), OP 1666 (German), OP 1667 (Japanese), all US Navy handbooks on bulletpicker.com. The two Soviet bombs: see their notes."""
 import subprocess
 from jetkit import *
+from strategy_tags import tagged
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 IN, S, SHEET = .0254, 2048, 'kerbach_bombs'
@@ -99,10 +100,11 @@ class Bomb(Mesh):
         s.face([s.P(x, r, 360*j/seg) for j in range(seg)], [s.t(n, .5+.5*math.sin(2*math.pi*j/seg), .5-.5*math.cos(2*math.pi*j/seg)) for j in range(seg)], V((0, 1 if front else -1, 0)))
     def slab(s, pts, a, half, n='sheet'):               # flat plate through the axis, seen from both sides, with its outer edges
         side = s.P(0, 0, a, 1)-s.P(0, 0, a); xs, rs = [p[0] for p in pts], [p[1] for p in pts]; u = lambda x, r: s.t('fin', (x-min(xs))/(max(xs)-min(xs)), (max(rs)-r)/(max(rs)-min(rs)))
-        for i in (1, -1): s.face([s.P(x, r, a, i*half) for x, r in pts], [u(x, r) for x, r in pts], side*i)
+        a_ = lambda x: a+s.b.get('twist', 0)*(x-min(xs))/(max(xs)-min(xs))                    # twist: degrees the fin turns round the axis towards its rear end
+        for i in (1, -1): s.face([s.P(x, r, a_(x), i*half) for x, r in pts], [u(x, r) for x, r in pts], side*i)
         k = max(range(len(pts)), key=lambda i: pts[i][0]*1000+pts[i][1])                    # rear outer corner
         for (xa, ra), (xb, rb) in zip(pts[:k+2], pts[1:k+2]):
-            s.flat(n, [s.P(xa, ra, a, half), s.P(xb, rb, a, half), s.P(xb, rb, a, -half), s.P(xa, ra, a, -half)], (s.P(0, 1, a)-s.P(0, 0, a))*(xb-xa)+V((0, IN, 0))*(rb-ra))
+            s.flat(n, [s.P(xa, ra, a_(xa), half), s.P(xb, rb, a_(xb), half), s.P(xb, rb, a_(xb), -half), s.P(xa, ra, a_(xa), -half)], (s.P(0, 1, a)-s.P(0, 0, a))*(xb-xa)+V((0, IN, 0))*(rb-ra))
     def lug(s, x, a, l, h):
         r = max(s.radius(x-l), s.radius(x+l)); r0, r1, w = min(s.radius(x-l), s.radius(x+l))-.2, r+h, .3*l; k = .38
         q = lambda dx, r, z: s.P(x+dx, r, a, z); o = s.P(0, 1, a)-s.P(0, 0, a); t = s.P(0, 0, a, 1)-s.P(0, 0, a)
@@ -140,8 +142,9 @@ class Bomb(Mesh):
             x, r, d = b['kopfring']; s.round('sheet', [(x-d*.9, r+d), (x+d*1.3, s.radius(x+d*1.3)-.1)], seg); s.round('sheet', [(x-d*.9, s.radius(x-d*.9)-.1), (x-d*.9+.01, r+d)], seg)      # blunt side to the front
         if b['fin']:
             for a in (45, 135, 225, 315): s.slab(b['fin'], a, .06+.004*s.end)               # at 45 degrees to the lug, clear of the wing
-            kind, r, x0, x1 = b['brace']
-            if kind == 'ring': s.round('second', [(x0, r), (x1, r)], seg); s.round('second', [(x0, r-.02), (x1, r-.02)], seg, True)
+            kind, r, x0, x1 = b['brace'] or (None, 0, 0, 0)                                 # brace may be None
+            if not kind: pass
+            elif kind == 'ring': s.round('second', [(x0, r), (x1, r)], seg); s.round('second', [(x0, r-.02), (x1, r-.02)], seg, True)
             else:
                 for a in (45, 135, 225, 315):
                     q = [s.P(x0, r, a), s.P(x1, r, a), s.P(x1, r, a+90), s.P(x0, r, a+90)]; o = s.P(0, 1, a+45)-s.P(0, 0, a+45)
@@ -171,7 +174,7 @@ def model(name, out):
 def config(name, top, m, out):
     b = m.b; width = 2*max(r for _, r in b['case'])*IN; length = m.end*IN if not b['fin'] else max(x for x, _ in b['fin'])*IN; t = b['kg']/1000
     drag = max(b['cd']*math.pi*width**2/4/(8*t), 2*9.81*1000/(1.225*8*380**2)); fall = math.sqrt(2*9.81/(1.225*8*drag/1000)); blast = 14.8*b['tnt']**(1/3); size = 0 if t < .3 else 1 if t < 1.5 else 2; node = f'0.0, {top:.4f}, 0.0, 0.0, 1.0, 0.0, {size}'
-    open(f'{out}/bomb_{name}.cfg', 'w').write(f"""// Written by toolkit/bombs.py: change it there. Needs BDArmory Plus and Module Manager; skipped without them.
+    open(f'{out}/bomb_{name}.cfg', 'w').write(tagged(f"""// Written by toolkit/bombs.py: change it there. Needs BDArmory Plus and Module Manager; skipped without them.
 // {b['source']}
 PART:NEEDS[BDArmory]
 {{
@@ -189,7 +192,7 @@ PART:NEEDS[BDArmory]
 	attachRules = 1,1,0,0,1
 	TechRequired = precisionEngineering
 	entryCost = {round(200+b['kg'], -1):.0f}
-	cost = {round(40+b['kg']*.25, -1):.0f}
+	cost = {round(min(40, 10+b['kg']*.6)+b['kg']*.25, -1):.0f}
 	category = none
 	bdacategory = Bombs
 	subcategory = 0
@@ -246,7 +249,7 @@ PART:NEEDS[BDArmory]
 		tntMass = {b['tnt']}
 	}}
 }}
-"""); print('   ', round(fall), 'm/s, blast', round(blast), 'm, simpleDrag', round(drag, 4))
+""")); print('   ', round(fall), 'm/s, blast', round(blast), 'm, simpleDrag', round(drag, 4))
 
 def paint(out):
     Q = 2; N = S*Q; rng = np.random.default_rng(50); im = Image.new('RGB', (N, N), (90, 92, 90)); D = ImageDraw.Draw(im); shade = Image.new('L', (N, N), 0); H = ImageDraw.Draw(shade)
@@ -297,7 +300,7 @@ def paint(out):
         for n in ('sheet', 'second'):
             a, c, e, f = m.rect(n); k = dim(C if n == 'sheet' else second, 1.25); D.rectangle(q(a, c, a+e, c+3), fill=k); D.rectangle(q(a, c+f-3, a+e, c+f), fill=k)
         a, c, e, f = m.rect('cap'); H.ellipse(q(a, c, a+e, c+f), fill=90); D.ellipse(q(a+14, c+14, a+e-14, c+f-14), fill=dim(C, .75), outline=dark, width=Q); D.ellipse(q(a+21, c+21, a+e-21, c+f-21), fill=(130, 130, 124))
-    D.rectangle(q(0, 1982, S, S), fill=(110, 112, 108))
+    D.rectangle(q(0, SWATCH_['steel'][1]-10, S, S), fill=(110, 112, 108))
     for n, c in dict(steel=(124, 126, 122), dark=(58, 60, 60), brass=(164, 138, 78), eye=(124, 126, 122), shiny=(116, 118, 112)).items(): x, y, w, h = SWATCH_[n]; D.rectangle(q(x-8, y-8, x+w+8, y+h+8), fill=c)
     x, y, w, h = SWATCH_['eye']; D.ellipse(q(x+13, y+8, x+27, y+28), fill=(22, 23, 20)); D.arc(q(x+12, y+7, x+28, y+29), 20, 160, fill=(170, 172, 168), width=2*Q)
     x, y, w, h = SWATCH_['shiny']; D.ellipse(q(x+8, y+8, x+32, y+32), fill=(150, 130, 84), outline=(46, 46, 42), width=2*Q); D.line(q(x+13, y+20, x+27, y+20), fill=(40, 40, 36), width=2*Q)

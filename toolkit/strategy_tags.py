@@ -1,0 +1,87 @@
+"""The fixed words that the strategy mod looks for in every part's tags: era, country, role.
+
+Usage: python strategy_tags.py GameData/KerbachEngineering [toolkit]   puts them into every part's .cfg and checks the result.
+The scripts that write a .cfg call tagged() on its text, so a rebuild keeps them. A new part needs a line in PARTS first.
+Never rename a part: saved craft and the strategy mod refer to the names.
+
+Era = when this version entered service, the earliest if several fit: ke_ww1 to 1918, ke_interwar to August 1939,
+ke_ww2early to the end of 1942, ke_ww2late 1943 to 1945, ke_postwar after that.
+Country = where it was designed or, for a licensed type, whose version it is; '' for ammo that guns of several countries share.
+"""
+import glob, os, re, sys
+ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
+COUNTRIES = 'us uk de ussr jp it fr'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo'.split()
+
+# role: part name, era, country
+PARTS = {name: (era, country, role) for role, table in dict(
+    engine='''
+        kerbach_clerget9b ww1 fr;       kerbach_oberursel ww1 de;      kerbach_mercedes_d3a ww1 de;  kerbach_hispano8be ww1 fr
+        kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_a74 interwar it
+        kerbach_r1830 ww2early us;      kerbach_r1820 ww2early us;     kerbach_v1710 ww2early us;    kerbach_r2800 ww2early us
+        kerbach_merlin ww2early uk;     kerbach_sabre ww2early uk;     kerbach_db605 ww2early de;    kerbach_bmw801 ww2early de
+        kerbach_vk105 ww2early ussr;    kerbach_sakae12 ww2early jp
+        kerbach_ash82 ww2late ussr;     kerbach_r2800_four ww2late us; kerbach_jumo004 ww2late de;   kerbach_hwk509 ww2late de
+        kerbach_ne20 ww2late jp;        kerbach_j31 ww2late us;        kerbach_j33 ww2late us
+        kerbach_derwent5 postwar uk;    kerbach_yj93 postwar us;       kerbach_nk12 postwar ussr''',
+    gun='''
+        kerbach_ww1_vickers ww1 uk;     kerbach_ww1_lmg0815 ww1 de
+        kerbach_anm2 interwar us;       kerbach_browning303 interwar uk; kerbach_shvak interwar ussr; kerbach_breda interwar it
+        kerbach_hispano ww2early uk;    kerbach_mg151 ww2early de;     kerbach_vya23 ww2early ussr;  kerbach_type99 ww2early jp
+        kerbach_ho103 ww2early jp;      kerbach_m4 ww2early us;        kerbach_mk108 ww2late de
+        kerbach_big_molins ww2late uk;  kerbach_big_ansaldo ww2late it; kerbach_big_ns45 ww2late ussr
+        kerbach_big_bk75 ww2late de;    kerbach_big_ho401 ww2late jp;  kerbach_big_t13e1 ww2late us''',
+    turret='''
+        kerbach_ww1_lewis_turret ww1 uk; kerbach_ww1_parabellum_turret ww1 de
+        kerbach_anm2_turret interwar us; kerbach_browning303_turret interwar uk; kerbach_breda_turret interwar it
+        kerbach_mg131_turret ww2early de; kerbach_ubt_turret ww2early ussr; kerbach_ho103_turret ww2early jp
+        kerbach_twin50_turret ww2early us; kerbach_defiant_turret ww2early uk; kerbach_hdl151_turret ww2early de
+        kerbach_mv3_turret ww2early ussr; kerbach_pe8_turret ww2early ussr; kerbach_delta_turret ww2early it
+        kerbach_g4m_turret ww2late jp;  kerbach_bristol_turret postwar uk''',
+    bomb='''
+        kerbachBomb_cooper ww1 uk;      kerbachBomb_puw12 ww1 de
+        kerbachBomb_sc50 interwar de;   kerbachBomb_sc250 interwar de; kerbachBomb_fab100 interwar ussr; kerbachBomb_type97 interwar jp
+        kerbachBomb_anm64 ww2early us;  kerbachBomb_anm65 ww2early us; kerbachBomb_sc1000 ww2early de; kerbachBomb_sc2500 ww2early de
+        kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr''',
+    rocket='''
+        kerbachRocket_rs132 interwar ussr; kerbachRocket_rp3 ww2late uk; kerbachRocket_hvar ww2late us
+        kerbachRocket_r4m ww2late de;   kerbachRocket_wgr21 ww2late de''',
+    torpedo='''
+        kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
+    ammo='''
+        kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
+        kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late de
+        kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late''',
+).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
+for n, (e, c, r) in PARTS.items(): assert e in ERAS and c in COUNTRIES+[''] and r in ROLES, n
+
+
+def words(name):
+    if name not in PARTS: raise SystemExit(f'{name} has no line in PARTS in strategy_tags.py: add its era, country and role there')
+    era, country, role = PARTS[name]
+    return ' '.join('ke_'+w for w in (era, country, role) if w)
+
+
+def tagged(text):
+    """The .cfg text with the fixed words at the end of every part's tags line."""
+    out, name, inpart = [], None, False
+    for line in text.split('\n'):
+        if re.match(r'\s*PART\b', line): name, inpart = None, True
+        key = re.match(r'\s*(\w+)\s*=\s*(.*?)\s*$', line)
+        if inpart and key and key[1] == 'name' and not name: name = key[2]
+        if inpart and key and key[1] == 'tags':
+            line = re.sub(r'\s+ke_\w+', '', line.rstrip())+' '+words(name); inpart = False
+        out.append(line)
+    assert not inpart, f'{name} has no tags line'
+    return '\n'.join(out)
+
+
+if __name__ == '__main__':
+    seen = []
+    for f in sorted(f for d in sys.argv[1:] for f in glob.glob(d+'/**/*.cfg', recursive=True)):
+        old = open(f, encoding='utf-8', newline='').read()
+        if not re.search(r'(?m)^\s*PART\b', old): continue
+        new = tagged(old)
+        if new != old: open(f, 'w', encoding='utf-8', newline='').write(new); print('changed', os.path.relpath(f))
+        seen += re.findall(r'(?m)^\s*PART\b[^{]*\{\s*(?://[^\n]*\s*)*name\s*=\s*(\S+)', new)
+    print(len(set(seen)), 'parts,', len(PARTS), 'in PARTS; not found:', sorted(set(PARTS)-set(seen)) or 'none')

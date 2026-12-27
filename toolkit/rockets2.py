@@ -4,6 +4,7 @@ How BDArmory fires them is at the top of rockets.py. The mount is a child of roc
 Coordinates as in rockets.py: x = metres behind the nose, side, up from the rocket's centre line. All figures are in ROCKETS below."""
 import subprocess
 from rockets import *
+from strategy_tags import tagged
 from rocket2_sheet import RECT, W, H, LEN
 uv = lambda n, u, v: ((RECT[n][0]+u*RECT[n][2])/W, 1-(RECT[n][1]+v*RECT[n][3])/H)
 c_ = lambda j, seg: (math.sin(2*math.pi*j/seg), math.cos(2*math.pi*j/seg))      # j = 0 on top, then towards +side
@@ -18,11 +19,11 @@ ROCKETS = dict(
         tags='rs132 rs-132 132mm rocket unguided soviet russian il2 sturmovik ww2 weapon ground attack kerbach',
         text='The larger of the two rockets that Soviet Il-2 ground attack aircraft fired from rails under the wings, and the ancestor of the Katyusha. Not very accurate, so bring several. The rail disappears when the rocket leaves.'),
     r4m=dict(profile=[(0, 0), (.045, .013), (.130, .0275), (.690, .0275), (.715, .019), (.812, .019)], seg=8, fins=(.735, .735, .757, .121, .016, 8, 22.5), top=.085, dry=.020, puff=.45,
-        title='R4M Orkan Rack', short='R4M', id='KerbachR4M', res='R4MRocket', count=12, rpm=850, kg=3.85, cal=55, speed=525, burn=.8, tnt=.65, armor=8, dev=.20, air=True, flak=False, cost=600, entry=1200, rng=1500,
+        title='R4M Orkan Rack', short='R4M', id='KerbachR4M', res='R4MRocket', count=12, rpm=850, kg=3.85, cal=55, speed=525, burn=.8, tnt=.65, armor=8, dev=.20, air=True, flak=False, cost=400, entry=1200, rng=1500,
         tags='r4m orkan hurricane 55mm rocket unguided german me262 fw190 rack salvo ww2 weapon air interceptor kerbach',
         text='Twelve small rockets under a wooden rack, as the Me 262 carried under each wing against bombers. Hold the trigger and all twelve are gone in under a second. Eight fins flip open on each rocket after launch. The rack disappears with the last rocket.'),
     wgr21=dict(profile=[(0, 0), (.060, .024), (.160, .062), (.280, .090), (.420, .105), (1.180, .105), (1.260, .098)], seg=16, fins=None, top=.300, dry=.020, puff=1.4,
-        title='Wfr. Gr. 21 Launcher', short='Wfr. Gr. 21', id='KerbachWGr21', res='WGr21Rocket', count=1, rpm=60, kg=109.55, cal=210, speed=320, burn=1.4, tnt=10.17, armor=30, dev=.20, air=True, flak=True, cost=350, entry=1000, rng=1500,
+        title='Wfr. Gr. 21 Launcher', short='Wfr. Gr. 21', id='KerbachWGr21', res='WGr21Rocket', count=1, rpm=60, kg=109.55, cal=210, speed=320, burn=1.4, tnt=10.17, armor=30, dev=.20, air=True, flak=True, cost=250, entry=1000, rng=1500,
         tags='wgr21 wfrgr21 br21 werfer granate 210mm 21cm nebelwerfer rocket unguided german fw190 bf109 bf110 tube ww2 weapon air interceptor kerbach',
         text='A heavy army rocket in a tube under the wing, used by Fw 190, Bf 109 and Bf 110 fighters to break up bomber formations. It has no fins and spins instead. The real one had a time fuze; this one bursts when it passes close to a target. The tube disappears when the rocket leaves, as pilots dropped theirs.'))
 class R2(R_):
@@ -118,7 +119,7 @@ def config(n, out):
     flight = '\n'.join(l for l in ('// The rocket in flight.'+flight).split('\n') if not l.startswith('// 134') and not l.startswith('// apMod'))
     flight = flight.replace('\nROCKET\n', f"\n// {d['kg']} kg, {d['cal']} mm, {d['tnt']} kg of TNT or its equal, {d['speed']} m/s added to the aircraft's speed. Burn time ({d['burn']} s), spread and armor ({d['armor']} mm at 500 m/s) are partly estimates, see rockets2.py.\nROCKET\n")
     flight = put(flight, name=d['id'], DisplayName=d['short']+' HE', rocketMass=round(d['kg']/1000, 5), caliber=d['cal'], apMod=round(d['armor']/penetration(d), 3), thrust=round(d['kg']/1000*d['speed']/d['burn'], 3), thrustTime=d['burn'], flak=d['flak'], tntMass=d['tnt'], thrustDeviation=d['dev'], rocketModelPath=f'KerbachEngineering/Parts/{n}_flight')
-    open(f'{out}/{n}.cfg', 'w').write(part+flight)
+    open(f'{out}/{n}.cfg', 'w').write(tagged(part+flight))
 import re
 if __name__ == '__main__':                              # each model gets its own run, see rockets.py
     if len(sys.argv) > 2 and sys.argv[2].removesuffix('_flight') != sys.argv[2] or len(sys.argv) > 3: build(sys.argv[2], sys.argv[1])

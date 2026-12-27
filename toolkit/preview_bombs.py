@@ -1,4 +1,4 @@
-"""Pictures of the bomb series from the exported files. Usage: python preview_bombs.py BOMBSDIR OUT.jpg [row]
+"""Pictures of the bomb series from the exported files. Usage: python preview_bombs.py BOMBSDIR OUT.jpg [row] [ww1]
 Without row: every bomb from behind and from the front, each filling its own frame. With row: all of them side by side at the same scale."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -6,6 +6,7 @@ import bpy
 from mathutils import Vector as V, Quaternion as Q, Matrix as M
 from io_object_mu.mu import Mu
 from PIL import Image, ImageDraw, ImageFont
+if "ww1" in sys.argv: import ww1_bombs
 from bombs import BOMBS
 D, out, row = sys.argv[1], sys.argv[2], 'row' in sys.argv; bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; mats = {}
 def material(t):

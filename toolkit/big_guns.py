@@ -25,17 +25,17 @@ AMMO2 = {SMALL: '40 to 57 mm', LARGE: '75 to 102 mm'}
 ROUNDS = dict(big_t13e1=21, big_molins=23, big_bk75=12, big_ns45=29, big_ho401=17, big_ansaldo=50)
 GUNS2 = [
  Gun('big_t13e1', 'T13E1 75 mm Cannon', 'T13E1 75 mm', 3.05, .70, [(.70, .078, .078, .078), (1.10, .078, .078, .078), (1.35, .150, .150, .150), (2.95, .185, .190, .200), (3.10, .110, .120, .120)], -.215, 1.75, 300, 18, 15, .10, 2500, 5000,
-  LARGE, '75x350RAPBullet; 75x350RHEBullet', 1.6, 200, 'big75', 1800, 't13e1 m5 75mm cannon american b25 mitchell', "The tank gun in the nose of the B-25H Mitchell. One shell stops a ship's boiler or a tank, but it was loaded by hand, so make every shot count."),
+  LARGE, '75x350RAPBullet; 75x350RHEBullet', 1.6, 200, 'big75', 900, 't13e1 m5 75mm cannon american b25 mitchell', "The tank gun in the nose of the B-25H Mitchell. One shell stops a ship's boiler or a tank, but it was loaded by hand, so make every shot count."),
  Gun('big_molins', 'Molins 57 mm Cannon', 'Molins 57 mm', 3.75, .90, [(.90, .078, .078, .078), (1.25, .085, .085, .110), (1.60, .125, .140, .210), (2.40, .170, .440, .210), (3.50, .180, .670, .210), (3.80, .100, .420, .120)], -.225, 1.95, 816, 30, 55, .08, 2800, 5500,
-  SMALL, '57x441RAPBullet; 57x441RHEBullet', 1.5, 200, 'big57', 2200, 'molins 6pdr six pounder class m 57mm cannon british mosquito tsetse', "The six-pounder anti-tank gun that made the Mosquito into the Tsetse. The rack on top loads it by itself, about once a second."),
+  SMALL, '57x441RAPBullet; 57x441RHEBullet', 1.5, 200, 'big57', 1400, 'molins 6pdr six pounder class m 57mm cannon british mosquito tsetse', "The six-pounder anti-tank gun that made the Mosquito into the Tsetse. The rack on top loads it by itself, about once a second."),
  Gun('big_bk75', 'Bordkanone BK 7,5', 'BK 7,5', 4.50, .95, [(.95, .088, .088, .088), (1.50, .095, .095, .095), (1.90, .190, .220, .235), (3.20, .220, .300, .260), (3.60, .290, .450, .240), (4.40, .290, .450, .240), (4.58, .160, .300, .120)], -.255, 2.55, 1000, 40, 30, .08, 3000, 6000,
-  LARGE, '75x714RAPBullet; 75x714RHEBullet', 1.8, 200, 'big75', 2600, 'bordkanone bk75 rheinmetall 75mm cannon german hs129', "The anti-tank gun under the Hs 129 B-3. It goes through any tank of the war, and it nearly stops the aircraft that fires it."),
+  LARGE, '75x714RAPBullet; 75x714RHEBullet', 1.8, 200, 'big75', 1550, 'bordkanone bk75 rheinmetall 75mm cannon german hs129', "The anti-tank gun under the Hs 129 B-3. It goes through any tank of the war, and it nearly stops the aircraft that fires it."),
  Gun('big_ns45', 'NS-45 Cannon', 'NS-45', 3.30, .80, [(.80, .058, .058, .058), (1.70, .068, .068, .068), (2.10, .100, .130, .115), (2.35, .115, .260, .115), (2.75, .115, .250, .115), (3.22, .085, .100, .095), (3.36, .050, .060, .060)], -.125, 2.25, 170, 12, 250, .16, 2000, 4000,
-  SMALL, '45x186APBullet; 45x186HEBullet', 1.0, 400, 'big57', 1200, 'nudelman suranov ns45 45mm cannon soviet russian yak9k', "The cannon that fires through the propeller hub of the Yak-9K. A big shell at a high rate of fire, with a muzzle brake to keep the fighter in one piece."),
+  SMALL, '45x186APBullet; 45x186HEBullet', 1.0, 400, 'big57', 700, 'nudelman suranov ns45 45mm cannon soviet russian yak9k', "The cannon that fires through the propeller hub of the Yak-9K. A big shell at a high rate of fire, with a muzzle brake to keep the fighter in one piece."),
  Gun('big_ho401', 'Ho-401 57 mm Cannon', 'Ho-401', 2.15, .30, [(.30, .072, .072, .072), (.90, .080, .130, .080), (1.10, .140, .200, .300), (1.30, .205, .210, .490), (1.86, .205, .200, .490), (2.05, .140, .150, .230), (2.20, .090, .090, .110)], -.505, 1.43, 150, 14, 80, .18, 1300, 3000,
-  SMALL, '57x121RHEATBullet; 57x121RHEBullet', .9, 200, 'big57', 1000, 'ho401 57mm cannon japanese army ki102 randy', "The light 57 mm cannon of the Ki-102. It weighs less than some guns half its size, because its short shells leave slowly. Get close and aim high."),
+  SMALL, '57x121RHEATBullet; 57x121RHEBullet', .9, 200, 'big57', 650, 'ho401 57mm cannon japanese army ki102 randy', "The light 57 mm cannon of the Ki-102. It weighs less than some guns half its size, because its short shells leave slowly. Get close and aim high."),
  Gun('big_ansaldo', 'Ansaldo 102 mm Cannon', 'Ansaldo 102 mm', 3.95, .95, [(.95, .118, .118, .118), (1.30, .130, .150, .160), (1.60, .170, .280, .265), (2.80, .240, .300, .265), (3.88, .240, .270, .255), (4.02, .150, .170, .160)], -.275, 2.35, 1500, 60, 15, .10, 3000, 6000,
-  LARGE, '102x649RAPBullet; 102x649RHEBullet', 2.4, 200, 'big75', 3500, 'ansaldo 102mm cannon italian piaggio p108a naval gun', "The naval gun in the nose of the Piaggio P.108A, the biggest gun any aircraft of the war carried. It is made for ships."),
+  LARGE, '102x649RAPBullet; 102x649RHEBullet', 2.4, 200, 'big75', 1850, 'ansaldo 102mm cannon italian piaggio p108a naval gun', "The naval gun in the nose of the Piaggio P.108A, the biggest gun any aircraft of the war carried. It is made for ships."),
 ]
 MUZZLE = dict(      # outline of the barrel back to where the body begins, (x, radius); bore
  big_t13e1=([(0, .052), (.060, .052), (.065, .047), (1.20, .060)], .0375), big_molins=([(0, .052), (.12, .052), (.125, .041), (1.50, .056)], .0285), big_bk75=([(0, .078), (.040, .078), (.045, .066), (.380, .066), (.385, .076), (.430, .076), (.435, .050), (1.60, .062)], .0375),
@@ -114,5 +114,5 @@ def config2(g, here):
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
-    if len(sys.argv) > 2: g = next(g for g in GUNS2 if g.id == sys.argv[2]); print('==', g.id); fixed2(g, sys.argv[1]); open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(config2(g, os.path.dirname(os.path.abspath(__file__))))
+    if len(sys.argv) > 2: g = next(g for g in GUNS2 if g.id == sys.argv[2]); print('==', g.id); fixed2(g, sys.argv[1]); open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged(config2(g, os.path.dirname(os.path.abspath(__file__)))))
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], g.id], check=True) for g in GUNS2]

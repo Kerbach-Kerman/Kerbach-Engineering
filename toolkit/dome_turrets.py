@@ -11,25 +11,25 @@ SIZE_D = 2048
 Dome = namedtuple('Dome', 'title short gun prof roof H P guns slot panes both cap shroud eye pitch kg rounds cost tags text speed look', defaults=(None,))      # look = (name of this look, the other look's id, its name)
 DOMES = dict(
  defiant_turret=Dome('Boulton Paul Turret', 'Boulton Paul', 'browning303', ((.50, .22), (.455, .36), (.37, .455), (.24, .50), (.02, .50)), .52, .22, .98, ((.30, .055), (.30, -.055), (-.30, .055), (-.30, -.055)), .042,
-  ((-25, 25, .08, .66),), ((50, 92, .08, .66), (97, 136, .08, .66), (141, 175, .08, .66)), 'glass', (), (-.10, .10), (-5, 80), 260, 2400, 900, 'boulton paul defiant halifax browning 303 7.7mm machinegun british',
+  ((-25, 25, .08, .66),), ((50, 92, .08, .66), (97, 136, .08, .66), (141, 175, .08, .66)), 'glass', (), (-.10, .10), (-5, 80), 260, 2400, 850, 'boulton paul defiant halifax browning 303 7.7mm machinegun british',
   "The powered turret of the Defiant fighter, with four .303 Brownings. Each one does little damage, but together they fire 4,600 rounds a minute. Switch to the Lancaster's taller tail turret, which carried the same four guns.", (60, 60), ('Defiant', 'fn20_look', 'Lancaster Tail')),
  hdl151_turret=Dome('HDL 151 Turret', 'HDL 151', 'mg151', ((.60, .20), (.55, .36), (.44, .46), (.30, .50), (.02, .50)), .62, .26, 1.15, ((-.17, 0),), .055,
-  ((-5, 42, .05, .70), (-62, -36, .05, .70)), ((66, 102, .05, .70), (107, 142, .05, .70), (147, 176, .05, .70)), 'glass', ((.56, .050), (.62, .074), (.80, .078)), (-.10, .10), (-5, 80), 240, 500, 1000, 'hdl151 mauser mg151 20mm cannon german fw200 condor do24 bv138',
+  ((-5, 42, .05, .70), (-62, -36, .05, .70)), ((66, 102, .05, .70), (107, 142, .05, .70), (147, 176, .05, .70)), 'glass', ((.56, .050), (.62, .074), (.80, .078)), (-.10, .10), (-5, 80), 240, 500, 650, 'hdl151 mauser mg151 20mm cannon german fw200 condor do24 bv138',
   "The dorsal turret of the Fw 200 Condor and of German flying boats, with one MG 151/20 beside the gunner. A single gun, but every hit counts.", (60, 60)),
  mv3_turret=Dome('MV-3 Turret', 'MV-3', 'ubt', ((.47, .16), (.42, .28), (.32, .38), (.18, .435), (.02, .44)), .49, .18, 1.00, ((0, 0),), .045,
-  (), ((14, 50, .06, .40), (14, 50, .45, .78), (55, 98, .06, .40), (55, 98, .45, .78), (103, 140, .06, .40), (103, 140, .45, .78)), 'metal', ((.52, .026), (.56, .048), (.70, .050)), (-.12, .16), (-5, 80), 130, 200, 700, 'mv3 berezin ubt 12.7mm machinegun soviet russian il4 li2 pe8',
+  (), ((14, 50, .06, .40), (14, 50, .45, .78), (55, 98, .06, .40), (55, 98, .45, .78), (103, 140, .06, .40), (103, 140, .45, .78)), 'metal', ((.52, .026), (.56, .048), (.70, .050)), (-.12, .16), (-5, 80), 130, 200, 450, 'mv3 berezin ubt 12.7mm machinegun soviet russian il4 li2 pe8',
   "The light dorsal turret of the Il-4 bomber, with one fast-firing Berezin. The gunner turns it by hand, so it is slower to follow a target than a powered turret.", (45, 50)),
  g4m_turret=Dome('G4M Dorsal Turret', 'G4M Dorsal', 'type99', ((.45, .18), (.39, .32), (.28, .43), (.15, .49), (.02, .50)), .47, .17, .90, ((-.17, 0),), .055,
-  tuple((a, b, c, d) for a, b in ((-9, 22), (27, 60), (65, 102), (107, 140), (145, 175), (-66, -36), (-104, -71), (-140, -109), (-175, -145)) for c, d in ((.05, .38), (.44, .76))), (), 'glass', ((.36, .044), (.40, .064), (.56, .066)), (-.12, .12), (-5, 80), 170, 360, 750, 'type99 20mm cannon japanese navy g4m betty h8k',
+  tuple((a, b, c, d) for a, b in ((-9, 22), (27, 60), (65, 102), (107, 140), (145, 175), (-66, -36), (-104, -71), (-140, -109), (-175, -145)) for c, d in ((.05, .38), (.44, .76))), (), 'glass', ((.36, .044), (.40, .064), (.56, .066)), (-.12, .12), (-5, 80), 170, 360, 500, 'type99 20mm cannon japanese navy g4m betty h8k',
   "The dorsal turret of the later G4M bombers, with one short 20 mm Type 99 cannon. Light for a cannon turret, but its shells are slow, so hold your fire until they get close.", (50, 50)),
  delta_turret=Dome('Caproni-Lanciani Delta Turret', 'Delta', 'breda', ((.335, .20), (.285, .36), (.205, .48), (.11, .55), (.02, .57)), .35, .13, 1.00, ((-.16, 0),), .050,
-  ((-3, 92, .05, .80), (97, 176, .05, .80), (-176, -102, .05, .80)), (), 'metal', ((.44, .030), (.48, .055), (.64, .058)), (-.12, .10), (-3, 80), 150, 350, 650, 'caproni lanciani delta breda safat 12.7mm machinegun italian cant z1007 ca311',
+  ((-3, 92, .05, .80), (97, 176, .05, .80), (-176, -102, .05, .80)), (), 'metal', ((.44, .030), (.48, .055), (.64, .058)), (-.12, .10), (-3, 80), 150, 350, 400, 'caproni lanciani delta breda safat 12.7mm machinegun italian cant z1007 ca311',
   "The low, almost flat turret on the back of the CANT Z.1007 and many Caproni bombers, with one 12.7 mm Breda. No other turret here sits lower on the aircraft.", (50, 50)),
  bristol_turret=Dome('Bristol B.17 Turret', 'Bristol B.17', 'hispano', ((.49, .24), (.43, .42), (.32, .56), (.18, .645), (.02, .66)), .52, .20, 1.75, ((.36, 0), (-.36, 0)), .070,
-  ((-24, 24, .05, .78),), ((46, 90, .05, .78), (95, 176, .05, .78)), 'glass', ((.735, .036), (.78, .054), (1.25, .070)), (-.10, .12), (-5, 70), 650, 600, 1600, 'bristol b17 hispano 20mm cannon british lincoln shackleton',
+  ((-24, 24, .05, .78),), ((46, 90, .05, .78), (95, 176, .05, .78)), 'glass', ((.735, .036), (.78, .054), (1.25, .070)), (-.10, .12), (-5, 70), 650, 600, 1450, 'bristol b17 hispano 20mm cannon british lincoln shackleton',
   "The heavy turret of the Lincoln bomber, with two 20 mm Hispano cannons. It weighs as much as a small car, and little that flies into its fire comes home.", (55, 55)),
  pe8_turret=Dome('Pe-8 Cannon Turret', 'Pe-8 Turret', 'shvak', ((.66, .22), (.59, .40), (.44, .53), (.24, .58), (.02, .58)), .69, .28, 1.25, ((0, 0),), .060,
-  (), ((13, 50, .05, .30), (13, 50, .35, .58), (13, 50, .63, .85), (55, 96, .05, .30), (55, 96, .35, .58), (55, 96, .63, .85), (101, 138, .05, .30), (101, 138, .35, .58), (101, 138, .63, .85), (143, 175, .05, .30), (143, 175, .35, .58), (143, 175, .63, .85)), 'glass', ((.49, .024), (.54, .052), (.74, .055)), (-.12, .17), (-5, 75), 280, 400, 1000, 'tat ken petlyakov pe8 shvak 20mm cannon soviet russian',
+  (), ((13, 50, .05, .30), (13, 50, .35, .58), (13, 50, .63, .85), (55, 96, .05, .30), (55, 96, .35, .58), (55, 96, .63, .85), (101, 138, .05, .30), (101, 138, .35, .58), (101, 138, .63, .85), (143, 175, .05, .30), (143, 175, .35, .58), (143, 175, .63, .85)), 'glass', ((.49, .024), (.54, .052), (.74, .055)), (-.12, .17), (-5, 75), 280, 400, 700, 'tat ken petlyakov pe8 shvak 20mm cannon soviet russian',
   "The tall glass turret of the four-engined Pe-8, with one ShVAK. It fires fast for a cannon, and the gunner has the best view of any turret here.", (50, 50)))
 # Second looks: same axis and guns as the first (looks share them), another dome in the same .mu file. The view from inside stays the first look's.
 DOMES['fn20_look'] = DOMES['defiant_turret']._replace(prof=((.66, .24), (.61, .38), (.48, .47), (.28, .50), (.02, .50)), roof=.69, look=None,
@@ -157,5 +157,5 @@ def dome_config(id, here):
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
-    if len(sys.argv) > 2: print('==', sys.argv[2]); dome(*sys.argv[1:3]); open(f'{sys.argv[1]}/{sys.argv[2]}.cfg', 'w').write(dome_config(sys.argv[2], os.path.dirname(os.path.abspath(__file__))))
+    if len(sys.argv) > 2: print('==', sys.argv[2]); dome(*sys.argv[1:3]); open(f'{sys.argv[1]}/{sys.argv[2]}.cfg', 'w').write(tagged(dome_config(sys.argv[2], os.path.dirname(os.path.abspath(__file__)))))
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], q], check=True) for q in PARTS]
