@@ -22,6 +22,10 @@ CANNONS = {     # rounds per minute; crack: recording, speed, high pass, low pas
     'type99': (480, ('shotgun', .95, 150, 2400, .80), (1.70, .050, .75), (.8, .060, 0), 1.7),        # weak cartridge: more thump than crack
     'm4': (150, ('rifle', .72, 150, None, .7), (1.05, .150, 1.3), (.55, .170, .12), 2.4)}      # slow shells: a thump with little crack
 
+BIG = {     # single shots of the big cannons, one clip each. crack: high pass, level; blast: speed, fade time (s), level; body (the blast an octave lower): speed, low pass, fade time, level; length (s); drive
+    'big57': ((500, .75), (.86, .20, 1.0), (.55, 160, .13, .45), 1.1, 2.2),        # 40 to 57 mm: sharp and hard
+    'big75': ((350, .75), (.70, .30, 1.0), (.50, 140, .20, .45), 1.6, 2.6)}        # 75 to 102 mm: slower, a long heavy boom
+
 def load(path): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout, '<i2')/32768
 def shots(x, long):
     """The separate shots of a recording, each from just before its crack."""
@@ -48,10 +52,10 @@ def machine_gun(name, takes, out):
     t = fade(speed(takes[0], k)[int(.015*SR):], .35); t = t/np.abs(t).max()*np.minimum(1, np.arange(len(t))/150); save(f'{out}/gun_{name}_end.wav', .35*t)
 
 def ramp(x): x = x.copy(); x[:30] *= np.linspace(0, 1, 30); return x
-def blasts(x):
+def blasts(x, long=.75):
     """The two clean shots of the cannon recording, at 0.73 and 6.70 s."""
     out = []
-    for at in (.73, 6.70): s = x[int((at-.03)*SR):int((at+.75)*SR)]; a = int(np.argmax(np.abs(s) > .15*np.abs(s).max())); out.append(norm(high(ramp(s[max(0, a-40):]), 28)))
+    for at in (.73, 6.70): s = x[int((at-.03)*SR):int((at+long)*SR)]; a = int(np.argmax(np.abs(s) > .15*np.abs(s).max())); out.append(norm(high(ramp(s[max(0, a-40):]), 28)))
     return out
 def bolt(x):
     """The clack of the shotgun's action, between its first two shots."""
@@ -78,8 +82,15 @@ def cannon(name, takes, blast, clack, out):
     for part, g, _ in shot(0)[:2]: part = part[:len(t)]; t[:len(part)] += part*g          # no bolt: it would stand alone after the last shot
     t = fade((np.tanh(drive*t/peak)/top*.95)[int(.02*SR):], .4); save(f'{out}/gun_{name}_end.wav', .8*t*np.minimum(1, np.arange(len(t))/150))
 
+def big_cannon(name, takes, blast, out):
+    """One shot of a big cannon: the recorded cannon slowed down, its own edge at full speed on top, and a lower copy as body."""
+    (hp, crack), (k, t, g), (bk, lp, bt, bg), long, drive = BIG[name]; n = int(long*SR); x = np.zeros(n)
+    for part, level in ((decay(high(blast[0], hp), .05), crack), (decay(speed(blast[0], k), t), g), (decay(low(speed(blast[1], bk), lp), bt), bg)): part = norm(part)[:n]; x[:len(part)] += part*level
+    x = np.tanh(drive*norm(x)); save(f'{out}/gun_{name}_shot.wav', fade(.95*norm(x), long))
+
 if __name__ == '__main__':
     rifle, shotgun, big = (load(p) for p in sys.argv[1:4]); out = sys.argv[4]; os.makedirs(out, exist_ok=True)
     takes = {'rifle': shots(rifle, .45), 'shotgun': shots(shotgun, .45)}
     for name in MACHINE_GUNS: machine_gun(name, takes['rifle'], out)
     for name in CANNONS: cannon(name, takes, blasts(big), bolt(shotgun), out)
+    for name in BIG: big_cannon(name, takes, blasts(big, 1.1), out)
