@@ -2,7 +2,8 @@
 four: the later R-2800-18W with the F4U-4's four paddle blades (r2800_four.mu): smiling scoop in the cowl's lower lip, fewer and larger flaps,
 two exhaust stacks a side at mid height and one lower down, two-piece nose case. Propeller 4.01 m (13 ft 2 in).
 Needs kerbach_radial.png (radial_sheet.py) next to the shared sheet, unchanged. x = 0 is the tip of the propeller hub.
-Engine 1.34 m across, propeller 4.06 m (13 ft 4 in). x = 2.45 is the firewall, where it bolts to the aircraft. Looks are the same as the R-1830's."""
+Engine 1.34 m across, propeller 4.06 m (13 ft 4 in). x = 2.45 is the firewall, where it bolts to the aircraft. Looks are the same as the R-1830's,
+plus Keel: the P-47 Thunderbolt's deep oval cowl (the name is one the recolor patch already knows)."""
 import sys
 from propkit import *
 F4 = 'four' in sys.argv[2:]; NAME = 'r2800_four' if F4 else 'r2800'
@@ -120,6 +121,40 @@ def nacelle(lift):
     return n, ring
 n, ring = nacelle(.32); z, ring0 = nacelle(0)
 
+# ---- the P-47's cowl: round on top, a deep oval below with the oil coolers and the intercooler duct, fading to a round flat end
+END = 3.25; DROP = .30
+def egg(R, x, a, x_drop=None):                            # radius at angle a: circle above, ellipse below
+    k = min(1, max(0, ((x if x_drop is None else x_drop)-1.84)/(END-1.84))); D = R+DROP*(.5+.5*math.cos(math.pi*k)); t = math.radians(a)
+    return R if math.sin(t) >= 0 else 1/math.hypot(math.cos(t)/R, math.sin(t)/D)
+def sweep(x, a): return x+.13*max(0, -math.sin(math.radians(a)))**1.5*min(1, max(0, (1.35-x)/.4))      # the lower lip sits further back
+T = Mesh(L)
+NOSE = [(.930, .500), (.895, .508), (.880, .530), (.886, .560), (.915, .600), (.965, .642), (1.05, .682), (1.16, .706), (1.29, .718), (1.44, .722), (1.62, .720)]
+def shell(band, prof, v=(0, 1), uo=0., seg=56):          # loft through (x, radius) stations, v by distance
+    d = [0]
+    for a, b in zip(prof, prof[1:]): d.append(d[-1]+math.dist(a, b))
+    for i in range(len(prof)-1):
+        T.loft(band, lambda x, a, i=i: (sweep(x, a), egg(prof[i][1] if x == prof[i][0] else prof[i+1][1], x, a)), [prof[i][0], prof[i+1][0]], tuple(v[0]+(v[1]-v[0])*q/d[-1] for q in d[i:i+2]), uo, seg)
+shell('paint', NOSE); shell('dark', [(1.62, .710), (1.20, .694), (1.05, .668), (.965, .615), (.930, .500)])
+def flap(a0, a1, open_, n, t=.008):
+    P = lambda i, k, d: T.p((1.625, 1.84)[k], egg(.719, 1.6, a0+(a1-a0)*i/n)+(0, open_)[k]-d, a0+(a1-a0)*i/n); u = lambda i: (a0+(a1-a0)*i/n)/360
+    for i in range(n):
+        T.quad([P(i, 0, 0), P(i, 1, 0), P(i+1, 1, 0), P(i+1, 0, 0)], [(u(i), T.bv('paint', .70)), (u(i), T.bv('paint', .99)), (u(i+1), T.bv('paint', .99)), (u(i+1), T.bv('paint', .70))])
+        T.quad([P(i+1, 0, t), P(i+1, 1, t), P(i, 1, t), P(i, 0, t)], [(u(i), T.bv('dark', q)) for q in (.1, .9, .9, .1)])
+        T.quad([P(i, 1, 0), P(i, 1, t), P(i+1, 1, t), P(i+1, 1, 0)], [T.sw('iron', .5+.1*q, .5) for q in (0, 1, 1, 0)])
+for k in range(16): flap(-34+15.5*k+.6, -34+15.5*(k+1)-.6, .036, 2)      # sixteen flaps over the top and sides, none under the belly
+flap(214.6, 325.4, -.006, 12)
+shell('dark', [(1.66, .54), (1.76, .62), (1.84, .682)]); T.loft('dark', lambda k, a: (1.64+.001*k, .40+(egg(.712, 1.6, a)-.40)*k), [0, 1], seg=56)      # bulkhead behind the engine
+shell('paint', [(1.82, .683), (1.90, .698), (2.05, .706), (2.30, .706), (2.55, .706), (2.80, .706), (3.03, .706), (END, .706)], uo=.3); T.lathe('steel', [(END, .706), (END+.001, 0)], 56)
+for s in (-1, 1):                                         # round oil coolers left and right, a duct between them
+    e = 270+s*18; T.cyl('steel', 1.42, .803, e, .110, .36, 'along', 18); T.cyl('dark', 1.238, .803, e, .096, .012, 'along', 18)
+    f_ = T.frame(1.228, .803, e)
+    for q in range(-3, 4):
+        w_ = math.sqrt(.096**2-(q*.026)**2); T.quad([f_@V(p_) for p_ in ((-w_, q*.026-.004, 0), (-w_, q*.026+.004, 0), (w_, q*.026+.004, 0), (w_, q*.026-.004, 0))], [T.sw('iron', *q_) for q_ in ((.4, .4), (.4, .6), (.6, .6), (.6, .4))])
+SH = [270+k*9 for k in range(-6, 7)]
+for a, b_ in zip(SH, SH[1:]):                             # shelf that parts the engine's air from the coolers'
+    for r_, o in ((.678, 1), (.690, -1)): T.quad([T.p(1.03, r_, a), T.p(1.60, r_, a), T.p(1.60, r_, b_), T.p(1.03, r_, b_)][::-o], [T.sw('white', *q_) for q_ in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))][::-o])
+    T.quad([T.p(1.03, .690, a), T.p(1.03, .678, a), T.p(1.03, .678, b_), T.p(1.03, .690, b_)], [T.sw('white', .5, .5)]*4)
+
 # ---- propeller: no spinner, tall Hydromatic dome
 h = Mesh(L)
 if F4: h.lathe('alu', [(0, 0), (.004, .045), (.012, .052), (.030, .090), (.065, .118), (.12, .132), (.225, .138), (.24, .152), (.285, .154), (.30, .160), (.34, .172), (.52, .172), (.545, .15), (.555, .065)], 24); h.bolts(.238, .145, 16, .009)
@@ -131,7 +166,7 @@ blades(p, XP, RP, NB, [(r, ch, t, min(62, pitch(r))) for r, ch, t in (PADDLE if 
 q = Mesh(L); disc(q, XP, RP)
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (T, 'Keel')): O[k] = m.obj(k, mat, root)
 O['Cylinders'] = y.obj('Cylinders', cylmat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', cylmat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
@@ -144,6 +179,9 @@ hull(O['Cowl'], 'CowlHull1', FRONT_HULL, L); hull(O['Cowl'], 'CowlHull2', [(1.84
 for o, k, g in (('AltCowl', 'AltHull', ring), ('StraightCowl', 'StraightHull', ring0)):
     hull(O[o], k+'1', FRONT_HULL, L)
     hull(O[o], k+'2', [v for x in (1.84, 2.051, 2.58, 3.16) for v in g(x, 18)], L); hull(O[o], k+'3', [v for x in (3.16, 3.71, 4.11, 4.37, TAIL) for v in g(x, 18)], L)
+EG = lambda st: [T.p(sweep(x, a), egg(q, x, a), a) for x, q in st for a in range(0, 360, 20)]
+hull(O['Keel'], 'KeelHull1', EG([(.880, .530), (.965, .642), (1.16, .706), (1.44, .724), (1.84, .724)]), L)
+hull(O['Keel'], 'KeelHull2', EG([(1.84, .700), (2.05, .706), (2.30, .706), (2.55, .706)]), L); hull(O['Keel'], 'KeelHull3', EG([(2.55, .706), (2.80, .706), (3.03, .706), (END, .706)]), L)
 empty('exhaustTransform', (0, -.30 if F4 else -.66, L/2-2.06), 180, root)
 f = f'{sys.argv[1]}/{NAME}.mu'; finish(root, L, f, XP)
 animate(f, NAME)
