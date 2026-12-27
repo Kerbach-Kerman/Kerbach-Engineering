@@ -7,21 +7,20 @@ from gunkit import *
 from gun_bands import SIZE, RECT, VIEW, SKIN
 from collections import namedtuple
 Gun = namedtuple('Gun', 'id title short length plate port foot attach kg port_kg rpm spread effective range ammo shells case heat sound cost tags text')
-FIRE, CANNON = 'BDArmory/Parts/browninganm2/sounds/fire', 'BDArmory/Parts/m230ChainGun/sounds/m230shot'
 # plate = where the aircraft's skin meets the gun port; port = shroud stations (x, half width, top, bottom); foot = underside of the mounts; attach = x of the bare gun's attach point
 # kg = real gun plus my estimate for its mounts; spread, effective range and heat (about 9 seconds of steady fire) are my choices
 FIFTY = [('anm2', 1.70, .165, [(.165, .052, .052, .052), (.58, .052, .052, .052), (.78, .070, .108, .088), (1.40, .070, .108, .088), (1.50, .042, .070, .056)], -.110, 1.05), ('anm2_turret', 2.0, 0, None, 0, 0)]      # their .cfg files are written by hand
 GUNS = [
  Gun('browning303', 'Browning .303 Mk II Machine Gun', 'Browning .303', 1.135, .075, [(.075, .036, .036, .036), (.50, .036, .036, .036), (.60, .046, .068, .095), (1.10, .046, .068, .095), (1.15, .030, .045, .060)], -.108, .74, 11, 3, 1150, .20, 1800, 4000,
-  '303BritishAmmo', '303APBullet; 303IncBullet', .26, 62, FIRE, 120, 'browning 303 7.7mm machinegun british', "The rifle caliber gun of the Spitfire and the Hurricane, which carried eight of them. Each one does little damage, so fit plenty."),
+  '303BritishAmmo', '303APBullet; 303IncBullet', .26, 62, 'browning303', 120, 'browning 303 7.7mm machinegun british', "The rifle caliber gun of the Spitfire and the Hurricane, which carried eight of them. Each one does little damage, so fit plenty."),
  Gun('mg151', 'Mauser MG 151/20 Cannon', 'MG 151/20', 1.766, .34, [(.34, .050, .050, .050), (.74, .050, .050, .050), (.86, .105, .115, .130), (1.70, .105, .115, .130), (1.79, .070, .075, .085)], -.150, 1.12, 44, 6, 720, .20, 2200, 4000,
-  '20mmWW2Ammo', '20x82APIBullet; 20x82HEBullet; 20x82MineBullet', .38, 100, CANNON, 300, 'mauser mg151 20mm cannon german', "The 20 mm cannon of the Bf 109 and the Fw 190. Its thin-walled mine shell carries far more explosive than an ordinary shell."),
+  '20mmWW2Ammo', '20x82APIBullet; 20x82HEBullet; 20x82MineBullet', .38, 100, 'mg151', 300, 'mauser mg151 20mm cannon german', "The 20 mm cannon of the Bf 109 and the Fw 190. Its thin-walled mine shell carries far more explosive than an ordinary shell."),
  Gun('mk108', 'Rheinmetall-Borsig MK 108 Cannon', 'MK 108', 1.057, .11, [(.11, .058, .058, .058), (.34, .058, .058, .058), (.43, .122, .145, .115), (1.02, .122, .145, .115), (1.08, .085, .100, .080)], -.130, .72, 63, 6, 600, .26, 1000, 2500,
-  '30x90Ammo', '30x90MineBullet', .50, 120, CANNON, 400, 'rheinmetall borsig mk108 30mm cannon german me262 me163', "The short 30 mm cannon of the Me 262 and the Me 163B. A few hits bring down a bomber, but the slow shells drop quickly, so get close."),
+  '30x90Ammo', '30x90MineBullet', .50, 120, 'mk108', 400, 'rheinmetall borsig mk108 30mm cannon german me262 me163', "The short 30 mm cannon of the Me 262 and the Me 163B. A few hits bring down a bomber, but the slow shells drop quickly, so get close."),
  Gun('vya23', 'Volkov-Yartsev VYa-23 Cannon', 'VYa-23', 2.147, .55, [(.55, .056, .056, .056), (.68, .058, .130, .058), (1.24, .058, .150, .058), (1.36, .068, .150, .090), (2.13, .068, .130, .090), (2.17, .050, .095, .065)], -.112, 1.70, 71, 8, 600, .18, 2500, 4000,
-  '23x152Ammo', '23x152APIBullet; 23x152HEBullet', .70, 126, CANNON, 450, 'volkov yartsev vya23 23mm cannon soviet russian il2', "The long 23 mm cannon in the wings of the Il-2. Heavy, but its fast shells make it good against vehicles."),
+  '23x152Ammo', '23x152APIBullet; 23x152HEBullet', .70, 126, 'vya23', 450, 'volkov yartsev vya23 23mm cannon soviet russian il2', "The long 23 mm cannon in the wings of the Il-2. Heavy, but its fast shells make it good against vehicles."),
  Gun('browning303_turret', 'Browning .303 Flexible Mount', '.303 Flexible', 1.135, 0, None, 0, 0, 35, 0, 1150, .28, 1500, 4000,
-  '303BritishAmmo', '303APBullet; 303IncBullet', .26, 62, FIRE, 240, 'browning 303 7.7mm machinegun british turret flexible', "A single .303 on a swivelling post for a gunner's window or a rear seat. The can beside the gun holds 200 rounds, and it also draws from other .303 ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
+  '303BritishAmmo', '303APBullet; 303IncBullet', .26, 62, 'browning303', 240, 'browning 303 7.7mm machinegun british turret flexible', "A single .303 on a swivelling post for a gunner's window or a rear seat. The can beside the gun holds 200 rounds, and it also draws from other .303 ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
 ]
 GUNS += [Gun(i, None, None, l, p, s, f, a, *[None]*14) for i, l, p, s, f, a in FIFTY]
 
@@ -254,7 +253,7 @@ def config(g, here):
     else:
         put('mass', f'{g.kg/1000:g}'); text = g.text; t = t.replace('name = 50CalAmmo', 'name = '+g.ammo); put('amount', 200); put('maxAmount', 200)
     for k, v in dict(model='KerbachEngineering/Parts/'+g.id, title=g.title, description=text+f" Needs a supply of {'.303' if '303' in g.id else g.ammo[:2]+' mm'} ammunition.", tags=f'{g.tags} gun fixed weapon ww2 kerbach'.replace('fixed ', '' if g.port is None else 'fixed '), cost=g.cost, shortName=g.short,
-                     roundsPerMinute=g.rpm, maxDeviation=g.spread, maxEffectiveDistance=g.effective, maxTargetingRange=g.range, bulletType=g.shells, ammoName=g.ammo, shellScale=g.case, heatPerShot=g.heat, fireSoundPath=g.sound, tracerInterval=2 if g.sound == CANNON else 4).items(): put(k, v)
+                     roundsPerMinute=g.rpm, maxDeviation=g.spread, maxEffectiveDistance=g.effective, maxTargetingRange=g.range, bulletType=g.shells, ammoName=g.ammo, shellScale=g.case, heatPerShot=g.heat, fireSoundPath=f'KerbachEngineering/Sounds/gun_{g.sound}_loop', overheatSoundPath=f'KerbachEngineering/Sounds/gun_{g.sound}_end', tracerInterval=4 if '303' in g.id else 2).items(): put(k, v)
     return t.replace('kerbach_anm2_turret', 'kerbach_'+g.id).replace('kerbach_anm2', 'kerbach_'+g.id)
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once, so every gun gets its own run
