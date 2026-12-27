@@ -62,6 +62,7 @@ SPIN = 'spin' in sys.argv[4:]      # show the propeller's blurred disc in place 
 PROP = tuple(n for n in objs if n.startswith('Blades' if SPIN else 'Blur'))+(('Cylinders', 'CylParts') if SPIN else ('CylBlur',))*('CylBlur' in objs)      # a rotary's cylinders blur too
 LOOKS = [('Cowl', 'Keel', 'AltCowl', 'Radiator'), ('Bare', 'AltCowl')]+[('Bare', 'Cowl')]*('AltCowl' in objs)
 if 'StraightCowl' in objs: LOOKS = [k+('StraightCowl',) for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl')]
+if any(l[0] == 'RingCowl' for l in links): LOOKS = [k+('RingCowl',) for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl', 'StraightCowl', 'Radiator')]      # the Sabre's ring radiator
 LOOKS = [k+PROP for k in LOOKS]      # what to hide for each look
 if gun is not None: LOOKS = gun
 sheet = Image.new('RGB', (1800, 560*max(2, len(LOOKS)))); T = V((0, 0, 0))
