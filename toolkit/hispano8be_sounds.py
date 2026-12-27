@@ -1,4 +1,4 @@
-"""Proposed sounds for the Hispano-Suiza 8Be, waiting for approval by ear; the part uses the R-1830's until then.
+"""Sounds of the Hispano-Suiza 8Be, cut from stand-in recordings.
 Usage: python hispano8be_sounds.py RECDIR OUTDIR [CFG]. Keep with real_sounds.py. DEMO=folder also writes a listening clip. With CFG it writes the sounds into the part's .cfg.
 No recording of a Hispano-Suiza (or of a SPAD, S.E.5a or other V8 biplane) that may be shared was found. These are stand-ins from the 1930s and 40s,
 all CC0 and by craigsmith on freesound.org: 437716 and 437722, "Fokker biplane" idling and revving (packs/24881, Vintage Biplanes; engine not named),
