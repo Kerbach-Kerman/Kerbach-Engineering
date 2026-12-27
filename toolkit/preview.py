@@ -12,7 +12,7 @@ S = bpy.context.scene; mat = bpy.data.materials.new('m'); mat.use_nodes = True; 
 def node(t, **k): n = N.new('ShaderNode'+t); [setattr(n, a, b) for a, b in k.items()]; return n
 ti = lambda n, cs: node('TexImage', image=bpy.data.images.load(os.path.abspath(tex)+'/'+n)) if cs is None else ti2(n, cs)
 def ti2(n, cs): t = ti(n, None); t.image.colorspace_settings.name = cs; return t
-d = ti('kerbach.png', None); d.image.alpha_mode = 'CHANNEL_PACKED'; nr = ti('kerbach_NRM.png', 'Non-Color'); nm = node('NormalMap')
+T_ = next(t.name.removesuffix('.png') for t in mu.textures if t.type == 0 and t.name.removesuffix('.png') not in ('kerbach_flash', 'kerbach_smoke')); d = ti(T_+'.png', None); d.image.alpha_mode = 'CHANNEL_PACKED'; nr = ti(T_+'_NRM.png', 'Non-Color'); nm = node('NormalMap')
 p = node('BsdfPrincipled'); mr = node('MapRange'); mr.inputs[3].default_value = .75; mr.inputs[4].default_value = .3
 K.new(d.outputs[0], p.inputs['Base Color']); K.new(d.outputs[1], mr.inputs[0]); K.new(mr.outputs[0], p.inputs['Roughness']); K.new(nr.outputs[0], nm.inputs['Color']); K.new(nm.outputs[0], p.inputs['Normal'])
 me = node('Math', operation='MULTIPLY'); me.inputs[1].default_value = .5; K.new(d.outputs[1], me.inputs[0]); K.new(me.outputs[0], p.inputs['Metallic'])
