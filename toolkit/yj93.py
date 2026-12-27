@@ -283,7 +283,63 @@ for i in range(8):
 for x, a in ((.62, 266), (1.10, 274), (2.45, 266), (3.72, 272)): t.cyl('iron', x, skin(x, a)[1], a, .018, .03, 'out', 10, bev=.004)      # drains
 for a in ring(24, 7.5): peg(t, 'iron', t.frame(EX-.030, skin(EX-.03, a)[1]-.001, a), .022, .004, .030)                                     # clips round the back edge
 
-for m, n in ((c, 'Core'), (b, 'Bare'), (t, 'Cowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
+# ================ shown with the XB-70 cowl: one engine's share of the bay under the Valkyrie's wing
+# A square slice, 1.5 m wide with flat sides, so that slices set side by side make one bay. As on the aircraft: a white deck that reaches back over
+# the nozzle and ends in a drilled strip, a bare metal belly that stops short of it, and dark, open structure round the nozzles.
+e = Mesh(L)
+HW, UP, DN, BE, DE, BW, LIP = .75, .75, -.70, 4.98, 5.88, 4.80, .03      # half width, deck, belly, back end of belly and of deck, bulkhead, rim of the mouth
+def face(m, sw, q, n, uv=None):                                   # flat quad turned to look along n; q = [(across, up, station)]
+    P = [V((x, y, z0-s)) for x, y, s in q]; uv = uv or [m.sw(sw, *k) for k in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))]
+    if (P[1]-P[0]).cross(P[2]-P[0]).dot(V(n)) < 0: P, uv = P[::-1], uv[::-1]
+    m.quad(P, uv)
+def panel(m, band, q, n, u, v): face(m, None, q, n, [(u[0], m.bv(band, v[0])), (u[0], m.bv(band, v[1])), (u[1], m.bv(band, v[1])), (u[1], m.bv(band, v[0]))])
+G, PM = .004, .23                                                 # half a panel gap; turns of the texture for each metre
+for i, (p, q, u) in enumerate(((FX, .28, 0), (.28, 1.78, .37), (1.78, 3.40, .12), (3.40, BE, .6))):
+    s0, s1 = p+(G if i else 0), q-(G if i < 3 else 0); w = 2*HW*PM; hi = (UP-DN)*PM
+    panel(e, 'paint', [(-HW, UP, s0), (-HW, UP, s1), (HW, UP, s1), (HW, UP, s0)], (0, 1, 0), (u, u+w), (0, 1))
+    panel(e, 'steel', [(-HW, DN, s0), (-HW, DN, s1), (HW, DN, s1), (HW, DN, s0)], (0, -1, 0), (u, u+w), (.05, .95))
+    for x, d in ((-HW, .35), (HW, .69)): panel(e, 'paint', [(x, DN, s0), (x, DN, s1), (x, UP, s1), (x, UP, s0)], (x, 0, 0), (u+d, u+d+hi), (0, 1))
+    if i:                                                         # seams
+        for x0, y0, x1, y1, n in ((-HW, UP, HW, UP, (0, 1)), (-HW, DN, HW, DN, (0, -1)), (-HW, DN, -HW, UP, (-1, 0)), (HW, DN, HW, UP, (1, 0))): x0, x1, y0, y1 = (k-.003*o for k, o in ((x0, n[0]), (x1, n[0]), (y0, n[1]), (y1, n[1]))); face(e, 'black', [(x0, y0, p-G), (x0, y0, p+G), (x1, y1, p+G), (x1, y1, p-G)], (*n, 0))
+# the mouth: square, turning round on the way to the engine
+box_r = lambda a: min((HW-LIP)/max(abs(cos(rad(a))), 1e-9), ((UP if sin(rad(a)) > 0 else -DN)-LIP)/max(abs(sin(rad(a))), 1e-9))
+cu, cd = (math.degrees(math.atan2(k-LIP, HW-LIP)) for k in (UP, -DN)); QA = sorted({*range(0, 360, 5), cu, 180-cu, 180+cd, 360-cd})+[360]
+def duct(x, a): k = min(1, (x-FX)/(-.06-FX)); k = k*k*(3-2*k); return x, box_r(a)*(1-k)+.507*k
+XS = [.004, -.06]+span(-.13, FX, 11)
+for i in range(len(XS)-1):
+    v = [e.bv('alu', .95-.9*k/(len(XS)-1)) for k in (i, i+1)]
+    for a0, a1 in zip(QA, QA[1:]): e.quad([e.p(*duct(XS[i], a0), a0), e.p(*duct(XS[i+1], a0), a0), e.p(*duct(XS[i+1], a1), a1), e.p(*duct(XS[i], a1), a1)], [(a0/360, v[0]), (a0/360, v[1]), (a1/360, v[1]), (a1/360, v[0])])
+rect = lambda d: [(-HW+d, DN+d), (HW-d, DN+d), (HW-d, UP-d), (-HW+d, UP-d)]
+for i in range(4): (o0, o1), (i0, i1) = ((r[i], r[(i+1) % 4]) for r in (rect(0), rect(LIP))); panel(e, 'alu', [(*o0, FX), (*i0, FX), (*i1, FX), (*o1, FX)], (0, 0, 1), (0, .3), (.2, .5))
+# back end: bulkhead, open bay, deck over the nozzle
+for a0, a1 in zip(QA, QA[1:]):
+    f = lambda a: ((r := box_r(a))*cos(rad(a)), r*sin(rad(a)), BW); g = lambda a: (.56*cos(rad(a)), .56*sin(rad(a)), BW); face(e, 'black', [g(a0), f(a0), f(a1), g(a1)], (0, 0, -1))
+e.lathe('dark', [(BW, .56), (5.0, .56)], 40)
+IW, UN, UE = HW-.03, .692, .700                                   # inside of the walls, underside of the deck in front and at its edge
+for x in (-IW, IW): face(e, 'black', [(x, DN+.012, BW), (x, DN+.012, BE), (x, UN, BE), (x, UN, BW)], (-x, 0, 0)); face(e, 'iron', [(x, DN, BE), (x, UN, BE), (x/IW*HW, UN, BE), (x/IW*HW, DN, BE)], (0, 0, -1))
+face(e, 'black', [(-IW, DN+.012, BW), (-IW, DN+.012, BE), (IW, DN+.012, BE), (IW, DN+.012, BW)], (0, 1, 0)); face(e, 'iron', [(-IW, DN, BE), (-IW, DN+.012, BE), (IW, DN+.012, BE), (IW, DN, BE)], (0, 0, -1))
+panel(e, 'paint', [(-HW, UP, BE), (-HW, UP, DE), (HW, UP, DE), (HW, UP, BE)], (0, 1, 0), (.6, .6+2*HW*PM), (.42, .60))
+panel(e, 'dark', [(-HW, UN, BW), (-HW, UE, DE), (HW, UE, DE), (HW, UN, BW)], (0, -1, 0), (0, .5), (.1, .9))
+for x in (-HW, HW): face(e, 'white', [(x, UN, BE), (x, UE, DE), (x, UP, DE), (x, UP, BE)], (x, 0, 0))
+panel(e, 'alu', [(-HW, UE, DE), (-HW, UP, DE), (HW, UP, DE), (HW, UE, DE)], (0, 0, -1), (0, .5), (.2, .4))
+for i in range(25):                                               # holes in the strip
+    x, y = -HW+.06*(i+.5), (UE+UP)/2; q = [(x+.013*cos(k), y+.013*sin(k), DE+.0015) for k in (math.pi*j/4 for j in range(8))]; [face(e, 'black', [q[0], q[j], q[j+1], q[j+2]], (0, 0, -1)) for j in (1, 3, 5)]
+for s in (5.60, 5.74): flat(e, 'iron', 0, UE-.004, s, (2*HW-.004, .016, .014), .002)      # ribs under the deck, behind the widest part of the nozzle
+for x in (-.60, -.45, .45, .60): flat(e, 'iron', x, UE-.010, 5.44, (.012, .026, .84), .002)
+for x in (-1, 1):                                                 # braces from the walls up to the deck
+    line(e, 'iron', [(x*.728, .28, BE-.02), (x*.728, .690, 5.62)], .011, 6); flat(e, 'iron', x*.728, .275, BE, (.036, .06, .03), .004); flat(e, 'white', x*.735, -.42, BE+.004, (.026, .53, .022), .003)
+flat(e, 'iron', 0, -.690, BE+.035, (.13, .030, .10), .006); can(e, 'brass', 0, -.692, BE+.075, BE+.105, .016, 10)      # roller the engine slides out on
+# belly: engine doors with their catches, and slots that let cooling air out
+bl = lambda x0, x1, s0, s1, k='black', h=.0012: face(e, k, [(x0, DN-h, s0), (x0, DN-h, s1), (x1, DN-h, s1), (x1, DN-h, s0)], (0, -1, 0))
+for s0, s1 in ((.30, 1.76), (1.80, 3.38)):
+    for x in (-.66, 0, .66): bl(x-.003, x+.003, s0, s1)
+    for s in (s0, s1-.006): bl(-.66, .66, s, s+.006)
+    for s in span(s0+.15, s1-.15, 4):
+        for x in (-.635, .635): bl(x-.012, x+.012, s-.035, s+.035, 'iron', .002)
+for s in (3.75, 4.15, 4.55):
+    for x in (-.51, -.17, .17, .51): bl(x-.11, x+.11, s-.022, s+.022)
+
+for m, n in ((c, 'Core'), (b, 'Bare'), (t, 'Cowl'), (e, 'AltCowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
 O = h.obj('HotTailpipe', glow, nozzle); print('HotTailpipe', len(O.data.polygons), 'tris'); print('flaps', sum(len(bpy.data.objects[n].data.polygons) for n, *_ in flaps), 'tris')
 # attachment surfaces: one set for each look, and the nozzle, which every look has
 for i, p in enumerate(([(0, .546), (.30, .546), (1.78, .536)], [(1.78, .50), (2.10, .562), (3.00, .580), (3.61, .578)], [(3.61, .570), (4.00, .576), (4.97, .600)])): hull(Bare, f'BareHull{i+1}', p, L)
@@ -291,6 +347,7 @@ box8 = lambda x0, x1, y0, y1, s0, s1: [V((x, y, z0-s)) for x in (x0, x1) for y i
 hull(Bare, 'BareHull4', box8(-.036, .036, .56, .752, 1.06, 3.41), L); hull(Bare, 'BareHull5', [b.p(s, r, a) for s in (.235, 1.068) for r in (.53, .640) for a in range(97, 172, 12)]+[b.p(s, .640, 171) for s in (.235, 1.068)], L)
 hull(Bare, 'BareHull6', box8(-.39, .41, -.70, -.48, .02, 1.23)+box8(-.24, .24, -.735, -.6, .02, 1.23), L)
 for i, st in enumerate(((FX, -.30, .28), (.28, .80, 1.30, 1.78), (1.78, 2.30, 3.40), (3.40, 4.30, EX))): hull(Cowl, f'CowlHull{i+1}', [t.p(*skin(x, a), a) for x in st for a in range(0, 360, 18)], L)
+hull(AltCowl, 'AltHull1', box8(-HW, HW, DN, UP, FX, 1.78), L); hull(AltCowl, 'AltHull2', box8(-HW, HW, DN, UP, 1.78, BE), L); hull(AltCowl, 'AltHull3', box8(-HW, HW, UN, UP, BE, DE), L)
 hull(Core, 'NozzleHull', [(4.97, .620), (5.12, .668), (5.35, .664), (5.99, .565)], L)
 empty('flamePoint', (0, 0, z0-5.30), -90, root)                   # just behind the throat, where the afterburner flame starts
 finish(root, L, OUT+'/yj93.mu')

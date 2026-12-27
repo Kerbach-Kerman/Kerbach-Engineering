@@ -1,5 +1,5 @@
 """Renders the finished .mu itself, read back with yj93_mufile.py and posed with the clips stored in it, so the pictures show what is in the game file.
-Run: yj93_preview.py PART_DIR OUT_DIR SAMPLES WIDTH HEIGHT look/view[:mode:throttle][,...]   look is bare or cowl;   mode is dry or wet; the file is view_mode_throttle.png"""
+Run: yj93_preview.py PART_DIR OUT_DIR SAMPLES WIDTH HEIGHT look/view[:mode:throttle][,...]   look is bare, cowl, alt (the XB-70 cowl) or row (six of those side by side);   mode is dry or wet; the file is view_mode_throttle.png"""
 import bpy, sys, math, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import yj93_mufile as mufile
@@ -54,16 +54,22 @@ e = rp.color_ramp.elements; e[0].color = (.10, .095, .09, 1); e[1].color = (.80,
 def light(d, energy, size, tgt, col=(1, 1, 1)):
     l = bpy.data.lights.new('l', 'AREA'); l.energy = energy; l.size = size; l.color = col; o = bpy.data.objects.new('l', l); o.location = d; o.rotation_euler = (Vector(tgt)-Vector(d)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o); return o
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam
-V = dict(cfront34=((-6.2, 2.0, 7.2), (0, -.05, .45), 47), crear34=((5.2, 1.9, -7.6), (0, 0, -.1), 47), cfront=((-1.5, .6, 10.5), (0, 0, 3.6), 88), cright=((-12, 1.0, .45), (0, 0, .45), 58), right=((-12, 1.0, 0), (0, -.06, 0), 66), left=((12, 1.0, 0), (0, -.06, 0), 66), front34=((-5.3, 1.7, 6.4), (0, -.08, .55), 54), rear34=((-4.6, 1.5, -7.0), (0, 0, -.65), 52), rear34l=((4.6, 1.5, -7.0), (0, 0, -.65), 52),
+V = dict(rrear=((7.5, 2.6, -11.5), (0, 0, -1.2), 42), rlow=((6.5, -3.2, -10.5), (0, 0, -1.0), 42), rfront=((-8.5, 3.6, 12.5), (0, 0, 1.0), 42), alow=((4.2, -2.6, -6.6), (0, 0, -.2), 46), cfront34=((-6.2, 2.0, 7.2), (0, -.05, .45), 47), crear34=((5.2, 1.9, -7.6), (0, 0, -.1), 47), cfront=((-1.5, .6, 10.5), (0, 0, 3.6), 88), cright=((-12, 1.0, .45), (0, 0, .45), 58), right=((-12, 1.0, 0), (0, -.06, 0), 66), left=((12, 1.0, 0), (0, -.06, 0), 66), front34=((-5.3, 1.7, 6.4), (0, -.08, .55), 54), rear34=((-4.6, 1.5, -7.0), (0, 0, -.65), 52), rear34l=((4.6, 1.5, -7.0), (0, 0, -.65), 52),
          front=((-.8, .35, 9), (0, -.10, 3), 88), rear=((-.9, .45, -9.4), (0, 0, -2.6), 100), nozzle=((-2.1, .75, -5.3), (0, 0, -2.55), 50), comp=((-3.1, .9, 2.4), (0, -.05, 1.75), 50), compl=((3.1, .9, 2.4), (0, -.05, 1.75), 50), under=((-2.6, -3.2, 3.4), (0, -.2, 1.9), 50), mid=((-3.2, .8, .3), (0, 0, -.1), 48), aft=((-3.1, .8, -1.5), (0, 0, -1.55), 48))
 sc.render.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True; sc.view_settings.view_transform = 'Standard'; sc.render.resolution_x = W; sc.render.resolution_y = H
 for item in want:
-    look, item = item.split('/'); hidden = 'Cowl' if look == 'bare' else 'Bare'
+    look, item = item.split('/'); show = dict(bare='Bare', cowl='Cowl').get(look, 'AltCowl')
     for n_ in NODES.values():
-        if n_[3]: n_[3].hide_render = n_[0]['name'] == hidden
+        if n_[3]: n_[3].hide_render = n_[0]['name'] in ('Bare', 'Cowl', 'AltCowl') and n_[0]['name'] != show
     v, mode, t = (item.split(':')+[None, 0])[:3] if ':' in item else (item, None, 0); setpose(mode, float(t))
+    row = []
+    for i in range(-3, 3) if look == 'row' else ():               # the engine itself is one of the six: it moves to the middle right place
+        for n_ in NODES.values():
+            if n_[3] and not n_[3].hide_render: o = bpy.data.objects.new('row', n_[3].data); o.matrix_world = Matrix.Translation((1.5*(i+.5), 0, 0)) @ n_[3].matrix_world; sc.collection.objects.link(o); row.append((o, n_[3]))
+    for _, o in row: o.hide_render = True
     p, tg, ln = V[v]; p, tg = Vector(p), Vector(tg); f = (tg-p).normalized(); r = f.cross(Vector((0, 1, 0))).normalized(); u = r.cross(f); cam.matrix_world = Matrix.Translation(p) @ Matrix((r, u, -f)).transposed().to_4x4(); cam.data.lens = ln
     k = min(1.0, (p-tg).length/6); ls = [light(tg - f*4.5*k + u*4.2*k - r*3*k, 620*k*k, 2.6*k, tg, (1, .97, .93)), light(tg + f*2.5*k + u*4*k + r*3.5*k, 480*k*k, 3.0*k, tg, (.86, .92, 1)), light(tg - f*4*k + r*5*k - u*.5*k, 170*k*k, 3*k, tg)]
-    sc.view_settings.exposure = -1.0 if look == 'cowl' else -.25
+    sc.view_settings.exposure = -1.0 if look != 'bare' else -.25
     sc.render.filepath = os.path.abspath(f"{OUTD}/{look}_{v}{'_'+mode+'_'+str(t) if mode else ''}.png"); bpy.ops.render.render(write_still=True)
     for l in ls: bpy.data.objects.remove(l)
+    for o, _ in row: bpy.data.objects.remove(o)
