@@ -19,5 +19,7 @@ for f in sorted(glob.glob(sys.argv[1]+'/*.cfg')):
     for t in mu.textures: assert os.path.exists(f"{sys.argv[1]}/{t.name.removesuffix('.png')}.png"), t.name
     if len(sys.argv) > 2:
         src = ''.join(open(p, encoding='utf-8-sig').read() for p in glob.glob(sys.argv[2]+'/BDArmory/Weapons/**/*.cs', recursive=True)); have = set(re.findall(r'public\s+(?:override\s+)?(?:float|bool|string|int|Vector3)\s+(\w+)', src))
-        for block in re.findall(r'MODULE\s*\{(.*?)\}', cfg, re.S): bad = set(re.findall(r'(?m)^\s*(\w+) =', block))-have-{'name'}; assert not bad, bad
+        for block in re.findall(r'MODULE\s*\{(.*?)\}', cfg, re.S):
+            if 'KerbachFuze' in block: continue            # ours
+            bad = set(re.findall(r'(?m)^\s*(\w+) =', block))-have-{'name'}; assert not bad, bad
     print(os.path.basename(f), 'ok: length', round(hi[1]-lo[1], 3), 'width', round(hi[0]-lo[0], 3), 'height', round(hi[2]-lo[2], 3), '| top of lugs', round(hi[2], 4), '| nose', round(hi[1], 3), 'tail', round(lo[1], 3), '| hulls', hulls)

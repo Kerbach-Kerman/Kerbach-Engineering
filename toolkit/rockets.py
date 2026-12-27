@@ -73,9 +73,10 @@ def exhaust(path):
 def build(which, out):
     root, _ = start(which); mat = material(); m = rocket()
     if which == 'hvar':
-        rack = empty('rockets', parent=root); o = m.obj('rocket_1', mat, rack); p = posts().obj('Posts', mat, root); print('triangles', len(o.data.polygons), '+', len(p.data.polygons), [round(d, 3) for d in o.dimensions])
-        hull(p, 'RocketHull', [P(x, r*math.sin(a), r*math.cos(a)) for x, r in ((0, .012), (.33, R), (L, R)) for a in (math.pi/4*j for j in range(8))], L)       # stays when the rocket is gone, like BDArmory's pods
-        for i, x in enumerate(POSTS): hull(p, f'PostHull{i+1}', [P(x+a, b, z) for a, b in ((-.055, 0), (0, .013), (.06, 0), (0, -.013)) for z in (R-.006, TOP)], L)
+        rack = empty('rockets', parent=root); o = m.obj('rocket_1', mat, rack); p = posts().obj('Posts', mat, o); base = empty('Hulls', parent=root)          # the posts hang on rocket_1, so BDArmory hides them with it (User took posts left behind for lost fins)
+        print('triangles', len(o.data.polygons), '+', len(p.data.polygons), [round(d, 3) for d in o.dimensions])
+        hull(base, 'RocketHull', [P(x, r*math.sin(a), r*math.cos(a)) for x, r in ((0, .012), (.33, R), (L, R)) for a in (math.pi/4*j for j in range(8))], L)       # stays when the rocket is gone, like BDArmory's pods
+        for i, x in enumerate(POSTS): hull(base, f'PostHull{i+1}', [P(x+a, b, z) for a, b in ((-.055, 0), (0, .013), (.06, 0), (0, -.013)) for z in (R-.006, TOP)], L)
         save(root, f'{out}/hvar.mu')
     else:
         m.obj('Rocket', mat, root); empty('Flame', P(L+.05, 0, 0), parent=root); empty('Smoke', P(L+1.0, 0, 0), parent=root); save(root, f'{out}/hvar_flight.mu'); exhaust(f'{out}/hvar_flight.mu')
