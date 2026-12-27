@@ -1,8 +1,10 @@
 """Allison V-1710-39 with the Curtiss P-40E's three-blade propeller, spinner and chin radiators. Usage: python v1710.py OUTDIR
 Needs kerbach_v1710.png (v1710_sheet.py) next to the shared sheet. x = 0 is the tip of the spinner, heights are measured from the propeller line.
-Engine 2.18 m long, 0.74 m wide, propeller 3.35 m (11 ft). The crankshaft runs 0.21 m below the propeller line. x = 3.05 is the firewall. Looks are the same as the R-1830's."""
+Engine 2.18 m long, 0.74 m wide, propeller 3.35 m (11 ft). The crankshaft runs 0.21 m below the propeller line. x = 3.05 is the firewall. Looks are the same as the R-1830's,
+plus the P-38J Lightning's boom nacelle. Its object is called Keel, a name the recolor file already knows; the exhaust stubs are their own object, because the P-38 hides them."""
 import sys
 from v12kit import *
+from mathutils.geometry import tessellate_polygon
 L, XP, RP, TAIL, CR = 3.05, .66, 1.6765, 4.85, -.21
 root, mat = start('v1710'); mymat = own_mat('kerbach_v1710', 'KSP/Specular', 'kerbach_v1710'); blurmat = own_mat('kerbach_v1710_blur', 'KSP/Alpha/Translucent', 'kerbach_v1710')
 e = V12(L, x0=1.165, pitch=.166, crank=CR, port=.40, head=.36)
@@ -12,8 +14,8 @@ def lerp(a, b, t): return a+(b-a)*t
 def ring_at(s, u, r, n=20): return [(s+r*math.cos(2*math.pi*i/n), u+r*math.sin(2*math.pi*i/n)) for i in range(n)]
 
 # ---- always shown, on the engine's own picture: block, crankcase, stubs, radiators
-y = Mesh(L); e.blocks(y)
-e.stubs(y, path=((-.02, 0, 0), (.090, .012, 0), (.170, .055, -.004), (.225, .140, -.010)), size=((.027, .030), (.030, .034), (.031, .042), (.026, .060)))
+y = Mesh(L); e.blocks(y); st = Mesh(L)
+e.stubs(st, path=((-.02, 0, 0), (.090, .012, 0), (.170, .055, -.004), (.225, .140, -.010)), size=((.027, .030), (.030, .034), (.031, .042), (.026, .060)))
 e.crankcase(y, 1.13, 2.20, [(1.13, .80), (1.25, 1), (2.12, 1), (2.20, .85)], pan=((.185, -.09), (.155, -.21), (.075, -.275)))
 RAD = [(.198, -.665, .182, 1.27, 1.60), (-.198, -.665, .182, 1.27, 1.60), (0, -.862, .100, 1.28, 1.58)]      # two coolant radiators, oil cooler below: side, up, radius, front, back
 for s, u, r, a, b in RAD:
@@ -145,6 +147,65 @@ def nacelle(lift):
     return n, sec
 n, ring1 = nacelle(.26); z, ring0 = nacelle(-.17)
 
+# ---- P-38J Lightning: one smooth nacelle from the spinner to the tail boom, deep chin with three intakes, turbocharger on top
+LE, ZB, RB = 5.60, .04, .3125                            # end of the nacelle: a 0.625 m circle, 4 cm above the propeller line
+BOOM = [(X0, .392, .386, .800, 0, 2.05), (1.00, .440, .426, .905, -.03, 2.35), (1.27, .480, .462, .988, -.05, 2.70), (1.60, .508, .486, 1.018, -.06, 2.75), (2.10, .536, .500, 1.010, -.06, 2.7), (2.60, .545, .503, .960, -.05, 2.6), (3.10, .530, .494, .865, -.03, 2.5),
+        (3.60, .495, .472, .735, 0, 2.4), (4.10, .450, .443, .600, .01, 2.3), (4.60, .400, .410, .465, .03, 2.2), (5.10, .350, .378, .345, .035, 2.1), (LE, RB, ZB+RB, RB-ZB, ZB, 2)]
+def boom(x):                                             # smooth curve through the stations
+    X = [q[0] for q in BOOM]; i = max(0, min(len(X)-2, sum(a <= x for a in X)-1)); h = X[i+1]-X[i]; t = (x-X[i])/h; P = [q[1:] for q in BOOM]
+    m = [[(P[min(j+1, len(X)-1)][k]-P[max(j-1, 0)][k])/(X[min(j+1, len(X)-1)]-X[max(j-1, 0)]) for k in range(5)] for j in (i, i+1)]
+    return [(1+2*t)*(1-t)**2*P[i][k]+t*(1-t)**2*h*m[0][k]+t*t*(3-2*t)*P[i+1][k]+t*t*(t-1)*h*m[1][k] for k in range(5)]
+def bring(x, n=48): return oval(*boom(x), n)
+def on(s, x, u, o=.003):                                 # a point on the side of the nacelle
+    W, T_, B_, m, k = boom(x); d = (u-m)/(T_-m) if u > m else (m-u)/(B_+m); return s*(W*(1-min(1, abs(d))**k)**(1/k)+o), u
+def patch(w, X, i0, i1, uv, o=.004): skin(w, [(x, [tuple(p*(1+o/math.hypot(*q)) for p in q) for q in (bring(x)[i % 48] for i in range(i0, i1+1))]) for x in X], uv)      # plate lying on the skin between two corners of the ring
+def blister(w, s, x0, x1, u, h, d, mouth=.8):            # half a teardrop on the side, open in front
+    X = [x0+(x1-x0)*i/8 for i in range(9)]; R_ = []
+    for x in X:
+        t = (x-x0)/(x1-x0); f = math.sqrt(max(0, 1-t**1.7)); c_ = [(math.cos(a), math.sin(a)) for a in (math.pi*(i/8-.5) for i in range(9))]; R_.append((x, [(on(s, x, u+h*f*b_, -.004)[0]+s*d*f*a, u+h*f*b_) for a, b_ in c_]))
+    skin(w, R_, main('paint', .2, .8, .3)); M_ = [(on(s, x0, u, 0)[0]+(p[0]-on(s, x0, u, 0)[0])*mouth, u+(p[1]-u)*mouth) for p in R_[0][1]]; cap(w, x0, R_[0][1], flat('iron')); cap(w, x0-.002, M_, flat('black'))
+lb = Mesh(L)
+lean = lambda u: .16*min(1, max(0, (-u-.22)/.55))**1.3   # the chin's face leans back towards the bottom
+def frontx(p): return X0+lean(p[1])
+B1 = [1.00, 1.10, 1.18, 1.27, 1.42, 1.60, 1.85, 2.10, 2.35, 2.60]; F, a = bring(X0), [0]+[(x-X0)/(2.60-X0) for x in B1]
+for j in range(48):                                      # first strip, from the leaning edge of the face
+    k = (j+1) % 48; G_ = bring(1.00); lb.quad([pt(lb, frontx(F[j]), *F[j]), pt(lb, 1.00, *G_[j]), pt(lb, 1.00, *G_[k]), pt(lb, frontx(F[k]), *F[k])], [(.25+(j+q_)/48, lb.bv('paint', v)) for q_, v in ((0, 0), (0, a[1]), (1, a[1]), (1, 0))])
+paintskin(lb, B1, bring, a[1:])
+X = [2.60, 2.85, 3.10, 3.35, 3.60, 3.85, 4.10, 4.35]; paintskin(lb, X, bring, [i/7 for i in range(8)]); X = [4.35, 4.60, 4.85, 5.10, 5.35, LE]; paintskin(lb, X, bring, [.72+.25*i/5 for i in range(6)]); cap(lb, LE, bring(LE), (.2, .4, lb.bv('steel', .1), lb.bv('steel', .5)), False)
+# face with its three holes: two big ones feed the coolant radiators, the small one the oil cooler
+ell = lambda s, u, a_, b_, n=20: [(s+a_*math.cos(2*math.pi*i/n), u+b_*math.sin(2*math.pi*i/n)) for i in range(n)]
+HOLE = [ell(.158, -.588, .122, .142), ell(-.158, -.588, .122, .142), ell(0, -.462, .046, .042)]
+loops = [F]+HOLE; flatpts = [p for l in loops for p in l]
+for t in tessellate_polygon([[V((*p, 0)) for p in l] for l in loops]):
+    P = [pt(lb, frontx(flatpts[i]), *flatpts[i]) for i in t]; f_ = (P[1]-P[0]).cross(P[2]-P[0])
+    if f_.length < 1e-9: continue
+    T = [(.06+.05*flatpts[i][0], lb.bv('paint', .18+.05*flatpts[i][1])) for i in t]; lb.quad(P if f_.z > 0 else P[::-1], T if f_.z > 0 else T[::-1])
+def tube(w, A, B, sw):                                   # inside of a duct, seen from the front. A, B: rings of 3D points
+    q = flat(sw); n_ = len(A)
+    for j in range(n_): k = (j+1) % n_; w.quad([A[k], B[k], B[j], A[j]], [(q[0], q[2])]*4)
+for h_, r_ in zip(HOLE, RAD):
+    o_ = (sum(p[0] for p in h_)/20, sum(p[1] for p in h_)/20); lip = [[pt(lb, frontx(p)-x, o_[0]+(p[0]-o_[0])*g_, o_[1]+(p[1]-o_[1])*g_) for p in h_] for g_, x in ((1.09, 0), (1.05, .012), (.97, .010), (.95, -.02))]
+    for A, B in zip(lip, lip[1:]): tube(lb, A, B, 'white')
+    big = r_[2] > .15; E = [pt(lb, r_[3]+.004, *p) for p in ring_at(*r_[:2], r_[2]-.013)] if big else [pt(lb, frontx(p)+.05, *p) for p in h_]; tube(lb, lip[-1], E, 'black')
+    if not big: q = flat('black'); lb.quad(E, [(q[0], q[2])]*20)
+# exhaust shrouds, small vents, cooling flaps
+for s in (1, -1):
+    blister(lb, s, 1.10, 1.92, .135, .070, .062); blister(lb, s, 1.02, 1.17, -.14, .030, .036)
+    i0, i1 = ((29, 33) if s < 0 else (39, 43)); patch(lb, [1.88, 1.95, 2.02], i0, i1, flat('black')); patch(lb, [1.62, 1.75, 1.89], i0, i1, main('steel', .2, .5, .1), .014)                             # oil and coolant air leaves behind these flaps
+patch(lb, [2.28, 2.36, 2.44], 34, 38, flat('black')); patch(lb, [2.00, 2.15, 2.29], 34, 38, main('steel', .2, .5, .1), .016)                                          # intercooler flap under the belly
+# turbocharger, sunk into the top of the boom behind the wing
+XT = 4.25; top_ = boom(XT)[1]; tm = M.Translation((0, top_, L/2-XT))@M.Rotation(math.pi/2, 4, 'X')
+patch(lb, [3.55, 3.80, 4.05, 4.30, 4.55, 4.80, 5.00], 8, 16, main('steel', .1, .9, .5), .003)                                                                       # heat-proof steel deck
+lb.lathe('heat', [(-.03, .235), (.018, .228), (.045, .205), (.045, .170), (.012, .160), (.012, .080), (.050, .070), (.062, .045), (.062, 0)], 30, at=tm)
+for k in range(24):
+    t0, t1 = (2*math.pi*(k+d)/24 for d in (0, .55)); q = flat('iron'); P = [tm@V((r_*math.cos(t), r_*math.sin(t), -z_)) for r_, t, z_ in ((.080, t0, .016), (.162, t0, .016), (.162, t1, .032), (.080, t1, .032))]; lb.quad(P, [(q[0], q[2])]*4); lb.quad(P[::-1], [(q[0], q[2])]*4)
+lb.box('steel', XT, *sq(0, top_+.052), (.40, .012, .028), .003)                                                                                                       # bar across the wheel
+for s in (1, -1): lb.pipe('iron', at((3.60, s*.10, boom(3.60)[1]-.055), (3.85, s*.13, boom(3.85)[1]-.020), (4.08, s*.13, boom(4.08)[1]-.010)), .062, 10, 2)            # exhaust pipes into it
+for s in (1, -1):                                        # cooling air scoops in front
+    S_ = []
+    for i in range(8): t = i/7; x = 3.05+.48*t; f = math.sqrt(max(0, 1-t**1.8)); z0 = on(1, x, .1)[1]; W, T_, B_, m, k = boom(x); up_ = lambda s_: m+(T_-m)*(1-(abs(s_)/W)**k)**(1/k)-.004; S_.append((x, [(s*.21+.045*f*math.cos(v), up_(s*.21+.045*f*math.cos(v))+.060*f*math.sin(v)) for v in (math.pi*j/8 for j in range(9))]))
+    skin(lb, S_, main('paint', .2, .8, .2)); cap(lb, S_[0][0], S_[0][1], flat('iron')); mc = (s*.21, S_[0][1][4][1]-.035); cap(lb, S_[0][0]-.002, [(mc[0]+(p[0]-mc[0])*.78, mc[1]+(p[1]-mc[1])*.72) for p in S_[0][1]], flat('black'))
+
 # ---- propeller: Curtiss Electric
 h = Mesh(L)
 SPIN = [(0, 0), (.005, .020), (.03, .052), (.08, .092), (.16, .143), (.27, .200), (.39, .252), (.51, .300), (.62, .339), (.71, .364), (.785, .383)]
@@ -155,8 +216,8 @@ blades(p, XP, RP, 3, [(r, ch, t, min(60, pitch(r))) for r, ch, t in ((.29, .110,
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 249.856))
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat, root)
-O['Cylinders'] = y.obj('Cylinders', mymat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (lb, 'Keel')): O[k] = m.obj(k, mat, root)
+O['Cylinders'] = y.obj('Cylinders', mymat, root); O['Stubs'] = st.obj('Stubs', mymat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
@@ -169,6 +230,7 @@ for name, m in (('Core', c), ('Cylinders', y)):
         if x < .83: continue
         f = min(level(shape(x), v.x, v.y), level(table(CHIN, x), v.x, v.y) if XC < x < 2.66 else 9)
         if f > .97: out[(round(x, 1), round(v.x, 2), round(v.y, 2))] = round(f, 2)
+    boomout = max(level(boom(L/2-v.z), v.x, v.y) for v in m.v if .97 < L/2-v.z < LE); print('fullest place in the P-38 nacelle', name, round(boomout, 2), '(must stay below 1)')
     print('sticks out', name, len(out), dict(list(out.items())[:60 if name == 'Core' else 8]))
 # attachment surfaces. The propeller blades have none, so they cannot hit anything.
 R = lambda f, *X, n=18: [pt(c, x, *p_) for x in X for p_ in f(x)[::max(1, 48//n)]]
@@ -181,6 +243,8 @@ for o, k, g_ in (('Cowl', 'CowlHull', flare), ('AltCowl', 'AltHull', ring1), ('S
     hull(O[o], k+'1', R(ring, X0, .96, 1.35, 2.10), L); hull(O[o], k+'2', R(chin, XC, 1.12, 1.50, 2.10, 2.66), L)
     if o == 'Cowl': hull(O[o], k+'3', R(g_, 2.10, 2.40, 2.70, L), L)
     else: hull(O[o], k+'3', R(g_, 2.10, 2.70, 3.22, 3.76), L); hull(O[o], k+'4', R(g_, 3.76, 4.29, 4.66, 4.8499, n=16), L)
+for i, X in enumerate(((X0, 1.00, 1.27, 1.60, 2.10), (2.10, 2.60, 3.10, 3.60), (3.60, 4.10, 4.60), (4.60, 5.10, LE))): hull(O['Keel'], f'BoomHull{i+1}', R(bring, *X), L)
+hull(O['Keel'], 'BoomHull5', [tm@V((.235*math.cos(t), .235*math.sin(t), -z_)) for z_ in (-.05, .062) for t in (2*math.pi*k/14 for k in range(14))], L)
 for s in (1, -1): empty('exhaustTransform', (s*.52, SY, L/2-2.10), 180, root)
 f = sys.argv[1]+'/v1710.mu'; finish(root, L, f, XP)
 animate(f, 'v1710')
