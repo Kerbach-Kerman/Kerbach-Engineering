@@ -9,6 +9,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Rolls-Royce Derwent V (Gloster Meteor) | Jet |
 | General Electric J31 (Bell P-59) | Jet |
 | Allison J33 (Lockheed P-80) | Jet |
+| General Electric YJ93 (North American XB-70) | Afterburning jet |
 | Walter HWK 109-509A (Me 163B) | Rocket |
 | Pratt & Whitney R-1830 Twin Wasp (Grumman F4F Wildcat) | Propeller |
 
@@ -51,4 +52,4 @@ In the editor, open the advanced part list (arrow at the top left), then Filter 
 - The mod (models, textures, sounds, configs and previews): [CC BY-NC-SA 4.0](LICENSE). Credit Kerbach-Kerman, no commercial use, and share changed versions under the same license.
 - The Python scripts in `toolkit/`: [MIT](toolkit/LICENSE).
 
-The gun sounds are made from other people's recordings (one of them CC BY 4.0, so it needs its credit): see `GameData/KerbachEngineering/Sounds/CREDITS.txt`.
+The gun sounds and some engine sounds are made from other people's recordings (one of them CC BY 4.0, so it needs its credit): see `GameData/KerbachEngineering/Sounds/CREDITS.txt`.
