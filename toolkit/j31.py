@@ -86,54 +86,61 @@ for x, r0 in ((.49, .47), (1.375, .50)):                                        
     b.box('iron', x, .640, 90, (.09, .045, .07), .010); b.cyl('brass', x, .640, 90, .013, .12, 'around', 10)
 b.box('steel', .9325, .658, 90, (.065, .024, .97), .006)
 
-# ---- shown with the cowl: a pod with the P-59's squarish intake
-w = Mesh(L)
+# ---- shown with the cowl: a pod with an intake that can be square (the P-59's) or round
 X = [-.70, -.55, -.25, .15, .60, 1.05, 1.45, 1.80, 2.08]
-W = [.445, .500, .565, .605, .620, .610, .550, .440, .315]; H = [.385, .455, .545, .600, .618, .608, .548, .440, .315]
-N = [4.2, 4.0, 3.5, 3.0, 2.7, 2.5, 2.3, 2.1, 2.0]                   # squareness: high at the intake, round at the tail
-def curve(R, x):
-    n = len(X)-1; i = max(0, min(n-1, sum(x >= q for q in X)-1)); h = X[i+1]-X[i]; t = (x-X[i])/h
-    m = [(R[min(k+1, n)]-R[max(k-1, 0)])/(X[min(k+1, n)]-X[max(k-1, 0)])*h for k in (i, i+1)]
-    return (2*t**3-3*t*t+1)*R[i]+(t**3-2*t*t+t)*m[0]+(3*t*t-2*t**3)*R[i+1]+(t**3-t*t)*m[1]
-def shape(a, p, q, n):                                             # flatter above than below, like the P-59's intake
-    s, k = math.sin(math.radians(a)), math.cos(math.radians(a)); n = n if s > 0 else n+(2.2-n)*.6*s*s
-    return (abs(k/p)**n+abs(s/q)**n)**(-1/n)
-def skin(x, a, d=0): return x, shape(a, curve(W, x), curve(H, x), curve(N, x))+d
-def span(a, b, n): return [a+(b-a)*i/n for i in range(n+1)]
-lip = [(-.70, 0), (-.735, -.012), (-.750, -.030), (-.740, -.048), (-.70, -.056)]
-w.loft('dark', lambda i, a: (lip[int(i)][0], skin(-.70, a, lip[int(i)][1])[1]), range(4, -1, -1), seg=64)          # black intake lip
-S = [(-.70, -.10, 7, 0), (-.10, .62, 7, .37), (.62, 1.36, 7, .12), (1.36, 2.08, 8, .6)]
-for i, (p, q, n, u) in enumerate(S):
-    w.loft('paint', skin, span(p+(.006 if i else 0), q-(.006 if i < 3 else 0), n), uo=u, seg=64)
-    if i: w.loft('dark', lambda x, a: skin(x, a, 0 if abs(x-p) > .0055 else -.010), [p-.006, p-.005, p+.005, p+.006], seg=64)     # panel seams
-def duct(x, a): t = (x+.70)/1.08; t = t*t*(3-2*t); return x, skin(-.70, a, -.056)[1]*(1-t)+.520*t
-w.loft('alu', duct, span(.38, -.70, 9), v=(1, 0), seg=64); w.lathe('dark', [(.38, .40), (.38, .522)], 64)                      # intake duct, square to round
-NOSE = [(.162-.420*math.sin(math.radians(t)), .260*math.cos(math.radians(t))) for t in range(90, -1, -6)]                            # smooth cover over the accessories
-w.lathe('paint', NOSE, 48, v=(.80, .97)); w.lathe('dark', [(.162, .260), (.169, .254), (.169, .236)], 48)
-w.lathe('dark', [(2.08, .315), (2.06, .306), (1.90, .330), (1.90, .22)], 48)                                                     # gap round the jet pipe
-w.lathe('heat', [(1.90, .242), (2.19, .238), (2.22, .234), (2.22, .222)], 40, v=(.35, .95)); w.lathe('heat', [(2.22, .222), (1.82, .226)], 40, v=(1, .5))
-for s in (0, 180):
-    f = lambda a: a if s == 0 else 180-a
-    for x in (-.40, .25, .95, 1.60): w.box('iron', x, skin(x, f(-30))[1], f(-30), (.045, .010, .020), .003)                    # cowl catches
-for x, a in ((.20, 268), (.90, 272), (1.25, 266)): w.cyl('iron', x, skin(x, a)[1], a, .016, .03, 'out', 10, bev=.004)            # drains
-fair = bmesh.new(); XC = .915                                       # wing seat: a low leaf-shaped saddle, level on top
-out = [(-.56, 0), (-.50, .045), (-.34, .092), (-.08, .112), (.18, .100), (.36, .062), (.50, .028), (.58, 0)]
-loop = out+[(x, -y) for x, y in out[-2:0:-1]]
-def base(x, y): p, q, n = (curve(z, XC+x) for z in (W, H, N)); return q*(1-abs(y/p)**n)**(1/n)-.025
-rows = [[fair.verts.new((y*k, base(x*e, y*k) if n == 0 else h-max(0, x-.20)*.22, -x*e)) for x, y in loop] for n, (k, h, e) in enumerate(((1.35, 0, 1), (1.04, .656, .97), (.94, .670, .93)))]
-for P, Q in zip(rows, rows[1:]):
-    for i in range(len(loop)): k = (i+1) % len(loop); fair.faces.new((P[i], P[k], Q[k], Q[i]))
-n = len(loop)
-for i in range(len(out)-1): fair.faces.new([rows[-1][j] for j in dict.fromkeys((i, i+1, (n-i-1) % n, (n-i) % n))])
-fairing = [w.frame(XC, 0, 90)@v.co for v in fair.verts]; bmesh.ops.recalc_face_normals(fair, faces=fair.faces)
-if sum(f.normal.y for f in fair.faces) < 0: bmesh.ops.reverse_faces(fair, faces=fair.faces)
-w.add(fair, 'paint', w.frame(XC, 0, 90), .1)
+def cowl(W, H, N):
+    """A pod: half widths W, half heights H and squareness N (2 = round) at the stations X."""
+    w = Mesh(L)
+    def curve(R, x):
+        n = len(X)-1; i = max(0, min(n-1, sum(x >= q for q in X)-1)); h = X[i+1]-X[i]; t = (x-X[i])/h
+        m = [(R[min(k+1, n)]-R[max(k-1, 0)])/(X[min(k+1, n)]-X[max(k-1, 0)])*h for k in (i, i+1)]
+        return (2*t**3-3*t*t+1)*R[i]+(t**3-2*t*t+t)*m[0]+(3*t*t-2*t**3)*R[i+1]+(t**3-t*t)*m[1]
+    def shape(a, p, q, n):                                             # flatter above than below, like the P-59's intake
+        s, k = math.sin(math.radians(a)), math.cos(math.radians(a)); n = n if s > 0 else n+(min(n, 2.2)-n)*.6*s*s
+        return (abs(k/p)**n+abs(s/q)**n)**(-1/n)
+    def skin(x, a, d=0): return x, shape(a, curve(W, x), curve(H, x), curve(N, x))+d
+    def span(a, b, n): return [a+(b-a)*i/n for i in range(n+1)]
+    lip = [(-.70, 0), (-.735, -.012), (-.750, -.030), (-.740, -.048), (-.70, -.056)]
+    w.loft('dark', lambda i, a: (lip[int(i)][0], skin(-.70, a, lip[int(i)][1])[1]), range(4, -1, -1), seg=64)          # black intake lip
+    S = [(-.70, -.10, 7, 0), (-.10, .62, 7, .37), (.62, 1.36, 7, .12), (1.36, 2.08, 8, .6)]
+    for i, (p, q, n, u) in enumerate(S):
+        w.loft('paint', skin, span(p+(.006 if i else 0), q-(.006 if i < 3 else 0), n), uo=u, seg=64)
+        if i: w.loft('dark', lambda x, a: skin(x, a, 0 if abs(x-p) > .0055 else -.010), [p-.006, p-.005, p+.005, p+.006], seg=64)     # panel seams
+    def duct(x, a): t = (x+.70)/1.08; t = t*t*(3-2*t); return x, skin(-.70, a, -.056)[1]*(1-t)+.520*t
+    w.loft('alu', duct, span(.38, -.70, 9), v=(1, 0), seg=64); w.lathe('dark', [(.38, .40), (.38, .522)], 64)                      # intake duct, square to round
+    NOSE = [(.162-.420*math.sin(math.radians(t)), .260*math.cos(math.radians(t))) for t in range(90, -1, -6)]                            # smooth cover over the accessories
+    w.lathe('paint', NOSE, 48, v=(.80, .97)); w.lathe('dark', [(.162, .260), (.169, .254), (.169, .236)], 48)
+    w.lathe('dark', [(2.08, .315), (2.06, .306), (1.90, .330), (1.90, .22)], 48)                                                     # gap round the jet pipe
+    w.lathe('heat', [(1.90, .242), (2.19, .238), (2.22, .234), (2.22, .222)], 40, v=(.35, .95)); w.lathe('heat', [(2.22, .222), (1.82, .226)], 40, v=(1, .5))
+    for s in (0, 180):
+        f = lambda a: a if s == 0 else 180-a
+        for x in (-.40, .25, .95, 1.60): w.box('iron', x, skin(x, f(-30))[1], f(-30), (.045, .010, .020), .003)                    # cowl catches
+    for x, a in ((.20, 268), (.90, 272), (1.25, 266)): w.cyl('iron', x, skin(x, a)[1], a, .016, .03, 'out', 10, bev=.004)            # drains
+    fair = bmesh.new(); XC = .915                                       # wing seat: a low leaf-shaped saddle, level on top
+    out = [(-.56, 0), (-.50, .045), (-.34, .092), (-.08, .112), (.18, .100), (.36, .062), (.50, .028), (.58, 0)]
+    loop = out+[(x, -y) for x, y in out[-2:0:-1]]
+    def base(x, y): p, q, n = (curve(z, XC+x) for z in (W, H, N)); return q*(1-abs(y/p)**n)**(1/n)-.025
+    rows = [[fair.verts.new((y*k, base(x*e, y*k) if n == 0 else h-max(0, x-.20)*.22, -x*e)) for x, y in loop] for n, (k, h, e) in enumerate(((1.35, 0, 1), (1.04, .656, .97), (.94, .670, .93)))]
+    for P, Q in zip(rows, rows[1:]):
+        for i in range(len(loop)): k = (i+1) % len(loop); fair.faces.new((P[i], P[k], Q[k], Q[i]))
+    n = len(loop)
+    for i in range(len(out)-1): fair.faces.new([rows[-1][j] for j in dict.fromkeys((i, i+1, (n-i-1) % n, (n-i) % n))])
+    fairing = [w.frame(XC, 0, 90)@v.co for v in fair.verts]; bmesh.ops.recalc_face_normals(fair, faces=fair.faces)
+    if sum(f.normal.y for f in fair.faces) < 0: bmesh.ops.reverse_faces(fair, faces=fair.faces)
+    w.add(fair, 'paint', w.frame(XC, 0, 90), .1)
+    return w, skin, fairing
+w, skin, fairing = cowl([.445, .500, .565, .605, .620, .610, .550, .440, .315],
+                        [.385, .455, .545, .600, .618, .608, .548, .440, .315], [4.2, 4.0, 3.5, 3.0, 2.7, 2.5, 2.3, 2.1, 2.0])        # square: the P-59's intake; squareness fades to round at the tail
+R = [.420, .482, .558, .602, .620, .610, .550, .440, .315]
+o, oskin, ofairing = cowl(R, R, [2]*9)                                # round, like the Derwent's
 
-for m, n in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
+for m, n in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (o, 'AltCowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
 # attachment surfaces, one set for each look
 for i, p in enumerate(([(0, .19), (.11, .235), (.17, .242), (.385, .43)], [(.42, .47), (.455, .485), (.555, .485), (.885, .518)], [(.885, .522), (1.48, .522), (1.585, .44)], [(1.585, .256), (1.83, .256)])):
     hull(Bare, f'BareHull{i+1}', p, L)
 hull(Bare, 'BareHull5', [w.frame(.9325, .50, 90)@V((x, y, z)) for x in (-.04, .04) for y in (-.03, .170) for z in (-.485, .485)], L)
 hull(Cowl, 'CowlHull1', [w.p(*skin(x, a), a) for x in (-.70, -.25, .60, 1.05, 1.45, 2.08) for a in range(0, 360, 18)], L)
 hull(Cowl, 'CowlHull2', fairing, L); hull(Cowl, 'CowlHull3', [(2.06, .242), (2.22, .234)], L)
+hull(AltCowl, 'AltHull1', [o.p(*oskin(x, a), a) for x in (-.70, -.25, .60, 1.05, 1.45, 2.08) for a in range(0, 360, 18)], L)
+hull(AltCowl, 'AltHull2', ofairing, L); hull(AltCowl, 'AltHull3', [(2.06, .242), (2.22, .234)], L)
 finish(root, L, sys.argv[1]+'/j31.mu')
