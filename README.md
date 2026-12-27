@@ -17,6 +17,11 @@ Each engine has bare and cowled looks on one part.
 | --- | --- |
 | Browning AN/M2 .50 cal | Fixed gun, bare or as a gun port |
 | Browning AN/M2 .50 cal Flexible Mount | Single-gun turret on a post |
+| Browning .303 Mk II | Fixed gun, bare or as a gun port |
+| Browning .303 Flexible Mount | Single-gun turret on a post |
+| Mauser MG 151/20 | 20 mm cannon, bare or as a gun port |
+| Rheinmetall-Borsig MK 108 | 30 mm cannon, bare or as a gun port |
+| Volkov-Yartsev VYa-23 | 23 mm cannon, bare or as a gun port |
 | Ammunition boxes | Seven cheap-to-draw boxes: .50, .303, 12.7x81, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm |
 
 ## Install

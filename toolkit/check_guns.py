@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Quaternion as Q, Vector as V
 from io_object_mu.mu import Mu
-for n in ('anm2', 'anm2_turret'):
+for n in [f[:-4] for f in sorted(os.listdir(sys.argv[1])) if f.endswith('.cfg') and 'name = ModuleWeapon' in open(f'{sys.argv[1]}/{f}').read()]:
     mu = Mu().read(f'{sys.argv[1]}/{n}.mu'); cfg = open(f'{sys.argv[1]}/{n}.cfg').read(); found = {}
     def walk(o, q=Q(), up=None):
         q = q@Q(o.transform.localRotation); found.setdefault(o.transform.name, []).append((o, q, up)); [walk(c, q, o.transform.name) for c in o.children]
@@ -12,6 +12,10 @@ for n in ('anm2', 'anm2_turret'):
     want = [w.strip() for k in ('fireTransformName', 'muzzleTransformName', 'shellEjectTransformName', 'yawTransformName', 'pitchTransformName', 'baseTransformName') for w in re.findall(rf'\b{k} = (.+)', cfg)]
     want += re.findall(r'^\s+(\w+) = (?:true|false)$', cfg.split('GAMEOBJECTS', 1)[1].split('name = ModuleWeapon')[0], re.M) if 'GAMEOBJECTS' in cfg else []
     missing = [w for w in want if w not in found]; assert want and not missing, (n, missing)
+    own = os.path.join(sys.argv[1], '../Ammo/ammo_types.cfg')
+    if os.path.exists(own):                             # ammo and shells: ours, or the ones BDArmory brings
+        have = set(re.findall(r'\bname = (.+)', open(own).read()))|{'50CalAmmo', '23x152Ammo', '12.7mmAPIBullet', '12.7mmBullet'}
+        ask = [w.strip() for k in ('ammoName', 'bulletType') for s in re.findall(rf'\b{k} = (.+)', cfg) for w in s.split(';')]; assert ask and set(ask) <= have, (n, set(ask)-have)
     fwd = found['fireTransform'][0][1]@V((0, 1, 0)); assert (fwd-V((0, -1, 0))).length < 1e-4, fwd                # Unity -Z, as in BDArmory's guns
     assert len(found['fireTransform']) == 1 and all(hasattr(o, 'particles') and o.particles.emit == 0 for o, *_ in found['muzzleTransform'])
     for o, *_ in found['muzzleTransform']: m = mu.materials[o.particles.count]; assert 'Particles' in m.shaderName
