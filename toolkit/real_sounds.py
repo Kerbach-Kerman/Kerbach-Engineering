@@ -12,6 +12,8 @@ bmw801: Fight2FlyPhoto's Fw 190 start 161104 and takeoff 161102 (CC BY-NC 3.0, n
 r2800: trouxel's F4U Corsair, 251314 taxi and 251315 take off (CC BY-NC 3.0, need credit); Fight2FlyPhoto's P-47 start 142900 (CC BY 3.0, needs credit); the C-47's stop.
 merlin: squashy555's Merlin 276597 (CC0) and mattew's Spitfire fly past 42968 (CC BY 4.0, not CC0: needs its credit).
 falcon: the Merlin recording 276597 (CC0), slowed; not a Falcon.
+sabre: the Merlin recording 276597 (CC0), doubled and faster; not a Sabre. Waits for approval.
+vk105: the v1710's recordings (142899 and 161119 need their credit) and 276597; not a VK-105. Waits for approval.
 v1710: Fight2FlyPhoto's P-40C, 142899 trying to start (CC BY 3.0) and 161119 taking off (CC BY-NC 3.0), which need their credit; idle and stop: the Merlin 276597 (CC0).
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
@@ -74,6 +76,17 @@ ENGINES = {
                   steady=dict(roar_loop=([0, 1, 1.75, 2.5, 3.25, 4, 4.75, 5.5, 6.25, 7.75, 8.5, 9.25, 10, 11.2], [71.9, 72.8, 72.9, 72.4, 71.6, 70.2, 68.0, 66.7, 65.2, 63.6, 62.3, 61.4, 60.8, 60.3])), lift=([0, 4.5, 6, 7], [2.5, 2.5, 1, 1]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.72, .77, .87, 1.07, 1.3]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.62, .64, .74, .9, 1.0, 1.08])),
+    # no recording of a Sabre that may be shared was found: the Merlin on the stand, a second copy half a firing beat behind it for 24 cylinders, played faster for the Sabre's 3,700 turns a minute
+    "sabre": dict(clips=dict(startup=("276597", .3, 12.5), whine_loop=("276597", 45, 70), roar_loop=("276597", 189.6, 197.4), shutdown=("276597", 265.2, 272)),
+                  speed=dict(startup=1.12, shutdown=1.12), twin=dict(whine_loop=.0051, roar_loop=.004), lift=([0, 1], [1, 1]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.95, 1, 1.12, 1.4, 1.75]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.8, .83, .95, 1.18, 1.35, 1.48])),
+    # no recording of a VK-105 that may be shared was found: a P-40's Allison starting and taking off, as for the v1710; idle and stop: the Merlin 276597, slowed to the VK-105's 2,700 turns a minute
+    "vk105": dict(clips=dict(startup=("142899", 37.0, 46.6), whine_loop=("276597", 45, 70), roar_loop=("161119", 12.0, 23.2), shutdown=("276597", 265.2, 272)),
+                  speed=dict(whine_loop=.9, shutdown=.9), lift=([0, 4.5, 6, 7], [2.5, 2.5, 1, 1]),
+                  steady=dict(roar_loop=([0, 1, 1.75, 2.5, 3.25, 4, 4.75, 5.5, 6.25, 7.75, 8.5, 9.25, 10, 11.2], [71.9, 72.8, 72.9, 72.4, 71.6, 70.2, 68.0, 66.7, 65.2, 63.6, 62.3, 61.4, 60.8, 60.3])),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.76, .81, .92, 1.13, 1.38]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.66, .68, .79, .96, 1.07, 1.16])),
     # a real Fw 190 starting, warming up (idle) and taking off (high power); stop: the C-47 again
     "bmw801": dict(clips=dict(startup=("161104", 5.5, 19), whine_loop=("161104", 63, 82), roar_loop=("161102", 18.6, 26.2), shutdown=("437834", 53.2, 64.5)),
                   steady=dict(roar_loop=([0, .9, 1.65, 2.4, 3.15, 3.9, 4.65, 5.4, 6.15, 6.9, 7.6], [276, 265.5, 255.7, 248, 243, 239.5, 237.8, 236.5, 232.5, 229.5, 229])),
@@ -129,6 +142,7 @@ def make(rec, e):
     if "under" in e:
         *cut, v, gain = e["under"]; u = slower(load(rec, *cut), v); x = c["whine_loop"]; n = min(u.size, x.size); c["whine_loop"] = x[:n]/x[:n].std()+gain*u[:n]/u.std()
     for k, v in e.get("pair", {}).items(): b = slower(c[k], v); c[k] = c[k][:b.size]+.75*b
+    for k, late in e.get("twin", {}).items(): d = int(late*SR); c[k] = c[k][d:]+.7*c[k][:-d]      # a second bank of cylinders, firing this many seconds later
     for k, (at, hz) in e.get("steady", {}).items(): c[k] = steady(c[k], at, hz)
     for k in ("whine_loop", "roar_loop"): c[k] = level(even(loop(c[k])), -10.5)
     for k, (at, v) in e.get("wind", {}).items():
