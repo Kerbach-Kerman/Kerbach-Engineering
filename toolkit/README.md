@@ -20,3 +20,6 @@ screen() in derwent5.py: wire mesh intake made of thin strips over a dark hollow
 j31.py: reverse-flow engine (cans parallel to the axis, burner domes at the back). wrap() is a sheet pulled tight round the cans; shape()/skin() make a cowl that goes from a squarish intake to a round tail.
 NOSE in derwent5.py and j31.py: rounded cover over the accessories, part of Cowl, seen through the intake.
 j33.py: straight-through cans like the Derwent. Cowl uses the P-80's shapes: nose() is the pointed cover and inner duct wall, cheek() bulges the skin into two D-shaped intakes, grille() is the mesh inside them (close to the lips, because mesh deep in a duct is too dark to see).
+Guns: gunkit.py (shared gun, muzzle flash, BDArmory transforms), anm2.py (bare gun + gun port), anm2_turret.py (yaw and pitch parts). check_guns.py OUT compares names and directions between .cfg and .mu; run it after every change. gunkit.textures(OUT) writes kerbach_flash.png and kerbach_smoke.png.
+Guns point along Unity -Z with +Y up and attach from below (node_attach dir 0,-1,0), like BDArmory's own. The .cfg starts with PART:NEEDS[BDArmory]. Mesh names Core/Bare/Cowl keep the recolor file working.
+preview.py FILE TEX OUT gun ... shows guns, and turrets at given yaw,pitch.

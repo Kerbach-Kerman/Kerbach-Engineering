@@ -1,6 +1,6 @@
 # Kerbach Engineering
 
-Historic engines for Kerbal Space Program 1.12.5, at real-world size, thrust, weight and fuel use.
+Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, thrust, weight and fuel use.
 
 | Engine | Type |
 | --- | --- |
@@ -12,6 +12,11 @@ Historic engines for Kerbal Space Program 1.12.5, at real-world size, thrust, we
 | Walter HWK 109-509A (Me 163B) | Rocket |
 
 Each engine has bare and cowled looks on one part.
+
+| Weapon (needs BDArmory Plus and Module Manager) | Type |
+| --- | --- |
+| Browning AN/M2 .50 cal | Fixed gun, bare or as a gun port |
+| Browning AN/M2 .50 cal Flexible Mount | Single-gun turret on a post |
 
 ## Install
 Copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.

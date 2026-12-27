@@ -1,11 +1,13 @@
-"""Renders what is inside a .mu file (back faces hidden, like KSP). Usage: python preview.py FILE.mu TEXDIR OUT.png"""
+"""Renders what is inside a .mu file (back faces hidden, like KSP). Usage: python preview.py FILE.mu TEXDIR OUT.png
+Guns: add the word gun, then the looks as lists of hidden objects, or yaw,pitch in degrees for a turret:
+python preview.py anm2.mu TEXDIR x.jpg gun Cowl Bare   /   python preview.py anm2_turret.mu TEXDIR x.jpg gun 0,0 40,30"""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector as V, Quaternion as Q
 from io_object_mu.mu import Mu
 from PIL import Image
-f, tex, out = sys.argv[1:4]; mu = Mu().read(f); bpy.ops.wm.read_factory_settings(use_empty=True)
+f, tex, out = sys.argv[1:4]; gun = sys.argv[5:] if 'gun' in sys.argv[4:5] else None; mu = Mu().read(f); bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene; mat = bpy.data.materials.new('m'); mat.use_nodes = True; nt = mat.node_tree; N, K = nt.nodes, nt.links; N.clear()
 def node(t, **k): n = N.new('ShaderNode'+t); [setattr(n, a, b) for a, b in k.items()]; return n
 ti = lambda n, cs: node('TexImage', image=bpy.data.images.load(os.path.abspath(tex)+'/'+n)) if cs is None else ti2(n, cs)
@@ -16,17 +18,18 @@ K.new(d.outputs[0], p.inputs['Base Color']); K.new(d.outputs[1], mr.inputs[0]); 
 me = node('Math', operation='MULTIPLY'); me.inputs[1].default_value = .5; K.new(d.outputs[1], me.inputs[0]); K.new(me.outputs[0], p.inputs['Metallic'])
 g = node('NewGeometry'); mx = node('MixShader'); tr = node('BsdfTransparent'); o = node('OutputMaterial')
 K.new(g.outputs['Backfacing'], mx.inputs[0]); K.new(p.outputs[0], mx.inputs[1]); K.new(tr.outputs[0], mx.inputs[2]); K.new(mx.outputs[0], o.inputs[0])
-objs = {}
-def walk(m, depth=0):
-    t = m.transform; q = Q(t.localRotation); mesh = getattr(m, 'shared_mesh', None)
+from mathutils import Matrix, Euler
+objs = {}; links = []
+def walk(m, depth=0, up=None):
+    t = m.transform; q = Q(t.localRotation); links.append((t.name, up, Matrix.Translation(t.localPosition)@q.to_matrix().to_4x4())); me_ = len(links)-1; mesh = getattr(m, 'shared_mesh', None)
     print(' '*depth+t.name, [round(x, 3) for x in t.localPosition], 'unity-forward(blender axes)', [round(x, 2) for x in q@V((0, 1, 0))], 'collider' if hasattr(m, 'collider') else '', len(mesh.verts) if mesh else '')
     if mesh and hasattr(m, 'renderer') and not hasattr(m, 'collider'):
         b = bpy.data.meshes.new(t.name); b.from_pydata(mesh.verts, [], [x for s in mesh.submeshes for x in s]); u = b.uv_layers.new()
         for l, k in zip(b.loops, u.data): k.uv = mesh.uvs[l.vertex_index][:2]
         b.shade_smooth(); b.normals_split_custom_set_from_vertices([V(n) for n in mesh.normals]); b.materials.append(mat)
-        ob = bpy.data.objects.new(t.name, b); S.collection.objects.link(ob); objs[t.name] = ob
+        ob = bpy.data.objects.new(t.name, b); S.collection.objects.link(ob); objs[t.name] = ob; ob['link'] = me_
         z = [V(v) for v in mesh.verts]; print('   size', [round(max(v[i] for v in z)-min(v[i] for v in z), 3) for i in range(3)])
-    for c in m.children: walk(c, depth+1)
+    for c in m.children: walk(c, depth+1, me_)
 walk(mu.obj); print([(m.name, m.shaderName) for m in mu.materials], [(t.name, t.type) for t in mu.textures])
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 78
 def fit(hide):      # frame each look by itself, whatever its size
@@ -36,9 +39,19 @@ for e, r in ((3.2, (50, 0, 35)), (1.2, (60, 0, -120)), (1.0, (120, 0, 160))):
     l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .15; l.rotation_euler = [math.radians(a) for a in r]; S.collection.objects.link(l)
 S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.30, .34, .40, 1)
 S.render.engine = 'CYCLES'; S.cycles.samples = 24; S.cycles.use_denoising = True; S.render.resolution_x, S.render.resolution_y = 900, 560; S.view_settings.view_transform = 'Standard'; S.view_settings.exposure = -.35
+def pose(yaw=0, pitch=0):       # place every object where its parents put it; guns are turned to face the camera like an engine
+    world = []
+    for n, up, m in links:
+        turn = {'yawTransform': Euler((0, 0, -math.radians(yaw))), 'pitchTransform': Euler((math.radians(pitch), 0, 0))}.get(n, Euler((0, 0, 0)))
+        world.append((world[up] if up is not None else (Matrix.Rotation(-math.pi/2, 4, 'X') if gun is not None else Matrix()))@m@turn.to_matrix().to_4x4())
+    for ob in objs.values(): ob.data.transform(world[ob['link']]@Matrix(ob.get('was', Matrix())).inverted()); ob['was'] = [list(r) for r in world[ob['link']]]
+pose()
 sheet = Image.new('RGB', (1800, 1120)); T = V((0, 0, 0))
 from mathutils import Matrix
-for y, hide in enumerate((('Cowl', 'Keel'), ('Bare',))):
+for y, hide in enumerate((('Cowl', 'Keel'), ('Bare',)) if gun is None else gun):
+    if gun is not None:
+        if hide[0] in '-0123456789': pose(*map(float, hide.split(','))); hide = ()
+        else: hide = (hide,)
     T, K_ = fit(hide)
     for x, pos in enumerate((T+V((-4.5, 3.1, 6.1))*K_, T+V((5.2, 3.75, -5.2))*K_)):         # world: Y is up in the picture
         for n, ob in objs.items(): ob.hide_render = n in hide
