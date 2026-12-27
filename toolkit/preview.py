@@ -1,13 +1,14 @@
 """Renders what is inside a .mu file (back faces hidden, like KSP). Usage: python preview.py FILE.mu TEXDIR OUT.png
 Guns: add the word gun, then the looks as lists of hidden objects, or yaw,pitch in degrees for a turret:
-python preview.py anm2.mu TEXDIR x.jpg gun Cowl Bare   /   python preview.py anm2_turret.mu TEXDIR x.jpg gun 0,0 40,30"""
+python preview.py anm2.mu TEXDIR x.jpg gun Cowl Bare   /   python preview.py anm2_turret.mu TEXDIR x.jpg gun 0,0 40,30
+Cockpits (roof up): python preview.py cockpit_spitfire.mu TEXDIR x.jpg cockpit none"""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector as V, Quaternion as Q
 from io_object_mu.mu import Mu
 from PIL import Image
-f, tex, out = sys.argv[1:4]; gun = sys.argv[5:] if 'gun' in sys.argv[4:5] else None; mu = Mu().read(f); bpy.ops.wm.read_factory_settings(use_empty=True)
+f, tex, out = sys.argv[1:4]; gun = sys.argv[5:] if sys.argv[4:5] in (['gun'], ['cockpit']) else None; mu = Mu().read(f); bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene; mat = bpy.data.materials.new('m'); mat.use_nodes = True; nt = mat.node_tree; N, K = nt.nodes, nt.links; N.clear()
 def node(t, **k): n = N.new('ShaderNode'+t); [setattr(n, a, b) for a, b in k.items()]; return n
 ti = lambda n, cs: node('TexImage', image=bpy.data.images.load(os.path.abspath(tex)+'/'+n)) if cs is None else ti2(n, cs)
@@ -55,7 +56,7 @@ def pose(yaw=0, pitch=0):       # place every object where its parents put it; g
     world = []
     for n, up, m in links:
         turn = {'yawTransform': Euler((0, 0, -math.radians(yaw))), 'pitchTransform': Euler((math.radians(pitch), 0, 0))}.get(n, Euler((0, 0, 0)))
-        world.append((world[up] if up is not None else (Matrix.Rotation(-math.pi/2, 4, 'X') if gun is not None else Matrix()))@m@turn.to_matrix().to_4x4())
+        world.append((world[up] if up is not None else (Matrix.Rotation(math.pi, 4, 'Z') if 'cockpit' in sys.argv[4:5] else Matrix.Rotation(-math.pi/2, 4, 'X') if gun is not None else Matrix()))@m@turn.to_matrix().to_4x4())
     for ob in objs.values(): ob.data.transform(world[ob['link']]@Matrix(ob.get('was', Matrix())).inverted()); ob['was'] = [list(r) for r in world[ob['link']]]
 pose()
 SPIN = 'spin' in sys.argv[4:]      # show the propeller's blurred disc in place of its blades
