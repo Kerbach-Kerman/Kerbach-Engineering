@@ -19,11 +19,11 @@ ROCKETS = dict(
         tags='rs132 rs-132 132mm rocket unguided soviet russian il2 sturmovik ww2 weapon ground attack kerbach',
         text='The larger of the two rockets that Soviet Il-2 ground attack aircraft fired from rails under the wings, and the ancestor of the Katyusha. Not very accurate, so bring several. The rail disappears when the rocket leaves.'),
     r4m=dict(profile=[(0, 0), (.045, .013), (.130, .0275), (.690, .0275), (.715, .019), (.812, .019)], seg=8, fins=(.735, .735, .757, .121, .016, 8, 22.5), top=.085, dry=.020, puff=.45,
-        title='R4M Orkan Rack', short='R4M', id='KerbachR4M', res='R4MRocket', count=12, rpm=850, kg=3.85, cal=55, speed=525, burn=.8, tnt=.65, armor=8, dev=.20, air=True, flak=False, cost=600, entry=1200, rng=1500,
+        title='R4M Orkan Rack', short='R4M', id='KerbachR4M', res='R4MRocket', count=12, rpm=850, kg=3.85, cal=55, speed=525, burn=.8, tnt=.65, armor=8, dev=.20, air=True, flak=False, cost=400, entry=1200, rng=1500,
         tags='r4m orkan hurricane 55mm rocket unguided german me262 fw190 rack salvo ww2 weapon air interceptor kerbach',
         text='Twelve small rockets under a wooden rack, as the Me 262 carried under each wing against bombers. Hold the trigger and all twelve are gone in under a second. Eight fins flip open on each rocket after launch. The rack disappears with the last rocket.'),
     wgr21=dict(profile=[(0, 0), (.060, .024), (.160, .062), (.280, .090), (.420, .105), (1.180, .105), (1.260, .098)], seg=16, fins=None, top=.300, dry=.020, puff=1.4,
-        title='Wfr. Gr. 21 Launcher', short='Wfr. Gr. 21', id='KerbachWGr21', res='WGr21Rocket', count=1, rpm=60, kg=109.55, cal=210, speed=320, burn=1.4, tnt=10.17, armor=30, dev=.20, air=True, flak=True, cost=350, entry=1000, rng=1500,
+        title='Wfr. Gr. 21 Launcher', short='Wfr. Gr. 21', id='KerbachWGr21', res='WGr21Rocket', count=1, rpm=60, kg=109.55, cal=210, speed=320, burn=1.4, tnt=10.17, armor=30, dev=.20, air=True, flak=True, cost=250, entry=1000, rng=1500,
         tags='wgr21 wfrgr21 br21 werfer granate 210mm 21cm nebelwerfer rocket unguided german fw190 bf109 bf110 tube ww2 weapon air interceptor kerbach',
         text='A heavy army rocket in a tube under the wing, used by Fw 190, Bf 109 and Bf 110 fighters to break up bomber formations. It has no fins and spins instead. The real one had a time fuze; this one bursts when it passes close to a target. The tube disappears when the rocket leaves, as pilots dropped theirs.'))
 class R2(R_):

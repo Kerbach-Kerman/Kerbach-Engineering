@@ -16,7 +16,7 @@ R, HALF = .559, .410                                    # the real ball is 44 in
 LAT = math.asin(HALF/R)
 PANES = ((33, 50, 5, 21, 4), (61, 100, 4, 27, 0), (109, 133, 4, 27, 0))     # windows, two by two: from and to in degrees round the ball (0 ahead, 90 away from the aircraft), from and to in degrees sideways, slope
 Ball = namedtuple('Ball', 'title short kg rounds rpm cost tags text pitch_speed yaw_speed')
-BALLS = dict(twin50_turret=Ball('Sperry Ball Turret', 'Sperry Ball', 400, 1000, 1600, 1100, 'sperry ball turret browning m2 50cal 12.7mm machinegun american b17 b24 belly ww2 kerbach',
+BALLS = dict(twin50_turret=Ball('Sperry Ball Turret', 'Sperry Ball', 400, 1000, 1600, 900, 'sperry ball turret browning m2 50cal 12.7mm machinegun american b17 b24 belly ww2 kerbach',
     "The ball under the belly of the B-17, with two .50 caliber guns. It turns all the way round and swings from level to straight out, but it can not aim back at the aircraft it hangs from. There is room for one kerbal, who climbs in at the back; the guns also fire without one. It holds 1,000 rounds and also draws from other .50 cal ammunition boxes. Works on the belly, the back or the nose. Needs a supply of .50 cal ammunition.", 30, 45))      # kg is my estimate, without ammunition; speeds from the 1944 handbook
 
 def hatch(yaw, H, a=25, R=R):

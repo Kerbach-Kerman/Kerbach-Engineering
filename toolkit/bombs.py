@@ -192,7 +192,7 @@ PART:NEEDS[BDArmory]
 	attachRules = 1,1,0,0,1
 	TechRequired = precisionEngineering
 	entryCost = {round(200+b['kg'], -1):.0f}
-	cost = {round(40+b['kg']*.25, -1):.0f}
+	cost = {round(min(40, 10+b['kg']*.6)+b['kg']*.25, -1):.0f}
 	category = none
 	bdacategory = Bombs
 	subcategory = 0
