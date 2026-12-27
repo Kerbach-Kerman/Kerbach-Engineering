@@ -46,9 +46,11 @@ def pose(yaw=0, pitch=0):       # place every object where its parents put it; g
         world.append((world[up] if up is not None else (Matrix.Rotation(-math.pi/2, 4, 'X') if gun is not None else Matrix()))@m@turn.to_matrix().to_4x4())
     for ob in objs.values(): ob.data.transform(world[ob['link']]@Matrix(ob.get('was', Matrix())).inverted()); ob['was'] = [list(r) for r in world[ob['link']]]
 pose()
-sheet = Image.new('RGB', (1800, 1120)); T = V((0, 0, 0))
+LOOKS = [('Cowl', 'Keel', 'AltCowl'), ('Bare', 'AltCowl')]+[('Bare', 'Cowl')]*('AltCowl' in objs)      # what to hide for each look
+if gun is not None: LOOKS = gun
+sheet = Image.new('RGB', (1800, 560*max(2, len(LOOKS)))); T = V((0, 0, 0))
 from mathutils import Matrix
-for y, hide in enumerate((('Cowl', 'Keel'), ('Bare',)) if gun is None else gun):
+for y, hide in enumerate(LOOKS):
     if gun is not None:
         if hide[0] in '-0123456789': pose(*map(float, hide.split(','))); hide = ()
         else: hide = (hide,)

@@ -1,6 +1,7 @@
 """Allison J33-A-35 (General Electric I-40). Usage: python j33.py OUTDIR
 Double-sided centrifugal compressor with fourteen straight-through cans. The real engine had no cowl: it sat inside the rear fuselage
-of the Lockheed P-80. The cowl is a pod with that aircraft's shapes: pointed nose, an intake on each cheek, long tapering tail."""
+of the Lockheed P-80. Cowl is that fuselage from the bulkhead behind the fuel tank to the tailpipe, without fins, measured off the P-80's
+cross-section drawing. AltCowl (Alternative Cowling) is made up: a pod with a boxy front, side by side intakes and a nose cone."""
 import sys
 from jetkit import *
 L = 2.72
@@ -110,24 +111,58 @@ for x, r0 in ((.905, .61), (1.415, .63)):
     b.box('iron', x, .722, 90, (.10, .05, .07), .010); b.cyl('brass', x, .722, 90, .014, .13, 'around', 10)
 b.box('steel', 1.10, .741, 90, (.07, .022, .90), .006)
 
-# ---- shown with the cowl
-w = Mesh(L)
-FX, TX = -.42, 3.66                                               # intake lip, end of the tail
+# ---- shown with the cowl: the P-80's rear fuselage
 def curve(X, R, x):                                               # smooth line through the stations
     n = len(X)-1; i = max(0, min(n-1, sum(x >= q for q in X)-1)); h = X[i+1]-X[i]; t = (x-X[i])/h
     m = [(R[min(k+1, n)]-R[max(k-1, 0)])/(X[min(k+1, n)]-X[max(k-1, 0)])*h for k in (i, i+1)]
     return (2*t**3-3*t*t+1)*R[i]+(t**3-2*t*t+t)*m[0]+(3*t*t-2*t**3)*R[i+1]+(t**3-t*t)*m[1]
-def oval(a, p, q): s, k = math.sin(math.radians(a)), math.cos(math.radians(a)); return (abs(k/p)**2.15+abs(s/q)**2.15)**(-1/2.15)
-NX, NW, NH = [-1.36, -1.30, -1.18, -.98, -.72, FX, 0, .47], [.004, .080, .160, .245, .315, .365, .392, .418], [.004, .090, .185, .295, .390, .460, .462, .418]
-def nose(x, a): return x, oval(a, curve(NX, NW, x), curve(NX, NH, x))          # smooth cover over the accessories; its back half is the inner duct wall
-PX, PW, PH = [FX, .10, .60, 1.10, 1.60, 2.10, 2.60, 3.10, 3.45, TX], [.56, .655, .705, .715, .705, .660, .575, .465, .390, .350], [.50, .610, .690, .735, .728, .680, .590, .475, .395, .350]
-def cheek(a):                                                    # the two D-shaped intakes, a little below the middle like the P-80's
-    d = min(abs((a+6+180) % 360-180), abs((a-186+180) % 360-180)); return (1-(d/50)**2.6)**.5 if d < 50 else 0
+def oval(a, p, q, n=2.15): s, k = math.sin(math.radians(a)), math.cos(math.radians(a)); return (abs(k/p)**n+abs(s/q)**n)**(-1/n)
+def span(a, b, n): return [a+(b-a)*i/n for i in range(n+1)]
+t = Mesh(L)
+BX, JX, EX = -.11, 1.42, 5.46                                     # bulkhead, joint where the tail came off, end of the fuselage
+QX = [BX, .60, JX, 2.20, 3.00, 3.80, 4.60, 5.20, EX]
+QW, QT, QB = [.735, .740, .725, .665, .585, .500, .420, .365, .338], [.775, .775, .768, .718, .630, .540, .455, .385, .345], [.770, .770, .765, .710, .615, .525, .430, .362, .336]      # half width, up, down
+def hull_skin(x, a, d=0): return x, oval(a, curve(QX, QW, x), curve(QX, QT if a % 360 < 180 else QB, x), 2.1)+d
+S = [(BX, JX, 10, 0), (JX, 2.75, 9, .37), (2.75, 4.10, 9, .12), (4.10, EX, 10, .6)]
+for i, (p, q, n, u) in enumerate(S):
+    t.loft('paint', hull_skin, span(p+(.006 if i else .015), q-(.006 if i < 3 else 0), n), uo=u, seg=72)
+    if i: t.loft('dark', lambda x, a: hull_skin(x, a, 0 if abs(x-p) > .0055 else -.010), [p-.006, p-.005, p+.005, p+.006], seg=72)       # panel seams
+red = [t.sw('red', *z) for z in ((.3, .3), (.3, .7), (.7, .7), (.7, .3))]
+for j in range(72):                                               # red line painted round the joint
+    a0, a1 = 5*j, 5*j+5; f = lambda x, a: t.p(*hull_skin(x, a, .0015), a); t.quad([f(JX+.012, a0), f(JX+.042, a0), f(JX+.042, a1), f(JX+.012, a1)], red)
+face = [(.030, None), (.030, -.045), (0, -.040), (0, -.010), (.015, 0)]                                                                    # closed front bulkhead with a raised rim
+t.loft('cast', lambda i, a: (BX+face[int(i)][0], hull_skin(BX, a, face[int(i)][1])[1] if i else .0005), range(5), seg=72)
+for k in range(12): t.box('cast', BX+.022, .39, 30*k+15, (.028, .60, .018), .004)
+t.lathe('alu', [(BX+.030, .20), (BX+.008, .20), (BX+.004, .19), (BX+.004, .13), (BX+.030, .12)][::-1], 40, v=(0, .5)); t.bolts(BX+.004, .16, 16, .009, 'white')
+for k in range(48): t.bolts(BX, hull_skin(BX, 7.5*k)[1]-.025, 1, .007, 'white', 7.5*k, .006)
+t.lathe('dark', [(EX, .335), (EX-.02, .322), (EX-.35, .335), (EX-.35, .28)], 48)                                                          # gap round the tailpipe
+t.lathe('heat', [(EX-.35, .302), (EX+.05, .300), (EX+.07, .296), (EX+.07, .284)], 44, v=(.55, .95)); t.lathe('heat', [(EX+.07, .284), (2.71, .289)], 44, v=(1, .3))
+def scoop(m, x, r, a):
+    g = bmesh.new(); q = [g.verts.new(p) for p in ((-.040, -.01, .05), (.040, -.01, .05), (.030, .036, .042), (-.030, .036, .042), (0, -.020, -.12))]
+    for k in ((0, 1, 2, 3), (1, 0, 4), (2, 1, 4), (3, 2, 4), (0, 3, 4)): g.faces.new([q[j] for j in k])
+    bmesh.ops.recalc_face_normals(g, faces=g.faces); m.add(g, 'paint', m.frame(x, r, a), .2); m.box('black', x-.052, r+.014, a, (.050, .024, .004), .001)
+for s in (0, 180):
+    f = lambda a: a if s == 0 else 180-a
+    for x, a in ((1.12, 32), (1.12, 24), (1.75, 40)): scoop(t, x, hull_skin(x, f(a))[1], f(a))                                             # cooling scoops either side of the joint
+    for x in (.15, .50, .85, 1.20): t.box('iron', x, hull_skin(x, f(-40))[1], f(-40), (.050, .010, .020), .003)                            # catches of the engine doors
+    for a in (75, 0, -62): t.box('iron', JX, hull_skin(JX, f(a))[1]-.004, f(a), (.045, .022, .075), .005)                                   # bolts that held the tail on
+t.box('white', 3.45, hull_skin(3.45, 270)[1], 270, (.14, .012, .30), .005); t.box('dark', 3.45, hull_skin(3.45, 270)[1]+.006, 270, (.09, .006, .22), .002)      # compass sender cover under the tail
+for x, a in ((.40, 268), (1.05, 272), (2.10, 266)): t.cyl('iron', x, hull_skin(x, a)[1], a, .018, .03, 'out', 10, bev=.004)               # drains
+
+# ---- shown with the alternative cowling
+w = Mesh(L)
+FX, TX = -.42, 3.66                                               # intake lip, end of the tail
+NX, NW, NH = [-1.36, -1.30, -1.18, -.98, -.72, FX, 0, .47], [.004, .080, .160, .240, .300, .340, .385, .418], [.004, .090, .190, .305, .410, .490, .480, .418]
+NN = [2.1, 2.1, 2.15, 2.3, 2.6, 3.0, 2.6, 2.0]
+def nose(x, a): return x, oval(a, curve(NX, NW, x), curve(NX, NH, x), curve(NX, NN, x))          # smooth cover over the accessories; its back half is the inner duct wall
+PX, PW, PH = [FX, .10, .60, 1.10, 1.60, 2.10, 2.60, 3.10, 3.45, TX], [.70, .725, .730, .725, .705, .660, .575, .465, .390, .350], [.47, .590, .690, .735, .728, .680, .590, .475, .395, .350]
+PN = [8, 6.5, 4.6, 3.4, 2.7, 2.35, 2.2, 2.1, 2, 2]                    # boxy at the front, round at the tail
+def mouth(a): return max(nose(FX, a)[1]+.010, oval(a, .70, .43, 9))         # box across the nose cone: its two ends are the intakes
+def cheek(a): return max(0, mouth(a)-nose(FX, a)[1]-.05)              # how wide the intake is open at this angle
 def ease(t): t = max(0, min(1, t)); return t*t*(3-2*t)
 def skin(x, a, d=0):
-    lip = nose(FX, a)[1]+.010+.245*cheek(a); k = ease((x-FX)/1.05); return x, lip*(1-k)+oval(a, curve(PX, PW, x), curve(PX, PH, x))*k+d
-def span(a, b, n): return [a+(b-a)*i/n for i in range(n+1)]
-SEG = 120
+    k = ease((x-FX)/1.05); return x, mouth(a)*(1-k)+oval(a, curve(PX, PW, x), curve(PX, PH, x), curve(PX, PN, x))*k+d
+SEG = 180
 w.loft('paint', nose, [-1.36, -1.345, -1.325, -1.30, -1.25, -1.18, -1.08, -.98, -.85, -.72, -.57, FX], v=(.80, .97), seg=SEG); w.loft('alu', nose, span(FX, .47, 6), v=(0, 1), seg=60)
 lip = [(FX+.05, 0), (FX+.012, -.003), (FX-.004, -.012), (FX, -.024), (FX+.05, -.032)]
 w.loft('dark', lambda i, a: (lip[int(i)][0], skin(FX+.05 if i in (0, 4) else FX, a, lip[int(i)][1])[1]), range(4, -1, -1), seg=SEG)                  # intake lips
@@ -151,9 +186,7 @@ w.lathe('heat', [(TX-.35, .306), (TX+.12, .300), (TX+.15, .296), (TX+.15, .284)]
 for s in (0, 180):
     f = lambda a: a if s == 0 else 180-a
     for x in (.45, .85, 1.25, 1.70, 2.20): w.box('iron', x, skin(x, f(-38))[1], f(-38), (.050, .010, .020), .003)                                # cowl catches
-    r = skin(1.75, f(35))[1]; g = bmesh.new(); q = [g.verts.new(p) for p in ((-.040, -.01, .05), (.040, -.01, .05), (.030, .036, .042), (-.030, .036, .042), (0, -.020, -.12))]
-    for k in ((0, 1, 2, 3), (1, 0, 4), (2, 1, 4), (3, 2, 4), (0, 3, 4)): g.faces.new([q[j] for j in k])
-    bmesh.ops.recalc_face_normals(g, faces=g.faces); w.add(g, 'paint', w.frame(1.75, r, f(35)), .2); w.box('black', 1.698, r+.014, f(35), (.050, .024, .004), .001)       # small cooling scoops
+    scoop(w, 1.75, skin(1.75, f(35))[1], f(35))                                                                                   # small cooling scoops
 for x, a in ((.70, 268), (1.25, 272), (1.95, 266)): w.cyl('iron', x, skin(x, a)[1], a, .018, .03, 'out', 10, bev=.004)                          # drains
 fair = bmesh.new()                                                # wing seat: a low leaf-shaped saddle, level on top
 out = [(-.62, 0), (-.56, .050), (-.38, .105), (-.10, .130), (.25, .118), (.58, .076), (.84, .034), (1.0, 0)]
@@ -169,12 +202,14 @@ fairing = [w.frame(XC, 0, 90)@v.co for v in fair.verts]; bmesh.ops.recalc_face_n
 if sum(f.normal.y for f in fair.faces) < 0: bmesh.ops.reverse_faces(fair, faces=fair.faces)
 w.add(fair, 'paint', w.frame(XC, 0, 90), .1)
 
-for m, n in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
+for m, n in ((c, 'Core'), (b, 'Bare'), (t, 'Cowl'), (w, 'AltCowl')): O = m.obj(n, mat, root); print(n, len(O.data.polygons), 'tris'); globals()[n] = O
 # attachment surfaces, one set for each look
 for i, p in enumerate(([(0, .25), (.12, .43), (.40, .45), (.82, .575)], [(.82, .585), (.90, .622), (1.42, .640)], [(1.42, .640), (1.88, .476)], [(1.88, .476), (1.965, .372), (2.72, .322)])):
     hull(Bare, f'BareHull{i+1}', p, L)
 hull(Bare, 'BareHull5', [w.frame(1.10, .60, 90)@V((x, y, z)) for x in (-.04, .04) for y in (-.05, .152) for z in (-.45, .45)], L)
-hull(Cowl, 'CowlHull1', [w.p(*skin(x, a), a) for x in (FX, .20, 1.10, 1.70, 2.60, TX) for a in range(0, 360, 18)], L)
-hull(Cowl, 'CowlHull2', fairing, L); hull(Cowl, 'CowlHull3', [(TX-.02, .305), (TX+.15, .296)], L)
-hull(Cowl, 'CowlHull4', [w.p(*nose(x, a), a) for x in (-1.36, -1.18, -.72, FX) for a in range(0, 360, 20)], L)
+for i, st in enumerate(((BX, .60, JX, 2.20), (2.20, 3.40, 4.60, EX))): hull(Cowl, f'CowlHull{i+1}', [t.p(*hull_skin(x, a), a) for x in st for a in range(0, 360, 18)], L)
+hull(Cowl, 'CowlHull3', [(EX-.02, .305), (EX+.07, .296)], L)
+hull(AltCowl, 'AltHull1', [w.p(*skin(x, a), a) for x in (FX, .20, 1.10, 1.70, 2.60, TX) for a in range(0, 360, 18)], L)
+hull(AltCowl, 'AltHull2', fairing, L); hull(AltCowl, 'AltHull3', [(TX-.02, .305), (TX+.15, .296)], L)
+hull(AltCowl, 'AltHull4', [w.p(*nose(x, a), a) for x in (-1.36, -1.18, -.72, FX) for a in range(0, 360, 20)], L)
 finish(root, L, sys.argv[1]+'/j33.mu')
