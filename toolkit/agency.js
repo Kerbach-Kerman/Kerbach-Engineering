@@ -51,9 +51,10 @@ const small = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 640">
     await page.close();
   }
   await shot(large, 256, 160, path.join(out, 'kerbach.png'));
-  // Same picture as a flag to pick for a save or a mission.
+  // Two flags to pick for a save or a mission: the full logo and the winged K alone, centered. KSP lists each file separately.
   fs.mkdirSync(path.join(process.argv[2], 'Flags'), { recursive: true });
   fs.copyFileSync(path.join(out, 'kerbach.png'), path.join(process.argv[2], 'Flags', 'kerbach.png'));
+  await shot(small.replace('viewBox="0 0 1024 640"', 'viewBox="60 -15 1024 640"').replace('<rect ', '<rect x="60" y="-15" '), 256, 160, path.join(process.argv[2], 'Flags', 'kerbach_k.png'));
   await shot(small, 64, 40, path.join(out, 'kerbach_scaled.png'));
   fs.writeFileSync(path.join(out, 'Agents.cfg'), CFG);
   if (preview) {
