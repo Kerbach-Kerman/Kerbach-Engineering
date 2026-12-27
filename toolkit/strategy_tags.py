@@ -25,18 +25,21 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbach_ne20 ww2late jp;        kerbach_j31 ww2late us;        kerbach_j33 ww2late us
         kerbach_derwent5 postwar uk;    kerbach_yj93 postwar us;       kerbach_nk12 postwar ussr''',
     gun='''
+        kerbach_ww1_vickers ww1 uk;     kerbach_ww1_lmg0815 ww1 de
         kerbach_anm2 interwar us;       kerbach_browning303 interwar uk; kerbach_shvak interwar ussr; kerbach_breda interwar it
         kerbach_hispano ww2early uk;    kerbach_mg151 ww2early de;     kerbach_vya23 ww2early ussr;  kerbach_type99 ww2early jp
         kerbach_ho103 ww2early jp;      kerbach_m4 ww2early us;        kerbach_mk108 ww2late de
         kerbach_big_molins ww2late uk;  kerbach_big_ansaldo ww2late it; kerbach_big_ns45 ww2late ussr
         kerbach_big_bk75 ww2late de;    kerbach_big_ho401 ww2late jp;  kerbach_big_t13e1 ww2late us''',
     turret='''
+        kerbach_ww1_lewis_turret ww1 uk; kerbach_ww1_parabellum_turret ww1 de
         kerbach_anm2_turret interwar us; kerbach_browning303_turret interwar uk; kerbach_breda_turret interwar it
         kerbach_mg131_turret ww2early de; kerbach_ubt_turret ww2early ussr; kerbach_ho103_turret ww2early jp
         kerbach_twin50_turret ww2early us; kerbach_defiant_turret ww2early uk; kerbach_hdl151_turret ww2early de
         kerbach_mv3_turret ww2early ussr; kerbach_pe8_turret ww2early ussr; kerbach_delta_turret ww2early it
         kerbach_g4m_turret ww2late jp;  kerbach_bristol_turret postwar uk''',
     bomb='''
+        kerbachBomb_cooper ww1 uk;      kerbachBomb_puw12 ww1 de
         kerbachBomb_sc50 interwar de;   kerbachBomb_sc250 interwar de; kerbachBomb_fab100 interwar ussr; kerbachBomb_type97 interwar jp
         kerbachBomb_anm64 ww2early us;  kerbachBomb_anm65 ww2early us; kerbachBomb_sc1000 ww2early de; kerbachBomb_sc2500 ww2early de
         kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr''',
@@ -46,7 +49,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
     torpedo='''
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
     ammo='''
-        kerbachAmmo_303 ww1 uk;         kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
+        kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late de
         kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
