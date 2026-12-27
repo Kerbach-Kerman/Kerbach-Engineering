@@ -87,7 +87,7 @@ def shell(s):
 	caliber = {s.caliber}
 	bulletVelocity = {s.speed}
 	bulletMass = {s.mass}
-	explosive = {'Standard' if s.tnt else 'None'}
+	explosive = {'Shaped' if 'HEAT' in s.name else 'Standard' if s.tnt else 'None'}
 	incendiary = {s.fire}
 	tntMass = {s.tnt}
 	fuzeType = {'Impact' if s.tnt else 'None'}

@@ -122,10 +122,12 @@ def save(out, name='kerbach_guns', recolor=True):
     if not recolor: return
     lum = rgb@np.array((.299, .587, .114), 'f4'); mean = lambda a: ','.join(f'{float((a*mask[..., i]).sum()/mask[..., i].sum()):.3f}' for i in range(3))
     # the engines' recolor file, turned towards the guns: same colors to pick from, own picture
-    src = open(out+'/../KerbachEngineering_Recolor.cfg').read(); cut = src.index('KSP_COLOR_PRESET'); t = src[src.index('@PART'):cut].replace('Kerbach_Default', 'Kerbach_Gun_Default').replace('Kerbach_Paint', 'Kerbach_Gun_Paint').replace('Parts/kerbach', 'Parts/kerbach_guns')
-    t = t.replace('\t\tmesh = Keel\n\t\tmesh = AltCowl\n', '').replace('\t\tmesh = StraightCowl\n\t\tmesh = Hub\n', '').replace(':HAS[!MODULE[ModuleWeapon]]', ':HAS[@MODULE[ModuleWeapon]]'); assert t.count('kerbach_guns') == 6 and ':HAS[@MODULE[ModuleWeapon]]' in t, t.count('kerbach_guns')
+    big = name != 'kerbach_guns'; tag = 'Gun2' if big else 'Gun'      # the big cannons (kerbach_big_...) have their own picture and file
+    src = open(out+'/../KerbachEngineering_Recolor.cfg').read(); cut = src.index('KSP_COLOR_PRESET'); t = src[src.index('@PART'):cut].replace('Kerbach_Default', f'Kerbach_{tag}_Default').replace('Kerbach_Paint', f'Kerbach_{tag}_Paint').replace('Parts/kerbach', 'Parts/'+name)
+    t = t.replace('\t\tmesh = Keel\n\t\tmesh = AltCowl\n', '').replace('\t\tmesh = StraightCowl\n\t\tmesh = Hub\n', '').replace(':HAS[!MODULE[ModuleWeapon]]', ':HAS[@MODULE[ModuleWeapon],~name[kerbach_big_*]]'); assert t.count(name) == 6 and ':HAS[@MODULE[ModuleWeapon],~name' in t, t.count(name)
+    if big: t = t.replace('@PART[kerbach_*]:HAS[@MODULE[ModuleWeapon],~name[kerbach_big_*]]', '@PART[kerbach_big_*]:HAS[@MODULE[ModuleWeapon]]')
     import re
     for k, a in (('_DiffuseNorm', lum), ('_MetalNorm', metal), ('_SmoothnessNorm', shine)): t, c = re.subn(rf'(vector = {k},).*', rf'\g<1>{mean(a)}', t); assert c == 1
-    open(out+'/../KerbachEngineering_Recolor_Guns.cfg', 'w').write('// Recolor support for the guns, which have a picture of their own. Needs Textures Unlimited and Module Manager; ignored without them.\n// Main = painted skin, Second = bare metal, Detail = castings. The colors to pick from are in KerbachEngineering_Recolor.cfg. Written by gun_sheet.py.\n'+t)
+    open(out+f"/../KerbachEngineering_Recolor_{'Guns2' if big else 'Guns'}.cfg", 'w').write('// Recolor support for the guns, which have a picture of their own. Needs Textures Unlimited and Module Manager; ignored without them.\n// Main = painted skin, Second = bare metal, Detail = castings. The colors to pick from are in KerbachEngineering_Recolor.cfg. Written by gun_sheet.py.\n'+t)
 
 if __name__ == '__main__': paint(); save(sys.argv[1])

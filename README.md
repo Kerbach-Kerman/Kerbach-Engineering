@@ -50,7 +50,13 @@ Each engine has bare and cowled looks on one part. The propeller engines come wi
 | Ho-103 | 12.7 mm machine gun, bare or as a gun port |
 | Breda-SAFAT 12.7 mm | machine gun, bare or as a gun port |
 | M4 | 37 mm cannon with its ring magazine, bare or as a gun port |
-| Ammunition boxes | Six cheap-to-draw boxes: .50 (shared by every .50 cal, 12.7 mm and 13 mm gun), .303, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm |
+| T13E1 | The B-25H Mitchell's hand-loaded 75 mm cannon, bare or as a gun port |
+| Molins | The Mosquito Tsetse's 57 mm cannon with its automatic loader, bare or as a gun port |
+| BK 7,5 | The Hs 129's 75 mm anti-tank cannon with its drum, bare or as a gun port |
+| NS-45 | The Yak-9K's 45 mm cannon, bare or as a gun port |
+| Ho-401 | The Ki-102's light 57 mm cannon with its drum, bare or as a gun port |
+| Ansaldo 102 mm | The P.108A's 102 mm naval cannon, bare or as a gun port |
+| Ammunition boxes | Eight cheap-to-draw boxes: .50 (shared by every .50 cal, 12.7 mm and 13 mm gun), .303, 20 mm (shared by every 20 mm gun), 23, 30 and 37 mm, 40 to 57 mm, and 75 to 102 mm |
 
 ## Install
 Copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.
