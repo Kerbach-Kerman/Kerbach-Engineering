@@ -15,12 +15,12 @@ static class ShapeTests
 
     static SectionSize Size(float l, float fw, float fh, float fr, float rw, float rh, float rr)
     {
-        return new SectionSize { length = l, frontWidth = fw, frontHeight = fh, frontRoundness = fr, rearWidth = rw, rearHeight = rh, rearRoundness = rr };
+        return new SectionSize { length = l, frontWidth = fw, frontHeight = fh, front = Outline.Box(fr), rearWidth = rw, rearHeight = rh, rear = Outline.Box(rr) };
     }
 
     static string Key(Vector3 v) { return (v.x + 0f).ToString("R") + "," + (v.y + 0f).ToString("R") + "," + (v.z + 0f).ToString("R"); }      // + 0 turns -0 into 0
 
-    static void Sound(SectionSize size, string name)
+    static void Sound(SectionSize size, string name, bool skinToo = true)
     {
         Body body = size.Build();
         foreach (MeshData m in new[] { body.skin, body.ends })
@@ -40,8 +40,14 @@ static class ShapeTests
                 // seen along the axis for the skin: a very short section between very different outlines lies almost flat, and there
                 // the lengthwise part of a normal changes sign from one corner of a face to the next
                 if (m == body.skin) { face.y = 0; n.y = 0; }
-                if (face.magnitude < 1e-7f) continue;               // a sliver in a nearly sharp corner
-                Check(Vector3.Dot(face, n) > 0, name + ": a face looks inwards");
+                float shortest = Math.Min((m.vertices[a] - m.vertices[b]).magnitude, Math.Min((m.vertices[b] - m.vertices[c]).magnitude, (m.vertices[c] - m.vertices[a]).magnitude));
+                float longest = Math.Max((m.vertices[a] - m.vertices[b]).magnitude, Math.Max((m.vertices[b] - m.vertices[c]).magnitude, (m.vertices[c] - m.vertices[a]).magnitude));
+                if (face.magnitude < 1e-7f || m == body.skin && (!skinToo || shortest < .02f * longest)) continue;               // a sliver in a nearly sharp corner
+                // at a knife edge the corners of a face disagree, so a face is wrong only if it looks away from all three of them
+                Vector3 na = m.normals[a], nb = m.normals[b], nc = m.normals[c];
+                if (m == body.skin) { na.y = 0; nb.y = 0; nc.y = 0; }
+                bool good = m == body.skin ? Vector3.Dot(face, na) > 0 || Vector3.Dot(face, nb) > 0 || Vector3.Dot(face, nc) > 0 : Vector3.Dot(face, n) > 0;
+                Check(good, (m == body.skin ? "SKIN " : "END ") + name + ": a face looks inwards");
             }
         }
         var edges = new Dictionary<string, int>();                  // closed: every edge is used once in each direction
@@ -70,11 +76,21 @@ static class ShapeTests
             hullVolume += Vector3.Dot(body.hull.vertices[body.hull.triangles[i]], Vector3.Cross(body.hull.vertices[body.hull.triangles[i + 1]], body.hull.vertices[body.hull.triangles[i + 2]])) / 6;
         }
         Check(edges.Values.All(n => n == 0), name + ": the collision shape has gaps");
-        Near(hullVolume, body.volume, 1e-3, name + ": volume of the collision shape");
+        Near(hullVolume, body.volume, name.StartsWith("drawn") ? 8e-2 : 1e-3, name + ": volume of the collision shape");
         Check(body.hull.vertices.Count <= 255, name + ": too many points for a collision shape");
         Check(body.volume > 0 && body.skinArea > 0, name + ": no volume");
-        int last = body.skin.uv.Count - 1, count = Profile.Rounded(1, 1, 1).points.Length;
+        int last = body.skin.uv.Count - 1, count = body.skin.uv.Count / 5;
         Check(Math.Abs(body.skin.uv[count - 1].x - Math.Round(body.skin.uv[count - 1].x)) < 1e-4 && Math.Abs(body.skin.uv[last].y - Math.Round(body.skin.uv[last].y)) < 1e-4, name + ": the picture doesn't close");
+    }
+
+    static Outline Drawn(System.Random random, Func<float, float, float> pick)
+    {
+        int n = 1 + random.Next(Outline.MaxPoints - 2);
+        var o = new Outline().Add(0, random.Next(3) == 0 ? pick(-1, -.6f) : -1, random.Next(3) == 0 ? pick(0, 1) : 0);
+        for (int i = 0; i < n; i++) o.Add(pick(.15f, 1), Mathf.Lerp(-1, 1, (i + pick(.1f, .9f)) / n), random.Next(3) == 0 ? 0 : pick(0, 1));
+        o.Add(0, random.Next(3) == 0 ? pick(.6f, 1) : 1, random.Next(3) == 0 ? pick(0, 1) : 0);
+        o = Outline.Parse(o.ToString());
+        return o.Crosses(1, 1) || o.Crosses(10, 1) || o.Crosses(1, 10) ? Drawn(random, pick) : o;
     }
 
     static int Main(string[] args)
@@ -100,9 +116,29 @@ static class ShapeTests
             Near(to.x, Mathf.Lerp(t.rearWidth, t.frontWidth, to.y / t.length + .5f) / 2, 1e-3, "an attached part leaves the skin");
             Check((t.Move(to, s) - at).magnitude < 1e-2, "an attached part doesn't come back");
         }
+        // drawn outlines: random corners down the right side, some hollow, with random roundings
+        for (int i = 0; i < 1500; i++)
+        {
+            SectionSize s = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), 1, pick(.1f, 10), pick(.1f, 10), random.Next(3) / 2f);
+            s.front = Drawn(random, pick);
+            if (i % 3 == 0) s.rear = Drawn(random, pick); else if (i % 3 == 1) s.rear = s.front;
+            Outline back = Outline.Parse(s.front.ToString());
+            Check(back != null && back.ToString() == s.front.ToString(), "an outline changes when saved and loaded: " + s.front);
+            // two very different drawn outlines can cross each other on the way from one to the other: there the skin is only checked for gaps
+            Sound(s, "drawn " + i + " " + s.front + " / " + s.rear, i % 3 == 1);
+        }
+        Check(Outline.Parse("") == null && Outline.Parse("1,2;3") == null && Outline.Parse("0,-1,0;0,1,0") == null, "a broken outline is accepted");
         // file name: writes the section a new part starts as; with length, front width, height, roundness, rear width, height, roundness: that one
         Func<int, float> arg = i => float.Parse(args[i], CultureInfo.InvariantCulture);
-        if (args.Length == 8) File.WriteAllText(args[0], Json(Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7)).Build()));
+        if (args.Length == 10)          // and two drawn outlines, front and rear
+        {
+            SectionSize drawn = Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7));
+            drawn.front = Outline.Parse(args[8]); drawn.rear = Outline.Parse(args[9]);
+            Check(drawn.front != null && drawn.rear != null && !drawn.front.Crosses(drawn.frontWidth, drawn.frontHeight) && !drawn.rear.Crosses(drawn.rearWidth, drawn.rearHeight), "not a proper outline");
+            Sound(drawn, "the outlines given");
+            File.WriteAllText(args[0], Json(drawn.Build()));
+        }
+        else if (args.Length == 8) File.WriteAllText(args[0], Json(Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7)).Build()));
         else if (args.Length > 0) File.WriteAllText(args[0], Json(Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build()));
         b = Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
         Console.WriteLine("default section: skin " + b.skinArea + " m2, " + b.skin.triangles.Count / 3 + " + " + b.ends.triangles.Count / 3 + " triangles, " + b.hull.vertices.Count + " hull points");

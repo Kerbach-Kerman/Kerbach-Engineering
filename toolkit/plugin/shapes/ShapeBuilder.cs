@@ -6,36 +6,14 @@ using UnityEngine;
 
 namespace KerbachEngineering.Shapes
 {
-    /// <summary>A closed outline seen along the axis. x = sideways, y = the part's Z. The last point repeats the first; a sharp corner is two or more
-    /// points in one place with different normals. All profiles blended together need the same number of points.</summary>
+    /// <summary>A closed outline seen along the axis, ready for building. x = sideways, y = the part's Z. Starts at the middle of the belly, runs up the
+    /// +x side and down the -x side; the last point repeats the first. A sharp corner is two points in one place with different normals. All
+    /// profiles blended together need the same number of points: Outline.Pair makes two that match.</summary>
     public class Profile
     {
-        public const int CornerSteps = 8;
         public Vector2[] points, normals;
         public float[] along;               // share of the way round, 0 to 1
         public float perimeter;
-
-        /// <summary>A rectangle whose corners are quarter ellipses. roundness 0 = box, 1 = ellipse (a circle if width = height).</summary>
-        public static Profile Rounded(float width, float height, float roundness)
-        {
-            float hw = width / 2, hh = height / 2, r = Mathf.Clamp01(roundness);
-            var p = new List<Vector2>();
-            var n = new List<Vector2>();
-            p.Add(new Vector2(0, hh)); n.Add(new Vector2(0, 1));
-            for (int quarter = 0; quarter < 4; quarter++)
-            {
-                float sx = quarter < 2 ? 1 : -1, sy = quarter == 0 || quarter == 3 ? 1 : -1;
-                var centre = new Vector2(sx * hw * (1 - r), sy * hh * (1 - r));
-                for (int i = 0; i <= CornerSteps; i++)
-                {
-                    float a = (quarter + (float)i / CornerSteps) * Mathf.PI / 2, s = Mathf.Sin(a), c = Mathf.Cos(a);
-                    p.Add(centre + new Vector2(r * hw * s, r * hh * c));
-                    n.Add(new Vector2(s / hw, c / hh).normalized);
-                }
-            }
-            p[p.Count - 1] = p[0]; n[n.Count - 1] = n[0];        // closed exactly
-            return new Profile(p.ToArray(), n.ToArray());
-        }
 
         public Profile(Vector2[] points, Vector2[] normals)
         {
@@ -45,6 +23,234 @@ namespace KerbachEngineering.Shapes
             for (int i = 1; i < points.Length; i++) along[i] = along[i - 1] + (points[i] - points[i - 1]).magnitude;
             perimeter = along[points.Length - 1];
             for (int i = 0; i < points.Length; i++) along[i] /= perimeter;
+        }
+    }
+
+    /// <summary>An outline as the player draws it: the right half of a shape that is the same left and right, as corner points from the top middle
+    /// (x = 0) to the bottom middle (x = 0), each with a rounding from 0 (sharp) to 1 (as round as its two edges allow). x from 0 to 1 is the share of
+    /// half the width, y from -1 (top) to 1 (belly) the share of half the height. A box with full rounding is an exact ellipse.</summary>
+    public class Outline
+    {
+        public const int MaxPoints = 14, FilletSteps = 16;
+        public List<Vector2> points = new List<Vector2>();
+        public List<float> rounding = new List<float>();
+
+        public static Outline Box(float roundness)
+        {
+            float r = Mathf.Clamp01(roundness);
+            var o = new Outline();
+            o.Add(0, -1, 0); o.Add(1, -1, r); o.Add(1, 1, r); o.Add(0, 1, 0);
+            return o;
+        }
+
+        public Outline Add(float x, float y, float r) { points.Add(new Vector2(x, y)); rounding.Add(r); return this; }
+
+        public Outline Clone() { return new Outline { points = new List<Vector2>(points), rounding = new List<float>(rounding) }; }
+
+        /// <summary>The same rounding on every corner but the two in the middle.</summary>
+        public void RoundAll(float r) { for (int i = 1; i < rounding.Count - 1; i++) rounding[i] = Mathf.Clamp01(r); }
+
+        public override string ToString()
+        {
+            var text = new System.Text.StringBuilder();
+            for (int i = 0; i < points.Count; i++)
+                text.Append(i > 0 ? " " : "").Append(Number(points[i].x)).Append(',').Append(Number(points[i].y)).Append(',').Append(Number(rounding[i]));
+            return text.ToString();
+        }
+
+        static string Number(float f) { return f.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture); }
+
+        /// <summary>Null if the text is no outline.</summary>
+        public static Outline Parse(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            var o = new Outline();
+            foreach (string point in text.Trim().Split(' '))
+            {
+                string[] f = point.Split(',');
+                float x, y, r;
+                var style = System.Globalization.NumberStyles.Float; var culture = System.Globalization.CultureInfo.InvariantCulture;
+                if (f.Length != 3 || !float.TryParse(f[0], style, culture, out x) || !float.TryParse(f[1], style, culture, out y) || !float.TryParse(f[2], style, culture, out r)) return null;
+                if (float.IsNaN(x + y + r)) return null;
+                o.Add(Mathf.Clamp01(x), Mathf.Clamp(y, -1, 1), Mathf.Clamp01(r));
+            }
+            if (o.points.Count < 3 || o.points.Count > MaxPoints) return null;
+            o.points[0] = new Vector2(0, o.points[0].y); o.points[o.points.Count - 1] = new Vector2(0, o.points[o.points.Count - 1].y);
+            return o;
+        }
+
+        /// <summary>The right half as a fine line of points in metres, from the top middle to the bottom middle; sharp[i] marks a sharp corner;
+        /// where[i] says which corner a point belongs to: the corner's number at a sharp one, from a quarter before to a quarter after it round a rounding.</summary>
+        public void Trace(float width, float height, List<Vector2> line, List<bool> sharp, List<float> where)
+        {
+            int k = points.Count - 1;
+            var scale = new Vector2(width / 2, height / 2);
+            System.Func<int, Vector2> corner = i => { Vector2 p = Vector2.Scale(points[i < 0 ? -i : i > k ? 2 * k - i : i], scale); if (i < 0 || i > k) p.x = -p.x; return p; };
+            System.Func<int, float> round = i => rounding[i < 0 ? -i : i > k ? 2 * k - i : i];
+            for (int i = 0; i <= k; i++)
+            {
+                Vector2 p = corner(i), toBefore = corner(i - 1) - p, toAfter = corner(i + 1) - p;
+                float r = round(i), before = toBefore.magnitude, after = toAfter.magnitude;
+                // each edge is shared by the roundings at its two ends, so they never overlap
+                float tb = r <= 0 ? 0 : before * r * r / (r + round(i - 1)), ta = r <= 0 ? 0 : after * r * r / (r + round(i + 1));
+                float cos = before > 1e-9f && after > 1e-9f ? Vector2.Dot(toBefore, toAfter) / before / after : -1;
+                bool straight = cos < -.99985f;                 // under 1 degree
+                if (r <= 0 || straight || Mathf.Max(tb, ta) < .005f * (width + height))         // too small a rounding to see: a sharp corner
+                {
+                    Put(line, sharp, where, p, !straight, i);
+                    continue;
+                }
+                Vector2 a = p + toBefore / before * tb, b = p + toAfter / after * ta;
+                float w = Mathf.Sqrt(Mathf.Max(0, (1 - cos) / 2));         // sine of half the corner's angle: a circle's arc when the two legs are equal
+                int from = i == 0 ? FilletSteps / 2 : 0, to = i == k ? FilletSteps / 2 : FilletSteps;
+                for (int step = from; step <= to; step++)
+                {
+                    float u = (float)step / FilletSteps, ka = (1 - u) * (1 - u), kp = 2 * u * (1 - u) * w, kb = u * u;
+                    Put(line, sharp, where, (ka * a + kp * p + kb * b) / (ka + kp + kb), false, i + (u - .5f) / 2);
+                }
+            }
+            line[0] = new Vector2(0, line[0].y); line[line.Count - 1] = new Vector2(0, line[line.Count - 1].y);
+        }
+
+        static void Put(List<Vector2> line, List<bool> sharp, List<float> where, Vector2 p, bool isSharp, float at)
+        {
+            if (line.Count > 0 && (line[line.Count - 1] - p).sqrMagnitude < 1e-12f) { sharp[sharp.Count - 1] |= isSharp; return; }
+            line.Add(p); sharp.Add(isSharp); where.Add(at);
+        }
+
+        /// <summary>True if the outline, at this width and height, runs across itself: such a shape has no proper inside.</summary>
+        public bool Crosses(float width, float height)
+        {
+            var line = new List<Vector2>();
+            Trace(width, height, line, new List<bool>(), new List<float>());
+            for (int i = line.Count - 2; i > 0; i--) line.Add(new Vector2(-line[i].x, line[i].y));
+            int n = line.Count;
+            for (int i = 0; i < n; i++)
+                for (int j = i + 2; j < n; j++)
+                {
+                    if (i == 0 && j == n - 1) continue;         // neighbours round the end
+                    Vector2 a = line[i], b = line[(i + 1) % n], c = line[j], d = line[(j + 1) % n];
+                    float ab = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x), ab2 = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x);
+                    float cd = (d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x), cd2 = (d.x - c.x) * (b.y - c.y) - (d.y - c.y) * (b.x - c.x);
+                    if (ab * ab2 < 0 && cd * cd2 < 0) return true;
+                }
+            return false;
+        }
+
+        // one half outline, measured
+        class Half
+        {
+            public List<Vector2> line = new List<Vector2>();
+            public List<bool> sharp = new List<bool>();
+            public float[] share;                   // 0 to 1 down the half: by corner number, so that two outlines with as many corners match corner to
+                                                    // corner whatever their sizes, or by distance if they have different numbers of corners
+            public float[] arc;                     // 0 to 1 by distance
+            public Vector2[] face, smooth;          // outward normal of the piece after each point, and of each point
+
+            public Half(Outline o, float width, float height, bool byCorner)
+            {
+                var where = new List<float>();
+                o.Trace(width, height, line, sharp, where);
+                int n = line.Count;
+                arc = new float[n]; face = new Vector2[n]; smooth = new Vector2[n];
+                for (int i = 1; i < n; i++) arc[i] = arc[i - 1] + (line[i] - line[i - 1]).magnitude;
+                for (int i = 0; i < n; i++) arc[i] /= arc[n - 1];
+                arc[n - 1] = 1;
+                share = arc;
+                if (byCorner)
+                {
+                    share = new float[n];
+                    for (int i = 0; i < n; i++) share[i] = where[i] / (o.points.Count - 1);
+                    share[0] = 0; share[n - 1] = 1;
+                }
+                for (int i = 0; i < n - 1; i++) { Vector2 t = (line[i + 1] - line[i]).normalized; face[i] = new Vector2(t.y, -t.x); }
+                face[n - 1] = face[n - 2];
+                for (int i = 1; i < n - 1; i++) smooth[i] = (face[i - 1] + face[i]).normalized;
+                smooth[0] = sharp[0] ? face[0] : new Vector2(0, -1);
+                smooth[n - 1] = sharp[n - 1] ? face[n - 2] : new Vector2(0, 1);
+            }
+
+            /// <summary>The places this outline needs a point: corners, where a bend starts and ends, every few degrees round a bend, and not too far apart.</summary>
+            public List<float> Places()
+            {
+                int n = line.Count;
+                var turn = new float[n];
+                for (int i = 1; i < n - 1; i++) turn[i] = Mathf.Acos(Mathf.Clamp(Vector2.Dot(face[i - 1], face[i]), -1, 1)) * Mathf.Rad2Deg;
+                for (float coarser = 1; ; coarser *= 1.5f)
+                {
+                    var places = new List<float> { 0 };
+                    float bend = 0, last = 0;
+                    for (int i = 1; i < n - 1; i++)
+                    {
+                        bend += turn[i];
+                        bool edge = turn[i] > .05f && (turn[i - 1] <= .05f || turn[i + 1] <= .05f) && coarser == 1;
+                        if (!sharp[i] && !edge && bend < 11.2f * coarser && arc[i] - last < coarser / 12) continue;
+                        places.Add(share[i]); bend = 0; last = arc[i];
+                    }
+                    places.Add(1);
+                    if (places.Count <= 40 || coarser > 20) return places;
+                }
+            }
+
+            /// <summary>Adds the point at this share of the way, twice if doubled: the second with the normal of what follows.</summary>
+            public void At(float at, bool doubled, List<Vector2> points, List<Vector2> normals)
+            {
+                int i = System.Array.BinarySearch(share, at);
+                Vector2 p, before, after;
+                if (i >= 0)
+                {
+                    p = line[i];
+                    before = sharp[i] && i > 0 ? face[i - 1] : smooth[i]; after = sharp[i] && i < line.Count - 1 ? face[i] : smooth[i];
+                }
+                else
+                {
+                    i = Mathf.Clamp(~i - 1, 0, line.Count - 2);
+                    float t = Mathf.Clamp01((at - share[i]) / (share[i + 1] - share[i]));
+                    p = Vector2.Lerp(line[i], line[i + 1], t);
+                    before = after = Vector2.Lerp(sharp[i] ? face[i] : smooth[i], sharp[i + 1] ? face[i] : smooth[i + 1], t).normalized;
+                }
+                points.Add(p); normals.Add(before);
+                if (doubled) { points.Add(p); normals.Add(after); }
+            }
+
+            public bool SharpAt(float at) { int i = System.Array.BinarySearch(share, at); return i >= 0 && sharp[i]; }
+        }
+
+        /// <summary>The two ends of a section as profiles with matching points: each gets a point wherever either of them needs one.</summary>
+        public static Profile[] Pair(Outline rear, float rearWidth, float rearHeight, Outline front, float frontWidth, float frontHeight)
+        {
+            bool byCorner = rear.points.Count == front.points.Count;
+            var halves = new[] { new Half(rear, rearWidth, rearHeight, byCorner), new Half(front, frontWidth, frontHeight, byCorner) };
+            var places = new List<float>(halves[0].Places());
+            places.AddRange(halves[1].Places());
+            places.Sort();
+            var kept = new List<float>();
+            foreach (float at in places)
+            {
+                if (kept.Count > 0 && at == kept[kept.Count - 1]) continue;
+                bool sharp = halves[0].SharpAt(at) || halves[1].SharpAt(at);
+                if (!sharp && kept.Count > 0 && at - kept[kept.Count - 1] < 5e-4f && at < 1) continue;             // a needless near double
+                if (kept.Count > 1 && at == 1 && 1 - kept[kept.Count - 1] < 5e-4f && !halves[0].SharpAt(kept[kept.Count - 1]) && !halves[1].SharpAt(kept[kept.Count - 1])) kept.RemoveAt(kept.Count - 1);
+                kept.Add(at);
+            }
+            var result = new Profile[2];
+            for (int h = 0; h < 2; h++)
+            {
+                var points = new List<Vector2>(); var normals = new List<Vector2>();
+                foreach (float at in kept) halves[h].At(at, at > 0 && at < 1 && (halves[0].SharpAt(at) || halves[1].SharpAt(at)), points, normals);
+                int n = points.Count;
+                points[0] = new Vector2(0, points[0].y); points[n - 1] = new Vector2(0, points[n - 1].y);
+                var loop = new Vector2[2 * n]; var loopNormals = new Vector2[2 * n];
+                for (int i = 0; i < n; i++)
+                {
+                    // up the right side, backwards through the half, then down the left
+                    int j = n - 1 - i;
+                    loop[i] = points[j]; loopNormals[i] = normals[j];
+                    loop[n + i] = new Vector2(points[i].x == 0 ? 0 : -points[i].x, points[i].y); loopNormals[n + i] = new Vector2(-normals[i].x, normals[i].y);
+                }
+                result[h] = new Profile(loop, loopNormals);
+            }
+            return result;
         }
     }
 
@@ -118,38 +324,87 @@ namespace KerbachEngineering.Shapes
                     body.skin.Triangle(a, b, d);
                     body.skin.Triangle(a, d, c);
                 }
-            End(body.ends, rear, -length / 2, -1);
-            End(body.ends, front, length / 2, 1);
-            MeshData hull = body.hull;
-            for (int i = 0; i < count; i++)
-            {
-                hull.vertices.Add(new Vector3(rear.points[i].x, -length / 2, rear.points[i].y));
-                hull.vertices.Add(new Vector3(front.points[i].x, length / 2, front.points[i].y));
-            }
-            hull.vertices.Add(new Vector3(0, -length / 2, 0));
-            hull.vertices.Add(new Vector3(0, length / 2, 0));
+            // the end plates and the collision shape use each place once; a place counts as one if both ends have their points together there
+            var once = new List<int>();
             for (int i = 0; i < count - 1; i++)
+                if (once.Count == 0 || rear.points[i] != rear.points[once[once.Count - 1]] || front.points[i] != front.points[once[once.Count - 1]]) once.Add(i);
+            End(body.ends, rear, once, -length / 2, -1);
+            End(body.ends, front, once, length / 2, 1);
+            MeshData hull = body.hull;
+            var some = new List<int>();                         // a collision shape may have 255 points
+            for (int i = 0, step = (once.Count * 2 + 253) / 254; i < once.Count; i += step) some.Add(once[i]);
+            foreach (int i in some) hull.vertices.Add(new Vector3(rear.points[i].x, -length / 2, rear.points[i].y));
+            foreach (int i in some) hull.vertices.Add(new Vector3(front.points[i].x, length / 2, front.points[i].y));
+            for (int i = 0, n = some.Count; i < n; i++)
             {
-                int a = 2 * i, b = a + 2, c = a + 1, d = a + 3;
+                int a = i, b = (i + 1) % n, c = n + i, d = n + b;
                 hull.Triangle(a, b, d);
                 hull.Triangle(a, d, c);
-                hull.Triangle(2 * count, b, a);
-                hull.Triangle(2 * count + 1, c, d);
             }
+            var rearPlate = new List<Vector2>(); var frontPlate = new List<Vector2>();
+            foreach (int i in some) { rearPlate.Add(rear.points[i]); frontPlate.Add(front.points[i]); }
+            foreach (int[] t in Plate(rearPlate)) hull.Triangle(t[0], t[2], t[1]);
+            foreach (int[] t in Plate(frontPlate)) hull.Triangle(some.Count + t[0], some.Count + t[1], some.Count + t[2]);
             Measure(body);
             return body;
         }
 
-        // a flat plate, a fan round its middle; the picture lies flat on it at its real size, a panel line half a metre either side of the middle
-        static void End(MeshData mesh, Profile profile, float y, int side)
+        // a flat plate; the picture lies flat on it at its real size, a panel line half a metre either side of the middle
+        static void End(MeshData mesh, Profile profile, List<int> once, float y, int side)
         {
-            int first = mesh.vertices.Count, count = profile.points.Length;
+            int first = mesh.vertices.Count;
             var normal = new Vector3(0, side, 0);
-            mesh.Vertex(new Vector3(0, y, 0), normal, Vector3.right, Vector3.forward, new Vector2(.5f, .5f) / PanelSize);
-            foreach (Vector2 p in profile.points)
+            var outline = new List<Vector2>();
+            foreach (int i in once)
+            {
+                Vector2 p = profile.points[i];
+                outline.Add(p);
                 mesh.Vertex(new Vector3(p.x, y, p.y), normal, Vector3.right, Vector3.forward, (p + new Vector2(.5f, .5f)) / PanelSize);
-            for (int i = 1; i < count; i++)
-                if (side > 0) mesh.Triangle(first, first + i, first + i + 1); else mesh.Triangle(first, first + i + 1, first + i);
+            }
+            foreach (int[] t in Plate(outline))
+                if (side > 0) mesh.Triangle(first + t[0], first + t[1], first + t[2]); else mesh.Triangle(first + t[0], first + t[2], first + t[1]);
+        }
+
+        static float Twice(Vector2 a, Vector2 b, Vector2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }      // twice the area of a triangle, with its sign
+
+        /// <summary>Cuts an outline, which may have hollows, into triangles by cutting off one corner after another. The triangles turn the way the
+        /// front plate needs. Every edge of the outline is the edge of one triangle, flat ones included, so the plate meets the skin without gaps.</summary>
+        public static List<int[]> Plate(List<Vector2> outline)
+        {
+            var left = new List<int>();
+            for (int i = 0; i < outline.Count; i++) left.Add(i);
+            float turns = 0;
+            for (int i = 0; i < outline.Count; i++) turns += outline[i].x * outline[(i + 1) % outline.Count].y - outline[(i + 1) % outline.Count].x * outline[i].y;
+            float way = turns < 0 ? -1 : 1;
+            var triangles = new List<int[]>();
+            while (left.Count > 2)
+            {
+                int best = -1; float bestArea = float.MinValue;
+                for (int i = 0; i < left.Count && best < 0; i++)
+                {
+                    Vector2 a = outline[left[(i + left.Count - 1) % left.Count]], b = outline[left[i]], c = outline[left[(i + 1) % left.Count]];
+                    float area = Twice(a, b, c) * way;
+                    if (area < -1e-9f) continue;
+                    bool flat = area <= 1e-9f, free = !flat || Vector2.Dot(a - b, c - b) <= 0;          // a flat corner goes if it lies between its neighbours
+                    for (int j = 0; j < left.Count && free && !flat; j++)
+                    {
+                        Vector2 q = outline[left[j]];
+                        if (q == a || q == b || q == c) continue;
+                        free = !(Twice(a, b, q) * way >= 0 && Twice(b, c, q) * way >= 0 && Twice(c, a, q) * way >= 0);       // on the edge counts as inside
+                    }
+                    if (free) best = i;
+                }
+                if (best < 0)                                   // an outline that crosses itself: cut where it is least wrong
+                    for (int i = 0; i < left.Count; i++)
+                    {
+                        float area = Twice(outline[left[(i + left.Count - 1) % left.Count]], outline[left[i]], outline[left[(i + 1) % left.Count]]) * way;
+                        if (area > bestArea) { bestArea = area; best = i; }
+                    }
+                int before = left[(best + left.Count - 1) % left.Count], after = left[(best + 1) % left.Count];
+                triangles.Add(way > 0 ? new[] { before, after, left[best] } : new[] { before, left[best], after });
+                left.RemoveAt(best);
+            }
+            return triangles;
         }
 
         static void Measure(Body body)
@@ -168,15 +423,20 @@ namespace KerbachEngineering.Shapes
         }
     }
 
-    /// <summary>The sizes of a fuselage section, and where things attached to it belong.</summary>
+    /// <summary>The sizes and outlines of a fuselage section, and where things attached to it belong.</summary>
     public struct SectionSize
     {
-        public float length, frontWidth, frontHeight, frontRoundness, rearWidth, rearHeight, rearRoundness;
+        public float length, frontWidth, frontHeight, rearWidth, rearHeight;
+        public Outline front, rear;
 
         public Body Build()
         {
-            return ShapeBuilder.Section(length, Profile.Rounded(rearWidth, rearHeight, rearRoundness), Profile.Rounded(frontWidth, frontHeight, frontRoundness));
+            Profile[] ends = Outline.Pair(rear, rearWidth, rearHeight, front, frontWidth, frontHeight);
+            return ShapeBuilder.Section(length, ends[0], ends[1]);
         }
+
+        /// <summary>The middle of the belly halfway along: where the part's own surface attachment sits.</summary>
+        public Vector3 Belly { get { return new Vector3(0, 0, (front.points[front.points.Count - 1].y * frontHeight + rear.points[rear.points.Count - 1].y * rearHeight) / 4); } }
 
         /// <summary>Where a point on this section goes when the section becomes the other one: same share of the length, same side.</summary>
         public Vector3 Move(Vector3 point, SectionSize to)

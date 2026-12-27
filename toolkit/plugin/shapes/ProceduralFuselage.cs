@@ -43,6 +43,10 @@ namespace KerbachEngineering
          UI_FloatRange(scene = UI_Scene.Editor, minValue = 0f, maxValue = 100f, stepIncrement = 5f)]
         public float rearRoundness = 100f;
 
+        // the outline of each end as drawn in the profile window (Outline.ToString); empty = a box rounded by the slider
+        [KSPField(isPersistant = true)] public string frontProfile = "";
+        [KSPField(isPersistant = true)] public string rearProfile = "";
+
         [KSPField(guiActiveEditor = true, guiName = "Weight", groupName = Group, groupDisplayName = GroupTitle)]
         public string weightText = "";
 
@@ -52,6 +56,7 @@ namespace KerbachEngineering
 
         static readonly string[] Sliders = { "length", "frontWidth", "frontHeight", "frontRoundness", "rearWidth", "rearHeight", "rearRoundness" };
 
+        Outline front, rear;
         Mesh skinMesh, endsMesh, hullMesh;
         SectionSize built;                                  // what the meshes show now
         bool isBuilt;
@@ -63,8 +68,10 @@ namespace KerbachEngineering
         {
             get
             {
-                return new SectionSize { length = length, frontWidth = frontWidth, frontHeight = frontHeight, frontRoundness = frontRoundness / 100,
-                                         rearWidth = rearWidth, rearHeight = rearHeight, rearRoundness = rearRoundness / 100 };
+                if (front == null) front = Outline.Parse(frontProfile) ?? Outline.Box(frontRoundness / 100);
+                if (rear == null) rear = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100);
+                return new SectionSize { length = length, frontWidth = frontWidth, frontHeight = frontHeight, front = front.Clone(),
+                                         rearWidth = rearWidth, rearHeight = rearHeight, rear = rear.Clone() };
             }
         }
 
@@ -82,17 +89,51 @@ namespace KerbachEngineering
 
         void OnDestroy()
         {
+            ProfileEditor.Close(this);
             Destroy(skinMesh); Destroy(endsMesh); Destroy(hullMesh);
         }
 
         void OnSlider(BaseField field, object before)
         {
             if (!isBuilt) return;
+            // the roundness slider rounds every corner of that end's outline alike
+            if (field.name == "frontRoundness") { front.RoundAll(frontRoundness / 100); frontProfile = front.ToString(); }
+            if (field.name == "rearRoundness") { rear.RoundAll(rearRoundness / 100); rearProfile = rear.ToString(); }
+            Changed();
+        }
+
+        void Changed()
+        {
             SectionSize old = built, now = Wanted;
             MoveAttached(old, now);
             Rebuild();
             settleTime = .3f;                               // wait until the slider rests: measuring the shape for the drag is slow
             if (!settling) StartCoroutine(Settle());
+        }
+
+        [KSPEvent(guiActiveEditor = true, guiName = "Draw front profile", groupName = Group, groupDisplayName = GroupTitle)]
+        public void DrawFront() { ProfileEditor.Open(this, true); }
+
+        [KSPEvent(guiActiveEditor = true, guiName = "Draw rear profile", groupName = Group, groupDisplayName = GroupTitle)]
+        public void DrawRear() { ProfileEditor.Open(this, false); }
+
+        void OnGUI() { ProfileEditor.Draw(this); }
+
+        public Outline GetOutline(bool atFront) { SectionSize size = Wanted; return atFront ? size.front : size.rear; }
+        public Vector2 EndSize(bool atFront) { return atFront ? new Vector2(frontWidth, frontHeight) : new Vector2(rearWidth, rearHeight); }
+
+        /// <summary>A new outline for one end, from the profile window; the part's copies in symmetry follow.</summary>
+        public void SetOutline(bool atFront, Outline outline, bool copies = true)
+        {
+            if (atFront) { front = outline.Clone(); frontProfile = outline.ToString(); }
+            else { rear = outline.Clone(); rearProfile = outline.ToString(); }
+            if (isBuilt) Changed();
+            if (!copies) return;
+            foreach (Part twin in part.symmetryCounterparts)
+            {
+                var module = twin.Modules.GetModule<KerbachProceduralFuselage>();
+                if (module != null) module.SetOutline(atFront, outline, false);
+            }
         }
 
         void Rebuild()
@@ -119,7 +160,7 @@ namespace KerbachEngineering
             SetNode(part.FindAttachNode("top"), new Vector3(0, length / 2, 0), Mathf.Min(frontWidth, frontHeight));
             SetNode(part.FindAttachNode("bottom"), new Vector3(0, -length / 2, 0), Mathf.Min(rearWidth, rearHeight));
             if (part.srfAttachNode != null)
-                part.srfAttachNode.position = part.srfAttachNode.originalPosition = SurfacePoint(Wanted);
+                part.srfAttachNode.position = part.srfAttachNode.originalPosition = Wanted.Belly;
             part.CoMOffset = body.skinCentre;
             weightText = Mass.ToString("F3") + " t";
             part.UpdateMass();
@@ -143,8 +184,6 @@ namespace KerbachEngineering
             filter.sharedMesh = mesh;
         }
 
-        static Vector3 SurfacePoint(SectionSize size) { return new Vector3(0, 0, (size.frontHeight + size.rearHeight) / 4); }
-
         static void SetNode(AttachNode node, Vector3 position, float diameter)
         {
             if (node == null) return;
@@ -160,7 +199,7 @@ namespace KerbachEngineering
                 if (node.id == "top") Push(node.attachedPart, new Vector3(0, half, 0));
                 else if (node.id == "bottom") Push(node.attachedPart, new Vector3(0, -half, 0));
             if (part.srfAttachNode != null && part.parent != null && part.srfAttachNode.attachedPart == part.parent)
-                Push(part.parent, SurfacePoint(now) - SurfacePoint(old));
+                Push(part.parent, now.Belly - old.Belly);
             foreach (Part child in part.children)
             {
                 if (part.attachNodes.Exists(n => n.attachedPart == child)) continue;       // on one of the ends: moved above
