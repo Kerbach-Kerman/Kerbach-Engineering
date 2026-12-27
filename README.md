@@ -18,6 +18,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Daimler-Benz DB 605 (Messerschmitt Bf 109 G) | Propeller |
 | Wright R-1820 Cyclone (Boeing B-17 Flying Fortress) | Propeller |
 | Pratt & Whitney R-2800 Double Wasp (Vought F4U Corsair) | Propeller |
+| Pratt & Whitney R-2800 Double Wasp, four blades (Vought F4U-4 Corsair) | Propeller |
 | Shvetsov ASh-82FN (Lavochkin La-5FN) | Propeller |
 | BMW 801 D-2 (Focke-Wulf Fw 190 A) | Propeller |
 | Klimov VK-105 (Yakovlev Yak-9) | Propeller |
