@@ -36,4 +36,11 @@ ASh-82FN, start and idle: the B-25 recording 329617, stop: the C-47 recording 43
 NK-12 (nk12_*.wav): "EMALS E-2D Advanced Hawkeye Lauch.flac" by qubodup, https://freesound.org/people/qubodup/sounds/162446/ and "turboprop engine take off" by mycompasstv, https://freesound.org/people/mycompasstv/sounds/476932/, both CC0 1.0, slowed and doubled.
 Clerget 9B (clerget9b_*.wav) and Oberursel UR.II (oberursel_*.wav), idle and high power: "G02-15-Nieuport Biplane Fly By.wav", https://freesound.org/people/craigsmith/sounds/437739/, start: "G02-20-Biplane Engine Sputters.wav", https://freesound.org/people/craigsmith/sounds/437744/, both by craigsmith, CC0 1.0. Stop: the C-47 recording 437834 above.
 Mercedes D.IIIa (mercedes_d3a_*.wav), high power: "G01-14-Fokker Biplane Lands.wav", https://freesound.org/people/craigsmith/sounds/437721/, idle: "G01-15-Fokker Biplane idles and Guns Engine.wav", https://freesound.org/people/craigsmith/sounds/437722/, start: "G02-07-Biplane Motor Starts and Idles.wav", https://freesound.org/people/craigsmith/sounds/437730/, all by craigsmith, CC0 1.0. Stop: the C-47 recording 437834 above.
+V-1710 (v1710_*.wav) and VK-105 (vk105_*.wav), start: "P-40C - Allison Startup" by Fight2FlyPhoto, https://freesound.org/people/Fight2FlyPhoto/sounds/142899/
+Licensed under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+V-1710 and VK-105, high power: "P-40 Takeoff" by Fight2FlyPhoto, https://freesound.org/people/Fight2FlyPhoto/sounds/161119/
+Licensed under CC BY-NC 3.0, https://creativecommons.org/licenses/by-nc/3.0/ (no commercial use). Its falling pitch was evened out.
+V-1710 and VK-105, idle and stop: the Merlin recording 276597 above. None of these is a recording of a VK-105.
+Sabre (sabre_*.wav): the Merlin recording 276597 above, doubled and played faster; not a recording of a Sabre.
+Hispano-Suiza 8Be (hispano8be_*.wav), start and idle: "G01-09-Fokker Biplane Idles and Revs.wav" by craigsmith, https://freesound.org/people/craigsmith/sounds/437716/, CC0 1.0; high power: the Fokker recording 437722, stop: the C-47 recording 437834, both above. Not a recording of a Hispano-Suiza.
 Changes to all of the engine recordings: cut, filtered, levelled and looped.

@@ -12,8 +12,8 @@ bmw801: Fight2FlyPhoto's Fw 190 start 161104 and takeoff 161102 (CC BY-NC 3.0, n
 r2800: trouxel's F4U Corsair, 251314 taxi and 251315 take off (CC BY-NC 3.0, need credit); Fight2FlyPhoto's P-47 start 142900 (CC BY 3.0, needs credit); the C-47's stop.
 merlin: squashy555's Merlin 276597 (CC0) and mattew's Spitfire fly past 42968 (CC BY 4.0, not CC0: needs its credit).
 falcon: the Merlin recording 276597 (CC0), slowed; not a Falcon.
-sabre: the Merlin recording 276597 (CC0), doubled and faster; not a Sabre. Waits for approval.
-vk105: the v1710's recordings (142899 and 161119 need their credit) and 276597; not a VK-105. Waits for approval.
+sabre: the Merlin recording 276597 (CC0), doubled and faster; not a Sabre.
+vk105: the v1710's recordings (142899 and 161119 need their credit) and 276597; not a VK-105.
 v1710: Fight2FlyPhoto's P-40C, 142899 trying to start (CC BY 3.0) and 161119 taking off (CC BY-NC 3.0), which need their credit; idle and stop: the Merlin 276597 (CC0).
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
