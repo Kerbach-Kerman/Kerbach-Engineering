@@ -52,15 +52,12 @@ for a in (-6, 186): b.pipe('white', [(.93, .69, a), (1.20, .70, a), (1.52, .69, 
 
 # ---- shown with the cowl
 RC, RB = .665, .635                                      # cowl, and the body behind the exhaust gap
-def blister(w, a, st, seg=10, cap=False):
+def blister(w, a, st, seg=10):
     """Bulge lying on the cowl at angle a: st = (x, half width, height, radius it lies on)."""
     P = lambda s, j: w.p(s[0], s[3]-.003+(s[2]+.003)*math.cos(math.pi*(j/seg-.5))**1.2, a+math.degrees(s[1]*(2*j/seg-1)/s[3])); u = lambda j: .905+.075*j/seg
     for i, (s, t) in enumerate(zip(st, st[1:])):
         v0, v1 = (w.bv('paint', .08+.84*k/(len(st)-1)) for k in (i, i+1))
         for j in range(seg): w.quad([P(s, j), P(t, j), P(t, j+1), P(s, j+1)], [(u(j), v0), (u(j), v1), (u(j+1), v1), (u(j+1), v0)])
-    if cap:
-        s = st[0]; m = w.p(s[0], s[3]-.003, a)
-        for j in range(seg): w.quad([m, P(s, j), P(s, j+1)], [w.sw('black', *q) for q in ((.5, .5), (.3, .7), (.7, .7))])
 def front(w):
     w.lathe('paint', [(.66, .398), (.60, .400), (.572, .412), (.560, .435), (.566, .462), (.60, .500), (.67, .540), (.76, .583), (.90, .632), (1.02, .651), (1.10, .656), (1.40, .663), (1.55, RC)], 56, uo=-.395)     # armoured ring with the oil tank and cooler inside
     for x, r in ((.675, .543), (.905, .634)): w.lathe('dark', [(x, r+.0012), (x+.007, r+.0042)], 56)                                # its two joints
@@ -79,9 +76,6 @@ def front(w):
         arc('steel', m-29, m+29, RB+.004, RB+.004, 2.05, 2.40, 8, .010)
         for k in range(3): x = 2.17+.062*k; arc('dark', m-22, m+22, RB+.0055, RB+.0055, x, x+.030, 8, .003, (.3, .7)); arc('paint', m-22, m+22, RB+.005, RB+.018, x+.030, x+.052, 8, .010)
     for a in (-8, 188): blister(w, a, [(.93, .01, 0, .628), (1.00, .070, .022, .640), (1.12, .110, .045, .652), (1.35, .125, .056, .660), (1.62, .120, .052, RC), (1.80, .095, .032, RC), (1.885, .06, .010, RC)])     # over the air ducts
-    for a in (72, 108):                                   # the two guns on top
-        blister(w, a, [(1.18, .042, .036, .653), (1.40, .055, .048, .662), (1.70, .070, .058, RC), (1.89, .076, .060, RC), (2.04, .078, .088, RB), (2.24, .070, .066, RB), (2.40, .040, .012, RB)], cap=True)
-        w.cyl('iron', 1.14, .672, a, .015, .16, 'along', 10); w.cyl('dark', 1.058, .672, a, .010, .008, 'along', 8)
 w = Mesh(L); front(w)                                             # standard: flat end that bolts to a fuselage
 w.lathe('paint', [(1.95, .605), (2.00, RB-.004), (2.08, RB), (L, RB)], 48, uo=.3); w.lathe('steel', [(L, RB), (L+.001, 0)], 48)
 
