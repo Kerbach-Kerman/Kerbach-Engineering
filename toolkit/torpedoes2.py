@@ -11,9 +11,9 @@ KIND = dict(
     mark12=dict(r=.225, length=4.953, cg=2.35, body=(12, 470, 2024, 436), hull=[(.10, .035), (.13, .125), (.24, .200), (.42, .225), (3.25, .225), (3.75, .205), (4.15, .160), (4.45, .100), (4.62, .062)], props=(4.70, 4.79)))
 # figures: navweaps.com. Arming run: not found for either, so the Mark 13's. TNT equivalent: Type 97 explosive (205 kg) x 1.07, my estimate; the Mark XII's 176 kg is TNT.
 CFG = dict(
-    type91=dict(title='Type 91 Torpedo', short='Type 91', mass=.835, speed=21.6, rng=2000, tnt=219, cost=1800, time=103,
+    type91=dict(title='Type 91 Torpedo', short='Type 91', mass=.835, speed=21.6, rng=2000, tnt=219, cost=700, time=103,
         text='The torpedo of the B5N Kate, in the Mod 2 version that was dropped in Pearl Harbor. It is light and fast, with a 205 kg warhead and no homing head: it runs straight ahead at 42 knots, for 2,000 m, at the depth you set in the editor.', tags='type 91 kai 2 torpedo japanese japan b5n kate g4m betty pearl harbor'),
-    mark12=dict(title='18-inch Mark XII Torpedo', short='Mark XII', mass=.702, speed=20.6, rng=1370, tnt=176, cost=1600, time=77,
+    mark12=dict(title='18-inch Mark XII Torpedo', short='Mark XII', mass=.702, speed=20.6, rng=1370, tnt=176, cost=600, time=77,
         text='The torpedo of the Swordfish and the Beaufort, the lightest of the three, with 176 kg of TNT and no homing head: it runs straight ahead at 40 knots, for 1,370 m, at the depth you set in the editor.', tags='18 inch mark 12 xii mk12 torpedo british uk royal navy swordfish beaufort bismarck taranto'))
 TAIL_TEXT = ' Point the aircraft at where the ship is going to be, fly level and let go. It explodes on contact, but only after its first 180 m through the water, so do not drop it too close. It dives before it settles at its depth, so it needs deep water under it.'
 

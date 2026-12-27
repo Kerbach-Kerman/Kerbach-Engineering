@@ -1,0 +1,121 @@
+// Checks ShapeBuilder outside KSP. With a file name it also writes the default section for shape_part.py.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using KerbachEngineering.Shapes;
+using UnityEngine;
+
+static class ShapeTests
+{
+    static int failed;
+    static void Check(bool ok, string what) { if (!ok) { failed++; if (failed < 20) Console.WriteLine("FAILED: " + what); } }
+    static void Near(double value, double wanted, double share, string what) { Check(Math.Abs(value - wanted) <= share * Math.Abs(wanted), what + ": " + value + " instead of " + wanted); }
+
+    static SectionSize Size(float l, float fw, float fh, float fr, float rw, float rh, float rr)
+    {
+        return new SectionSize { length = l, frontWidth = fw, frontHeight = fh, frontRoundness = fr, rearWidth = rw, rearHeight = rh, rearRoundness = rr };
+    }
+
+    static string Key(Vector3 v) { return (v.x + 0f).ToString("R") + "," + (v.y + 0f).ToString("R") + "," + (v.z + 0f).ToString("R"); }      // + 0 turns -0 into 0
+
+    static void Sound(SectionSize size, string name)
+    {
+        Body body = size.Build();
+        foreach (MeshData m in new[] { body.skin, body.ends })
+        {
+            Check(m.vertices.Count == m.normals.Count && m.vertices.Count == m.uv.Count && m.vertices.Count == m.tangents.Count, name + ": arrays of different length");
+            for (int i = 0; i < m.vertices.Count; i++)
+            {
+                Check(!float.IsNaN(m.vertices[i].sqrMagnitude + m.uv[i].sqrMagnitude + m.tangents[i].sqrMagnitude), name + ": not a number");
+                Check(Math.Abs(m.normals[i].magnitude - 1) < 1e-3, name + ": normal is not of length 1");
+                Check(Math.Abs(new Vector3(m.tangents[i].x, m.tangents[i].y, m.tangents[i].z).magnitude - 1) < 1e-3, name + ": tangent is not of length 1");
+            }
+            for (int i = 0; i < m.triangles.Count; i += 3)
+            {
+                int a = m.triangles[i], b = m.triangles[i + 1], c = m.triangles[i + 2];
+                Vector3 face = Vector3.Cross(m.vertices[b] - m.vertices[a], m.vertices[c] - m.vertices[a]);
+                Vector3 n = m.normals[a] + m.normals[b] + m.normals[c];
+                // seen along the axis for the skin: a very short section between very different outlines lies almost flat, and there
+                // the lengthwise part of a normal changes sign from one corner of a face to the next
+                if (m == body.skin) { face.y = 0; n.y = 0; }
+                if (face.magnitude < 1e-7f) continue;               // a sliver in a nearly sharp corner
+                Check(Vector3.Dot(face, n) > 0, name + ": a face looks inwards");
+            }
+        }
+        var edges = new Dictionary<string, int>();                  // closed: every edge is used once in each direction
+        foreach (MeshData m in new[] { body.skin, body.ends })
+            for (int i = 0; i < m.triangles.Count; i += 3)
+                for (int k = 0; k < 3; k++)
+                {
+                    string p = Key(m.vertices[m.triangles[i + k]]), q = Key(m.vertices[m.triangles[i + (k + 1) % 3]]);
+                    if (p == q) continue;
+                    bool forward = string.CompareOrdinal(p, q) < 0;
+                    string e = forward ? p + "|" + q : q + "|" + p;
+                    int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
+                }
+        Check(edges.Values.All(n => n == 0), name + ": the skin has gaps");
+        edges.Clear();
+        float hullVolume = 0;
+        for (int i = 0; i < body.hull.triangles.Count; i += 3)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                string p = Key(body.hull.vertices[body.hull.triangles[i + k]]), q = Key(body.hull.vertices[body.hull.triangles[i + (k + 1) % 3]]);
+                bool forward = string.CompareOrdinal(p, q) < 0;
+                string e = forward ? p + "|" + q : q + "|" + p;
+                int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
+            }
+            hullVolume += Vector3.Dot(body.hull.vertices[body.hull.triangles[i]], Vector3.Cross(body.hull.vertices[body.hull.triangles[i + 1]], body.hull.vertices[body.hull.triangles[i + 2]])) / 6;
+        }
+        Check(edges.Values.All(n => n == 0), name + ": the collision shape has gaps");
+        Near(hullVolume, body.volume, 1e-3, name + ": volume of the collision shape");
+        Check(body.hull.vertices.Count <= 255, name + ": too many points for a collision shape");
+        Check(body.volume > 0 && body.skinArea > 0, name + ": no volume");
+        int last = body.skin.uv.Count - 1, count = Profile.Rounded(1, 1, 1).points.Length;
+        Check(Math.Abs(body.skin.uv[count - 1].x - Math.Round(body.skin.uv[count - 1].x)) < 1e-4 && Math.Abs(body.skin.uv[last].y - Math.Round(body.skin.uv[last].y)) < 1e-4, name + ": the picture doesn't close");
+    }
+
+    static int Main(string[] args)
+    {
+        Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
+        Near(b.volume, Math.PI * .625 * .625 * 2, .01, "volume of a cylinder"); Near(b.skinArea, Math.PI * 1.25 * 2, .01, "skin of a cylinder");
+        Check(b.skinCentre.magnitude < 1e-4, "centre of a cylinder");
+        b = Size(3, 2, 1, 0, 2, 1, 0).Build();
+        Near(b.volume, 6, 1e-4, "volume of a box"); Near(b.skinArea, 18, 1e-4, "skin of a box");
+        b = Size(3, 1, 1, 1, 2, 2, 1).Build();
+        Near(b.volume, Math.PI * 3 / 3 * (1 + .5 + .25), .01, "volume of a cone section"); Check(b.skinCentre.y < -.1f, "a cone's weight sits at its wide end");
+        Near(b.skinArea, Math.PI * 1.5 * Math.Sqrt(9 + .25), .01, "skin of a cone section");
+
+        foreach (float r in new[] { 0f, .05f, .5f, 1f }) foreach (float q in new[] { 0f, .5f, 1f }) Sound(Size(1.5f, 1, 1.6f, r, 1.2f, .9f, q), "roundness " + r + " to " + q);
+        var random = new System.Random(1);
+        Func<float, float, float> pick = (lo, hi) => lo + (hi - lo) * (float)random.NextDouble();
+        for (int i = 0; i < 1500; i++)
+        {
+            SectionSize s = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f, pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f), t = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), 1, pick(.1f, 10), pick(.1f, 10), 1);
+            Sound(s, "random " + i);
+            var at = new Vector3(0, pick(-.5f, .5f) * s.length, 0); at.x = Mathf.Lerp(s.rearWidth, s.frontWidth, at.y / s.length + .5f) / 2;
+            Vector3 to = s.Move(at, t);
+            Near(to.x, Mathf.Lerp(t.rearWidth, t.frontWidth, to.y / t.length + .5f) / 2, 1e-3, "an attached part leaves the skin");
+            Check((t.Move(to, s) - at).magnitude < 1e-2, "an attached part doesn't come back");
+        }
+        // file name: writes the section a new part starts as; with length, front width, height, roundness, rear width, height, roundness: that one
+        Func<int, float> arg = i => float.Parse(args[i], CultureInfo.InvariantCulture);
+        if (args.Length == 8) File.WriteAllText(args[0], Json(Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7)).Build()));
+        else if (args.Length > 0) File.WriteAllText(args[0], Json(Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build()));
+        b = Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
+        Console.WriteLine("default section: skin " + b.skinArea + " m2, " + b.skin.triangles.Count / 3 + " + " + b.ends.triangles.Count / 3 + " triangles, " + b.hull.vertices.Count + " hull points");
+        Console.WriteLine(failed == 0 ? "all checks passed" : failed + " checks FAILED");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static string List(IEnumerable<float[]> rows) { return "[" + string.Join(",", rows.Select(r => "[" + string.Join(",", r.Select(f => f.ToString("R", CultureInfo.InvariantCulture)).ToArray()) + "]").ToArray()) + "]"; }
+    static string Json(MeshData m)
+    {
+        return "{\"verts\":" + List(m.vertices.Select(v => new[] { v.x, v.y, v.z })) + ",\"normals\":" + List(m.normals.Select(v => new[] { v.x, v.y, v.z }))
+             + ",\"tangents\":" + List(m.tangents.Select(v => new[] { v.x, v.y, v.z, v.w })) + ",\"uv\":" + List(m.uv.Select(v => new[] { v.x, v.y }))
+             + ",\"tris\":[" + string.Join(",", Enumerable.Range(0, m.triangles.Count / 3).Select(i => "[" + m.triangles[3 * i] + "," + m.triangles[3 * i + 1] + "," + m.triangles[3 * i + 2] + "]").ToArray()) + "]}";
+    }
+    static string Json(Body b) { return "{\"Skin\":" + Json(b.skin) + ",\"Ends\":" + Json(b.ends) + ",\"Hull\":" + Json(b.hull) + "}"; }
+}

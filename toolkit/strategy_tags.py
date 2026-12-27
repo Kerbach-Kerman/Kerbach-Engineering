@@ -54,14 +54,17 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late''',
     cockpit='''
         kerbachCockpit_spitfire ww2early uk''',
+    # structure has no role word of its own: era only
+    none='''
+        kerbachShape_procedural_fuselage ww1''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
-for n, (e, c, r) in PARTS.items(): assert e in ERAS and c in COUNTRIES+[''] and r in ROLES, n
+for n, (e, c, r) in PARTS.items(): assert e in ERAS and c in COUNTRIES+[''] and r in ROLES+['none'], n
 
 
 def words(name):
     if name not in PARTS: raise SystemExit(f'{name} has no line in PARTS in strategy_tags.py: add its era, country and role there')
     era, country, role = PARTS[name]
-    return ' '.join('ke_'+w for w in (era, country, role) if w)
+    return ' '.join('ke_'+w for w in (era, country, role) if w and w != 'none')
 
 
 def tagged(text):
