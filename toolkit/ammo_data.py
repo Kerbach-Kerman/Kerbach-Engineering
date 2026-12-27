@@ -4,7 +4,8 @@ from collections import namedtuple
 Box = namedtuple('Box', 'id ammo title grams rounds big small stripe cost guns shells')      # grams = one complete cartridge; None = BDArmory's own ammo type
 Shell = namedtuple('Shell', 'name label caliber speed mass tnt fire ap')                      # m/s, kg, kg of explosive, incendiary, penetration factor
 BOXES = [
- Box('50cal', '50CalAmmo', '.50 cal', None, 200, 'KAL .50', '200 CARTRIDGES', (178, 52, 40), 80, 'every .50 cal and 12.7 mm gun: Browning AN/M2, Ho-103 and Breda-SAFAT', [      # one box for all of them (User); the AN/M2 fires BDArmory's 12.7mm shells
+ Box('50cal', '50CalAmmo', '.50 cal', None, 200, 'KAL .50', '200 CARTRIDGES', (178, 52, 40), 80, 'every .50 cal and 12.7 mm gun: Browning AN/M2, Ho-103 and Breda-SAFAT', [      # one box for all of them (User)
+  Shell('50M8Bullet', '.50 M8 API', 12.7, 899, .042, 0, True, 1.1), Shell('50M2APBullet', '.50 M2 AP', 12.7, 866, .0459, 0, False, 1.2), Shell('50M1IncBullet', '.50 M1 Incendiary', 12.7, 911, .041, 0, True, .7),      # AN/M2: speeds from TM 9-225 (36 inch barrel), weights from the bullet drawings; penetration factors: estimate
   Shell('12.7x81APBullet', '12.7x81 AP', 12.7, 760, .0354, 0, False, 1), Shell('12.7x81HEBullet', '12.7x81 HE', 12.7, 770, .033, .00073, True, .6)]),      # Ho-103 and Breda
  Box('303', '303BritishAmmo', '.303 British', 24, 800, 'KAL .303', '800 CARTRIDGES', (60, 104, 168), 60, 'the Browning .303', [
   Shell('303APBullet', '.303 AP', 7.7, 762, .0113, 0, False, 1), Shell('303IncBullet', '.303 Incendiary', 7.7, 747, .0098, 0, True, .7)]),
