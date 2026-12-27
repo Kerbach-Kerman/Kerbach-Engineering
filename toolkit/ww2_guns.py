@@ -341,9 +341,9 @@ def turret(g, out):
             for z in (1, -1): m.face([m.p(x-z*.001, r*math.cos(a), .140+r*math.sin(a)) for r, a in c], [m.at('iron', *q) for q in ((.2, .2), (.8, .2), (.8, .8), (.2, .8))], V((0, 0, z)))
     for dx, dy in ((.036, .0012), (.0012, .036)):
         for z in (1, -1): m.face([m.p(x-z*.0005, a, .140+b) for a, b in ((-dx, -dy), (dx, -dy), (dx, dy), (-dx, dy))], [m.at('iron', *q) for q in ((.2, .2), (.8, .2), (.8, .8), (.2, .8))], V((0, 0, z)))
-    x0, x1, y0, y1, a, s_ = k.can; tin = 'can303' if k.gun == 'browning303' else 'can50'; m.blk('paint', x0, x1, y0, y1, a, s_, skip='tlr')
+    x0, x1, y0, y1, a, s_ = k.can; tin = 'can303' if k.gun == 'browning303' else 'can50'; m.blk('olive', x0, x1, y0, y1, a, s_, skip='tlr')
     for q in (1, -1): m.face([m.p(x, s_+q*a, y) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [m.at(tin, 1-u if q < 0 else u, v) for u, v in ((0, 1), (1, 1), (1, 0), (0, 0))], V((q, 0, 0)))       # stencil reads right on both sides
-    m.blk('steel', x0-.005, x1+.005, y1, y1+.008, a+.004, s_, skip='b')
+    m.blk('olive', x0-.005, x1+.005, y1, y1+.008, a+.004, s_, skip='b')
     m.blk('steel', (x0+x1)/2-.05, (x0+x1)/2+.05, F-.002, F+.010, (abs(s_)-a)/2, -(abs(s_)-a)/2, skip='lr')                                                   # can on the left, held by a bracket
     fx, fy = k.feed; h = k.case; e0, e1 = -abs(s_)+a*.6, -.030; pts = [(e0+(e1-e0)*t, max(fy+.018*math.sin(math.pi*min(1, t*1.1)), y1+.010 if t < .5 else 0)) for t in span(0, 1, 5)]        # belt from the can into the feed opening, painted on a curved strip
     for i, ((q0, h0), (q1, h1)) in enumerate(zip(pts, pts[1:])):

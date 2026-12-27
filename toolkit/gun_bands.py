@@ -23,7 +23,7 @@ for n, w, h in ISLANDS:                                 # shelves, left to right
     assert y+h+8 <= SIZE, 'the picture is full'
     RECT[n] = (x, y, w, h); x += w+12; row = max(row, h)
 # the wide gap at the right of the first shelves, where the unused flange was: two guns that only come on flexible mounts
-RECT.update(mg131_side=(1374, 224, 465, 122), mg131_top=(1374, 358, 465, 80), ubt_side=(1374, 450, 665, 134), ubt_top=(1374, 596, 665, 104), jacket131=(1851, 224, 182, 110), jacket131b=(1851, 346, 83, 92)); del RECT['flange']
+RECT.update(mg131_side=(1374, 224, 465, 122), mg131_top=(1374, 358, 465, 80), ubt_side=(1374, 450, 665, 134), ubt_top=(1374, 596, 665, 104), jacket131=(1851, 224, 182, 110), jacket131b=(1851, 346, 83, 92), olive=(1956, 352, 64, 64)); del RECT['flange']
 for a in RECT:
     for b in RECT: assert a == b or any(RECT[a][i]+RECT[a][i+2]+10 <= RECT[b][i] or RECT[b][i]+RECT[b][i+2]+10 <= RECT[a][i] for i in (0, 1)), (a, b)
 FREE = SIZE-(y+row+12)                                  # rows of pixels left for more guns
