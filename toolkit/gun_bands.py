@@ -3,7 +3,7 @@ New gun: add its VIEW and its two pictures at the END of ISLANDS, so the guns al
 SIZE = 2048
 # side view of each receiver: x from, x to, bottom, top, half width (metres behind the muzzle, up, sideways)
 VIEW = dict(browning303=(.590, 1.045, -.081, .064, .034), anm2=(.772, 1.378, -.066, .099, .042), mg151=(.978, 1.738, -.102, .110, .094), mk108=(.568, 1.052, -.090, .124, .100), vya23=(.820, 2.142, -.074, .144, .052),
-            hispano=(1.783, 2.417, -.062, .182, .074), shvak=(1.148, 1.602, -.064, .062, .044), type99=(.678, 1.302, -.077, .080, .048), ho103=(.653, 1.230, -.078, .080, .040), breda=(.638, 1.300, -.082, .074, .058), m4=(1.448, 2.252, -.107, .048, .054),
+            hispano=(1.783, 2.417, -.062, .182, .074), shvak=(1.133, 1.587, -.042, .084, .044), type99=(.678, 1.302, -.077, .080, .048), ho103=(.653, 1.230, -.078, .080, .040), breda=(.638, 1.300, -.082, .074, .058), m4=(1.448, 2.252, -.107, .048, .054),
             mg131=(.655, 1.120, -.062, .060, .040), ubt=(.690, 1.355, -.062, .072, .052))      # flexible mounts only
 FINE = dict.fromkeys(('hispano', 'shvak', 'type99', 'ho103', 'breda', 'm4'), .64)      # these are painted at 640 px per metre, or they would not fit
 MATS = ('steel', 'iron', 'black', 'cast', 'dark', 'paint', 'brass', 'red', 'plate', 'castplate')

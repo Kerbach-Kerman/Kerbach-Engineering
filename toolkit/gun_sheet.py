@@ -66,11 +66,14 @@ def paint():
                 b = (x0+x*1000, y-q, x0+(x+long)*1000, y+q); D['hi'].rounded_rectangle([(b[0]-2)*K, (b[1]-2)*K, (b[2]+2)*K, (b[3]+2)*K], 5*K, fill=160); fill('rounded_rectangle', b, 'hole', 50, 4.5); D['col'].arc([b[0]*K, b[1]*K, b[2]*K, b[3]*K], 60, 120, fill=(90, 92, 95), width=K); x += step
         fill('rectangle', (x0-5, y0-5, x0+18, y0+h+5), 'cast', 165); shade((x0+18, y0-5, x0+23, y0+h+5), 140)
     # the same for the guns painted smaller: name, radius, first hole and end (m), long and wide (m), step, rows, stagger
-    for n, r, first, last, long, wide, step, rows, stag in (('jacket131', .0175, .012, .176, .009, .009, .0185, 8, 1), ('jacket131b', .032, .010, .078, .011, .013, .022, 8, 1), ('jacket103', .021, .025, .430, .020, .009, .040, 6, 1), ('jacketbreda', .0245, .020, .432, .013, .013, .0275, 8, 1), ('jacket99', .0365, .030, .345, .011, .040, .026, 4, 0), ('cage', .060, .030, .205, .150, .020, .170, 9, 0)):
+    for n, r, first, last, long, wide, step, rows, stag in (('jacket131', .0175, .012, .176, .009, .009, .0185, 8, 1), ('jacket131b', .032, .010, .078, .011, .013, .022, 8, 1), ('jacket103', .021, .025, .430, .020, .009, .040, 6, 1), ('jacketbreda', .0245, .020, .432, .013, .013, .0275, 8, 1), ('jacket99', .0365, .030, .345, .011, .040, .026, 4, 0)):
         x0, y0, w, h = RECT[n]; kx, ky = 1000 if '131' in n else 640, h/(2*np.pi*r); fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black' if n in ('jacket99', 'jacket131', 'jacket131b') else 'cast')
         for i in range(rows):
             y = y0+h*(i+.5)/rows; x = first+step/2*(i % 2)*stag
             while x+long < last: b = (x0+x*kx, y-wide*ky/2, x0+(x+long)*kx, y+wide*ky/2); D['hi'].rounded_rectangle([(b[0]-1.5)*K, (b[1]-1.5)*K, (b[2]+1.5)*K, (b[3]+1.5)*K], 4*K, fill=165); fill('rounded_rectangle', b, 'hole', 50, min(b[2]-b[0], b[3]-b[1])*.45); x += step
+    x0, y0, w, h = RECT['cage']; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black')                                  # sleeve of the ShVAK's drum: notched front flange, seams, bolts
+    fill('rectangle', (x0-5, y0-5, x0+9, y0+h+5), 'iron', 190); shade((x0+9, y0-5, x0+13, y0+h+5), 130)
+    for i in range(12): y = y0+h*(i+.5)/12; fill('rectangle', (x0+2, y-2, x0+9, y+2), 'hole', 70); D['hi'].line([(x0+13)*K, (y+h/24)*K, (x0+w+5)*K, (y+h/24)*K], fill=60, width=2*K); bolt(x0+20, y, 3); bolt(x0+w-8, y, 3)
     x0, y0, w, h = RECT['spring']; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'black')                                # recoil spring round a barrel
     for i in range(12): a = x0+w*i/12; q = [(a, y0-5), (a+6, y0-5), (a+6+w/12, y0+h+5), (a+w/12, y0+h+5)]; fill('polygon', q, 'steel', 200)
     x0, y0, w, h = RECT['drum']; cx, cy = x0+w/2, y0+h/2; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'cast')           # ends of the magazines: rim, bolts, hub

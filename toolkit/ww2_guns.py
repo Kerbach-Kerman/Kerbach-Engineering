@@ -21,7 +21,7 @@ GUNS = [
   '23x152Ammo', '23x152APIBullet; 23x152HEBullet', .70, 126, 'vya23', 450, 'volkov yartsev vya23 23mm cannon soviet russian il2', "The long 23 mm cannon in the wings of the Il-2. Heavy, but its fast shells make it good against vehicles."),
  Gun('hispano', 'Hispano Mk II Cannon', 'Hispano Mk II', 2.50, .70, [(.70, .052, .052, .052), (1.72, .054, .062, .054), (1.86, .092, .200, .082), (2.12, .092, .200, .082), (2.44, .066, .062, .082), (2.52, .045, .045, .055)], -.115, 2.00, 52, 6, 600, .18, 2300, 4000,
   '20mmWW2Ammo', '20x110APBullet; 20x110HEBullet', .52, 120, 'hispano', 350, 'hispano suiza hs404 mk2 20mm cannon british spitfire typhoon', "The long 20 mm cannon of the Spitfire and the Typhoon. Its heavy, fast shells hit hard and fly flat, but it is a big gun to fit in a wing."),
- Gun('shvak', 'ShVAK 20 mm Cannon', 'ShVAK', 1.679, .36, [(.36, .048, .048, .048), (.62, .048, .048, .068), (.90, .050, .050, .070), (.98, .076, .078, .078), (1.60, .070, .074, .078), (1.70, .045, .050, .055)], -.112, 1.30, 42, 5, 780, .20, 2100, 4000,
+ Gun('shvak', 'ShVAK 20 mm Cannon', 'ShVAK', 1.679, .36, [(.36, .048, .048, .048), (.50, .048, .048, .068), (.94, .052, .050, .072), (1.10, .084, .088, .104), (1.45, .084, .088, .104), (1.70, .056, .056, .082)], -.112, 1.30, 42, 5, 780, .20, 2100, 4000,
   '20mmWW2Ammo', '20x99APIBullet; 20x99HEBullet', .47, 92, 'shvak', 320, 'shpitalny vladimirov shvak 20mm cannon soviet russian yak lavochkin', "The 20 mm cannon of the Yak and Lavochkin fighters. Light shells, but it fires faster than most cannons."),
  Gun('type99', 'Type 99 Model 1 Cannon', 'Type 99-1', 1.331, .16, [(.16, .042, .042, .042), (.28, .042, .042, .042), (.40, .056, .060, .060), (.68, .060, .090, .088), (1.29, .060, .090, .088), (1.35, .042, .056, .056)], -.105, .90, 25, 4, 480, .24, 1200, 3000,
   '20mmWW2Ammo', '20x72APBullet; 20x72HEBullet', .35, 150, 'type99', 220, 'type99 20mm cannon oerlikon japanese navy zero a6m', "The short 20 mm cannon in the wings of the early Zero. It weighs little more than a machine gun, but it fires slowly and its shells drop quickly, so get close."),
@@ -36,7 +36,7 @@ GUNS = [
  Gun('mg131_turret', 'MG 131 Flexible Mount', 'MG 131 Flexible', 1.185, 0, None, 0, 0, 52, 0, 900, .25, 1900, 4000,
   '50CalAmmo', '13x64APBullet; 13x64HEBullet', .33, 81, 'ho103', 300, 'rheinmetall borsig mg131 13mm machinegun german turret flexible ju88 he111', "The 13 mm gun that German bomber crews fired from the Ju 88 and the He 111. Very light for its caliber, with small explosive shells. The can beside the gun holds 100 rounds, and it also draws from other .50 cal ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
  Gun('ubt_turret', 'Berezin UBT Flexible Mount', 'UBT Flexible', 1.397, 0, None, 0, 0, 57, 0, 1000, .25, 2300, 4000,
-  '50CalAmmo', '12.7x108APIBullet', .50, 73, 'ho103', 330, 'berezin ub ubt 12.7mm machinegun soviet russian turret flexible il2 pe2', "The gun behind the pilot of the Il-2 and the Pe-2. It hits as hard as the American .50 cal and fires faster. The can beside the gun holds 100 rounds, and it also draws from other .50 cal ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
+  '50CalAmmo', '12.7x108APIBullet', .50, 73, 'ubt', 330, 'berezin ub ubt 12.7mm machinegun soviet russian turret flexible il2 pe2', "The gun behind the pilot of the Il-2 and the Pe-2. It hits as hard as the American .50 cal and fires faster. The can beside the gun holds 100 rounds, and it also draws from other .50 cal ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
  Gun('ho103_turret', 'Ho-103 Flexible Mount', 'Ho-103 Flexible', 1.267, 0, None, 0, 0, 58, 0, 900, .25, 1900, 4000,
   '50CalAmmo', '12.7x81APBullet; 12.7x81HEBullet', .38, 80, 'ho103', 290, 'ho103 type1 12.7mm machinegun japanese army turret flexible ki67', "The defensive gun of Japanese army bombers such as the Ki-67. A light, quick relative of the American .50 cal with a weaker cartridge. The can beside the gun holds 100 rounds, and it also draws from other .50 cal ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
  Gun('breda_turret', 'Breda-SAFAT 12.7 Flexible Mount', 'Breda Flexible', 1.385, 0, None, 0, 0, 64, 0, 700, .25, 1900, 4000,
@@ -195,14 +195,16 @@ def body20(m):
     m.rail('iron', 1.838, 2.072, .030, .044); m.hole(1.860, 2.050, .072, .108); m.rail('iron', 1.850, 2.060, .118, .128); m.rivets(span(1.850, 2.060, 6), .037); m.rivets((1.900, 1.955, 2.010), .152); m.plate('iron', 1.945, 1.965, .060); m.toprivets((1.890, 1.920, 1.990, 2.020), .050)
     m.blk('iron', 2.300, 2.330, -.022, -.006, .012, .056, own=True, skip='l'); m.end('t_steel', 2.415, 2.500, .0265, up=-.012)                           # cocking lug, buffer
 
-def muzzleS(m, x1): m.barrel('t_dark', cut([(0, .0210), (.040, .0210), (.042, .0178), (.300, .0185), (.303, .0215), (.50, .0220)], x1), .010)
-def bodyS(m):
-    m.tube('t_dark', [(.500, .0220), (.932, .0225)]); m.blk('iron', .425, .505, -.066, .027, .026, own=True); m.tube('t_steel', [(.505, .0170), (.700, .0170), (.703, .0140), (.932, .0140)], 8, up=-.046)      # gas block and cylinder
-    m.tube('t_steel', [(.930, .0200), (.932, .0600)], 12); m.tube('cage', [(.932, .0600), (1.155, .0600)], 12); m.cap('cast', 1.155, .0600, 12, front=False)      # the drum that turns the rounds into the gun
-    m.slab('black', [(1.150, -.062), (1.600, -.062), (1.600, .038), (1.570, .050), (1.150, .050)], .042, end='plate'); m.blk('iron', 1.200, 1.520, .050, .060, .018, skip='b')
-    m.rail('iron', 1.160, 1.595, -.060, -.044); m.rail('iron', 1.160, 1.565, .030, .044); m.rivets(span(1.175, 1.580, 8), -.052); m.rivets(span(1.175, 1.550, 7), .037); m.hole(1.200, 1.330, -.026, .012); m.rail('cast', 1.360, 1.580, -.030, .016); m.toprivets(span(1.180, 1.540, 7), .030)
-    m.cap('steel', 1.360, .0120, 6, -.008, .053, True, .44); m.tube('t_steel', [(1.360, .0120), (1.560, .0120)], 6, up=-.008, side=.053); m.cap('steel', 1.560, .0120, 6, -.008, .053, False, .44)      # air cylinder for cocking
-    m.end('t_steel', 1.600, 1.679, .0240, 10, up=.012); m.end('t_steel', 1.600, 1.640, .0130, 6, up=-.040)
+def muzzleS(m, x1): m.barrel('t_dark', cut([(0, .0145), (.50, .0168), (.51, .0168)], x1), .010, 8)
+def bodyS(m):                                           # wing gun, measured off a drawing in the Soviet manual (Fig. 1, scaled to 1.679 m): everything behind the barrel is round
+    m.tube('t_dark', [(.500, .0168), (.985, .0185)], 8); m.tube('t_steel', [(.519, .0140), (.985, .0140)], 6, up=-.037); m.cap('steel', .519, .0140, 6, -.037, k=.44)      # gas cylinder under the barrel
+    m.blk('iron', .521, .584, -.060, .024, .023, own=True); m.blk('iron', .740, .780, -.059, .025, .023, own=True)                       # clamps
+    m.cap('cast', .985, .0475, 10, -.019); m.tube('t_steel', [(.985, .0475), (1.026, .0475)], up=-.019); m.tube('t_dark', [(1.026, .0470), (1.200, .0490)], up=-.019)      # collar, neck
+    m.cap('cast', 1.198, .0790, 12, -.020); m.tube('cage', [(1.198, .0790), (1.423, .0790)], 12, up=-.020); m.cap('cast', 1.423, .0790, 12, -.020, front=False)      # the drum that turns the rounds into the gun
+    m.slab('black', [(1.141, .020), (1.233, .020), (1.233, .083), (1.150, .083), (1.141, .074)], .040, end='plate', skip='b'); m.rail('iron', 1.148, 1.226, .066, .076); m.rivets(span(1.155, 1.220, 3), .048, .006); m.plate('iron', 1.165, 1.220, .026)      # housing in front of the drum
+    m.slab('black', [(1.265, .010), (1.376, .010), (1.376, .062), (1.366, .073), (1.265, .073)], .042, end='plate', skip='b'); m.rail('steel', 1.268, 1.373, .030, .052); m.rivets(span(1.280, 1.362, 4), .041, .005); m.plate('iron', 1.280, 1.360, .024); m.toprivets(span(1.285, 1.355, 3), .034)      # feed cover with its riveted plate
+    m.tube('t_dark', [(1.423, .0610), (1.476, .0610), (1.477, .0555), (1.658, .0535)], up=-.019); m.cap('cast', 1.658, .0530, 10, -.019, front=False); m.end('t_steel', 1.658, 1.679, .0190, 6, up=-.036)      # receiver, cap, plug of the electric trigger
+    m.blk('black', 1.430, 1.474, .020, .056, .026, end='plate', skip='bf'); m.hole(1.440, 1.464, .034, .050); m.blk('steel', 1.480, 1.578, .015, .040, .030, end='steel', skip='b'); m.toprivets(span(1.492, 1.566, 4), .022)      # hatch and plate on top
 
 def muzzle99(m, x1): m.barrel('t_dark', cut([(0, .0215), (.030, .0150), (.320, .0190)], x1), .0105)
 def body99(m):
@@ -279,7 +281,7 @@ def body50(m):
 # frame = length used for the origin (the .50 cal keeps its first version's); front = where the barrel ends and the body starts; under = height of the receiver's underside; feet = x of the mounts, half width; bore side radius at the port
 Look = namedtuple('Look', 'muzzle body front under feet wide r_port eject')
 DRAW = dict(browning303=Look(muzzle303, body303, .53, -.070, (.86,), .023, .018, None), mg151=Look(muzzle151, body151, .74, -.060, (1.02, 1.36), .045, .0200, None), mk108=Look(muzzle108, body108, .42, -.080, (.62, .97), .070, .0235, None),
-            vya23=Look(muzzle23, body23, .83, -.040, (1.50, 1.98), .036, .0200, None), hispano=Look(muzzle20, body20, .785, -.050, (1.84, 2.34), .036, .0325, None), shvak=Look(muzzleS, bodyS, .50, -.052, (1.20, 1.54), .034, .0222, None), type99=Look(muzzle99, body99, .32, -.040, (.79, 1.07), .036, .0175, None),
+            vya23=Look(muzzle23, body23, .83, -.040, (1.50, 1.98), .036, .0200, None), hispano=Look(muzzle20, body20, .785, -.050, (1.84, 2.34), .036, .0325, None), shvak=Look(muzzleS, bodyS, .50, -.070, (1.24, 1.53), .034, .0168, None), type99=Look(muzzle99, body99, .32, -.040, (.79, 1.07), .036, .0175, None),
             ho103=Look(muzzle103, body103, .66, -.066, (.77, 1.17), .028, .0212, None), breda=Look(muzzleB, bodyB, .58, -.066, (.72, 1.22), .030, .0247, None), m4=Look(muzzle37, body37, 1.36, -.095, (1.54, 2.16), .044, .0290, None),
             mg131=Look(muzzle131, body131, .663, None, None, None, None, None), ubt=Look(muzzleUB, bodyUB, .700, None, None, None, None, None),      # flexible mounts only
             anm2=Look(muzzle50, body50, .634, -.060, (.800, 1.290), .042, .0240, (1.02, -.075)))
