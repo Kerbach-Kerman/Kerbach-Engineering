@@ -2,8 +2,8 @@
 Loops are recorded at full power (pitch 1.0) and are periodic, so they repeat without a seam.
 In KSP each loop has an effect of its own: turbine = running_turbine (heard from idle up),
 roar = running_thrust (silent at idle). Each must sound like a jet when heard alone.
-Keep energy below about 120 Hz and loudness flutter low: deep, fluttering noise sounds
-like wind hitting a microphone."""
+Deep noise that flutters in loudness sounds like wind hitting a microphone, so the low
+rumble is made of steady shaft tones and noise pulsing with the shaft, not loose deep noise."""
 import sys, wave
 import numpy as np
 
@@ -16,11 +16,11 @@ rng = np.random.default_rng(4)
 
 # throttle -> value: the volume/pitch keys in the part's .cfg
 CURVES = {
-    "turbine_vol": ([0, .05, 1], [0, .40, .50]), "turbine_pitch": ([0, .05, 1], [.35, .50, .80]),
-    "roar_vol": ([0, .05, 1], [0, .08, .60]), "roar_pitch": ([0, 1], [.75, 1.0]),
+    "turbine_vol": ([0, .05, 1], [0, .70, .66]), "turbine_pitch": ([0, .05, 1], [.35, .50, .80]),
+    "roar_vol": ([0, .05, 1], [0, .14, .95]), "roar_pitch": ([0, 1], [.75, 1.0]),
 }
 
-ONESHOT = .30          # volume of startup and shutdown in the .cfg
+ONESHOT = .80          # volume of startup and shutdown in the .cfg
 
 def noise(n, shape):
     """Periodic noise with amplitude spectrum shape(f), unit RMS."""
@@ -53,7 +53,7 @@ def level(x, db):
 
 def roar_loop():
     n = int(SR * LOOP)
-    return level(rush(n, [(180, .9, 1.1), (520, 1.1, 1), (1700, 1.1, .45)], 85), -14)
+    return level(rush(n, [(180, .9, 1.1), (520, 1.1, 1), (1700, 1.1, .45)], 85), -11)
 
 def spool_tones():
     n = int(SR * LOOP); t = np.arange(n) / SR
@@ -64,8 +64,17 @@ def spool_tones():
         x += a * (1 + .10 * slow(n, 3)) * np.sin(2 * np.pi * SHAFT * m * t + w * slow(n, 3))
     return x + .06 * noise(n, lambda f: bump(f, SHAFT * BLADES, .35) / np.sqrt(f))
 
+def rumble():
+    """Compressor growl: uneven shaft harmonics, plus noise pulsing once and twice per turn."""
+    n = int(SR * LOOP); t = np.arange(n) / SR
+    turn = 2 * np.pi * SHAFT * t + .25 * slow(n, 3)
+    x = sum(a * np.sin(m * turn + p) for m, a, p in [(1, .55, 0), (1.5, .30, 2.1), (2, .75, .7), (2.5, .28, 4.0),
+                                                     (3, .50, 1.9), (4, .30, 5.1), (5, .18, 3.0), (6, .12, .4)])
+    grit = rush(n, [(430, .8, 1)], 230) * (1 + .6 * np.sin(turn) + .35 * np.sin(2 * turn + 1))
+    return x + .45 * grit
+
 def turbine_loop(tones):
-    return level(tones + .42 * rush(tones.size, [(520, .9, 1), (1400, 1.0, .7)], 230), -16)
+    return level(tones + .40 * rush(tones.size, [(520, .9, 1), (1400, 1.0, .7)], 230) + .45 * rumble(), -11)
 
 def play(loop, rate):
     """Play a loop at a varying speed, as the game does with pitch."""
