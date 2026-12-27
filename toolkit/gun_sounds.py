@@ -1,14 +1,22 @@
-"""Firing sounds for the guns, built from a real rifle recording: one seamless loop at the gun's real rate of fire, and the short
-fade that plays when the trigger is released. Usage: python gun_sounds.py RECORDING.wav SOUNDSDIR   (needs numpy and ffmpeg)
-RECORDING = 1917/B_24P.wav (Springfield 1917, .30-06, near) of The Free Firearm Sound Library, CC0: https://opengameart.org/content/the-free-firearm-sound-library
+"""Firing sounds for the guns, built from real recordings: one seamless loop at the gun's real rate of fire, and the short
+fade that plays when the trigger is released. Usage: python gun_sounds.py RIFLE SHOTGUN CANNON SOUNDSDIR   (needs numpy and ffmpeg)
+RIFLE   = 1917/B_24P.wav (Springfield 1917, .30-06) and SHOTGUN = Mossberg/N_26P.wav of The Free Firearm Sound Library, CC0:
+          https://opengameart.org/content/the-free-firearm-sound-library
+CANNON  = 76 mm cannon by YleArkisto, CC BY 4.0, high quality preview (mp3) of https://freesound.org/people/YleArkisto/sounds/332935
+          Credit is required: keep Sounds/CREDITS.txt in the mod.
 
 Why loops: with a single-shot sound BDArmory cuts off each shot when the next one starts, and it can only start one on a
 physics step (every 0.02 s), so fast guns stutter and long cannon sounds run together into one roar.
-User's taste: one rifle for every shot with its own natural fade. Not synthesized, no added echo, but not cut dry either."""
+User's taste: machine guns are one rifle for every shot with its own natural fade; not synthesized, no added echo, but not cut
+dry either. Bigger calibers must differ in kind, not only in pitch: the cannons are a crack plus the blast of a real cannon."""
 import os, sys, subprocess, wave
 import numpy as np
 SR, SHOTS = 44100, 12
-SOUNDS = {'browning303': (1150, 1.0, .06, 1.5), 'anm2': (800, .86, .12, 1.6), 'mg151': (720, .77, .16, 1.8), 'vya23': (600, .70, .20, 1.9), 'mk108': (600, .60, .28, 2.0)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
+MACHINE_GUNS = {'browning303': (1150, 1.0, .06, 1.5), 'anm2': (800, .86, .12, 1.6)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
+CANNONS = {     # rounds per minute; crack: recording, speed, high pass, low pass, level; blast: speed, fade time (s), level; bolt: speed, delay (s), level; drive
+    'mg151': (720, ('rifle', .95, 250, None, .9), (1.7, .045, .75), (.8, .040, .10), 1.8),
+    'vya23': (600, ('rifle', .84, 200, None, .8), (1.25, .070, 1.15), (.65, .055, .14), 2.2),
+    'mk108': (600, ('shotgun', .80, 120, 1800, .75), (1.45, .055, .85), (.55, .048, 0), 1.9)}      # slow shells: a thump with little crack
 
 def load(path): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout, '<i2')/32768
 def shots(x, long):
@@ -21,17 +29,49 @@ def shots(x, long):
     return out
 def speed(x, k): return np.interp(np.arange(0, len(x)-1, k), np.arange(len(x)), x)
 def low(x, f): q = np.fft.rfftfreq(len(x), 1/SR); return np.fft.irfft(np.fft.rfft(x)/(1+(q/f)**4), len(x))
+def high(x, f): return x-low(x, f)
+def norm(x): return x/np.abs(x).max()
 def fade(x, t): n = int(t*SR); return x[:n]*np.linspace(1, 0, n)**1.5
 def save(path, x):
     with wave.open(path, 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x, -1, 1)*32767).astype('<i2').tobytes())
 
-def gun(name, takes, out):
-    rpm, k, bass, drive = SOUNDS[name]; rng = np.random.default_rng(5); n = round(SHOTS*60/rpm*SR); x = np.zeros(n)
+def machine_gun(name, takes, out):
+    rpm, k, bass, drive = MACHINE_GUNS[name]; rng = np.random.default_rng(5); n = round(SHOTS*60/rpm*SR); x = np.zeros(n)
     for i in range(SHOTS):                              # a little unevenness, as in a real burst
         s = takes[i % len(takes)]; at = round(i*n/SHOTS)+(int(rng.integers(-50, 51)) if i else 0); b = low(speed(s, .5), 170)
         for part, g in ((speed(s, k*rng.uniform(.99, 1.01)), rng.uniform(.92, 1)), (fade(b/np.abs(b).max(), .16), bass)): np.add.at(x, (at+np.arange(len(part))) % n, part*g)
     x = np.tanh(drive*x/np.abs(x).max()); save(f'{out}/gun_{name}_loop.wav', .95*x/np.abs(x).max())
     t = fade(speed(takes[0], k)[int(.015*SR):], .35); t = t/np.abs(t).max()*np.minimum(1, np.arange(len(t))/150); save(f'{out}/gun_{name}_end.wav', .35*t)
 
+def ramp(x): x = x.copy(); x[:30] *= np.linspace(0, 1, 30); return x
+def blasts(x):
+    """The two clean shots of the cannon recording, at 0.73 and 6.70 s."""
+    out = []
+    for at in (.73, 6.70): s = x[int((at-.03)*SR):int((at+.75)*SR)]; a = int(np.argmax(np.abs(s) > .15*np.abs(s).max())); out.append(norm(high(ramp(s[max(0, a-40):]), 28)))
+    return out
+def bolt(x):
+    """The clack of the shotgun's action, between its first two shots."""
+    y = high(x[int(1.7*SR):int(4.4*SR)], 400); i = int(np.argmax(np.abs(y))); y = ramp(y[max(0, i-60):i+int(.05*SR)]); return norm(y*np.linspace(1, 0, len(y)))
+def decay(x, t): return x*np.exp(-np.arange(len(x))/SR/t)
+
+def cannon(name, takes, blast, clack, out):
+    rpm, (source, k, hp, lp, crack), (bk, bt, bg), (ck, wait, cg), drive = CANNONS[name]; rng = np.random.default_rng(5)
+    def shot(i):                                        # -> crack, blast, bolt as (sound, level, delay)
+        q = rng.uniform(.99, 1.01); s = high(speed(takes[source][0], k*q), hp); s = low(s, lp) if lp else s
+        if source == 'shotgun': s = decay(s, .045)      # its echo comes back after 0.3 s; slowed down it sounds like water
+        b = norm(decay(speed(blast[i % 2], bk*q), bt)[:int(.4*SR)]); b[-2000:] *= np.linspace(1, 0, 2000)
+        return [(norm(s), crack*rng.uniform(.93, 1), 0), (b, bg, 0), (norm(speed(clack, ck)), cg*rng.uniform(.8, 1), int(wait*SR))]
+    n = round(SHOTS*60/rpm*SR); x = np.zeros(n)
+    for i in range(SHOTS):
+        at = round(i*n/SHOTS)+(int(rng.integers(-50, 51)) if i else 0)
+        for part, g, d in shot(i): np.add.at(x, (at+d+np.arange(len(part))) % n, part*g)
+    peak = np.abs(x).max(); x = np.tanh(drive*x/peak); top = np.abs(x).max(); save(f'{out}/gun_{name}_loop.wav', .95*x/top)
+    t = np.zeros(int(.7*SR))
+    for part, g, _ in shot(0)[:2]: part = part[:len(t)]; t[:len(part)] += part*g          # no bolt: it would stand alone after the last shot
+    t = fade((np.tanh(drive*t/peak)/top*.95)[int(.02*SR):], .4); save(f'{out}/gun_{name}_end.wav', .8*t*np.minimum(1, np.arange(len(t))/150))
+
 if __name__ == '__main__':
-    os.makedirs(sys.argv[2], exist_ok=True); t = shots(load(sys.argv[1]), .45); [gun(n, t, sys.argv[2]) for n in SOUNDS]
+    rifle, shotgun, big = (load(p) for p in sys.argv[1:4]); out = sys.argv[4]; os.makedirs(out, exist_ok=True)
+    takes = {'rifle': shots(rifle, .45), 'shotgun': shots(shotgun, .45)}
+    for name in MACHINE_GUNS: machine_gun(name, takes['rifle'], out)
+    for name in CANNONS: cannon(name, takes, blasts(big), bolt(shotgun), out)
