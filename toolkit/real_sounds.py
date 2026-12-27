@@ -4,6 +4,7 @@ RECDIR holds the high quality previews (437833.mp3 ...) of these recordings on f
 r1830: packs/24884, a C-47 on the ground, whose engines are R-1830 Twin Wasps like the Wildcat's.
 sakae12: LOVEBURD's B-25 start 329617 (CC0), the C-47 above, and Fight2FlyPhoto's A6M3 Zero takeoff 161110 (CC BY-NC 3.0, not CC0: needs its credit).
 r1820: craigsmith's B-17 in flight 437862 (packs/24885), the B-25 start and the C-47 above, all CC0.
+r2800: trouxel's F4U Corsair, 251314 taxi and 251315 take off (CC BY-NC 3.0, need credit); Fight2FlyPhoto's P-47 start 142900 (CC BY 3.0, needs credit); the C-47's stop.
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
 whine_loop = idle (running_turbine), roar_loop = high power (running_thrust), joining in as the throttle opens."""
@@ -31,6 +32,13 @@ ENGINES = {
                   lift=([0, 6, 12], [1, 1, 2.2]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.8, .85, .95, 1.15, 1.4]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
+    # a real Corsair taxiing (idle) and taking off (high power, its changing pitch evened out); start: a P-47's R-2800, mains hum taken out; stop: the C-47 again
+    "r2800": dict(clips=dict(startup=("142900", 15.2, 28.5), whine_loop=("251314", 70, 89), roar_loop=("251315", 25.4, 33.2), shutdown=("437834", 53.2, 64.5)),
+                  steady=dict(roar_loop=([0, 1, 2, 3, 4, 5, 6, 7.8], [132.4, 138.4, 144.2, 148.8, 150.4, 150.0, 148.8, 147.2])), hum=dict(startup=(60, 120, 180, 240, 360, 480)),
+                  tone=dict(roar_loop=([0, 280, 400, 700, 1000, 20000], [0, 0, 6, 4, -10, -12])),
+                  lift=([0, .3, 5, 11], [0, 1.8, 1.3, 1]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.9, 1, 1.12, 1.35, 1.6]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.55, .57, .65, .79, .88, .95])),
     "j33": dict(clips=dict(startup=("479490", 7.5, 19.7), whine_loop=("437916", 96, 109.5), roar_loop=("437917", 12, 34), shutdown=("437916", 110.3, 124)),
                 lift=([0, .5, 2, 7], [0, 2.2, 2.0, 1]),
                 idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.4, 1.35, 1.1, .9, .75]), idle_pitch=([0, .05, .4, 1], [.75, .85, 1.05, 1.3]),
@@ -60,8 +68,20 @@ def steady(x, at, hz):
     r = np.interp(np.arange(x.size)/SR, at, hz); pos = np.concatenate(([0], np.cumsum(r)[:-1]/r.mean()))      # how far the engine has turned
     return np.interp(np.interp(np.arange(int(pos[-1])), pos, np.arange(x.size)), np.arange(x.size), x)
 
+def unhum(x, tones):
+    """Cut narrow notches at the recorder's mains hum."""
+    f = np.fft.rfftfreq(x.size, 1/SR); g = np.ones(f.size)
+    for t in tones: g *= 1-np.exp(-((f-t)/1.2)**2)
+    return np.fft.irfft(np.fft.rfft(x)*g, x.size)
+
+def tone(x, hz, db):
+    """Equalizer: gain in dB at the given frequencies."""
+    f = np.fft.rfftfreq(x.size, 1/SR); return np.fft.irfft(np.fft.rfft(x)*10**(np.interp(f, hz, db)/20), x.size)
+
 def make(rec, e):
     c = {k: load(rec, *v) for k, v in e["clips"].items()}
+    for k, tones in e.get("hum", {}).items(): c[k] = unhum(c[k], tones)
+    for k, curve in e.get("tone", {}).items(): c[k] = tone(c[k], *curve)
     for k, v in e.get("speed", {}).items(): c[k] = np.interp(np.arange(0, c[k].size-1, v), np.arange(c[k].size), c[k])      # slower and deeper
     for k, (at, hz) in e.get("steady", {}).items(): c[k] = steady(c[k], at, hz)
     for k in ("whine_loop", "roar_loop"): c[k] = level(even(loop(c[k])), -10.5)
