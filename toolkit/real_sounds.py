@@ -1,8 +1,14 @@
 """Engine sounds cut from real recordings. Usage: python3 real_sounds.py RECDIR OUTDIR [CFG ...]
-Writes the WAVs, and the audio into each part .cfg named. DEMO=folder also writes a listening clip of each. Keep with jumo_sounds.py and engine_sounds.py.
+Writes the WAVs, and the audio into each part .cfg named. ONLY=name makes a single engine. DEMO=folder also writes a listening clip of each. Keep with jumo_sounds.py and engine_sounds.py.
 RECDIR holds the high quality previews (437833.mp3 ...) of these recordings on freesound.org, CC0 and by craigsmith unless noted:
 r1830: packs/24884, a C-47 on the ground, whose engines are R-1830 Twin Wasps like the Wildcat's.
 sakae12: LOVEBURD's B-25 start 329617 (CC0), the C-47 above, and Fight2FlyPhoto's A6M3 Zero takeoff 161110 (CC BY-NC 3.0, not CC0: needs its credit).
+nk12: no recording of a Tu-95 that may be shared was found. High power: a U.S. Navy E-2D (two turboprops with eight blades each) running up for launch,
+162446 by qubodup (CC0), slowed to the NK-12's 98 blades a second; idle: a Dash 8 Q400, 476932 by mycompasstv (CC0), with the E-2D underneath.
+The start and the stop are the idle winding up and down. Two slightly different copies give the slow beat of a contra-rotating pair.
+r1820: craigsmith's B-17 in flight 437862 (packs/24885), the B-25 start and the C-47 above, all CC0.
+r2800: trouxel's F4U Corsair, 251314 taxi and 251315 take off (CC BY-NC 3.0, need credit); Fight2FlyPhoto's P-47 start 142900 (CC BY 3.0, needs credit); the C-47's stop.
+merlin: squashy555's Merlin 276597 (CC0) and mattew's Spitfire fly past 42968 (CC BY 4.0, not CC0: needs its credit).
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
 whine_loop = idle (running_turbine), roar_loop = high power (running_thrust), joining in as the throttle opens."""
@@ -24,6 +30,31 @@ ENGINES = {
                   lift=([0, 5, 10], [1, 1, 2.2]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.8, .85, .95, 1.15, 1.4]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
+    # speed: how much slower than recorded. pair: a second copy, this much faster, for the two propellers. under: recording mixed below the idle, its speed and gain.
+    # wind: speed of the idle over time (seconds) for a start and a stop made from it
+    "nk12": dict(clips=dict(whine_loop=("476932", 80, 106), roar_loop=("162446", .3, 14.6)), speed=dict(roar_loop=.67, whine_loop=.85), pair=dict(roar_loop=1.013, whine_loop=1.009),
+                 under=("162446", .3, 14.6, .5, .5),
+                 wind=dict(startup=([0, 1, 5, 10, 13], [.12, .2, .55, .95, 1]), shutdown=([0, 1, 5, 10, 13], [1, .9, .55, .22, .1])),
+                 idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.4, 1.35, .8, .4, .2]), idle_pitch=([0, .05, .15, .4, 1], [.8, .9, 1.0, 1.15, 1.25]),
+                 power_vol=([0, .05, .15, .4, .7, 1], [0, .3, .8, 1.45, 1.85, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.72, .75, .84, .94, .98, 1.0])),
+    # high power: a B-17 in flight; start and idle: a B-25's engine, also a Wright Cyclone but with 14 cylinders, slowed down for the bigger, fewer cylinders; stop: the C-47
+    "r1820": dict(clips=dict(startup=("329617", 26.4, 38.5), whine_loop=("329617", 50, 76), roar_loop=("437862", 7, 34.3), shutdown=("437834", 53.2, 64.5)),
+                  speed=dict(startup=.82, whine_loop=.82, shutdown=.9),
+                  lift=([0, 6, 12], [1, 1, 2.2]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.8, .85, .95, 1.15, 1.4]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
+    # a real Corsair taxiing (idle) and taking off (high power, its changing pitch evened out); start: a P-47's R-2800, mains hum taken out; stop: the C-47 again
+    "r2800": dict(clips=dict(startup=("142900", 15.2, 28.5), whine_loop=("251314", 70, 89), roar_loop=("251315", 25.4, 33.2), shutdown=("437834", 53.2, 64.5)),
+                  steady=dict(roar_loop=([0, 1, 2, 3, 4, 5, 6, 7.8], [132.4, 138.4, 144.2, 148.8, 150.4, 150.0, 148.8, 147.2])), hum=dict(startup=(60, 120, 180, 240, 360, 480)),
+                  tone=dict(roar_loop=([0, 280, 400, 700, 1000, 20000], [0, 0, 6, 4, -10, -12])),
+                  lift=([0, .3, 5, 11], [0, 1.8, 1.3, 1]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.9, 1, 1.12, 1.35, 1.6]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.55, .57, .65, .79, .88, .95])),
+    # start, idle and stop: a Spitfire's Merlin run on a stand without a propeller; high power: a Spitfire flying past
+    "merlin": dict(clips=dict(startup=("276597", .3, 12.5), whine_loop=("276597", 45, 70), roar_loop=("42968", 7.5, 19), shutdown=("276597", 265.2, 272)),
+                  lift=([0, 1], [1, 1]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.75, .8, .9, 1.1, 1.35]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.66, .68, .78, .95, 1.08, 1.18])),
     "j33": dict(clips=dict(startup=("479490", 7.5, 19.7), whine_loop=("437916", 96, 109.5), roar_loop=("437917", 12, 34), shutdown=("437916", 110.3, 124)),
                 lift=([0, .5, 2, 7], [0, 2.2, 2.0, 1]),
                 idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.4, 1.35, 1.1, .9, .75]), idle_pitch=([0, .05, .4, 1], [.75, .85, 1.05, 1.3]),
@@ -53,12 +84,32 @@ def steady(x, at, hz):
     r = np.interp(np.arange(x.size)/SR, at, hz); pos = np.concatenate(([0], np.cumsum(r)[:-1]/r.mean()))      # how far the engine has turned
     return np.interp(np.interp(np.arange(int(pos[-1])), pos, np.arange(x.size)), np.arange(x.size), x)
 
+def unhum(x, tones):
+    """Cut narrow notches at the recorder's mains hum."""
+    f = np.fft.rfftfreq(x.size, 1/SR); g = np.ones(f.size)
+    for t in tones: g *= 1-np.exp(-((f-t)/1.2)**2)
+    return np.fft.irfft(np.fft.rfft(x)*g, x.size)
+
+def tone(x, hz, db):
+    """Equalizer: gain in dB at the given frequencies."""
+    f = np.fft.rfftfreq(x.size, 1/SR); return np.fft.irfft(np.fft.rfft(x)*10**(np.interp(f, hz, db)/20), x.size)
+
+def slower(x, k): return np.interp(np.arange(0, x.size-1, k), np.arange(x.size), x)
+
 def make(rec, e):
     c = {k: load(rec, *v) for k, v in e["clips"].items()}
+    for k, tones in e.get("hum", {}).items(): c[k] = unhum(c[k], tones)
+    for k, curve in e.get("tone", {}).items(): c[k] = tone(c[k], *curve)
+    for k, v in e.get("speed", {}).items(): c[k] = np.interp(np.arange(0, c[k].size-1, v), np.arange(c[k].size), c[k])      # slower and deeper
+    if "under" in e:
+        *cut, v, gain = e["under"]; u = slower(load(rec, *cut), v); x = c["whine_loop"]; n = min(u.size, x.size); c["whine_loop"] = x[:n]/x[:n].std()+gain*u[:n]/u.std()
+    for k, v in e.get("pair", {}).items(): b = slower(c[k], v); c[k] = c[k][:b.size]+.75*b
     for k, (at, hz) in e.get("steady", {}).items(): c[k] = steady(c[k], at, hz)
     for k in ("whine_loop", "roar_loop"): c[k] = level(even(loop(c[k])), -10.5)
+    for k, (at, v) in e.get("wind", {}).items():
+        t = np.arange(int(at[-1]*SR))/SR; v = np.interp(t, at, v); c[k] = play(c["whine_loop"], v)*v**1.3
     s = c["startup"]; t = np.arange(s.size)/SR                                       # the starter is far quieter than the running engine
-    s = s*np.interp(t, *e["lift"])*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
+    s = s*np.interp(t, *e.get("lift", ([0], [1])))*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
     s = c["shutdown"]; t = np.arange(s.size)/SR
     c["shutdown"] = norm(s*np.interp(t, [0, .12], [0, 1])*np.interp(t, [t[-1]-4, t[-1]], [1, 0]), .8); return c
 
@@ -78,6 +129,7 @@ def write_cfg(path):
 
 if __name__ == "__main__":
     for name, e in ENGINES.items():
+        if os.environ.get("ONLY", name) != name: continue
         c = make(sys.argv[1], e)
         for part, x in c.items(): J.save(f"{sys.argv[2]}/{name}_{part}.wav", x)
         if os.environ.get("DEMO"): J.save(f"{os.environ['DEMO']}/{name}.wav", demo(c, e))

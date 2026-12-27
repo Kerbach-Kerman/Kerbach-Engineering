@@ -58,7 +58,7 @@ def pose(yaw=0, pitch=0):       # place every object where its parents put it; g
     for ob in objs.values(): ob.data.transform(world[ob['link']]@Matrix(ob.get('was', Matrix())).inverted()); ob['was'] = [list(r) for r in world[ob['link']]]
 pose()
 SPIN = 'spin' in sys.argv[4:]      # show the propeller's blurred disc in place of its blades
-PROP = ('Blades' if SPIN else 'Blur',)*('Blur' in objs)
+PROP = tuple(n for n in objs if n.startswith('Blades' if SPIN else 'Blur'))+(('Cylinders', 'CylParts') if SPIN else ('CylBlur',))*('CylBlur' in objs)      # a rotary's cylinders blur too
 LOOKS = [('Cowl', 'Keel', 'AltCowl'), ('Bare', 'AltCowl')]+[('Bare', 'Cowl')]*('AltCowl' in objs)
 if 'StraightCowl' in objs: LOOKS = [k+('StraightCowl',) for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl')]
 LOOKS = [k+PROP for k in LOOKS]      # what to hide for each look
