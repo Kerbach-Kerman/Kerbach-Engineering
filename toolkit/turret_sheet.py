@@ -26,12 +26,13 @@ def paint_turrets():
     x0, y0, w, h = pad('sperry_ball', 'paint'); U = lambda deg: x0+w*(deg+180)/360; Vv = lambda a: y0+h*(.5+a/np.degrees(LAT)/2)      # degrees round the ball (0 ahead, 90 away from the aircraft), degrees sideways
     row = lambda a, t0, t1, side=1: [bolt(x, y+side*8, 2.2, 'paint') for x, y in between((U(t0), Vv(a)), (U(t1), Vv(a)), 30)]
     for a in (-33, 33): seam((x0, Vv(a)), (x0+w, Vv(a))); row(a, -180, 180, 1 if a > 0 else -1)
-    for t in (-150, -90, -38, 158): seam((U(t), y0), (U(t), y0+h)); [bolt(U(t)+q, y, 2.2, 'paint') for q in (-8, 8) for _, y in between((0, y0), (0, y0+h), 30)]
-    for t0, t1, a0, a1 in ((33, 50, 5, 21), (61, 100, 4, 27), (110, 149, 4, 27)):      # the windows below the big one, two by two
+    for t in (-150, -90, -38, 143): seam((U(t), y0), (U(t), y0+h)); [bolt(U(t)+q, y, 2.2, 'paint') for q in (-8, 8) for _, y in between((0, y0), (0, y0+h), 30)]
+    for t0, t1, a0, a1 in ((33, 50, 5, 21), (61, 100, 4, 27), (109, 133, 4, 27)):      # the windows below the big one, two by two
         for q in (1, -1): k = 4 if t0 == 33 else 0; pane([(U(t0), Vv(q*a0)), (U(t1), Vv(q*a0)), (U(t1), Vv(q*a1)), (U(t0), Vv(q*(a1-k)))])
-    for t0, t1, s in ((-180, -156, 1), (164, 180, 1)): fill('rectangle', (U(t0), Vv(-28), U(t1), Vv(28)), 'paint', 142)      # entry door at the back
-    for t in (-172, 172): [fill('rectangle', (U(t)-9, Vv(a)-7, U(t)+9, Vv(a)+7), 'metal', 190) for a in (-24, 24)]
+    for t0, t1, s in ((-180, -156, 1), (148, 180, 1)): fill('rectangle', (U(t0), Vv(-28), U(t1), Vv(28)), 'paint', 142)      # entry door at the back
+    for t in (-172,): [fill('rectangle', (U(t)-9, Vv(a)-7, U(t)+9, Vv(a)+7), 'metal', 190) for a in (-24, 24)]
     [bolt(U(t), Vv(a), 5, 'steel') for t in (-168,) for a in (-12, 12)]
+    fill('rounded_rectangle', (U(155)-6, Vv(-9), U(155)+6, Vv(9)), 'iron', 195, 5); D['hi'].rounded_rectangle([U(147)*K, Vv(-28)*K, (x0+w+6)*K, Vv(28)*K], 10*K, outline=40, width=3*K); D['col'].rounded_rectangle([U(147)*K, Vv(-28)*K, (x0+w+6)*K, Vv(28)*K], 10*K, outline=(112, 114, 118), width=2*K)      # handle and edge of the door
     for q in (1, -1): fill('rounded_rectangle', (U(-78), Vv(q*16)-26, U(-50), Vv(q*16)+26), 'paint', 150, 8); [bolt(U(t), Vv(q*16)+z, 2.4, 'steel') for t in (-75, -53) for z in (-18, 18)]
     x0, y0, w, h = pad('sperry_disc', 'metal'); cx, cy, r = x0+w/2, y0+h/2, w/2                                             # flat side
     fill('ellipse', (cx-r*.86, cy-r*.86, cx+r*.86, cy+r*.86), 'paint', 150); D['hi'].ellipse([(cx-r*.86)*K, (cy-r*.86)*K, (cx+r*.86)*K, (cy+r*.86)*K], outline=45, width=3*K); D['col'].ellipse([(cx-r*.86)*K, (cy-r*.86)*K, (cx+r*.86)*K, (cy+r*.86)*K], outline=(118, 120, 124), width=2*K)

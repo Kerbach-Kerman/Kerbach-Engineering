@@ -16,10 +16,17 @@ R, HALF = .559, .410                                    # the real ball is 44 in
 LAT = math.asin(HALF/R)
 Ball = namedtuple('Ball', 'title short kg rounds rpm cost tags text pitch_speed yaw_speed')
 BALLS = dict(twin50_turret=Ball('Sperry Ball Turret', 'Sperry Ball', 400, 1000, 1600, 1100, 'sperry ball turret browning m2 50cal 12.7mm machinegun american b17 b24 belly ww2 kerbach',
-    "The ball under the belly of the B-17, with two .50 caliber guns. It turns all the way round and swings from level to straight out, but it can not aim back at the aircraft it hangs from. It holds 1,000 rounds and also draws from other .50 cal ammunition boxes. Works on the belly, the back or the nose. Needs a supply of .50 cal ammunition.", 30, 45))      # kg is my estimate, without ammunition; speeds from the 1944 handbook
+    "The ball under the belly of the B-17, with two .50 caliber guns. It turns all the way round and swings from level to straight out, but it can not aim back at the aircraft it hangs from. There is room for one kerbal, who climbs in at the back; the guns also fire without one. It holds 1,000 rounds and also draws from other .50 cal ammunition boxes. Works on the belly, the back or the nose. Needs a supply of .50 cal ammunition.", 30, 45))      # kg is my estimate, without ammunition; speeds from the 1944 handbook
+
+def hatch(yaw, H, a=25):
+    """Way in and out for the gunner: KSP looks for trigger boxes with these tags on layer 21. They sit on the back of the ball, a degrees out from level so that a kerbal clears the aircraft,
+    and turn with the turret but not with the guns. Local Z (Blender Y) points into the part, local Y (Blender Z) towards the aircraft, which is up on a belly turret."""
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); d, u = V((0, c, -s)), V((0, -s, -c))
+    for n in ('Airlock', 'Ladder'):
+        e = empty(n.lower(), (0, -R*c, H+R*s), 0, yaw); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = n, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.40, .40, .24)
 
 def sperry(out, id='twin50_turret'):
-    H, P, G = .120, 1.130, .330; L = 2*P                # height of the axis, muzzle to axis, guns sideways
+    H, P, G = .120, 1.130, .305; L = 2*P                # height of the axis, muzzle to axis, guns sideways (their shrouds must stay inside HALF)
     root, mat = begin(id); skin = mat.copy(); skin.name = 'kerbach_turrets'
     for i in skin.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_guns', 'kerbach_turrets')
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
@@ -50,7 +57,7 @@ def sperry(out, id='twin50_turret'):
     # guns: a cheek on the ball, then the bare barrel
     g = S(L); X = P-.520
     for q in (1, -1):
-        b.tube('cheek', [(X, .044), (X+.030, .062), (X+.190, .105)], 10, side=q*G); n0 = len(g.v)
+        b.tube('cheek', [(X, .044), (X+.030, .062), (X+.190, .088)], 10, side=q*G); n0 = len(g.v)
         g.barrel('t_steel', [(0, .0155), (.045, .0155)], .0066, 8); g.tube('t_cast', [(.045, .0155), (.0455, J(.045))], 8); g.tube('jacket50', [(.0455, J(.045)), (X+.004, J(X))], 8)
         for i in range(n0, len(g.v)): g.v[i] = g.v[i]+V((q*G, 0, 0))
         for (p0, q0), (p1, q1) in zip(*[[(math.cos(2*math.pi*(j+k)/10), math.sin(2*math.pi*(j+k)/10)) for j in range(10)] for k in (0, 1)]):      # front of the cheek
@@ -64,6 +71,7 @@ def sperry(out, id='twin50_turret'):
         s_ = q*G
         for n_, x in (('fireTransform', 0), ('muzzleTransform', -.16), ('muzzleTransform', -.30)): empty(n_, (s_, L/2-x, 0), 0, pitch)
         e = empty('shellEject', (s_, 0, .47), 0, pitch); e.rotation_euler = (math.radians(90), 0, 0)      # cases fall away from the aircraft
+    hatch(yaw, H)
     export(root, f'{out}/{id}.mu', 2)
 
 def ball_config(id, here):
@@ -71,7 +79,8 @@ def ball_config(id, here):
     t = config(g, here)
     for a, b in ((k.text+' Needs a supply of .50 cal ammunition.', k.text), (k.tags+' gun weapon ww2 kerbach', k.tags+' gun weapon'), ('yawSpeedDPS = 90', f'yawSpeedDPS = {k.yaw_speed}'), ('pitchSpeedDPS = 70', f'pitchSpeedDPS = {k.pitch_speed}'), ('minPitch = -22', 'minPitch = 0'), ('maxPitch = 50', 'maxPitch = 90'), ('mount = 100', f'mount = {k.rounds}')):
         assert a in t, a; t = t.replace(a, b)
-    return t
+    t = t.replace('\tdragModelType', '\tCrewCapacity = 1\n\tdragModelType', 1); i = t.rindex('}')
+    return t[:i]+'\tINTERNAL\n\t{\n\t\tname = GenericSpace1\n\t}\n'+t[i:]      # a stock interior, so that the gunner has a portrait
 
 if __name__ == '__main__':
     sperry(sys.argv[1]); open(f'{sys.argv[1]}/twin50_turret.cfg', 'w').write(ball_config('twin50_turret', os.path.dirname(os.path.abspath(__file__))))
