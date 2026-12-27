@@ -2,6 +2,7 @@
 Usage: python radial_sheet.py OUTDIR [KERBACH_K.png]
 Rows: 0-128 cylinder barrel fins, 128-256 cylinder head fins, 256-384 propeller blade (root left, tip right),
 384-512 rocker box castings, 512-1024 left: the spinning propeller's blurred disc (alpha = how solid it is).
+Right of the disc, for the Sakae: 512-576 front of a bare metal blade with two red bands, 576-640 its brown back, then its blurred disc.
 Elsewhere alpha = shine, as on the main sheet."""
 import sys, os, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -34,4 +35,11 @@ smear = np.exp(-(((th % 120)-60)/26)**2); solid = np.interp(r, [.10, .16, .35, .
 tip = np.clip(1-np.abs(r-.955)/.045, 0, 1)**.5*(r < 1); d = np.array((.10, .10, .11))*np.ones((512, 512, 1)); d = d*(1-tip[..., None])+np.array((.80, .60, .14))*tip[..., None]
 out = np.zeros((S, S, 4)); out[..., :3] = rgb; out[..., 3] = a; out[512:, :512, :3] = d; out[512:, :512, 3] = np.clip(solid, 0, 1)
 out[512:, 512:] = (.10, .10, .11, 0)
+# the Zero's propeller: bare metal in front, brown at the back, two red bands at the tip
+g = np.linspace(0, 1, 512); z = (np.abs(g-.90) < .014) | (np.abs(g-.955) < .014); red = np.array((.60, .10, .08))
+for y0, col, shine in ((512, (.70, .71, .73), .55), (576, (.25, .13, .10), .2)):
+    q = np.array(col)*(1+.10*soft[:64, :512]+.08*fine[:64, :512])[..., None]; q[:, z] = red; out[y0:y0+64, 512:, :3] = q; out[y0:y0+64, 512:, 3] = np.where(z, .25, shine)
+v, u = np.mgrid[0:384, 0:384]; X, Y = (u-191.5)/188, (v-191.5)/188; r = np.hypot(X, Y); th = np.degrees(np.arctan2(Y, X)); smear = np.exp(-(((th % 120)-60)/26)**2)
+solid = np.interp(r, [.10, .16, .35, .8, .985, 1.0], [0, .28, .21, .13, .12, 0])*(.55+.9*smear); tip = np.clip(np.maximum(1-np.abs(r-.90)/.022, 1-np.abs(r-.955)/.022), 0, 1)**.5
+out[640:, 512:896, :3] = np.array((.34, .33, .34))*(1-tip[..., None])+np.array((.62, .12, .10))*tip[..., None]; out[640:, 512:896, 3] = np.clip(solid, 0, 1)
 Image.fromarray((np.clip(out, 0, 1)*255).astype('u1'), 'RGBA').save(sys.argv[1]+'/kerbach_radial.png')

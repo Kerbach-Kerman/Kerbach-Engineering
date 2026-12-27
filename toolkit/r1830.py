@@ -9,22 +9,6 @@ root, mat = start('r1830'); cylmat = radial_mat('kerbach_radial', 'KSP/Specular'
 # looks: Bare, Cowl = standard with a flat end, AltCowl / StraightCowl = nacelles for radial attachment, skewed and straight
 # ---- cylinders: two rows of seven, fins painted
 y = Mesh(L)
-def ribbed(m, x, a, pts, rows, seg=12, sx=1.):
-    """Lathe standing on the engine: pts = (distance from centre line, radius), textured from the fin rows. sx widens it across."""
-    f = m.frame(x, 0, a); (y0, y1) = rows; d = [0]
-    for p, q in zip(pts, pts[1:]): d.append(d[-1]+math.dist(p, q))
-    for i in range(len(pts)-1):
-        for j in range(seg):
-            P = lambda k, t: f@V((pts[k][1]*sx*math.cos(t), pts[k][0], pts[k][1]*math.sin(t))); t0, t1 = 2*math.pi*j/seg, 2*math.pi*(j+1)/seg
-            q = [P(i, t0), P(i+1, t0), P(i+1, t1), P(i, t1)]; w = [rv(y0+(y1-y0)*d[k]/d[-1]) for k in (i, i+1)]; u = [j/seg, (j+1)/seg]
-            m.quad(q[::-1], [(u[0], w[0]), (u[0], w[1]), (u[1], w[1]), (u[1], w[0])][::-1])
-def rocker(m, x, r, a, off, size):                       # rounded cover over each valve
-    f = m.frame(x, r, a); w, h, l = (s/2 for s in size); g = [V((off+sx*w*k, yy, sz*l*k)) for yy, k in ((-h, 1), (h*.4, 1), (h, .6)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    for i in (0, 4):
-        for j in range(4):
-            q = [i+j, i+(j+1) % 4, i+4+(j+1) % 4, i+4+j]; b = 384 if i == 0 else 392; u0 = (j % 2)*.125
-            m.quad([f@g[k] for k in q][::-1], [(u0+u, rv(b+v)) for u, v in ((.01, 118), (.115, 118), (.115, 4), (.01, 4))][::-1])
-    m.quad([f@g[k] for k in (8, 9, 10, 11)][::-1], [(u, rv(v)) for u, v in ((.005, 508), (.12, 508), (.12, 388), (.005, 388))][::-1])
 FRONT, REAR = 1.08, 1.30
 CYL = [(x, a0+360*k/7) for x, a0 in ((FRONT, 90), (REAR, 90+360/14)) for k in range(7)]
 for x, a in CYL:

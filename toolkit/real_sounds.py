@@ -1,7 +1,8 @@
 """Engine sounds cut from real recordings. Usage: python3 real_sounds.py RECDIR OUTDIR [CFG ...]
 Writes the WAVs, and the audio into each part .cfg named. DEMO=folder also writes a listening clip of each. Keep with jumo_sounds.py and engine_sounds.py.
-RECDIR holds the high quality previews (437833.mp3 ...) of these CC0 recordings by craigsmith on freesound.org:
+RECDIR holds the high quality previews (437833.mp3 ...) of these recordings on freesound.org, CC0 and by craigsmith unless noted:
 r1830: packs/24884, a C-47 on the ground, whose engines are R-1830 Twin Wasps like the Wildcat's.
+sakae12: LOVEBURD's B-25 start 329617 (CC0), the C-47 above, and Fight2FlyPhoto's A6M3 Zero takeoff 161110 (CC BY-NC 3.0, not CC0: needs its credit).
 j33: packs/24886 and sounds/479490, early jets of unnamed type, not known to be a J33.
 User's taste: real recordings ("sounds great"; a synthesized propeller engine was "very bad"), lightly treated, with natural fades.
 whine_loop = idle (running_turbine), roar_loop = high power (running_thrust), joining in as the throttle opens."""
@@ -16,6 +17,12 @@ ENGINES = {
     "r1830": dict(clips=dict(startup=("437833", 19.8, 28.5), whine_loop=("437833", 66, 88), roar_loop=("437836", 88.3, 100.3), shutdown=("437834", 53.2, 64.5)),
                   lift=([0, .1, 1.4, 4.2], [0, 3.2, 3.2, 1]),
                   idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.9, 1, 1.12, 1.35, 1.6]),
+                  power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
+    # start and idle: a B-25's engine; high power: a Zero taking off, with the pitch drop of its passing taken out; stop: the C-47 again
+    "sakae12": dict(clips=dict(startup=("329617", 26.4, 38.5), whine_loop=("329617", 50, 76), roar_loop=("161110", 10.3, 20.3), shutdown=("437834", 53.2, 64.5)),
+                  steady=dict(roar_loop=([0, 5, 10], [110.5, 104.0, 93.0])),
+                  lift=([0, 5, 10], [1, 1, 2.2]),
+                  idle_vol=([0, .05, .15, .4, .7, 1], [0, 1.5, 1.3, .5, .15, 0]), idle_pitch=([0, .05, .15, .4, 1], [.8, .85, .95, 1.15, 1.4]),
                   power_vol=([0, .05, .15, .4, .7, 1], [0, .2, .7, 1.4, 1.8, 2.1]), power_pitch=([0, .05, .15, .4, .7, 1], [.58, .6, .68, .82, .92, 1.0])),
     "j33": dict(clips=dict(startup=("479490", 7.5, 19.7), whine_loop=("437916", 96, 109.5), roar_loop=("437917", 12, 34), shutdown=("437916", 110.3, 124)),
                 lift=([0, .5, 2, 7], [0, 2.2, 2.0, 1]),
@@ -41,8 +48,14 @@ def even(x, w=2.0):
     """Take out slow loudness drift of a loop, keep everything quicker."""
     f = np.fft.rfftfreq(x.size, 1/SR); e = np.sqrt(np.maximum(1e-9, np.fft.irfft(np.fft.rfft(x*x)*np.exp(-(f*w)**2), x.size))); return x/e
 
+def steady(x, at, hz):
+    """Undo the falling pitch of an aircraft passing by: hz = the pitch of one tone at the times at (seconds)."""
+    r = np.interp(np.arange(x.size)/SR, at, hz); pos = np.concatenate(([0], np.cumsum(r)[:-1]/r.mean()))      # how far the engine has turned
+    return np.interp(np.interp(np.arange(int(pos[-1])), pos, np.arange(x.size)), np.arange(x.size), x)
+
 def make(rec, e):
     c = {k: load(rec, *v) for k, v in e["clips"].items()}
+    for k, (at, hz) in e.get("steady", {}).items(): c[k] = steady(c[k], at, hz)
     for k in ("whine_loop", "roar_loop"): c[k] = level(even(loop(c[k])), -10.5)
     s = c["startup"]; t = np.arange(s.size)/SR                                       # the starter is far quieter than the running engine
     s = s*np.interp(t, *e["lift"])*np.interp(t, [t[-1]-3.5, t[-1]], [1, 0]); c["startup"] = norm(s, .85)
