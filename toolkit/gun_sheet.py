@@ -111,14 +111,15 @@ def paint():
         x0, y0, w, h = RECT[m]; c = dict(plate='black', castplate='cast').get(m, m); fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), c); worn(rect(x0+4, y0+4, x0+w-4, y0+h-4), c, 2)
         if 'plate' in m: [bolt(x0+a, y0+b, 4) for a in (13, w-13) for b in (13, h-13)]
 
-def save(out):
+def save(out, name='kerbach_guns', recolor=True):
     blot, mid, fine = noise(48), noise(320), noise(2000); f = lambda n: np.asarray(IM[n], 'f4')/255; blur = lambda n, r: np.asarray(IM[n].filter(ImageFilter.GaussianBlur(r)), 'f4')/255
-    half = lambda a, m, s=SIZE: Image.fromarray((np.clip(a, 0, 1)*255).astype('u1'), m).resize((s, s), Image.BOX); T = out+'/kerbach_guns'; mask = f('mask'); light = 1-.45*mask[..., :1]      # white paint gets less grime
+    half = lambda a, m, s=SIZE: Image.fromarray((np.clip(a, 0, 1)*255).astype('u1'), m).resize((s, s), Image.BOX); T = out+'/'+name; mask = f('mask'); light = 1-.45*mask[..., :1]      # white paint gets less grime
     h = blur('hi', 1.6)-.5; rgb = np.clip(f('col')*(1+light*(.10*blot+.12*mid+.08*fine)[..., None])*blur('ao', 4)[..., None], 0, 1); shine = np.clip(f('gl')*(1+.3*mid), 0, 1)
     half(np.dstack([rgb, shine]), 'RGBA').save(T+'.png'); small = lambda a: np.asarray(Image.fromarray(a.astype('f4')).resize((SIZE, SIZE), Image.BOX))
     H = small(h)*3.2+small(mid)*.05; dx, dy = np.roll(H, -1, 1)-np.roll(H, 1, 1), np.roll(H, -1, 0)-np.roll(H, 1, 0); n = np.dstack([-dx, dy, np.ones_like(H)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
     Image.fromarray(((n*.5+.5)*255).astype('u1'), 'RGB').save(T+'_NRM.png')
     metal = f('met'); half(mask, 'RGB', SIZE//2).save(T+'_MASK.png'); half(np.dstack([metal, np.ones_like(metal), np.zeros_like(metal), shine]), 'RGBA', SIZE//2).save(T+'_MET.png')
+    if not recolor: return
     lum = rgb@np.array((.299, .587, .114), 'f4'); mean = lambda a: ','.join(f'{float((a*mask[..., i]).sum()/mask[..., i].sum()):.3f}' for i in range(3))
     # the engines' recolor file, turned towards the guns: same colors to pick from, own picture
     src = open(out+'/../KerbachEngineering_Recolor.cfg').read(); cut = src.index('KSP_COLOR_PRESET'); t = src[src.index('@PART'):cut].replace('Kerbach_Default', 'Kerbach_Gun_Default').replace('Kerbach_Paint', 'Kerbach_Gun_Paint').replace('Parts/kerbach', 'Parts/kerbach_guns')

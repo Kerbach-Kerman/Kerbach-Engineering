@@ -18,13 +18,13 @@ K.new(d.outputs[0], p.inputs['Base Color']); K.new(d.outputs[1], mr.inputs[0]); 
 me = node('Math', operation='MULTIPLY'); me.inputs[1].default_value = .5; K.new(d.outputs[1], me.inputs[0]); K.new(me.outputs[0], p.inputs['Metallic'])
 g = node('NewGeometry'); mx = node('MixShader'); tr = node('BsdfTransparent'); o = node('OutputMaterial')
 K.new(g.outputs['Backfacing'], mx.inputs[0]); K.new(p.outputs[0], mx.inputs[1]); K.new(tr.outputs[0], mx.inputs[2]); K.new(mx.outputs[0], o.inputs[0])
-def extra(t):       # plain material for meshes with a picture of their own (kerbach_radial.png)
+def extra(t):       # plain material for meshes with a picture of their own (kerbach_radial.png, kerbach_turrets.png)
     m = bpy.data.materials.new(t); m.use_nodes = True; m.use_backface_culling = True; b = m.node_tree.nodes['Principled BSDF']; i = m.node_tree.nodes.new('ShaderNodeTexImage')
     i.image = bpy.data.images.load(os.path.abspath(tex)+'/'+t+'.png'); i.image.alpha_mode = 'CHANNEL_PACKED'; m.node_tree.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5; return m, i, b
 EXTRA = {}
 def material(r):
     q = mu.materials[r.materials[0]]; t = mu.textures[q.textureProperties['_MainTex'].index].name.removesuffix('.png')
-    if t != 'kerbach_radial': return mat
+    if t == T_: return mat
     if q.name not in EXTRA:
         m, i, b = extra(t); EXTRA[q.name] = m
         if 'Alpha' in q.shaderName: m.node_tree.links.new(i.outputs[1], b.inputs['Alpha'])

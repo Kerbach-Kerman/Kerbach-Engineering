@@ -29,7 +29,7 @@ class Emitter:
     def __init__(s, p): s.p = p
     def write(s, mu): mu.write_int(MuEnum.ET_PARTICLES); s.p.write(mu)
 
-def particles(path):
+def particles(path, guns=1):
     """Add the muzzle flash and smoke that BDArmory fires with every shot; the Blender add-on can't export these."""
     mu = Mu().read(path); base = len(mu.materials)
     def mat(name, shader, tex, col):
@@ -45,15 +45,15 @@ def particles(path):
         p.lengthScale = p.velocityScale = 0.; p.maxParticleSize = .25; p.particleRenderMode = 0; p.uvAnimation = (1, 1, 1); p.count = base+k; return p          # count is the material's number
     g = lambda c, a: (c, c, c, a)
     kinds = [emitter(0, 0, (.22, .50), (.02, .04), (10, 18), (.03, .20, .03), (0., 0., 0.), (0., 0., 0.), [g(1., 1.), g(1., .7), g(1., .55), g(1., .4), g(1., 0.)], 0., 1.),
-             emitter(1, 1, (.20, .45), (.8, 1.5), (1, 2), (.04, .20, .04), (0., 2., 0.), (.4, 1., .4), [g(.35, .30), g(.45, .20), g(.6, .12), g(.65, .06), g(.7, 0.)], .6, .5)]
+             emitter(1, 1, (.20, .45), (.8, 1.5), (1, 2), (.04, .20, .04), (0., 2., 0.), (.4, 1., .4), [g(.35, .30), g(.45, .20), g(.6, .12), g(.65, .06), g(.7, 0.)], .6, .5)]*guns
     def walk(o):
         if o.transform.name == 'muzzleTransform': o.light = Emitter(kinds.pop(0))          # the add-on writes lights but forgets particles
         for c in o.children: walk(c)
     walk(mu.obj); assert not kinds; mu.write(path)
 
-def export(root, path):
+def export(root, path, guns=1):
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root
-    print(bpy.ops.export_object.ksp_mu(filepath=path)); particles(path)
+    print(bpy.ops.export_object.ksp_mu(filepath=path)); particles(path, guns)
 
 def textures(out):
     """Muzzle flash and smoke pictures."""

@@ -48,6 +48,7 @@ class S(G):
     """gunkit's G with cheap shapes on the guns' own picture (gun_bands.py, painted by gun_sheet.py).
     The body functions below are run twice: here they make the outline, in gun_sheet.py they paint. So rails, rivets,
     openings and slots cost no triangles. Every visible side face shows the gun's side view, every top face its top view."""
+    rects = RECT
     def __init__(s, length, gun=None): super().__init__(length); s.gun = gun
     decal = rail = rivets = hole = toprivets = plate = rib = lambda s, *a, **k: None       # painted only
     @staticmethod
@@ -81,7 +82,7 @@ class S(G):
     def blk(s, mat, x0, x1, y0, y1, w, side=0, **k): s.slab(mat, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], w, side, **k)
     def tube(s, strip, pts, seg=10, up=0, side=0, a0=0):
         """Round part along the gun, front to back. strip = t_steel, t_dark, ... at 1:1, or a whole picture such as a jacket."""
-        X, Y, W, H = RECT[strip]; whole = strip[:2] != 't_'; x_, L_ = pts[0][0], pts[-1][0]-pts[0][0]; t = [math.radians(a0+360*j/seg) for j in range(seg+1)]; v = lambda j: (.02+.96*j/seg)
+        X, Y, W, H = s.rects[strip]; whole = strip[:2] != 't_'; x_, L_ = pts[0][0], pts[-1][0]-pts[0][0]; t = [math.radians(a0+360*j/seg) for j in range(seg+1)]; v = lambda j: (.02+.96*j/seg)
         for (x0, r0), (x1, r1) in zip(pts, pts[1:]):
             u0 = (x0-x_)/L_ if whole else min(.97, (x0-x_)*1000/W+.01); u1 = (x1-x_)/L_ if whole else min(.99, u0+max(.012, math.dist((x0, r0), (x1, r1))*1000/W))
             for j in range(seg):
