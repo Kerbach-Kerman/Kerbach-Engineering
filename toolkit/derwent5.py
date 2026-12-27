@@ -115,6 +115,9 @@ for i, (p, q, n, u) in enumerate(S):
     if i: w.loft('dark', lambda x, a: skin(x, a, 0 if abs(x-p) > .0055 else -.010), [p-.006, p-.005, p+.005, p+.006])                   # panel seams
 w.lathe('alu', [(.44, .610), (.25, .600), (0, .535), (-.35, .440), (-.70, .368), (-.90, .350)], 48, v=(1, 0))                          # intake duct
 w.lathe('dark', [(.44, .40), (.44, .612)], 48)
+NOSE = [(.190-.570*math.sin(math.radians(t)), .374*math.cos(math.radians(t))) for t in range(90, -1, -6)]                              # smooth cover over the accessories
+w.lathe('paint', NOSE, 48, v=(.80, .97)); w.lathe('dark', [(.190, .374), (.198, .366), (.198, .340)], 48)
+screen(w, .200, .372, .425, .606, 130, 11, .03, .006, 48)                                              # intake mesh carried out to the duct wall, so it shows round the cover
 w.lathe('dark', [(3.42, .330), (3.40, .322), (3.05, .400), (3.05, .24)], 48)                                                              # gap round the jet pipe
 w.lathe('heat', [(3.05, .262), (3.57, .258), (3.60, .254), (3.60, .244)], 40, v=(.35, .95)); w.lathe('heat', [(3.60, .244), (2.24, .246)], 40, v=(1, .5))
 for s in (0, 180):

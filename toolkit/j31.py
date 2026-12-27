@@ -108,6 +108,8 @@ for i, (p, q, n, u) in enumerate(S):
     if i: w.loft('dark', lambda x, a: skin(x, a, 0 if abs(x-p) > .0055 else -.010), [p-.006, p-.005, p+.005, p+.006], seg=64)     # panel seams
 def duct(x, a): t = (x+.70)/1.08; t = t*t*(3-2*t); return x, skin(-.70, a, -.056)[1]*(1-t)+.520*t
 w.loft('alu', duct, span(.38, -.70, 9), v=(1, 0), seg=64); w.lathe('dark', [(.38, .40), (.38, .522)], 64)                      # intake duct, square to round
+NOSE = [(.162-.420*math.sin(math.radians(t)), .260*math.cos(math.radians(t))) for t in range(90, -1, -6)]                            # smooth cover over the accessories
+w.lathe('paint', NOSE, 48, v=(.80, .97)); w.lathe('dark', [(.162, .260), (.169, .254), (.169, .236)], 48)
 w.lathe('dark', [(2.08, .315), (2.06, .306), (1.90, .330), (1.90, .22)], 48)                                                     # gap round the jet pipe
 w.lathe('heat', [(1.90, .242), (2.19, .238), (2.22, .234), (2.22, .222)], 40, v=(.35, .95)); w.lathe('heat', [(2.22, .222), (1.82, .226)], 40, v=(1, .5))
 for s in (0, 180):

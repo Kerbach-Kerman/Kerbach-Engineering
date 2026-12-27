@@ -18,3 +18,4 @@ NOT IN THIS REPOSITORY: io_object_mu (third-party, GPL). Get it from https://git
 derwent5.py: tilted() lays a lathe along a slanted line (combustion cans), trunk() sweeps a cast duct. Its nacelle is longer than the engine, so everything of the nacelle is in Cowl, and the .cfg moves the front node per look with NODES. preview.py frames each look by itself.
 screen() in derwent5.py: wire mesh intake made of thin strips over a dark hollow, so the shared texture sheet needs no change.
 j31.py: reverse-flow engine (cans parallel to the axis, burner domes at the back). wrap() is a sheet pulled tight round the cans; shape()/skin() make a cowl that goes from a squarish intake to a round tail.
+NOSE in derwent5.py and j31.py: rounded cover over the accessories, part of Cowl, seen through the intake.
