@@ -13,6 +13,10 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Walter HWK 109-509A (Me 163B) | Rocket |
 | Pratt & Whitney R-1830 Twin Wasp (Grumman F4F Wildcat) | Propeller |
 | Nakajima Sakae 12 (Mitsubishi A6M2 Zero) | Propeller |
+| Wright R-1820 Cyclone (Boeing B-17 Flying Fortress) | Propeller |
+| Pratt & Whitney R-2800 Double Wasp (Vought F4U Corsair) | Propeller |
+| Shvetsov ASh-82FN (Lavochkin La-5FN) | Propeller |
+| Clerget 9B (Sopwith Camel) | Propeller, rotary: the whole engine spins |
 | Kuznetsov NK-12 (Tupolev Tu-95) | Turboprop, two propellers turning opposite ways |
 
 Each engine has bare and cowled looks on one part. The propeller engines come with a flat end for a fuselage, or as a skewed or straight nacelle for a wing.
@@ -21,7 +25,7 @@ Each engine has bare and cowled looks on one part. The propeller engines come wi
 | --- | --- |
 | Browning AN/M2 .50 cal | Fixed gun, bare or as a gun port |
 | Browning AN/M2 .50 cal Flexible Mount | Single-gun turret on a post |
-| Sperry Ball Turret | Two .50 cal guns in the B-17's belly ball, with room for one kerbal |
+| Sperry Ball Turret | Two .50 cal guns in the B-17's belly ball, with room for one kerbal and a view from inside |
 | Browning .303 Mk II | Fixed gun, bare or as a gun port |
 | Browning .303 Flexible Mount | Single-gun turret on a post |
 | MG 131 Flexible Mount | German 13 mm single-gun turret on a post |

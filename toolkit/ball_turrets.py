@@ -14,6 +14,7 @@ class B(S):
 
 R, HALF = .559, .410                                    # the real ball is 44 inches across; half its width between the flat sides
 LAT = math.asin(HALF/R)
+PANES = ((33, 50, 5, 21, 4), (61, 100, 4, 27, 0), (109, 133, 4, 27, 0))     # windows, two by two: from and to in degrees round the ball (0 ahead, 90 away from the aircraft), from and to in degrees sideways, slope
 Ball = namedtuple('Ball', 'title short kg rounds rpm cost tags text pitch_speed yaw_speed')
 BALLS = dict(twin50_turret=Ball('Sperry Ball Turret', 'Sperry Ball', 400, 1000, 1600, 1100, 'sperry ball turret browning m2 50cal 12.7mm machinegun american b17 b24 belly ww2 kerbach',
     "The ball under the belly of the B-17, with two .50 caliber guns. It turns all the way round and swings from level to straight out, but it can not aim back at the aircraft it hangs from. There is room for one kerbal, who climbs in at the back; the guns also fire without one. It holds 1,000 rounds and also draws from other .50 cal ammunition boxes. Works on the belly, the back or the nose. Needs a supply of .50 cal ammunition.", 30, 45))      # kg is my estimate, without ammunition; speeds from the 1944 handbook
@@ -36,7 +37,7 @@ def sperry(out, id='twin50_turret'):
         for j in range(n):
             (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 6)/6, (j % 6+1)/6; P4 = [V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))]
             y.face(P4, [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 0, q0+q1))*(-1 if h0 < 0 else 1)+V((0, .01, 0)))
-    y.face([V((.595*a, .008, .595*b)) for a, b in c[:-1]], [y.at('dark', .5+.4*a, .5+.4*b) for a, b in c[:-1]], V((0, 1, 0)))      # dark floor round the ball
+    for (a0, b0), (a1, b1) in zip(c, c[1:]): y.face([V((x, .008, z)) for x, z in ((.595*a0, .595*b0), (.595*a1, .595*b1), (.390*a1, .520*b1), (.390*a0, .520*b0))], [y.at('dark', *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 1, 0)))      # dark floor round the ball; open in the middle, or it would block the gunner's view
     arc = [(.125*math.cos(math.radians(a)), H+.125*math.sin(math.radians(a))) for a in (0, 45, 90, 135, 180)]; shape = [(-.165, -.060), (.165, -.060)]+arc
     for q in (1, -1):
         s_ = q*(HALF+.034); w = .024; y.slab('metal', shape, w, s_, own=True, skip='lr'); y.face([y.p(x, s_+q*w, h) for x, h in shape], [y.at('bracket', .5+x/.36, (H+.135-h)/.33) for x, h in shape], V((q, 0, 0)))
@@ -57,10 +58,10 @@ def sperry(out, id='twin50_turret'):
     # guns: a cheek on the ball, then the bare barrel
     g = S(L); X = P-.520
     for q in (1, -1):
-        b.tube('cheek', [(X, .044), (X+.030, .062), (X+.190, .088)], 10, side=q*G); n0 = len(g.v)
+        b.tube('cheek', [(X, .044), (X+.030, .062), (X+.190, .088)], 8, side=q*G); n0 = len(g.v)
         g.barrel('t_steel', [(0, .0155), (.045, .0155)], .0066, 8); g.tube('t_cast', [(.045, .0155), (.0455, J(.045))], 8); g.tube('jacket50', [(.0455, J(.045)), (X+.004, J(X))], 8)
         for i in range(n0, len(g.v)): g.v[i] = g.v[i]+V((q*G, 0, 0))
-        for (p0, q0), (p1, q1) in zip(*[[(math.cos(2*math.pi*(j+k)/10), math.sin(2*math.pi*(j+k)/10)) for j in range(10)] for k in (0, 1)]):      # front of the cheek
+        for (p0, q0), (p1, q1) in zip(*[[(math.cos(2*math.pi*(j+k)/8), math.sin(2*math.pi*(j+k)/8)) for j in range(8)] for k in (0, 1)]):      # front of the cheek
             b.face([b.p(X, q*G+r_*p, r_*z) for r_, p, z in ((.044, p0, q0), (.044, p1, q1), (.026, p1, q1), (.026, p0, q0))], [b.at('metal', *z) for z in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 0, 1)))
     O = [y.make('SperryRing', skin, yaw, AIM), b.make('SperryBall', skin, pitch, AIM), g.make('Cowl', mat, pitch, AIM)]
     circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]
@@ -80,7 +81,7 @@ def ball_config(id, here):
     for a, b in ((k.text+' Needs a supply of .50 cal ammunition.', k.text), (k.tags+' gun weapon ww2 kerbach', k.tags+' gun weapon'), ('yawSpeedDPS = 90', f'yawSpeedDPS = {k.yaw_speed}'), ('pitchSpeedDPS = 70', f'pitchSpeedDPS = {k.pitch_speed}'), ('minPitch = -22', 'minPitch = 0'), ('maxPitch = 50', 'maxPitch = 90'), ('mount = 100', f'mount = {k.rounds}')):
         assert a in t, a; t = t.replace(a, b)
     t = t.replace('\tdragModelType', '\tCrewCapacity = 1\n\tdragModelType', 1); i = t.rindex('}')
-    return t[:i]+'\tINTERNAL\n\t{\n\t\tname = GenericSpace1\n\t}\n'+t[i:]      # a stock interior, so that the gunner has a portrait
+    return t[:i]+'\tINTERNAL\n\t{\n\t\tname = kerbachTurret_sperry\n\t}\n'+t[i:]      # built by turret_iva.py
 
 if __name__ == '__main__':
     sperry(sys.argv[1]); open(f'{sys.argv[1]}/twin50_turret.cfg', 'w').write(ball_config('twin50_turret', os.path.dirname(os.path.abspath(__file__))))
