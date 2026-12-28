@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace KerbachEngineering
 {
-    public class KerbachProceduralFuselage : PartModule, IPartMassModifier, IPartCostModifier
+    public partial class KerbachProceduralFuselage : PartModule, IPartMassModifier, IPartCostModifier
     {
         const string Group = "kerbachShape", GroupTitle = "Shape";
 
@@ -127,7 +127,7 @@ namespace KerbachEngineering
             {
                 var copy = new List<Station>();
                 foreach (Station s in Stations) copy.Add(s.Clone());
-                var size = new SectionSize { length = length, smooth = smooth, stations = copy };
+                var size = new SectionSize { length = length, smooth = smooth, stations = copy, wall = hollow ? Mathf.Clamp(wall, .005f, 2) : 0, openRear = openRear, openFront = openFront };
                 size.LimitRake();                           // only in the copy: a part made short for a moment gets its rake back
                 return size;
             }
@@ -220,7 +220,8 @@ namespace KerbachEngineering
                 var module = twin.Modules.GetModule<KerbachProceduralFuselage>();
                 if (module == null) continue;
                 module.length = length; module.frontRake = frontRake; module.rearRake = rearRake; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
-                module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.shaped = shaped; module.stations = null;
+                module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.shaped = shaped;
+                module.hollow = hollow; module.wall = wall; module.openRear = openRear; module.openFront = openFront; module.tank = tank; module.fuels = fuels; module.stations = null;
                 module.frontUp = frontUp; module.rearUp = rearUp;
                 float hand = part.symMethod == SymmetryMethod.Mirror ? -1 : 1;             // on the other side of the craft, sideways is the other way
                 module.frontSide = hand * frontSide; module.rearSide = hand * rearSide;
@@ -304,7 +305,7 @@ namespace KerbachEngineering
         void Rebuild(bool coarse = false)
         {
             Body body = Wanted.Build(coarse);
-            skinArea = body.skinArea;
+            skinArea = body.skinArea; inside = body.inside;
             side = body.side;
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
@@ -343,7 +344,8 @@ namespace KerbachEngineering
             if (part.srfAttachNode != null)
                 part.srfAttachNode.position = part.srfAttachNode.originalPosition = now.Belly;
             part.CoMOffset = body.skinCentre;
-            weightText = Mass.ToString("F3") + " t";
+            FillTank();
+            weightText = Mass.ToString("F3") + (tank ? " + " + FuelMass.ToString("F3") : "") + " t";
             part.UpdateMass();
             built = now;
             isBuilt = true;
@@ -438,12 +440,19 @@ namespace KerbachEngineering
             part.DragCubes.ResetCubeWeights();
         }
 
-        float SkinArea { get { return skinArea > 0 ? skinArea : skinArea = Wanted.Build(true).skinArea; } }
-        float Mass { get { return SkinArea * skinMass; } }
+        void MeasureOnce()
+        {
+            if (skinArea > 0) return;
+            Body body = Wanted.Build(true);
+            skinArea = body.skinArea; inside = body.inside;
+        }
+
+        float SkinArea { get { MeasureOnce(); return skinArea; } }
+        float Mass { get { return SkinArea * skinMass + (tank ? TankVolume * tankMass : 0); } }
 
         public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return Mass - defaultMass; }
         public ModifierChangeWhen GetModuleMassChangeWhen() { return HighLogic.LoadedSceneIsEditor ? ModifierChangeWhen.CONSTANTLY : ModifierChangeWhen.FIXED; }
-        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return SkinArea * skinCost - defaultCost; }
+        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return SkinArea * skinCost + (tank ? TankVolume * tankCost + FuelCost : 0) - defaultCost; }
         public ModifierChangeWhen GetModuleCostChangeWhen() { return GetModuleMassChangeWhen(); }
     }
 }

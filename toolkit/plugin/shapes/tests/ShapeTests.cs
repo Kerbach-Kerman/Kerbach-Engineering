@@ -56,6 +56,72 @@ static class ShapeTests
             }
     }
 
+    // parts that are open inside: closed walls of the right thickness, and collision shapes that leave the inside free
+    static void Tubes(Func<int, bool> mine)
+    {
+        foreach (bool smooth in new[] { false, true })
+        {
+            var tube = SectionSize.Simple(3, new Station { width = 1.2f, height = 1.2f, outline = Outline.Box(1) }, new Station { width = 1.2f, height = 1.2f, outline = Outline.Box(1) });
+            if (smooth) { tube.smooth = true; tube.stations.Insert(1, new Station { at = .5f, width = 2, height = 1.6f, outline = Outline.Box(1) }); }
+            Body full = tube.Build();
+            tube.wall = .1f; tube.openRear = tube.openFront = true;
+            Body body = tube.Build();
+            Closed(body, "tube", 1e-2);
+            if (!smooth) Near(body.inside, Math.PI * (.36 - .25) * 3, .02, "volume of the tube's wall");
+            Check(body.skinArea == full.skinArea && (body.skinCentre - full.skinCentre).magnitude < 1e-5f, "a hollow part weighs what its outer skin does");
+            for (float y = -1.4f; y < 1.5f; y += .2f)
+                foreach (Vector3 p in new[] { new Vector3(0, y, 0), new Vector3(.4f, y, 0), new Vector3(0, y, -.4f), new Vector3(-.3f, y, .3f) })
+                    Check(!body.hulls.Any(h => Holds(h, p, Vector3.right)), "the inside of the tube is not free at " + p);
+            if (Environment.GetEnvironmentVariable("SHAPE_DEBUG") != null) Console.WriteLine("tube" + (smooth ? " smooth" : "") + ": " + body.hulls.Count + " pieces");
+            tube.openRear = false;
+            Body cup = tube.Build();
+            Closed(cup, "cup", 1);
+            Check(cup.hulls.Any(h => Holds(h, new Vector3(0, -1.49f, 0), Vector3.up)) && !cup.hulls.Any(h => Holds(h, new Vector3(0, 1.45f, 0), Vector3.up)), "the cup is closed behind and open in front");
+        }
+        var random = new System.Random(5);
+        Func<float, float, float> pick = (a, b) => a + (float)random.NextDouble() * (b - a);
+        for (int i = 0; i < 200; i++)
+        {
+            var s = SectionSize.Simple(pick(.3f, 8), new Station { width = pick(.2f, 3), height = pick(.2f, 3), rake = pick(-20, 20), outline = Drawn(random, pick) }, new Station { width = pick(.2f, 3), height = pick(.2f, 3), up = pick(-.5f, .5f), outline = i % 2 == 0 ? Drawn(random, pick) : Outline.Box(pick(0, 1)) });
+            if (i % 3 == 0) { s.smooth = true; s.stations.Insert(1, new Station { at = pick(.3f, .7f), width = pick(.2f, 3), height = pick(.2f, 3), outline = Outline.Box(pick(0, 1)) }); }
+            s.LimitRake();
+            s.wall = pick(.01f, .4f); s.openRear = random.Next(3) > 0; s.openFront = random.Next(3) > 0;
+            if (mine(i)) Closed(s.Build(), "hollow " + i + " wall " + s.wall, s.openRear && s.openFront ? .35 : 1);
+        }
+    }
+
+    static void Closed(Body body, string name, double share)
+    {
+        var edges = new Dictionary<string, int>();
+        foreach (MeshData m in new[] { body.skin, body.ends }) Edges(m, edges);
+        Check(edges.Values.All(n => n == 0), name + ": the skin has gaps");
+        float volume = 0;
+        foreach (MeshData hull in body.hulls)
+        {
+            edges.Clear(); Edges(hull, edges);
+            Check(edges.Values.All(n => n == 0), name + ": a collision shape has gaps");
+            Check(hull.vertices.Count <= 255, name + ": too many points for a collision shape");
+            for (int i = 0; i < hull.triangles.Count; i += 3) volume += Vector3.Dot(hull.vertices[hull.triangles[i]], Vector3.Cross(hull.vertices[hull.triangles[i + 1]], hull.vertices[hull.triangles[i + 2]])) / 6;
+        }
+        Check(body.skin.vertices.Concat(body.ends.vertices).All(v => !float.IsNaN(v.x + v.y + v.z)) && body.skin.normals.Concat(body.ends.normals).All(v => Mathf.Abs(v.magnitude - 1) < 1e-3f), name + ": a broken point or normal");
+        Check(body.inside > 0, name + ": no volume");
+        if (share < 1) Near(volume, body.inside, share, name + ": volume of the collision shapes");
+        Check(body.hulls.Count > 0 && body.hulls.Count < 130, name + ": " + body.hulls.Count + " collision shapes");
+    }
+
+    static void Edges(MeshData m, Dictionary<string, int> edges)
+    {
+        for (int i = 0; i < m.triangles.Count; i += 3)
+            for (int k = 0; k < 3; k++)
+            {
+                string p = Key(m.vertices[m.triangles[i + k]]), q = Key(m.vertices[m.triangles[i + (k + 1) % 3]]);
+                if (p == q) continue;
+                bool forward = string.CompareOrdinal(p, q) < 0;
+                string e = forward ? p + "|" + q : q + "|" + p;
+                int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
+            }
+    }
+
     // is a point inside the convex shape round a mesh's corners? Tried with many directions that could part them, half of them close to the skin's own
     static bool Holds(MeshData mesh, Vector3 p, Vector3 n)
     {
@@ -232,6 +298,7 @@ static class ShapeTests
         Cowling();
         Corners();
         Hollows();
+        Tubes(mine);
         Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
         Near(b.volume, Math.PI * .625 * .625 * 2, .01, "volume of a cylinder"); Near(b.skinArea, Math.PI * 1.25 * 2, .01, "skin of a cylinder");
         Check(b.skinCentre.magnitude < 1e-4, "centre of a cylinder");

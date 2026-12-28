@@ -489,6 +489,8 @@ namespace KerbachEngineering.Shapes
                                                                 // curve along the part is only hit correctly because every stretch has its own
         public List<Vector2[]> side = new List<Vector2[]>();    // seen from the side, from the rear: the top and the belly of every ring (x along, y towards the belly)
         public float skinArea, volume;                          // m2 without the end plates, m3
+        public float inside;                                    // m3 a tank can use: all of it, or what is within the walls of a hollow part
+        internal List<List<Vector2[]>> stretches; internal List<List<float[]>> stretchesY; internal float around;       // the rings of every stretch, for the collision shapes
         public Vector3 skinCentre;                              // centre of the skin's area: the centre of mass of an empty shell
     }
 
@@ -506,8 +508,9 @@ namespace KerbachEngineering.Shapes
 
         /// <summary>The same with rake: how far each outline leans, as metres forward per metre up (0 = upright). The outline keeps its shape as
         /// seen from the end; its points only slide along the part, the top forward and the belly back, or the other way round.
-        /// offset: how far each outline's middle stands from the part's axis (x sideways, y towards the belly).</summary>
-        public static Body Section(float length, float[] at, Profile[] profiles, bool smooth, float[] rake, Vector2[] offset = null, bool coarse = false)
+        /// offset: how far each outline's middle stands from the part's axis (x sideways, y towards the belly).
+        /// shell: only the skin, without ends and collision shapes (for Hollow).</summary>
+        public static Body Section(float length, float[] at, Profile[] profiles, bool smooth, float[] rake, Vector2[] offset = null, bool coarse = false, bool shell = false)
         {
             var body = new Body();
             int stations = profiles.Length, count = profiles[0].points.Length;
@@ -608,8 +611,10 @@ namespace KerbachEngineering.Shapes
                     }
                 stretches.Add(ringPoints); stretchesY.Add(ringY);
             }
+            body.stretches = stretches; body.stretchesY = stretchesY; body.around = around;
+            if (shell) return body;
             // collision shapes that leave out hollows: finer than a centimetre is for nobody, and a part with too many pieces gets coarser ones
-            for (float hollow = coarse ? 1000 : Mathf.Max(.01f, .008f * around / Mathf.PI); ; hollow *= 1.6f)
+            for (float hollow = coarse ? 1000 : Fine(around); ; hollow *= 1.6f)
             {
                 body.hulls.Clear();
                 for (int k = 0; k < stations - 1; k++) Hulls(body.hulls, stretches[k], stretchesY[k], hollow);
@@ -666,8 +671,8 @@ namespace KerbachEngineering.Shapes
             return volume;
         }
 
-        // does the skin between two rings lie deeper than the straight way between them?
-        static bool Sinks(List<Vector2[]> rings, List<float[]> y, int from, int to, float hollow)
+        // does the skin between two rings lie deeper than the straight way between them? way = -1: does it stand out further?
+        static bool Sinks(List<Vector2[]> rings, List<float[]> y, int from, int to, float hollow, int way = 1)
         {
             Vector2[] a = rings[from], b = rings[to];
             for (int r = from + 1; r < to; r++)
@@ -677,7 +682,7 @@ namespace KerbachEngineering.Shapes
                     Vector2 round = rings[r][i + 1] - rings[r][before];
                     if (round.sqrMagnitude < 1e-10f) continue;
                     Vector2 off = rings[r][i] - Vector2.Lerp(a[i], b[i], (y[r][i] - y[from][i]) / (y[to][i] - y[from][i]));
-                    if ((off.y * round.x - off.x * round.y) / round.magnitude < -hollow) return true;
+                    if ((off.y * round.x - off.x * round.y) / round.magnitude * way < -hollow) return true;
                 }
             return false;
         }
@@ -722,6 +727,196 @@ namespace KerbachEngineering.Shapes
                 if (one == null) done.Add(piece); else { open.Push(two); open.Push(one); }
             }
             return done;
+        }
+
+        static float Fine(float around) { return Mathf.Max(.01f, .008f * around / Mathf.PI); }
+
+        // ---- a part that is open inside
+
+        /// <summary>The outlines moved inwards by the thickness of the wall, point by point, so that they blend like the outer ones. Where the wall is
+        /// thicker than a bend is wide, the points in between gather at the nearest that is still right. A wall too thick for an outline gets thinner.</summary>
+        public static Profile[] Inset(Profile[] outer, float wall)
+        {
+            var result = new Profile[outer.Length];
+            for (int k = 0; k < outer.Length; k++)
+            {
+                Vector2[] inner = null;
+                for (float w = wall; inner == null; w *= .75f) inner = w < 1e-4f ? (Vector2[])outer[k].points.Clone() : Inset(outer[k].points, w);
+                result[k] = new Profile(inner, outer[k].normals);
+            }
+            return result;
+        }
+
+        static Vector2[] Inset(Vector2[] loop, float wall)
+        {
+            int n = loop.Length - 1, half = loop.Length / 2;
+            var inner = new Vector2[n + 1]; var good = new bool[n + 1];
+            bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 p = loop[i], before = p, after = p;
+                for (int k = 1; k < n && (before - p).sqrMagnitude < 1e-10f; k++) before = loop[(i - k + n) % n];
+                for (int k = 1; k < n && (after - p).sqrMagnitude < 1e-10f; k++) after = loop[(i + k) % n];
+                Vector2 a = (p - before).normalized, b = (after - p).normalized;
+                Vector2 na = new Vector2(a.y, -a.x), nb = new Vector2(b.y, -b.x);           // inwards, for a loop that runs as Matched makes them
+                inner[i] = p + (na + nb) / Mathf.Max(.02f, 1 + Vector2.Dot(na, nb)) * wall;
+                good[i] = Within(loop, inner[i], wall * .98f);
+                any |= good[i];
+            }
+            if (!any) return null;
+            for (int i = 0; i < n; i++)
+            {
+                if (good[i]) continue;
+                int back = 1, on = 1;
+                while (!good[(i - back + n) % n]) back++;
+                while (!good[(i + on) % n]) on++;
+                Vector2 a = inner[(i - back + n) % n], b = inner[(i + on) % n];
+                inner[i] = back <= on ? a : b;
+                // a waist narrower than its two walls: the way across would cut through the outside, so it runs along the middle, where both sides meet
+                bool free = true;
+                for (int k = 1; k < 8 && free; k++) free = Within(loop, Vector2.Lerp(a, b, k / 8f), wall * .4f);
+                if (!free) inner[i] = new Vector2(0, Mathf.Lerp(a.y, b.y, (float)back / (back + on)));
+            }
+            // the middle line stays the middle line, and the loop closes
+            inner[0] = inner[n] = new Vector2(0, inner[0].y);
+            inner[half - 1] = inner[half] = new Vector2(0, inner[half].y);
+            for (int i = 1; i < half - 1; i++) inner[n - i] = new Vector2(-inner[i].x, inner[i].y);
+            float all = 0, left = 0;
+            for (int i = 0; i < n; i++) { all += Twice(Vector2.zero, loop[i], loop[i + 1]); left += Twice(Vector2.zero, inner[i], inner[i + 1]); }
+            return left / all > .02f ? inner : null;
+        }
+
+        // inside a loop, and at least so far from every edge of it?
+        static bool Within(Vector2[] loop, Vector2 p, float far)
+        {
+            bool inside = false;
+            for (int i = 0; i + 1 < loop.Length; i++)
+            {
+                Vector2 a = loop[i], b = loop[i + 1], way = b - a;
+                float t = way.sqrMagnitude < 1e-12f ? 0 : Mathf.Clamp01(Vector2.Dot(p - a, way) / way.sqrMagnitude);
+                if ((p - a - way * t).sqrMagnitude < far * far) return false;
+                if (a.y > p.y != b.y > p.y && p.x < a.x + (p.y - a.y) / (b.y - a.y) * way.x) inside = !inside;
+            }
+            return inside;
+        }
+
+        /// <summary>Puts the skin of the inside into a part: both without ends (Section with shell). An open end shows the wall's edge, a closed one a plate.
+        /// The collision shapes are pieces of the wall, so the part is open for whatever goes in there and for the air.</summary>
+        public static Body Hollow(Body body, Body inner, bool openRear, bool openFront, float rearRake, float frontRake, bool coarse)
+        {
+            int last = body.stretches.Count - 1, end = body.stretches[last].Count - 1;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                int k = side < 0 ? 0 : last, ring = side < 0 ? 0 : end;
+                Vector2[] outside = body.stretches[k][ring], within = inner.stretches[k][ring];
+                float[] outsideY = body.stretchesY[k][ring], withinY = inner.stretchesY[k][ring];
+                float rake = side < 0 ? rearRake : frontRake;
+                if (side < 0 ? openRear : openFront) Rim(body.ends, outside, outsideY, within, withinY, rake, side);
+                else { End(body.ends, new Profile(outside, null), outsideY, rake, side); End(body.ends, new Profile(within, null), withinY, rake, -side); }
+            }
+            Measure(body);                                      // weight goes by the outer skin alone: frames and all are in it, hollow or not
+            float area = body.skinArea; Vector3 centre = body.skinCentre;
+            MeshData skin = body.skin, lining = inner.skin;
+            int first = skin.vertices.Count;
+            for (int i = 0; i < lining.vertices.Count; i++) skin.Vertex(lining.vertices[i], -lining.normals[i], new Vector3(lining.tangents[i].x, lining.tangents[i].y, lining.tangents[i].z), Vector3.up, lining.uv[i]);
+            for (int i = 0; i < lining.triangles.Count; i += 3) skin.Triangle(first + lining.triangles[i], first + lining.triangles[i + 2], first + lining.triangles[i + 1]);
+            body.volume = 0; body.skinArea = 0; body.skinCentre = Vector3.zero;
+            Measure(body);
+            body.skinArea = area; body.skinCentre = centre;
+
+            if (coarse)                                         // while it is being pulled: filled, which is quicker
+            {
+                for (int k = 0; k <= last; k++) Hulls(body.hulls, body.stretches[k], body.stretchesY[k], 1000);
+                return body;
+            }
+            for (float hollow = Fine(body.around) * 1.5f; ; hollow *= 1.6f)
+            {
+                body.hulls.Clear();
+                for (int k = 0; k <= last; k++) Walls(body.hulls, body.stretches[k], body.stretchesY[k], inner.stretches[k], inner.stretchesY[k], hollow);
+                if (body.hulls.Count <= MostWalls || hollow > 5) break;
+            }
+            if (!openRear) Lid(body.hulls, body.stretches[0], body.stretchesY[0], 0, 1, Fine(body.around));
+            if (!openFront) Lid(body.hulls, body.stretches[last], body.stretchesY[last], end, end - 1, Fine(body.around));
+            return body;
+        }
+
+        const int MostWalls = 96;
+
+        // the edge of the wall at an open end
+        static void Rim(MeshData mesh, Vector2[] outside, float[] outsideY, Vector2[] within, float[] withinY, float rake, int side)
+        {
+            Vector3 normal = new Vector3(0, side, side * rake).normalized, down = new Vector3(0, -rake, 1).normalized;
+            int first = mesh.vertices.Count, count = outside.Length;
+            for (int i = 0; i < count; i++)
+            {
+                mesh.Vertex(new Vector3(outside[i].x, outsideY[i], outside[i].y), normal, Vector3.right, down, (outside[i] + new Vector2(.5f, .5f)) / PanelSize);
+                mesh.Vertex(new Vector3(within[i].x, withinY[i], within[i].y), normal, Vector3.right, down, (within[i] + new Vector2(.5f, .5f)) / PanelSize);
+            }
+            for (int i = 0; i + 1 < count; i++)
+            {
+                int a = first + 2 * i, b = a + 1, c = a + 2, d = a + 3;
+                if (side < 0) { Real(mesh, a, d, c); Real(mesh, a, b, d); } else { Real(mesh, a, c, d); Real(mesh, a, d, b); }
+            }
+        }
+
+        static void Real(MeshData mesh, int a, int b, int c)    // a triangle, unless two of its corners are one
+        {
+            if (!mesh.vertices[a].Equals(mesh.vertices[b]) && !mesh.vertices[b].Equals(mesh.vertices[c]) && !mesh.vertices[a].Equals(mesh.vertices[c])) mesh.Triangle(a, b, c);
+        }
+
+        // the collision shapes of a stretch of wall: slices along the part, and round each as many pieces as its bends need
+        static void Walls(List<MeshData> hulls, List<Vector2[]> rings, List<float[]> y, List<Vector2[]> inner, List<float[]> innerY, float hollow)
+        {
+            int count = rings[0].Length;
+            for (int from = 0; from < rings.Count - 1;)
+            {
+                int to = from + 1;
+                while (to < rings.Count - 1 && !Sinks(rings, y, from, to + 1, hollow) && !Sinks(inner, innerY, from, to + 1, hollow, -1)) to++;
+                var slice = new List<Vector2[]>(); var sliceY = new List<float[]>();
+                foreach (int r in to > from + 1 ? new[] { from, (from + to) / 2, to } : new[] { from, to })
+                {
+                    var both = new Vector2[2 * count]; var bothY = new float[2 * count];
+                    rings[r].CopyTo(both, 0); inner[r].CopyTo(both, count); y[r].CopyTo(bothY, 0); innerY[r].CopyTo(bothY, count);
+                    slice.Add(both); sliceY.Add(bothY);
+                }
+                for (int i = 0; i < count - 1;)
+                {
+                    List<int> piece = Wall(i, i + 1, count);
+                    int j = i + 1, unused;
+                    while (j < count - 1 && 2 * (j + 2 - i) * slice.Count <= 254)
+                    {
+                        List<int> longer = Wall(i, j + 1, count);
+                        if (Depth(slice, longer, out unused) > hollow) break;
+                        piece = longer; j++;
+                    }
+                    MeshData hull = Hull(slice, sliceY, piece, false);
+                    if (Volume(hull) > 1e-6f) hulls.Add(hull);
+                    i = j;
+                }
+                from = to;
+            }
+        }
+
+        // the corners of a piece of wall: along the outside, and back along the inside, whose points follow after the outer ones
+        static List<int> Wall(int from, int to, int count)
+        {
+            var piece = new List<int>();
+            for (int i = from; i <= to; i++) piece.Add(i);
+            for (int i = to; i >= from; i--) piece.Add(count + i);
+            return piece;
+        }
+
+        // the collision shapes of a closed end: a plate 2 cm thick, or less if the part is shorter
+        static void Lid(List<MeshData> hulls, List<Vector2[]> rings, List<float[]> y, int end, int next, float hollow)
+        {
+            int count = rings[end].Length;
+            float reach = 0;
+            for (int i = 0; i < count; i++) reach = Mathf.Max(reach, Mathf.Abs(y[next][i] - y[end][i]));
+            float t = Mathf.Min(.5f, .02f / reach);
+            var ring = new Vector2[count]; var ringY = new float[count];
+            for (int i = 0; i < count; i++) { ring[i] = Vector2.Lerp(rings[end][i], rings[next][i], t); ringY[i] = Mathf.Lerp(y[end][i], y[next][i], t); }
+            if (end == 0) Hulls(hulls, new List<Vector2[]> { rings[end], ring }, new List<float[]> { y[end], ringY }, hollow);
+            else Hulls(hulls, new List<Vector2[]> { ring, rings[end] }, new List<float[]> { ringY, y[end] }, hollow);
         }
 
         const int MostPieces = 8, MostHulls = 64;               // for one slice, and for the whole part
@@ -888,6 +1083,7 @@ namespace KerbachEngineering.Shapes
                     body.skinCentre += (a + b + c) / 3 * area;
                 }
             body.skinCentre /= body.skinArea;
+            body.inside = body.volume;
         }
     }
 
@@ -943,6 +1139,8 @@ namespace KerbachEngineering.Shapes
     {
         public float length;
         public bool smooth;                                     // a curve through the outlines instead of straight from one to the next
+        public float wall;                                      // metres; 0 = not hollow
+        public bool openRear, openFront;                        // a hollow part's ends: open, or closed by a plate
         public List<Station> stations;                          // from the rear end (at 0) to the front end (at 1), any cuts between
 
         public Station Rear { get { return stations[0]; } }
@@ -966,7 +1164,10 @@ namespace KerbachEngineering.Shapes
                 rake[i] = Mathf.Tan(stations[i].rake * Mathf.Deg2Rad);
                 offset[i] = stations[i].Offset; isOffset |= offset[i] != Vector2.zero;
             }
-            return ShapeBuilder.Section(length, at, Outline.Matched(outlines, widths, heights), smooth, rake, isOffset ? offset : null, coarse);
+            Profile[] profiles = Outline.Matched(outlines, widths, heights);
+            if (wall <= 0) return ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse);
+            return ShapeBuilder.Hollow(ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse, true),
+                ShapeBuilder.Section(length, at, ShapeBuilder.Inset(profiles, wall), smooth, rake, isOffset ? offset : null, coarse, true), openRear, openFront, rake[0], rake[n - 1], coarse);
         }
 
         public const float MaxRake = 75, Apart = .02f;

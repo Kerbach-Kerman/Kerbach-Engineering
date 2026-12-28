@@ -12,7 +12,7 @@ namespace KerbachEngineering
     public static partial class ProfileEditor
     {
         const string Lock = "KerbachProfileEditor";
-        const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad, SmallHigh = 392;
+        const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad, SmallHigh = 420, InsideHigh = 162;
         internal static readonly System.Globalization.CultureInfo Plain = System.Globalization.CultureInfo.InvariantCulture;
 
         // name, outline: ready-made shapes to start from
@@ -43,7 +43,8 @@ namespace KerbachEngineering
         internal static readonly Dictionary<string, string> typing = new Dictionary<string, string>();       // number boxes being typed in
         static Vector2 scroll;
         static string saveName = "";
-        static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own
+        static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own, 2 = hollow and fuel
+        static bool inside;                                 // the small window shows hollow and fuel too
         static bool small;                                  // the window with the numbers only
         static bool autoMatch = true;                       // an end that was never shaped by hand takes the shape of what it is attached to
         static float sideScale;                             // pixels per metre in the side view, held still while something is dragged there
@@ -158,7 +159,7 @@ namespace KerbachEngineering
             if (!open) return;
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && !dragging && !Pulling) Find();
             GUI.skin = HighLogic.Skin;
-            window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh : High;
+            window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + (inside ? InsideHigh : 0) : High;
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition);
             DrawHandles(overWindow || dragging);
@@ -240,7 +241,9 @@ namespace KerbachEngineering
                 DrawStations(92, 156, 236, Pad, 120);
                 DrawNumbers(Pad, 150);
                 DrawSwitches(Pad, 322);
-                Help(348, "Drag the arrows and corners on the part. Click a ring to pick it.");
+                inside = GUI.Toggle(new Rect(Pad, 350, RightWide, 25), inside, "Hollow and fuel", GUI.skin.button);
+                if (inside) DrawInside(Pad, 380);
+                Help(inside ? 378 + InsideHigh : 378, "Drag the arrows and corners on the part. Click a ring to pick it.");
                 GUI.DragWindow();
                 return;
             }
@@ -270,10 +273,11 @@ namespace KerbachEngineering
 
             // outlines to start from
             y += Row + 6;
-            if (GUI.Toggle(new Rect(Right, y, half, 25), shelf == 0, "Ready-made shapes", GUI.skin.button)) shelf = 0;
-            if (GUI.Toggle(new Rect(Right + half + 6, y, half, 25), shelf == 1, "My shapes", GUI.skin.button)) shelf = 1;
+            if (GUI.Toggle(new Rect(Right, y, 106, 25), shelf == 0, new GUIContent("Shapes", "Ready-made outlines to start from"), GUI.skin.button)) shelf = 0;
+            if (GUI.Toggle(new Rect(Right + 110, y, 90, 25), shelf == 1, new GUIContent("My shapes", "Outlines you saved"), GUI.skin.button)) shelf = 1;
+            if (GUI.Toggle(new Rect(Right + 204, y, RightWide - 204, 25), shelf == 2, new GUIContent("Hollow and fuel", "Opens the part up, or makes it a fuel tank"), GUI.skin.button)) shelf = 2;
             y += Row + 2;
-            if (shelf == 0) DrawPresets(y); else DrawSaved(y);
+            if (shelf == 0) DrawPresets(y); else if (shelf == 1) DrawSaved(y); else DrawInside(Right, y);
 
             snap = GUI.Toggle(new Rect(Right + 216, 632, 116, 25), snap, new GUIContent("Snap to grid", "Corners dragged in this window jump in steps of 5 %"));
             DrawSwitches(Right, 632);
@@ -378,6 +382,36 @@ namespace KerbachEngineering
             y += Row;
             if (Number(x, y, RightWide, "Sideways", "Moves its middle to one side, or below 0 to the other", ref current.side, -5, 5, -most, .025f, "m")) Apply();
             return y + Row;
+        }
+
+        // the inside of the part: open or not, and what is in it
+        static void DrawInside(float x, float y)
+        {
+            const float row = 26;
+            bool hollow = GUI.Toggle(new Rect(x, y, 82, 25), target.hollow, new GUIContent("Hollow", "Open inside, with a wall of the thickness on the right"));
+            if (hollow != target.hollow) { target.hollow = hollow; target.Edited(); }
+            if (hollow)
+            {
+                if (Number(x + 84, y, RightWide - 84, "Wall", "Thickness of the wall. It gets thinner by itself where there is no room for it", ref target.wall, .01f, .5f, .005f, .01f, "m")) target.Edited();
+                y += row;
+                bool rear = GUI.Toggle(new Rect(x, y, 150, 25), target.openRear, new GUIContent("Rear end open", "Off: a plate closes the rear end")), front = GUI.Toggle(new Rect(x + 160, y, 150, 25), target.openFront, new GUIContent("Front end open", "Off: a plate closes the front end"));
+                if (rear != target.openRear || front != target.openFront) { target.openRear = rear; target.openFront = front; target.Edited(); }
+            }
+            else y += row;
+            y += row;
+            bool tank = GUI.Toggle(new Rect(x, y, 100, 25), target.tank, new GUIContent("Fuel tank", hollow ? "The fuel goes into the wall" : "The fuel goes into the inside of the part"));
+            if (tank != target.tank) { target.tank = tank; target.Edited(); }
+            float litres = target.TankVolume * 1000;
+            GUI.Label(new Rect(x + 104, y, 100, 25), new GUIContent(litres.ToString("#,0", Plain) + " L", "What a tank in here holds, all fuels together"));
+            if (!tank) return;
+            if (Button(x + 206, y, RightWide - 206, "Fill for engines", "Fills it with what the craft's engines burn, in the right proportion")) { message = target.FillForEngines(); typing.Clear(); }
+            foreach (KerbachProceduralFuselage.Fuel fuel in KerbachProceduralFuselage.Fuels)
+            {
+                y += row;
+                float share = target.Share(fuel.name) * 100;
+                if (Number(x, y, RightWide - 92, fuel.title, fuel.hint, ref share, 0, 100, 0, 1, "%")) target.SetShare(fuel.name, share / 100);
+                GUI.Label(new Rect(x + RightWide - 84, y, 90, 25), (litres * target.Share(fuel.name)).ToString("#,0", Plain) + " L");
+            }
         }
 
         static void Copy(int from)
