@@ -9,6 +9,7 @@ from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
 import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, koi_shapes as koi, radial9_shapes as early, ww1_shape as ww1, jet_shapes as jet
+import seafury_shape as fury, beaufighter_shape as beau
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
@@ -22,7 +23,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
 # panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not, faces along a curve or nothing). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
 # ('blister', x, x, side, half width, height): a teardrop bump on both sides of the upper skin, blunt in front; keep its start 10 mm behind the joint
-# ('armour', up): how high the plate behind the head reaches, under a bubble hood
+# ('headplate', up): how high the plate behind the head reaches, under a bubble hood
 # bits for these: ('bulge', reach) the rear halves of the bumps over the gun breeches, whose front halves are on the engine's cowl (BULGE)
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
 # real, window, crest and curve are for shapes that ovals don't fit, and may be left out:
@@ -30,6 +31,8 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # window = (x, up, up) lower and upper edge of glazing let into the skin on both sides of a metal spine, with (x, depth) of the hollow behind it: (edges, hollow, bays' x)
 # crest = (x, half width, up) up the rounded upper end of the flat front pane from brow to its top; above it the brow is glass too
 # curve = x of the bends of windscreen side panes that are not flat
+# ('nose',): the front end is the aircraft's own closed nose, so there is no attach point
+# ('armour', x): the plate behind the pilot stands there, under a bubble hood that runs on well behind it; a deck closes the opening behind the plate
 # pit = open cockpit, no hood: hood is then ((x of the opening's rear edge, ()),), brow, arch and tail None, sill the rim right round to the rear edge, and panes only the windscreen's (or None). A dictionary, any entry may be left out:
 #   roll = radius of the leather padding on the rim, start = x where it begins; arch = padded hoop behind the windscreen, (x, side, up) from its foot to the crown; sight = how far the gun sight stands (behind, above) its usual place; stick = how far the stick stands ahead of the eyes, if not .33;
 #   shield = thickness of a plate that closes the arch, keep = points of the measured sections (of 25) that are corners and must stay, dials = the few instruments of an early aircraft in place of the usual panel: (name, side, up from the panel's edge, radius) or (name, side, side, up, up);
@@ -307,7 +310,7 @@ COCKPITS['typhoon'] = Cockpit('Hawker Typhoon IB Cockpit', 'ww2late', 'uk', 2.30
    ([(0, -.200), (.40, -.245), (.90, -.320), (1.40, -.420), (1.98, -.555)], 0), ([(.35, .60), (.80, .575), (1.60, .545), (2.10, .535)], 0), ([(.53, .175), (.64, .175), (.64, .255), (.53, .255), (.53, .175)], 0), ([(.735, -.180), (.81, -.130), (.89, -.180), (.81, -.230), (.735, -.180)], 0), ([(1.10, -.02), (1.22, 0), (1.245, -.135), (1.13, -.165), (1.10, -.02)], 0), ([(.88, .49), (.985, .49), (.96, .345), (.915, .345), (.88, .49)], 0)),
   ([(.05, .12), (1.05, .12)], [(.05, .42), (.40, .42)], [(.36, .12), (.36, -.20)], [(.72, .12), (.72, -.12)], [(1.12, .34), (2.28, .34)], [(1.12, -.24), (2.28, -.215)], [(1.45, .52), (1.45, -.38)], [(1.85, .50), (1.85, -.48)], [(2.18, .50), (2.18, -.50)], [(1.12, -.50), (1.12, -.78)]),
   ((.07, .085), (.38, .085), (.60, .085), (.96, .085), (1.055, .05), (1.055, -.25), (1.055, -.48), (.43, .30)),
-  (), (('mirror',), ('armour', .845)), .690, (1.170, .795), 330, 0, 280,
+  (), (('mirror',), ('headplate', .845)), .690, (1.170, .795), 330, 0, 280,
   'typhoon hawker mk ib napier sabre fighter bomber ground attack rocket british raf cockpit canopy pilot command',
   "The pilot's office of a late Typhoon IB: a thick flat windscreen and the one-piece bubble hood that replaced the early car doors. A deep, slab-sided fuselage with a lot of engine in front of it. All its fuel is in the wings, as on the real aircraft, so bring tanks. Both ends are the Typhoon's own fuselage: attach a Sabre and press its Match button, and the cowl runs straight into it.",
   'green', None, None, None, None, koi.TY, koi.ty_panes())
@@ -376,6 +379,17 @@ COCKPITS['me163'] = nose('Messerschmitt Me 163 B Komet Cockpit', 'ww2late', 'de'
    ('keel', (.86, .10, .05, -.50), (.93, .16, .08, -.575), (1.10, .24, .11, -.665), (1.35, .30, .125, -.77), (1.65, .31, .130, -.825), (2.20, .31, .130, -.850), (2.70, .30, .125, -.865), (2.88, .27, .115, -.805), (3.15, .20, .09, -.742), (3.40, .15, .083, -.701))),
   panel=1.09, eye=(1.66, .650), kg=480, fuel=608, cost=330, tags='me163 me 163 messerschmitt komet walter hwk 109-509 rocket fighter interceptor german luftwaffe nose cockpit canopy pilot command', wall='grey',
   text="The whole front of the Me 163 B Komet: a barrel with a clear blown hood, a little propeller on the nose that drives the generator, and the landing skid's housing under the belly. The great tank right behind the seat holds 1.35 tonnes of propellant, liquid fuel and oxidizer in the right mixture for the rocket. An HWK 109-509 with its Komet tail attaches straight to its back.")
+# Sea Fury FB.11: everything off Jumpei Temma's sheets (seafury_shape.py). Height 0 is the Centaurus' propeller line at the firewall, 2.84 behind the spinner's tip; the hood runs out to a point on the spine.
+COCKPITS['seafury'] = Cockpit('Hawker Sea Fury Cockpit', 'ww2late', 'uk', fury.L, fury.BODY, fury.SILL,
+  (1.04, .0915, None), (1.373, .130, 1.172), fury.ARCH, fury.HOOD, None, fury.LINES, fury.RIVETS, fury.STUDS, ((.24, .84), (.51, .86)), (('mirror',), ('armour', 2.10)), 1.24, (1.80, 1.00), 330, 317, 270,
+  'sea fury hawker centaurus fleet air arm royal navy fighter british cockpit canopy pilot command',
+  "The pilot's office of the Sea Fury: a flat armoured windscreen and a blown bubble hood, set high on a hump so that the pilot can look down over the big engine onto a carrier's deck. The main fuel tank sits between the engine and the instrument panel, as on the real aircraft. Both ends are the Sea Fury's own deep fuselage: attach a Centaurus, press its Match button, and the cowl runs straight into it.",
+  'green', fury.REAL, curve=(1.10, 1.20))
+COCKPITS['beaufighter'] = Cockpit('Bristol Beaufighter Cockpit', 'ww2late', 'uk', beau.L, beau.BODY, beau.SILL,
+  (1.22, .170, .841), (1.66, .170, 1.236), ((1.66, .565, .645), (1.66, .365, 1.05), (1.66, .170, 1.236), (1.66, 0, 1.270)), beau.HOOD, None, beau.LINES, beau.RIVETS, beau.STUDS, (), (('nose',), ('spine',)), 1.40, (1.92, 1.00), 420, 0, 300,
+  'beaufighter beau bristol hercules raf coastal command night fighter strike twin nose british cockpit canopy pilot command',
+  "The whole nose of the Beaufighter, blunt and closed, with the pilot high up behind a flat armoured windscreen and a roomy glazed cabin. It has no engine in front of it: the two big Hercules hang on the wings beside it, a little ahead of the pilot. Put a wide fuselage behind it, and guns under its floor, where the real aircraft carried four cannons.",
+  'green', panes=beau.PANES)
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95 p59'
@@ -735,7 +749,7 @@ def tail_curve(k, x):
 # ---- inside
 def inner(k, b):
     """Everything round the pilot, on the shared office picture: used for the view through the glass and for the view from the seat."""
-    S = lambda n: (lambda u, v: office(n, u, v)); wall = S(k.wall); ex, ez = k.eye; xp = k.panel; xk = rear(k)-.025; fl = ez-.98; t = .022
+    S = lambda n: (lambda u, v: office(n, u, v)); wall = S(k.wall); ex, ez = k.eye; xp = k.panel; ar = next((q[1] for q in k.bits if q[0] == 'armour'), None); xk = ar or rear(k)-.025; fl = ez-.98; t = .022
     cover = k.pit and k.pit.get('cover'); tub = next((q[1] for q in k.bits if q[0] == 'tub'), None)
     def outline(k, x, grow=0.): p = globals()['outline'](k, x, grow); w = edge(k, x)[0]+tub if tub else 9; return [(min(y, w), z) for y, z in p]        # a wide fuselage has a narrower cockpit inside
     xs = [max(.02 if cover else .015, xp-.30), max(.09 if cover else .045, xp-.14)]+[xp+(xk-xp)*i/6 for i in range(7)]
@@ -801,10 +815,13 @@ def inner(k, b):
         for m in (1, -1): b.tube(S('steel'), [(xk-.012, m*.150, z-.02), (xk-.012, m*.090, ez+.02), (xk-.012, m*.045, ez+.10), (xk-.012, 0, ez+.115)], .014, 6); b.tube(S('steel'), [(xk+.30, m*.11, z-.02), (xk, m*.060, ez+.08)], .010, 6)
         b.block(S('leather'), xk-.060, xk-.022, -.075, .075, ez-.06, ez+.03); b.block(S('steel'), xk+.10, xk+.34, -.13, .13, z-.02, z+.09)
     else:
-        y, z = edge(k, xk); ht = next((q[1] for q in k.bits if q[0] == 'armour'), None) or min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
+        y, z = edge(k, xk); ht = next((q[1] for q in k.bits if q[0] == 'headplate'), None) or (ez+.05 if ar else min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05)); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
         if k.pit: o = [(y-.014, z) for y, z in outline(k, xk)[:NS+1] if z > fl]; o += [(o[-1][0]*(1-i/4), upat(k, k.sill[-1][0], o[-1][0]*(1-i/4))-.006) for i in range(1, 5)]; pl = o+[(-y, z) for y, z in o[-2::-1]]       # a wall across the fuselage
         for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
         if not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
+    if ar:                                                                                                                              # deck under the hood's tail, behind the armour
+        X = [xk]+[q[0] for q in k.sill if q[0] > xk+.01]
+        for p, q in zip(X, X[1:]): (y0, z0), (y1, z1) = edge(k, p), edge(k, q); b.sheet(wall, [(p, y0, z0-.012), (q, y1, z1-.012), (q, -y1, z1-.012), (p, -y0, z0-.012)], (0, 0, 1))
     for q_ in k.bits:                                                                                                                   # rear ends of the machine guns, either side of the sight
         if q_[0] == 'breeches':
             for m in (1, -1): y, z = m*q_[1], q_[2]; b.block(S('black'), xp-.16, xp+.075, y-.030, y+.030, z-.040, z+.045); b.block(S('steel'), xp+.075, xp+.105, y-.016, y+.016, z-.012, z+.020); b.tube(S('steel'), [(xp+.02, y+m*.030, z+.01), (xp+.02, y+m*.062, z+.012)], .008, 6)
