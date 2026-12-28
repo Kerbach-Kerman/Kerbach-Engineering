@@ -8,7 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
-import a6m2_shape as zero
+import a6m2_shape as zero, camel_shape as sop
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
@@ -31,6 +31,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # curve = x of the bends of windscreen side panes that are not flat
 # pit = open cockpit, no hood: hood is then ((x of the opening's rear edge, ()),), brow, arch and tail None, sill the rim right round to the rear edge, and panes only the windscreen's (or None). A dictionary, any entry may be left out:
 #   roll = radius of the leather padding on the rim, start = x where it begins; arch = padded hoop behind the windscreen, (x, side, up) from its foot to the crown; sight = how far the gun sight stands (behind, above) its usual place;
+#   cover = True if the deck runs on over the instrument panel, which then fills the fuselage up to it; board = its material, dials = its dials (name, side, up from its top, radius), plates = (name, side, side, up, up) of its flat pieces;
 #   rest = headrest fairing on the spine, (x, half width, top) from its face to its end; its leather pad sits on the face
 # A hood hoop may also be measured: (((x, side, up), ...), ) from sill to crown.
 Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall real window crest curve cuts panes pit', defaults=(None,)*7)
@@ -221,6 +222,17 @@ COCKPITS = dict(
    (1.873, ((0, -.784), (.102, -.776), (.201, -.751), (.297, -.716), (.386, -.668), (.48, -.591), (.56, -.501), (.623, -.4), (.667, -.291), (.692, -.178), (.698, -.065), (.699, .046), (.694, .158), (.679, .274), (.642, .387), (.581, .491), (.504, .586), (.411, .668), (.302, .73), (.297, .79), (.234, .953), (.17, 1.119), (.125, 1.183), (.068, 1.218), (0, 1.229))),
    (2.035, ((0, -.771), (.1, -.763), (.198, -.74), (.292, -.704), (.379, -.657), (.473, -.582), (.553, -.494), (.616, -.395), (.661, -.289), (.688, -.177), (.696, -.065), (.696, .046), (.691, .158), (.672, .271), (.632, .381), (.571, .482), (.494, .574), (.402, .653), (.297, .718), (.297, .778), (.234, .941), (.17, 1.107), (.125, 1.171), (.068, 1.206), (0, 1.217))),
    (2.271, ((0, -.752), (.098, -.744), (.194, -.723), (.285, -.687), (.371, -.642), (.463, -.569), (.543, -.485), (.606, -.389), (.653, -.285), (.682, -.176), (.693, -.065), (.694, .045), (.686, .157), (.662, .267), (.617, .372), (.556, .469), (.48, .557), (.389, .632), (.29, .7), (.289, .745), (.226, .9), (.155, 1.06), (.112, 1.115), (.06, 1.148), (0, 1.158))))))
+# Sopwith Camel F.1: measured in camel_shape.py. Height 0 is the Clerget's propeller line.
+COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, sop.BODY, sop.SILL, (.20, .17, None), None, None, ((.675, ()),), None,
+  (([(0, .3875), (1.3275, .3875)], 1), ([(.012, .3875), (.012, -.41)], 1), ([(.012, .3875), (.012, .628)], 0), ([(.7125, .3875), (.7125, -.42)], 2), ([(.7125, .3875), (.7125, .60)], 1), ([(1.312, .3875), (1.312, .54)], 1), ([(0, -.352), (.7125, -.352)], 1),
+   ([(.79, .3875), (.79, -.40)], 0), ([(.13, .3875), (.13, .624)], 1)),
+  ([(.805, .375), (.805, -.38)], [(.775, .375), (.775, -.38)]), tuple((x, .355) for x in (.06, .20, .34, .48, .62))+tuple((x, -.318) for x in (.06, .20, .34, .48, .62)), ((.8115, .611), (1.11, .567)),
+  (), .1575, (.555, .715), 95, 120, 110,
+  'sopwith camel f.1 clerget rotary biplane fighter british rfc rnas first world war great war wwi open cockpit windscreen pilot command',
+  "The pilot's office of the Sopwith Camel: a hole in a wooden box with a leather rim, a knee-high windscreen and a wooden board with a handful of dials. The hump in front of it once covered two machine guns and gave the aircraft its name. The petrol tanks sit right behind the seat, which nobody liked to think about. Both ends are the Camel's own fuselage: attach a Clerget 9B and press its Match button, and the round cowl runs straight into the square box.",
+  'wood', cuts=sop.CUTS, panes=((((.198, .175, .626), (.198, .09, .629), (.198, 0, .629)), ((.243, .150, .705), (.243, .08, .712), (.243, 0, .714)), (.010, .012, .012, 0), True, 'across'),),
+  pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.150, -.115, .058), ('compass', 0, -.085, .050), ('airspeed', .150, -.115, .058), ('altimeter', .020, -.205, .050), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034)),
+           plates=(('switches', -.140, -.050, -.235, -.190), ('card', -.055, .0, -.315, -.265))))
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95'.split()
@@ -514,8 +526,8 @@ def tail_curve(k, x):
 def inner(k, b):
     """Everything round the pilot, on the shared office picture: used for the view through the glass and for the view from the seat."""
     S = lambda n: (lambda u, v: office(n, u, v)); wall = S(k.wall); ex, ez = k.eye; xp = k.panel; xk = rear(k)-.025; fl = ez-.98; t = .022
-    xs = [xp-.30, xp-.14]+[xp+(xk-xp)*i/6 for i in range(7)]
-    def rib(x): p = [(y-t*.8, z) for y, z in outline(k, x)[:NS+1]]; i = next(j for j, q in enumerate(p) if q[1] > fl); (y0, z0), (y1, z1) = p[i-1], p[i]; f = (fl-z0)/(z1-z0); return resample([b.at(x, y, z) for y, z in [(y0+(y1-y0)*f, fl)]+p[i:]], [j/7 for j in range(8)])
+    cover = k.pit and k.pit.get('cover'); xs = [max(.02, xp-.30), max(.09, xp-.14)]+[xp+(xk-xp)*i/6 for i in range(7)]
+    def rib(x): p = [(y-t*.8, z) for y, z in outline(k, x)[:NS+1]] if not cover or x > k.sill[0][0] else outline(k, x, -t*.8)[:NS+1]; i = next(j for j, q in enumerate(p) if q[1] > fl); (y0, z0), (y1, z1) = p[i-1], p[i]; f = (fl-z0)/(z1-z0); return resample([b.at(x, y, z) for y, z in [(y0+(y1-y0)*f, fl)]+p[i:]], [j/7 for j in range(8)])
     rb = [rib(x) for x in xs]
     for i, (p, q) in enumerate(zip(rb, rb[1:])):
         for j in range(7):
@@ -525,28 +537,30 @@ def inner(k, b):
     f = [(p.x, -p.y) for p in rb[0]]; b.sheet(S('dark'), [(xs[0], y, z) for y, z in f+[(-y, z) for y, z in f[::-1]]], (1, 0, 0))
     sx = sorted({s[0] for s in k.sill if s[0] < xk}|set(xs[2:])|{xk}); sx = [x for x in sx if x <= xk]                                 # padded edge of the opening, over the gap between skin and wall
     for x0, x1 in zip(sx, sx[1:]):
-        if x0 < xp-.14: continue
+        if x0 < (k.sill[0][0] if cover else xp-.14): continue
         for m in (1, -1): (y0, z0), (y1, z1) = edge(k, x0), edge(k, x1); b.sheet(S('leather'), [(x0, m*(y0+.004), z0+.004), (x1, m*(y1+.004), z1+.004), (x1, m*(y1-.034), z1-.004), (x0, m*(y0-.034), z0-.004)], (0, 0, 1)); b.sheet(S('leather'), [(x0, m*(y0-.034), z0-.004), (x1, m*(y1-.034), z1-.004), (x1, m*(y1-.030), z1-.035), (x0, m*(y0-.030), z0-.035)], (0, -m, 0))
     # instrument panel: a board that fits the fuselage, with a hood over it that runs forward to the windscreen
     bot = edge(k, xp)[1]-.40; o = [(y-t, z) for y, z in outline(k, xp)[:NS+1] if z > bot]; sy, sz = edge(k, xp); top_ = [(sy*.93*math.cos(a), sz-.012+.050*math.sin(a)) for a in (math.pi/2*i/5 for i in range(1, 6))]; half = [(o[0][0], bot)]+o+top_
-    lo = [q for q in half]; ring_ = lo+[(-y, z) for y, z in lo[::-1] if y > 1e-6]; b.sheet(S('crackle'), [(xp, y, z) for y, z in ring_], (1, 0, 0))
-    bw = .27; b.block(S('black'), xp+.001, xp+.012, -bw/1.75, bw/1.75, sz-.215, sz-.012, skip='f')                                     # the blind flying panel stands out a little
+    if cover: half = [q for q in outline(k, xp, -t) if q[1] > bot]; half = [(half[0][0], bot)]+half; sz = upat(k, xp, 0)-.03
+    lo = [q for q in half]; ring_ = lo+[(-y, z) for y, z in lo[::-1] if y > 1e-6]; b.sheet(S(k.pit['board'] if cover else 'crackle'), [(xp, y, z) for y, z in ring_], (1, 0, 0))
+    bw = .27; cover or b.block(S('black'), xp+.001, xp+.012, -bw/1.75, bw/1.75, sz-.215, sz-.012, skip='f')                                     # the blind flying panel stands out a little
     def dial(name, y, z, r, x=xp+.012):
         n = 14; c = [(r*math.cos(2*math.pi*i/n), r*math.sin(2*math.pi*i/n)) for i in range(n)]; d = .010
         for (p, q), (u, v) in zip(c, c[1:]+c[:1]):
             o_ = (0, p+u, q+v); b.sheet(S('black'), [(x, y+p, z+q), (x+d, y+p, z+q), (x+d, y+u, z+v), (x, y+u, z+v)], o_); g = .86; b.sheet(S('steel'), [(x+d, y+p, z+q), (x+d, y+u, z+v), (x+d, y+u*g, z+v*g), (x+d, y+p*g, z+q*g)], (1, 0, 0))
         b.face([b.at(x+d*.4, y+p*.9, z+q*.9) for p, q in c], [office(name, .5+.49*p/r, .5-.49*q/r) for p, q in c], V((0, 0, -1)))
-    for i, n in enumerate(('airspeed', 'horizon', 'climb', 'altimeter', 'compass', 'turn')): dial(n, (i % 3-1)*.098, sz-.062-(i//3)*.100, .044)
+    for n, y, z, r_ in cover and k.pit['dials'] or (): dial(n, y, sz+z, r_, xp+.002)
+    for i, n in enumerate(() if cover else ('airspeed', 'horizon', 'climb', 'altimeter', 'compass', 'turn')): dial(n, (i % 3-1)*.098, sz-.062-(i//3)*.100, .044)
     X = xp+.002
-    for n, y, z, r in (('clock', -.190, -.066, .030), ('oxygen', -.250, -.130, .026), ('volts', -.188, -.150, .026), ('rpm', .196, -.066, .036), ('boost', .272, -.138, .033), ('oilpress', .196, -.150, .028), ('temp', .238, -.212, .027), ('fuel', .305, -.212, .026)): dial(n, y, sz+z, r, X)
-    for n, y0, y1, z0, z1 in (('switches', -.32, -.17, -.270, -.190), ('switches', .17, .33, -.345, -.255), ('card', -.13, -.05, -.32, -.24)): b.face([b.at(xp+.006, y, sz+z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], [office(n, u, v) for u, v in ((.03, .8), (.97, .8), (.97, .2), (.03, .2))], V((0, 0, -1)))
-    fx = k.foot[0]; r = [(xp+.025, y, z) for y, z in [(sy*.985, sz-.004)]+top_]; r = r+[(x, -y, z) for x, y, z in r[-2::-1]]; b.tube(S('leather'), r, .013, 6); rows = []
+    for n, y, z, r in () if cover else (('clock', -.190, -.066, .030), ('oxygen', -.250, -.130, .026), ('volts', -.188, -.150, .026), ('rpm', .196, -.066, .036), ('boost', .272, -.138, .033), ('oilpress', .196, -.150, .028), ('temp', .238, -.212, .027), ('fuel', .305, -.212, .026)): dial(n, y, sz+z, r, X)
+    for n, y0, y1, z0, z1 in k.pit['plates'] if cover else (('switches', -.32, -.17, -.270, -.190), ('switches', .17, .33, -.345, -.255), ('card', -.13, -.05, -.32, -.24)): b.face([b.at(xp+.006, y, sz+z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], [office(n, u, v) for u, v in ((.03, .8), (.97, .8), (.97, .2), (.03, .2))], V((0, 0, -1)))
+    fx = k.foot[0]; r = [(xp+.025, y, z) for y, z in [(sy*.985, sz-.004)]+top_]; r = r+[(x, -y, z) for x, y, z in r[-2::-1]]; cover or b.tube(S('leather'), r, .013, 6); rows = []
     X = [fx+(xp+.025-fx)*i/4 for i in range(5)] if not k.curve else sorted({fx, xp+.025, *(x for x in k.curve if x < xp)}); w_ = 1.004 if k.panes else 1. if k.curve else .985
-    for x in X:                                                                                                                        # top of the panel's hood, from the windscreen's foot to the padded edge
+    for x in () if cover else X:                                                                                                                        # top of the panel's hood, from the windscreen's foot to the padded edge
         u = (x-fx)/(xp+.025-fx); y, z = edge(k, x); rows.append([(x, y*w_*(q[1]/r[0][1]), z-.004*(not k.curve)+(q[2]-r[0][2])*u) for q in r])
     for p, q in zip(rows, rows[1:]):
         for i in range(len(p)-1): b.sheet(S('crackle'), [p[i], q[i], q[i+1], p[i+1]], (0, 0, 1))
-    if k.panes:                                                                                                                         # closes the space between the front pane's foot and the panel's hood
+    if k.panes and not cover:                                                                                                           # closes the space between the front pane's foot and the panel's hood
         A = [(x, y, z+.003) for x, y, z in k.panes[0][0]]; A += [(x, -y, z) for x, y, z in A[-2::-1]]; B0 = [(fx+.002, y*rows[0][0][1]/A[0][1], rows[0][0][2]) for _, y, _ in A]
         for p, q, p2, q2 in zip(A, B0, A[1:], B0[1:]): b.sheet(S('crackle'), [p, q, q2, p2], (1, 0, .3))
     # reflector sight on the panel's middle

@@ -1,12 +1,16 @@
 """Clerget 9B rotary with the Sopwith Camel's two-blade wooden propeller. Usage: python clerget9b.py OUTDIR
-Needs kerbach_clerget.png (clerget_sheet.py) next to the shared sheet. x = 0 is the front of the propeller hub.
+Its own pictures are kerbach_clerget.png (clerget_sheet.py) and, for the cowls, kerbach_clerget_cowl.png (clerget_cowl_sheet.py). x = 0 is the front of the propeller hub.
 Engine 1.02 m across and 1.10 m long, propeller 2.56 m across with 2.40 m pitch. x = 1.10 is the firewall, where it bolts to the aircraft.
 A rotary: crankcase and cylinders turn with the propeller round a fixed crankshaft, so they all hang under PropSpin.
 Objects that swap for a blur as the throttle opens: Blades for Blur (propkit), Cylinders and CylParts for CylBlur (spin_engine() below)."""
 import sys
-from propkit import *
-L, XP, RP = 1.10, .10, 1.28; XC = .475                    # XC: the ring of cylinders
-root, mat = start('clerget9b')
+from clerget_cowl import *
+XP, RP = .10, 1.28; XC = .475; FWD = .03                  # XC: the ring of cylinders as drawn below; the engine then moves FWD forward, as deep in the cowl as its rocker boxes allow
+def forward(m, T):
+    """Moves a mesh's points along the engine: T = (x as drawn, x) pairs."""
+    m.v = [V((v.x, v.y, L/2-table(T, L/2-v.z))) for v in m.v]
+ALL = ((0, -FWD), (2, 2-FWD))
+root, mat = start('clerget9b'); cowlmat = own_mat('kerbach_clerget_cowl', 'KSP/Bumped Specular', 'kerbach_clerget_cowl', True)
 def own(name, shader): m = radial_mat(name, shader); m.mumatprop.texture.properties[0].tex = 'kerbach_clerget'; return m
 cylmat = own('kerbach_clerget', 'KSP/Specular'); blurmat = own('kerbach_clerget_blur', 'KSP/Alpha/Translucent')
 CYL = [90+40*k for k in range(9)]
@@ -77,67 +81,42 @@ for i in range(4):
     for o in (-22, 22): b.pipe('black', [(.845, .285, e+o), (1.075, .40, e)], .014, 6, 1)
     b.box('iron', 1.085, .40, e, (.08, .08, .03), .008)
 
-# ---- shown with the cowl: the Camel's deep round lip, open underneath for exhaust and oil
-CUT = (249, 291); XCUT = .60; XE = .745
-def front(w):
-    prof = [(.290, .338), (.262, .340), (.243, .352), (.236, .372), (.243, .402), (.264, .442), (.298, .482), (.345, .516), (.405, .540), (.480, .553), (XCUT, .557), (.70, .557), (XE, .555)]; seg = 60; n = len(prof)-1
-    for i in range(n):
-        (x0, r0), (x1, r1) = prof[i], prof[i+1]
-        for j in range(seg):
-            a0, a1 = 360*j/seg, 360*(j+1)/seg
-            if x0 >= XCUT and CUT[0] < (a0+a1)/2 < CUT[1]: continue
-            w.quad([w.p(x0, r0, a0), w.p(x1, r1, a0), w.p(x1, r1, a1), w.p(x0, r0, a1)], [(j/seg, w.bv('paint', i/n)), (j/seg, w.bv('paint', (i+1)/n)), ((j+1)/seg, w.bv('paint', (i+1)/n)), ((j+1)/seg, w.bv('paint', i/n))])
-    IN = [(XE, .552), (XCUT, .547), (.480, .543), (.405, .530), (.345, .506), (.298, .472), (.264, .434), (.250, .400), (.262, .340)]
-    for (x0, r0), (x1, r1) in zip(IN, IN[1:]):               # inside of the cowl, with the same opening
-        for j in range(seg):
-            a0, a1 = 360*j/seg, 360*(j+1)/seg
-            if x1 >= XCUT and CUT[0] < (a0+a1)/2 < CUT[1]: continue
-            w.quad([w.p(x0, r0, a0), w.p(x1, r1, a0), w.p(x1, r1, a1), w.p(x0, r0, a1)], [w.sw('iron', *t) for t in ((.3, .3), (.3, .6), (.6, .6), (.6, .3))])
-    w.lathe('dark', [(XE-.001, .06), (XE-.001, .556)], 40)                                                              # firewall behind the engine
-    a0, a1 = CUT                                                                                                   # rolled edge round the opening underneath
-    for e in (a0+3, a1-3): w.pipe('iron', [(XE, .556, e), (XCUT-.004, .557, e)], .006, 5, 1)
-    w.pipe('iron', [(XCUT, .557, e) for e in range(a0+3, a1-2, 6)], .006, 5, 1)
-    w.lathe('steel', [(.744, .554), (.744, .562), (.760, .562), (.760, .552)], 60)                                # tension band that holds the cowl
-    for s in (0, 180): w.box('steel', .752, .562, s, (.05, .016, .022), .004)
-    for s in (0, 180): w.cyl('steel', 1.04, .545, s, .042, .03, 'out', 14); w.cyl('dark', 1.04, .561, s, .034, .003, 'out', 14)      # carburettor air
+# ---- shown with the cowl, on a picture of its own (clerget_cowl.py): the Camel's cowl and the start of its fuselage
 def bolts_out(w, x, r, n):
     for i in range(n): w.cyl('iron', x, r, 360*(i+.5)/n, .006, .006, 'out', 6)
-w = Mesh(L); front(w)                                       # standard: flat end that bolts to a fuselage
-w.lathe('paint', [(.758, .552), (.90, .552), (1.10, .552)], 40, uo=.3); w.lathe('steel', [(1.10, .552), (1.101, 0)], 40); bolts_out(w, 1.075, .552, 20)
+BODY = [XB, .58, .62, .67, .73, .80, .87, .94, 1.00, 1.05, L]
+w = Skin(L); front(w)                                       # standard: flat end that bolts to a fuselage, or bends to the cockpit behind it
+w.wrap('cowl', BODY, flare); cap(w, L, flare(L), patch('end'), False); scoops(w)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
-TAIL = 2.62
 def nacelle(lift):
-    """lift = how far the tail tip sits above the centre line: .25 keeps the top straight and sweeps the belly up, 0 is straight."""
-    n = Mesh(L); front(n)
-    def size(x): t = max(0, (x-1.10)/(TAIL-1.10)); return .552*math.sqrt(max(0, 1-t**2.3))*(1-.12*t), lift*t**1.6
-    def ring(x, m=40): r, l = size(x); return [V((r*math.cos(2*math.pi*j/m), l+r*math.sin(2*math.pi*j/m), L/2-x)) for j in range(m)]
-    def skin(X, v):
-        R = [ring(x) for x in X]
-        for i in range(len(X)-1):
-            v0, v1 = (n.bv('paint', v[0]+(v[1]-v[0])*(x-X[0])/(X[-1]-X[0])) for x in X[i:i+2])
-            for j in range(40):
-                l = (j+1) % 40; P = [R[i][j], R[i+1][j], R[i+1][l], R[i][l]]; T = [(.3+j/40, v0), (.3+j/40, v1), (.3+(j+1)/40, v1), (.3+(j+1)/40, v0)]
-                if X[i+1] == TAIL: P.pop(2); T.pop(2)
-                n.quad(P, T)
-    skin([.758, .93, 1.10, 1.28, 1.48, 1.68, 1.86, 2.03, 2.17], (0, 1)); skin([2.17, 2.30, 2.42, 2.51, 2.57, 2.60, TAIL], (.72, .97)); bolts_out(n, 1.075, .552, 20)
-    return n, ring
+    n = Skin(L); front(n); sec = tail(lift); n.wrap('nacelle', BODY+[1.28, 1.48, 1.68, 1.86, 2.03, 2.17, 2.30, 2.42, 2.51, 2.57, 2.60, TAIL-.0001], sec); scoops(n); bolts_out(n, 1.075, RB, 20)
+    return n, lambda x, m: [pt(n, x, *q) for q in sec(min(x, TAIL-.0001))[::3]]
 n, ring = nacelle(.25); s, ring0 = nacelle(0)
 
+def outward(m):
+    """propkit's blades() and ribbed() wind their faces inside out: from the front KSP would draw the inside of the far face."""
+    i, uv = 0, []
+    for f in m.f: uv += m.uv[i:i+len(f)][::-1]; i += len(f)
+    m.f, m.uv = [f[::-1] for f in m.f], uv
+outward(y); outward(p)
+for m in (y, k, z, c): forward(m, ALL)
+forward(h, ((0, 0), (.182, .182), (.250, .220), (2, 1.97))); forward(b, ((0, -FWD), (.92, .89), (1.05, 1.05), (2, 2)))      # hub and mount stay where they are
+
 O = {}
-for m, name in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (s, 'StraightCowl')): O[name] = m.obj(name, mat, root)
+for m, name in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (s, 'StraightCowl')): O[name] = m.obj(name, cowlmat if isinstance(m, Skin) else mat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 for m, name, t in ((h, 'Hub', mat), (w0, 'Boss', cylmat), (p, 'Blades', cylmat), (q, 'Blur', blurmat), (y, 'Cylinders', cylmat), (k, 'CylParts', mat), (z, 'CylBlur', blurmat)): O[name] = m.obj(name, t, spin)
 for name, o in O.items(): print(name, len(o.data.polygons), 'tris')
 # attachment surfaces, all fixed. The propeller blades have none, so they cannot hit anything.
-hull(O['Core'], 'CoreHull1', [(.0, .05), (.02, .096), (.18, .096), (.26, .118), (.37, .205)], L, 16)
-hull(O['Bare'], 'BareHull1', [(.365, .50), (.60, .50)], L); hull(O['Bare'], 'BareHull2', [(.60, .20), (.845, .30), (1.10, .42)], L)
-FR = [(.236, .372), (.264, .442), (.345, .516), (.480, .553), (.758, .557)]
-hull(O['Cowl'], 'CowlHull1', FR, L); hull(O['Cowl'], 'CowlHull2', [(.758, .552), (1.10, .552)], L)
+hull(O['Core'], 'CoreHull1', [(.0, .05), (.02, .096), (.18, .096), (.23, .118), (.34, .205)], L, 16)
+hull(O['Bare'], 'BareHull1', [(.335, .50), (.57, .50)], L); hull(O['Bare'], 'BareHull2', [(.57, .20), (.815, .30), (1.10, .42)], L)
+FR = [(.1825, .400), (.200, .441), (.250, .490), (XS, R)]; BOX = lambda x: [pt(w, x, *q) for q in flare(x)[::2]]
+hull(O['Cowl'], 'CowlHull1', FR, L); hull(O['Cowl'], 'CowlHull2', [w.p(XS, R, a) for a in range(0, 360, 15)]+BOX(XF)+BOX(.80)+BOX(L), L)
 for o, name, g in (('AltCowl', 'AltHull', ring), ('StraightCowl', 'StraightHull', ring0)):
     hull(O[o], name+'1', FR, L)
-    hull(O[o], name+'2', [v for x in (.758, 1.101, 1.48, 1.86) for v in g(x, 18)], L); hull(O[o], name+'3', [v for x in (1.86, 2.17, 2.42, 2.57, TAIL) for v in g(x, 18)], L)
-empty('exhaustTransform', (0, -.50, L/2-.66), 180, root)
+    hull(O[o], name+'2', [v for x in (XF, 1.101, 1.48, 1.86) for v in g(x, 18)], L); hull(O[o], name+'3', [v for x in (1.86, 2.17, 2.42, 2.57, TAIL) for v in g(x, 18)], L)
+empty('exhaustTransform', (0, -.48, L/2-.46), 180, root)
 
 def spin_engine(path, name, swap=(.05, .08)):
     """Add the cylinders to the clip in which the blades swap for their blur."""
