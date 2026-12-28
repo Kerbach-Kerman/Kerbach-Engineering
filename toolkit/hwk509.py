@@ -96,7 +96,7 @@ S('pipe', 'iron', [(.38, 0, -.27), (.48, 0, -.27), (.58, 0, -.29), (.62, 0, -.32
 # ---- shown with the cowl: the Me 163B tail, from its section drawing
 w = K(L)
 X = [0, .30, .62, 1.0, 1.3, 1.6, 1.9, 2.2, 2.50]                    # stations, then radius at the top, sides and bottom
-T = [.57, .545, .495, .420, .362, .305, .248, .190, .136]
+T = [.689, .640, .590, .520, .445, .365, .285, .205, .136]           # the spine that runs from the canopy to the fin; its front is the me163 cockpit's rear section (jet_shapes.py): change both together
 D = [.57, .550, .500, .425, .366, .308, .250, .191, .136]
 B = [.57, .570, .550, .505, .455, .390, .310, .218, .136]
 def curve(Y, x, X=X):
@@ -104,17 +104,19 @@ def curve(Y, x, X=X):
     m = [(Y[min(k+1, len(X)-1)]-Y[max(k-1, 0)])/(X[min(k+1, len(X)-1)]-X[max(k-1, 0)])*h for k in (i, i+1)]
     return (2*t**3-3*t*t+1)*Y[i]+(t**3-2*t*t+t)*m[0]+(3*t*t-2*t**3)*Y[i+1]+(t**3-t*t)*m[1]
 def skin(x, a, d=0):
-    k = math.sin(math.radians(a)); return x, curve(D, x)+(curve(T if k > 0 else B, x)-curve(D, x))*k*k+d
+    k = math.sin(math.radians(a))
+    if k > 0: return x, 1/math.sqrt((1-k*k)/curve(D, x)**2+k*k/curve(T, x)**2)+d
+    return x, curve(D, x)+(curve(B, x)-curve(D, x))*k*k+d
 def span(a, b, n): return [a+(b-a)*i/n for i in range(n+1)]
 def seam(x, h=.007):
     w.loft('dark', lambda y, a: skin(x-h if y < x else x+h, a, 0 if abs(y-x) > h*.99 else -.010), [x-h, x-h*.98, x+h*.98, x+h])
 cuts = [0, .62, 1.30, 1.95, 2.50]
 for i, (p, q) in enumerate(zip(cuts, cuts[1:])): w.loft('paint', skin, span(p+(.007 if i else 0), q-(.007 if i < 3 else 0), 6), uo=.27*i)
 for x in cuts[1:-1]: seam(x)
-w.lathe('cast', [(0, 0), (0, .50)], 48, v=(0, .9)); w.lathe('steel', [(0, .50), (0, .57)], 48, v=(0, .3)); w.bolts(.002, .535, 32, .010)
+w.lathe('cast', [(0, 0), (0, .50)], 48, v=(0, .9)); w.loft('steel', lambda k, a: (0, skin(0, a)[1] if k else .50), [0, 1], v=(0, .3)); w.bolts(.002, .535, 32, .010)
 w.lathe('steel', [(2.50, .136), (2.515, .130), (2.515, .118)], 40, v=(0, .3)); w.lathe('dark', [(2.515, .118), (2.44, .116)], 40, v=(0, .6)); w.lathe('dark', [(2.44, .116), (2.44, .095)], 40)
-# keel under the nozzle that housed the tail wheel
-KS = [(1.40, .43, .010), (1.55, .455, .045), (1.75, .500, .068), (1.95, .555, .078), (2.12, .595, .076), (2.28, .610, .066), (2.38, .595, .052), (2.46, .545, .036), (2.505, .465, .020), (2.52, .40, .008)]
+# keel that runs on from the landing skid's housing (the cockpit's 'keel' bit) to the tail wheel
+KS = [(0, .700, .150), (.44, .655, .125), (.90, .605, .100), (1.35, .578, .080), (1.78, .605, .078), (2.03, .680, .076), (2.18, .735, .070), (2.34, .795, .058), (2.45, .800, .040), (2.505, .70, .022), (2.52, .50, .008)]
 kb = bmesh.new(); rings = []
 for x, d, h in KS:
     top = .10; ys = [top, .5*(top+d), d-.6*h-.03, d-.25*h-.008, d]; hw = [h, h, h*.92, h*.55, 0]
