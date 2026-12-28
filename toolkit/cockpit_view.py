@@ -42,6 +42,8 @@ if views[0].startswith('engine:'):
     _, n, back, z, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(z), L/2-float(back)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 if views[0].startswith('aft:'):
     _, n, front, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), -L/2-float(front)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
+if views[0].startswith('spot:'):                        # a turret on its attach point: spot:defiant_turret:x:up:meshes to hide
+    _, n, x_, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), L/2-float(x_)))@Matrix(((-1, 0, 0), (0, 0, -1), (0, -1, 0))).to_4x4(), 'out', hide.split('+'))
 at = lambda x, y, z: V((y, -z, L/2-x))
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.clip_start = .02
 def aim(p, t, up=V((0, -1, 0))): f = (t-p).normalized(); r = f.cross(up).normalized(); cam.matrix_world = Matrix.Translation(p)@Matrix((r, r.cross(f), -f)).transposed().to_4x4()

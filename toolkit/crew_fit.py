@@ -45,11 +45,15 @@ def fit(glass, solid, eyes, way=1):
             r = up-ahead*.3-.6*through(up, ahead)                                             # what goes through the rim or the head rest counts against a place, by its share of the head
             if best is None or r > best[0]: best = r, up, ahead
     return best and best[1:]
+def under(out, eyes):
+    """Is the first thing over these eyes the skin, not glass? Then the skin stops the head too (the Lancaster's wireless operator looked out through the roof)."""
+    up = lambda n: n in out and tree([out[n]]).ray_cast(eyes, V((0, -1, 0)))[3] or 9.
+    return up('Skin') < min(up('Glass'), up('Canopy'))
 def fits(d, id):
     out, _ = read(f'{d}/cockpit_{id}.mu', Matrix()); _, place = read(f'{d}/cockpit_iva_{id}.mu', HANG); cfg = f'{d}/../Spaces/cockpit_iva_{id}.cfg'; s = open(cfg).read()
-    glass = tree([m for n, m in out.items() if n in ('Glass', 'Canopy')]); solid = tree([m for n, m in out.items() if n not in ('Glass', 'Canopy')]); lines = []
+    glass = tree([m for n, m in out.items() if n in ('Glass', 'Canopy')]); roof = tree([m for n, m in out.items() if n in ('Glass', 'Canopy', 'Skin')]); solid = tree([m for n, m in out.items() if n not in ('Glass', 'Canopy')]); lines = []
     for q in re.findall(r'seatTransformName\s*=\s*(\S+)', s):
-        p = place[q].translation; eyes = min((w.translation for n, w in place.items() if n.startswith('Eyes')), key=lambda e: (e-p).length, default=p-V((0, .42, 0))); way = 1 if (place[q].to_3x3()@V((0, 1, 0))).z > 0 else -1; r = fit(glass, solid, eyes, way)                 # a gunner may face aft
+        p = place[q].translation; eyes = min((w.translation for n, w in place.items() if n.startswith('Eyes')), key=lambda e: (e-p).length, default=p-V((0, .42, 0))); way = 1 if (place[q].to_3x3()@V((0, 1, 0))).z > 0 else -1; r = fit(roof if under(out, eyes) else glass, solid, eyes, way)                 # a gunner may face aft
         assert r, f'{id}: no room for a head at {q}'; lines.append('\tkerbachCrewPlace = %.3f, %.3f\n' % r); print(id, q, 'eyes %.3f up, %.3f ahead' % r)
     s = re.sub(r'\tkerbachCrewPlace = .*\n', '', s); i = s.index('\tMODEL'); s = s[:i]+''.join(lines)+s[i:]
     # KSP looks out .602 above a seated kerbal's origin, our seats are .42 below the eyes: without this the view from the seat is above the glass

@@ -13,7 +13,7 @@ def paint(out, id):
         d = np.r_[0, np.cumsum([np.hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(l, l[1:])])]
         for t in np.arange(gap/2, d[-1], gap):
             i = min(len(l)-2, int(np.searchsorted(d, t))-1); u = (t-d[i])/max(1e-6, d[i+1]-d[i]); dx, dy = l[i+1][0]-l[i][0], l[i+1][1]-l[i][1]; e = max(1e-6, np.hypot(dx, dy)); rivet(l[i][0]+dx*u-dy/e*side, l[i][1]+dy*u+dx/e*side)
-    for p in [*q['patches'], q['body']]:
+    for p in [*q['patches'], q['body'], *([q['port']] if 'port' in q else [])]:
         x0, y0, w, h = r[p.name]; fill('rectangle', (x0-6, y0-6, x0+w+6, y0+h+6), 'paint'); at = lambda c, x0=x0, y0=y0: (x0+c[1]*s, y0+c[0]*s)
         for l, h in getattr(p, 'waves', ()): l = [(x*K, y*K) for x, y in map(at, l)]; D['hi'].polygon(l, fill=128+round(62*h)); D['ao'].polygon(l, fill=round(236+19*h))      # corrugated skin (tb3.py): narrow strips and their heights
         for view, pts in p.rivets: rivets([at(c) for c in p.trace(view, pts)])
