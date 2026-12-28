@@ -1,7 +1,7 @@
 #!/bin/sh
 # preview.sh MANAGED OUT.png [full|small] [STATION] [SHELF]: draws the fuselage's Shape window and handles without KSP. STATION 0 = rear end, 1 = the
 # cut, 2 = front end; SHELF 0 = ready-made shapes, 1 = my shapes, 2 = hollow and fuel, 3 = a bay's doors (with BAY=1 set, which
-# makes the part a bay). Only the look: nothing here proves that KSP does the same.
+# makes the part a bay, or BAY=end for doors at the rear end). Only the look: nothing here proves that KSP does the same.
 # preview.sh MANAGED - drag pulls every handle and writes how far it ends up from the pointer. Needs Mono and Python with Pillow.
 set -e
 S=$(cd "$(dirname "$0")/../.." && pwd); T=$(mktemp -d); cp "$1/UnityEngine.CoreModule.dll" "$1/UnityEngine.SharedInternalsModule.dll" "$T"

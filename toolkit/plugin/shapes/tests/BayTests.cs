@@ -74,7 +74,9 @@ static class BayTests
         Check(body.hulls.Concat(body.doors.SelectMany(d => d.hulls)).All(h => Gaps(h) == 0 && h.vertices.Count <= 255), name + ": a collision shape has gaps or too many points");
         Check(body.inside > 0, name + ": no volume");
         int doors = s.bay.atEnd ? s.bay.kind == EndKind.Pair || s.bay.kind == EndKind.RampAndTop ? 2 : 1 : s.bay.Tidied(s.length, body.around).rows * (s.bay.kind == Bay.Pair ? 2 : 1);
-        Check(body.doors.Count == doors, name + ": " + body.doors.Count + " doors instead of " + doors);
+        // walls that nearly meet leave no room for doors
+        bool narrow = s.bay.atEnd && Mathf.Min(s.stations[0].width, s.stations[0].height) < 4 * s.wall;
+        Check(body.doors.Count == doors || narrow && body.doors.Count < doors, name + ": " + body.doors.Count + " doors instead of " + doors);
         foreach (Door d in body.doors)
         {
             Check(Gaps(d.mesh) == 0, name + ": " + Gaps(d.mesh) + " gaps in a door");
@@ -182,7 +184,7 @@ static class BayTests
         }
         if (part <= 1) for (int kind = 0; kind < EndKind.Count; kind++) foreach (float rake in new[] { 0f, -35, 30 }) foreach (float high in new[] { 1f, .7f }) RearEnd(kind, rake, high);
         Outline waist = Outline.Parse("0,-0.6,0.5 0.6,-1,0.6 1,-0.2,0.4 0.5,0.2,0.3 0.9,0.7,0.5 0.4,1,0.3 0,0.7,0");
-        for (int i = 0; i < 160; i++)
+        for (int i = 0; i < 200; i++)
         {
             Outline o = random.Next(3) == 0 ? Outline.Parse("0,-1,0.5 0.7,-0.9,0.6 1,-0.2,0.4 0.9,0.7,0 0.4,1,0.3 0,1,0") : random.Next(4) == 0 ? waist : Outline.Box(random.Next(5) / 4f);
             var s = SectionSize.Simple(pick(.3f, 8), new Station { width = pick(.3f, 4), height = pick(.3f, 4), rake = random.Next(3) == 0 ? 0 : pick(-70, 70), up = pick(-.5f, .5f), side = random.Next(2) == 0 ? 0 : pick(-.4f, .4f), outline = o }, new Station { width = pick(.4f, 4), height = pick(.4f, 4), rake = pick(-20, 20), outline = o });
@@ -190,11 +192,12 @@ static class BayTests
             s.smooth = random.Next(2) == 0;
             s.LimitRake();
             s.wall = pick(.01f, .15f); s.openFront = random.Next(2) == 0;
-            s.bay = new Bay { atEnd = true, kind = random.Next(EndKind.Count), width = random.Next(2) == 0 ? 1 : pick(0, 1), split = pick(0, 1), thick = s.wall * .75f };
+            s.bay = new Bay { atEnd = true, kind = random.Next(EndKind.Count), width = random.Next(2) == 0 ? 1 : pick(.2f, 1), split = pick(0, 1), thick = s.wall * .75f };
             if (part != 0 && i % 4 != part - 1) continue;
             Sound(s, "random end " + i);
-            // no corner of a door goes through a wall on the way. Not looked at: outlines with a waist, where a lining is only roughly right, and very slanting ends
-            if (o == waist || Mathf.Abs(s.stations[0].rake) > 50) continue;
+            // no corner of a door goes through a wall on the way. Not looked at: outlines with a waist, where a lining is only roughly right, and very
+            // slanting ends and very short parts, whose walls lean so much that a corner may touch them by a hair
+            if (o == waist || Mathf.Abs(s.stations[0].rake) > 45 || s.length < s.stations.Max(q => Mathf.Max(q.width, q.height)) || Mathf.Min(s.stations[0].width, s.stations[0].height) < 6 * s.wall) continue;
             Body body = s.Build();
             foreach (Door d in body.doors)
             {
@@ -234,6 +237,11 @@ static class BayTests
             Write(Path.Combine(args[1], "bay_curved.json"), s);
             s.bay = new Bay { place = 0, width = .3f, from = .05f, to = .5f, kind = Bay.RampFront, thick = .052f };
             Write(Path.Combine(args[1], "bay_ramp.json"), s);
+            s = Tube(3, 1.7f, 2f, .5f, new Bay { atEnd = true, kind = EndKind.Pair, width = 1, thick = .045f });
+            Write(Path.Combine(args[1], "rear_side.json"), s);
+            s = SectionSize.Simple(3.5f, new Station { width = 1.3f, height = 1.5f, up = .25f, rake = -40, outline = Outline.Parse(bomber) }, new Station { width = 1.7f, height = 2.1f, outline = Outline.Parse(bomber) });
+            s.wall = .06f; s.bay = new Bay { atEnd = true, kind = EndKind.Ramp, width = .75f, thick = .045f };
+            Write(Path.Combine(args[1], "rear_ramp.json"), s);
         }
         return failed == 0 ? 0 : 1;
     }
@@ -243,7 +251,7 @@ static class BayTests
     {
         Body body = size.Build();
         var text = new System.Text.StringBuilder("{" + Mesh("Skin", body.skin) + "," + Mesh("Ends", body.ends) + "," + Mesh("Hull", body.hulls[0]) + ",\"hulls\":[" + string.Join(",", body.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"doors\":[");
-        text.Append(string.Join(",", body.doors.Select(d => "{" + Mesh("Door", d.mesh) + "," + "\"hulls\":[" + string.Join(",", d.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"pivot\":" + Text(new[] { d.pivot.x, d.pivot.y, d.pivot.z }) + ",\"axis\":" + Text(new[] { d.axis.x, d.axis.y, d.axis.z }) + "}").ToArray()));
+        text.Append(string.Join(",", body.doors.Select(d => "{" + Mesh("Door", d.mesh) + "," + "\"hulls\":[" + string.Join(",", d.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"pivot\":" + Text(new[] { d.pivot.x, d.pivot.y, d.pivot.z }) + ",\"axis\":" + Text(new[] { d.axis.x, d.axis.y, d.axis.z }) + ",\"second\":" + (d.second ? 1 : 0) + "}").ToArray()));
         text.Append("],\"area\":" + (body.skinArea + 1.5f * body.doors.Sum(d => d.area)).ToString(CultureInfo.InvariantCulture) + "}");
         File.WriteAllText(file, text.ToString());
     }

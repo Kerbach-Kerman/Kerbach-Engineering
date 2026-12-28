@@ -457,7 +457,7 @@ namespace KerbachEngineering
             y += row;
             if (kind == EndKind.RampAndTop)
             {
-                if (Number(x, y, RightWide, "Ramp part", "How much of that height is the ramp. The rest is the door above it", ref split, 20, 80, 20, 5, "%")) { bay.split = split / 100; target.Edited(); }
+                if (Number(x, y, RightWide, "Ramp", "How much of that height is the ramp. The rest is the door above it", ref split, 20, 80, 20, 5, "%")) { bay.split = split / 100; target.Edited(); }
                 y += row;
             }
             bool ramp = kind == EndKind.Ramp || kind == EndKind.RampAndTop;
