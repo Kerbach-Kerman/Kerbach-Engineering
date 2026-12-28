@@ -16,7 +16,7 @@ DEEP = .020                                             # thickness of the skin 
 
 class Nose:
     def __init__(s, id):
-        s.id = id; s.q = shapes.NOSES[id](); s.L = s.q['L']; s.r, s.s = shapes.layout(s.q); s.body = s.q['body']; s.skin, s.lining, s.fr, s.gl, s.off = (B(s.L) for _ in range(5))
+        s.id = id; s.q = shapes.NOSES[id](); s.L = s.q['L']; s.r, s.s = shapes.layout(s.q); s.body = s.q['body']; s.port = s.q.get('port', s.body); s.skin, s.lining, s.fr, s.gl, s.off = (B(s.L) for _ in range(5))
     def uv(s, name, u, v): x, y, w, h = s.r[name]; return (x+v*w)/shapes.SIZE, 1-(y+u*h)/shapes.SIZE        # u down the picture (rearwards), v across it
     def sw(s, name): return lambda u, v: s.uv(name, v, u)
     def outline(s, x):
@@ -26,9 +26,9 @@ class Nose:
             P = n.P.reshape(-1, 3); near = P[abs(P[:, 0]-x) < .05]
             if len(near) > 8: o = [(y, max([z]+[q[2] for q in near if abs(q[1]-y) < .02 and q[2] > z])) for y, z in o]
         return o
-    def wide(s, x, up):
-        """Half width inside the skin at a height."""
-        o = [tuple(s.body.at(x, v)[1:]) for v in np.linspace(0, s.body.W, 61)]; c = [a[0]+(b[0]-a[0])*(up-a[1])/(b[1]-a[1]) for a, b in zip(o, o[1:]) if min(a[1], b[1]) <= up <= max(a[1], b[1]) and a[1] != b[1]]; return max(0, max(c, default=0)-DEEP-.004)
+    def wide(s, x, up, m=1):
+        """Half width inside the skin at a height, on the right or (m = -1) on the left."""
+        k = s.body if m > 0 else s.port; o = [tuple(k.at(x, v)[1:]) for v in np.linspace(0, k.W, 61)]; c = [a[0]+(b[0]-a[0])*(up-a[1])/(b[1]-a[1]) for a, b in zip(o, o[1:]) if min(a[1], b[1]) <= up <= max(a[1], b[1]) and a[1] != b[1]]; return max(0, max(c, default=0)-DEEP-.004)
 
     def patch(s, p):
         """Skin, panes, window edges and lining of one patch, both sides."""
@@ -43,7 +43,7 @@ class Nose:
         for l in loops: i = [add(q) for q in l]; edges += list(zip(i, i[1:]+i[:1]))
         for v, end in p.crease:
             i = [add((u, v)) for u in p.us if u <= end]; edges += list(zip(i, i[1:]))
-        if p.name == 'body':                             # the first rows lie much closer together than their points: hold each ring together, or the net jumps over it
+        if p.main:                             # the first rows lie much closer together than their points: hold each ring together, or the net jumps over it
             for u in p.us[1:]:
                 if u < .16: i = [add((u, v)) for v in p.vs]; edges += list(zip(i, i[1:]))
         lines = [c.exterior for c, _ in cuts]
@@ -52,43 +52,43 @@ class Nose:
                 q = Point(u, v)
                 if not any(l.distance(q) < .022 for l in lines) and not any(abs(v-c) < .01 and u <= e for c, e in p.crease): add((u, v))
         vs, _, tris, _, _, _ = geometry.delaunay_2d_cdt([V(q) for q in pts], edges, [], 0, 1e-5); X = [p.at(*q) for q in vs]; N = [p.normal(*q) for q in vs]
-        if p.name == 'body':                             # the front edge of the net is one point, the tip
-            tip = [i for i, q in enumerate(vs) if q[0] < 1e-6]; c = np.mean([X[i] for i in tip], axis=0)*(1, 0, 1)
+        if p.main:                             # the front edge of the net is one point, the tip
+            tip = [i for i, q in enumerate(vs) if q[0] < 1e-6]; c = np.mean([X[i] for i in tip], axis=0)*(1, len(p.sides) == 1, 1)
             for i in tip: X[i], N[i] = c, np.array((-1., 0, 0))
         kind = lambda t: next((k for c, k in cuts if c.contains(Point(sum(vs[i][0] for i in t)/3, sum(vs[i][1] for i in t)/3))), 'skin')
-        joint = [c.exterior for c, k in cuts if k == 'opening']+([shapes.box(0, 0, p.U, 2*p.W).exterior] if p.name != 'body' else [])                       # where patches meet, the lining comes out to the skin, so that no light gets in
+        joint = [c.exterior for c, k in cuts if k == 'opening']+([shapes.box(0, 0, p.U, 2*p.W).exterior] if not p.main else [])                       # where patches meet, the lining comes out to the skin, so that no light gets in
         deep = [.001 if any(j.distance(Point(*q)) < .004 for j in joint) else DEEP for q in vs]
         at = lambda q, m: V((m*q[1], -q[2], s.L/2-q[0])); to = lambda n, m: V((m*n[1], -n[2], -n[0]))
         for t in tris:
             k = kind(t); flat = np.linalg.norm(np.cross(X[t[1]]-X[t[0]], X[t[2]]-X[t[0]])) < 1e-9
             if k in ('opening', 'hole') or flat: continue
             n = sum(N[i] for i in t); share = [(vs[i][0]/p.U, vs[i][1]/p.W) for i in t]
-            for m in (1, -1):
+            for m in p.sides:
                 if k == 'glass': s.gl.face([at(X[i]-N[i]*.006, m) for i in t], [(.1+.8*b, .1+.8*a) for a, b in share], to(n, m)); continue
                 s.skin.face([at(X[i], m) for i in t], [s.uv(p.name, *q) for q in share], to(n, m))
-                if p.name == 'body': luv = [s.uv('lining', *q) for q in share]
+                if p.main: luv = [s.uv('lining', *q) for q in share]
                 else: luv = [s.uv('inner', *q) for q in share]
                 s.lining.face([at(X[i]-N[i]*deep[i], m) for i in t], luv, -to(n, m))
-        if p.name != 'body':                             # frame bars inside along the patch's edges, which also close the joints
+        if not p.main:                             # frame bars inside along the patch's edges, which also close the joints
             short = getattr(p, 'short', .018)               # a patch whose front corners meet others at a sharp angle sets more
             for l in ([(0, v) for v in np.linspace(short, p.W-short*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.018, p.W-.018*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(short, p.U-.018, 13)]):      # short of the corners, where they would show
                 for deep_, r, n in ((.027, .017, 6), (.012, .0096, 6)):      # the thick one shows, the thin one behind it shuts the last slit
-                    q = [p.at(*c)-p.normal(*c)*deep_ for c in l if p.at(*c)[0] < s.L-.02]; len(q) > 1 and [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], r, n) for m in (1, -1)]
+                    q = [p.at(*c)-p.normal(*c)*deep_ for c in l if p.at(*c)[0] < s.L-.02]; len(q) > 1 and [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], r, n) for m in p.sides]
         for c, k in cuts:                                # edges of windows, from the skin to the lining
             if k == 'opening': continue
             l = ring(c); P = s.sw('plain')
             for a, b in zip(l, l[1:]+l[:1]):
                 if any(abs(a[i]-e) < 1e-4 and abs(b[i]-e) < 1e-4 for i, e in ((0, 0), (0, p.U), (1, 0), (1, p.W))): continue
                 A, B_, na, nb = p.at(*a), p.at(*b), p.normal(*a), p.normal(*b); mid = np.array(c.representative_point().coords[0]); o = p.at(*mid)-(A+B_)/2; near = np.array(c.centroid.coords[0]); o = p.at(*near)-(A+B_)/2
-                for m in (1, -1): s.fr.face([at(q, m) for q in (A, B_, B_-nb*DEEP, A-na*DEEP)], [P(.1, .1), P(.9, .1), P(.9, .9), P(.1, .9)], to(o, m))
+                for m in p.sides: s.fr.face([at(q, m) for q in (A, B_, B_-nb*DEEP, A-na*DEEP)], [P(.1, .1), P(.9, .1), P(.9, .9), P(.1, .9)], to(o, m))
         assert abs(whole.area-sum(abs((vs[t[1]][0]-vs[t[0]][0])*(vs[t[2]][1]-vs[t[0]][1])-(vs[t[2]][0]-vs[t[0]][0])*(vs[t[1]][1]-vs[t[0]][1]))/2 for t in tris)) < .002, 'the net has gaps'
 
     # ---- furniture
-    def fit(s, x0, x1, z0, z1): return min(s.wide(x, z) for x in (x0, (x0+x1)/2, x1) for z in (z0, (z0+z1)/2, z1))      # half width that a box has room in
+    def fit(s, x0, x1, z0, z1, m=1): return min(s.wide(x, z, m) for x in (x0, (x0+x1)/2, x1) for z in (z0, (z0+z1)/2, z1))      # half width that a box has room in
     def floor(s, x0, x1, up, mat='dark', n=5):
         X = [x0+(x1-x0)*i/n for i in range(n+1)]
         for a, b in zip(X, X[1:]):
-            p, q = s.wide(a, up), s.wide(b, up); s.off.sheet(S(mat), [(a, -p, up), (b, -q, up), (b, q, up), (a, p, up)], (0, 0, 1)); s.off.sheet(S(mat), [(a, -p, up-.03), (b, -q, up-.03), (b, q, up-.03), (a, p, up-.03)], (0, 0, -1))
+            p, q, p_, q_ = s.wide(a, up), s.wide(b, up), s.wide(a, up, -1), s.wide(b, up, -1); s.off.sheet(S(mat), [(a, -p_, up), (b, -q_, up), (b, q, up), (a, p, up)], (0, 0, 1)); s.off.sheet(S(mat), [(a, -p_, up-.03), (b, -q_, up-.03), (b, q, up-.03), (a, p, up-.03)], (0, 0, -1))
     def wall(s, x, lo, hi, both=True, top=None):
         """A bulkhead from one height to another, cut to the fuselage; top = its upper edge instead: (side, up) from the skin to the middle."""
         Z = np.linspace(lo, hi, 12); p = [(s.wide(x, z)+.012, z) for z in Z]; p = p+list(top or ()); p += [(-y, z) for y, z in p[::-1] if y > 1e-6]
@@ -172,7 +172,7 @@ def config(id, n):
 
 def build(out, id, iva):
     k = CREWS[id]; s = Nose(id); q = s.q; root, _ = start('cockpit_'+id); tex = 'kerbach_nose_'+id; b = s.off; L = s.L
-    for p in [s.body, *q['patches']]: s.patch(p)
+    for p in [s.body, *([s.port] if s.port is not s.body else []), *q['patches']]: s.patch(p)
     crew = k['furnish'](s); P = s.sw
     rear = [tuple(s.body.at(L, v)[1:]) for v in np.linspace(0, s.body.W, 81)]; sill = q['rear'][0]; low = []                # the rear end: the body up to the sill, then the canopy
     for y, z in rear: 
@@ -192,11 +192,11 @@ def build(out, id, iva):
     skin, frames, panes, inside, lining = s.skin.obj('Skin', mat, root, 33), s.fr.obj('Canopy', mat, root, 40), s.gl.obj('Glass', glass, root, 50), b.obj('Office', of, root, 40), s.lining.obj('Lining', mat, root, 45)
     tri = [len(o.data.polygons) for o in (skin, frames, panes, inside, lining)]; print(id, 'skin, frames, glass, furniture, lining', tri, sum(tri), 'triangles'); assert sum(tri) < 22000
     if iva: [bpy.data.objects.remove(o) for o in (skin, panes)]; return interior(out, id, root, (frames, inside, lining), crew)
-    X = lambda a, c, n: [a+(c-a)*i/(n-1) for i in range(n)]; cut = .30*L; pts = lambda x, m: [b.at(x, e*p[1], p[2]) for p in (s.body.at(x, v) for v in np.linspace(0, s.body.W, m)) for e in (1, -1)]
+    X = lambda a, c, n: [a+(c-a)*i/(n-1) for i in range(n)]; cut = .30*L; pts = lambda x, m: [b.at(x, e*p[1], p[2]) for v in np.linspace(0, 1, m) for e, k_ in ((1, s.body), (-1, s.port)) for p in (k_.at(x, v*k_.W),)]
     x1 = q['foot'][0][0]; under = lambda x: [p for p in pts(x, 11) if x <= x1 or -p.y <= q['foot'][-1][2]+.02]
     hull(skin, 'NoseHull', [p for x in (.0, .03*L, .08*L, .16*L, cut) for p in pts(x, 9)], 0); hull(skin, 'SkinHull', [p for x in (cut, (cut+x1)/2, x1, L) for p in under(x)], 0)
-    hull(frames, 'CanopyHull', [b.at(p[0], m*p[1], p[2]) for n in q['patches'] for p in n.P[::30, ::12].reshape(-1, 3) for m in (1, -1)], 0)
-    ex, z = k['hatch']; side = s.wide(ex, z)+DEEP; d, u = V((1, 0, 0)), V((0, -1, 0))                                        # way in and out on the left; see cockpits.py
+    hull(frames, 'CanopyHull', [b.at(p[0], m*p[1], p[2]) for n in q['patches'] for p in n.P[::30, ::12].reshape(-1, 3) for m in n.sides], 0)
+    ex, z = k['hatch']; side = s.wide(ex, z, -1)+DEEP; d, u = V((1, 0, 0)), V((0, -1, 0))                                        # way in and out on the left; see cockpits.py
     for t in ('Airlock', 'Ladder'):
         e = empty(t.lower(), b.at(ex, -side-.20, z-.05), 0, root); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = t, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.60, .45, .50)
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/cockpit_{id}.mu')); open(f'{out}/cockpit_{id}.cfg', 'w').write(config(id, len(crew)))
