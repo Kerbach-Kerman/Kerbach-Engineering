@@ -281,7 +281,7 @@ COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, so
 COCKPITS.update({id: early.cockpit(id, Cockpit) for id in early.DETAIL})      # Bulldog, P-12E, I-16, Hs 123 and Gladiator: radial9_shapes.py, beside the cowls of their engines
 # ---- noses of jets and of the Komet: a whole nose with a closed, blunt tip (bit 'nose': no attach point in front) and one joint behind. Sections in jet_shapes.py.
 # More bits for these: ('tub', d) keeps the cockpit's walls d outside the sill where the fuselage is much wider; ('bubble',) no frame between hood and rear glazing; ('dark', ((x, up), ...)) and ('port', x, up, half length, half height), near the crown ('topport', x, side, half length, half width), painted on both sides: windows and gun ports;
-# ('barrel', x, x, side, up, radius); ('intake', (x, up, half height, how far out) ...); ('windmill', x, radius); ('oxidizer',) the tank holds oxidizer too, 11 to 9, and fuel in the table is the liquid fuel alone
+# ('barrel', x, x, side, up, radius); ('intake', (x, up, half height, how far out) ...); ('windmill', x, radius); ('joint', height) the rear attach point where it is not the section's middle; ('oxidizer',) the tank holds oxidizer too, 11 to 9, and fuel in the table is the liquid fuel alone
 def nose(title, era, country, L, N, R, more=(), **k): body, cuts = jet.shape(N, R, L, more); return Cockpit(title, era, country, L, body, cuts=cuts, **k)
 H = jet.hoop
 COCKPITS['me262'] = nose('Messerschmitt Me 262 A Cockpit', 'ww2late', 'de', 6.02, jet.ME262, jet.ME262R, (3.47, 4.02, 4.9, 5.1, 5.3, 5.5, 5.75),
@@ -339,7 +339,7 @@ COCKPITS['me163'] = nose('Messerschmitt Me 163 B Komet Cockpit', 'ww2late', 'de'
    ([(3.41, -.18), (2.3, -.26), (1.7, -.19), (1.42, -.08), (1.36, .02), (1.42, .14), (1.7, .27), (2.1, .31), (2.6, .28), (3.41, .15)], 0)),
   rivets=([(.45, .29), (.45, -.29)], [(1.4, .40), (1.4, .2)], [(2.2, .38), (2.2, .32)], [(2.65, .72), (2.65, .40)], [(3.05, .62), (3.05, .37)]),
   studs=((1.21, -.37), (1.57, -.37), (2.52, .43), (2.80, .43), (2.95, .42), (3.22, .42), (2.75, .33)), caps=((2.25, .74), (1.57, -.36)),
-  bits=(('nose',), ('oxidizer',), ('grip',), ('spine',), ('windmill', .055, .185), ('port', 1.70, .04, .10, .030), ('dark', ((2.075, .45), (2.075, .735), (2.10, .755), (2.20, .72), (2.32, .62), (2.385, .50), (2.375, .455), (2.35, .44), (2.09, .435))),
+  bits=(('nose',), ('oxidizer',), ('joint', 0), ('grip',), ('spine',), ('windmill', .055, .185), ('port', 1.70, .04, .10, .030), ('dark', ((2.075, .45), (2.075, .735), (2.10, .755), (2.20, .72), (2.32, .62), (2.385, .50), (2.375, .455), (2.35, .44), (2.09, .435))),
    ('keel', (.86, .10, .05, -.50), (.93, .16, .08, -.575), (1.10, .24, .11, -.665), (1.35, .30, .125, -.77), (1.65, .31, .130, -.825), (2.20, .31, .130, -.850), (2.70, .30, .125, -.865), (2.88, .27, .115, -.805), (3.15, .20, .09, -.742), (3.40, .15, .083, -.701))),
   panel=1.09, eye=(1.66, .650), kg=480, fuel=608, cost=330, tags='me163 me 163 messerschmitt komet walter hwk 109-509 rocket fighter interceptor german luftwaffe nose cockpit canopy pilot command', wall='grey',
   text="The whole front of the Me 163 B Komet: a barrel with a clear blown hood, a little propeller on the nose that drives the generator, and the landing skid's housing under the belly. The great tank right behind the seat holds 1.35 tonnes of propellant, liquid fuel and oxidizer in the right mixture for the rocket. An HWK 109-509 with its Komet tail attaches straight to its back.")
@@ -1024,7 +1024,7 @@ TANK = '''	RESOURCE
 '''
 def config(id):
     k = COCKPITS[id]; units = round(k.fuel/5)          # a unit of liquid fuel weighs 5 kg
-    e = k.body[-1]; return tagged(CFG.format(id=id, k=k, crew=2 if second(k) else 1, room='Room for two kerbals, who climb in on the left.' if second(k) else 'Room for one kerbal, who climbs in on the left.', h=k.L/2, front='' if ('nose',) in k.bits else f'\tnode_stack_top = 0.0, {k.L/2:.3f}, 0.0, 0.0, 1.0, 0.0, 1\n', back=-(e[3]+e[4])/2, mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units)+(TANK.format(round(units*11/9)).replace('LiquidFuel', 'Oxidizer') if ('oxidizer',) in k.bits else '') if units else ''))
+    e = k.body[-1]; return tagged(CFG.format(id=id, k=k, crew=2 if second(k) else 1, room='Room for two kerbals, who climb in on the left.' if second(k) else 'Room for one kerbal, who climbs in on the left.', h=k.L/2, front='' if ('nose',) in k.bits else f'\tnode_stack_top = 0.0, {k.L/2:.3f}, 0.0, 0.0, 1.0, 0.0, 1\n', back=-next((b[1] for b in k.bits if b[0] == 'joint'), (e[3]+e[4])/2), mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units)+(TANK.format(round(units*11/9)).replace('LiquidFuel', 'Oxidizer') if ('oxidizer',) in k.bits else '') if units else ''))
 
 IVA = 'iva' in sys.argv[3:]
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
