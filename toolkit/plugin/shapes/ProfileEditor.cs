@@ -413,6 +413,7 @@ namespace KerbachEngineering
                 y += row;
                 for (int end = 0; end < 2; end++)
                 {
+                    if (end == 0 && HasBay && target.Bay.atEnd) continue;           // its doors are there
                     bool atFront = end == 1, open = target.IsOpen(atFront), joined = atFront ? target.frontJoined : target.rearJoined;
                     string name = atFront ? "Front" : "Rear";
                     bool cap = GUI.Toggle(new Rect(x + 160 * end, y, 155, 25), !open, new GUIContent(name + " end cap", joined ? "Came off because a part is attached here. Tick it to put it back" : "A plate that closes this end. It comes off by itself when a part is attached here"));
@@ -439,11 +440,45 @@ namespace KerbachEngineering
 
         static readonly string[] Kinds = { "Two doors", "One door, hinged right", "One door, hinged left", "Ramp, hinged in front", "Ramp, hinged behind" };
 
+        static readonly string[] EndKinds = { "Ramp", "Two side doors", "Ramp and upper door", "One door, hinged right", "One door, hinged left", "One door, hinged on top" };
+
+        // the doors of the rear end
+        static void DrawEndDoors(float x, float y)
+        {
+            const float row = 26;
+            KerbachBayDoors bay = target.Bay;
+            int kind = Mathf.Clamp(bay.kind, 0, EndKinds.Length - 1);
+            if (Button(x, y, 26, "<", "Another kind of door")) { bay.kind = (kind + EndKinds.Length - 1) % EndKinds.Length; target.Edited(); }
+            GUI.Label(new Rect(x + 32, y, 176, 25), EndKinds[kind]);
+            if (Button(x + 210, y, 26, ">", "Another kind of door")) { bay.kind = (kind + 1) % EndKinds.Length; target.Edited(); }
+            y += row;
+            float high = bay.width * 100, split = bay.split * 100;
+            if (Number(x, y, RightWide, "Opens", "How much of the end's height the doors take, from the bottom. Above them stays a plate, for a tail to sit on", ref high, 20, 100, 20, 5, "%")) { bay.width = high / 100; target.Edited(); }
+            y += row;
+            if (kind == EndKind.RampAndTop)
+            {
+                if (Number(x, y, RightWide, "Ramp part", "How much of that height is the ramp. The rest is the door above it", ref split, 20, 80, 20, 5, "%")) { bay.split = split / 100; target.Edited(); }
+                y += row;
+            }
+            bool ramp = kind == EndKind.Ramp || kind == EndKind.RampAndTop;
+            if (Number(x, y, RightWide, ramp ? "Ramp to" : "Opens to", ramp ? "How far the ramp swings. On an upright end 90 makes it level, and more brings its tip down to the ground" : "How far the doors swing", ref bay.opens, 20, 170, 5, 5, "\u00b0")) target.Edited();
+            y += row;
+            if (kind == EndKind.RampAndTop)
+            {
+                if (Number(x, y, RightWide, "Upper to", "How far the door above the ramp swings up", ref bay.opensTop, 20, 170, 5, 5, "\u00b0")) target.Edited();
+                y += row;
+            }
+            float seconds = bay.seconds;
+            if (Number(x, y, RightWide - 96, "Takes", "Time to open or close", ref seconds, .5f, 20, .2f, .1f, "s")) { bay.SetSeconds(seconds); target.Edited(); }
+            if (Button(x + RightWide - 90, y, 90, bay.IsMoving ? "Moving" : bay.IsOpen ? "Close" : "Open", "Opens or closes the doors here in the hangar")) bay.Toggle();
+        }
+
         // the opening of a cargo or bomb bay, and its doors
         static void DrawBay(float x, float y)
         {
             const float row = 26;
             KerbachBayDoors bay = target.Bay;
+            if (bay.atEnd) { DrawEndDoors(x, y); return; }
             float around = Mathf.Max(.1f, target.Around), length = target.length;
             if (GUI.Toggle(new Rect(x, y, 60, 25), Mathf.Abs(bay.place) < .001f, new GUIContent("Belly", "Opens downwards"), GUI.skin.button) && Mathf.Abs(bay.place) >= .001f) { bay.place = 0; target.Edited(); }
             if (GUI.Toggle(new Rect(x + 62, y, 46, 25), Mathf.Abs(bay.place - .5f) < .001f, new GUIContent("Top", "Opens upwards"), GUI.skin.button) && Mathf.Abs(bay.place - .5f) >= .001f) { bay.place = .5f; target.Edited(); }
