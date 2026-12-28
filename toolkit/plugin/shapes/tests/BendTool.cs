@@ -1,4 +1,4 @@
-// Bends a mesh with CowlFit outside KSP, for fit_preview.py. Standard input: "sides under chin jx jy jz", then the cowl's and the other part's faces as
+// Bends a mesh with CowlFit outside KSP, for fit_preview.py. Standard input: "sides under chin jx jy jz bellyx bellyz", then the cowl's and the other part's faces as
 // "n" and n lines "x y z", then the points to bend as "n" and n lines "x y z nx ny nz". Writes the bent points in the same form.
 using System;
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ static class BendTool
     static void Main()
     {
         float[] f = Line();
-        var fit = new CowlFit { sides = f[0], under = f[1], chin = f[2], joint = new Vector3(f[3], f[4], f[5]) };
+        var fit = new CowlFit { sides = f[0], under = f[1], chin = f[2], joint = new Vector3(f[3], f[4], f[5]), belly = new Vector2(f[6], f[7]) };
         fit.Read(Points());
         List<Vector2> cloud = Outline.AtJoint(Points(), fit.joint.y, -1);
         for (int i = 0; i < cloud.Count; i++) cloud[i] -= new Vector2(fit.joint.x, fit.joint.z);
