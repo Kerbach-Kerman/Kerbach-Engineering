@@ -78,21 +78,36 @@ namespace KerbachEngineering
     /// <summary>Which picture the crew of a cockpit wears over KSP's standard suit.</summary>
     static class Uniforms
     {
-        static Dictionary<string, string> worn;
+        class Choice { public string[] words; public string url; }
+        static List<Choice> choices;                                                    // by the words among the part's tags, most words first
+        static readonly Dictionary<string, string> worn = new Dictionary<string, string>();                     // by the name of the interior
 
         public static Texture2D For(Part part, ProtoCrewMember crew)
         {
             if (crew.suit != ProtoCrewMember.KerbalSuit.Default) return null;
-            if (worn == null)
+            char[] gaps = { ' ', ',', '\t' };
+            if (choices == null)
             {
-                worn = new Dictionary<string, string>();
+                choices = new List<Choice>();
                 foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("KERBACH_UNIFORM"))
+                {
                     foreach (string cockpit in node.GetValues("cockpit")) worn[cockpit.Trim()] = node.GetValue("texture");
+                    foreach (string wear in node.GetValues("wear")) choices.Add(new Choice { words = wear.ToLowerInvariant().Split(gaps, StringSplitOptions.RemoveEmptyEntries), url = node.GetValue("texture") });
+                }
+                choices.Sort((a, b) => b.words.Length.CompareTo(a.words.Length));
             }
             string inside = part.partInfo.internalConfig.GetValue("name"), url;
-            if (inside == null || !worn.TryGetValue(inside, out url) || string.IsNullOrEmpty(url)) return null;
+            if (inside == null) return null;
+            if (!worn.TryGetValue(inside, out url))
+            {
+                HashSet<string> tags = new HashSet<string>((part.partInfo.tags ?? "").ToLowerInvariant().Split(gaps, StringSplitOptions.RemoveEmptyEntries));
+                Choice choice = choices.Find(c => c.words.Length > 0 && Array.TrueForAll(c.words, tags.Contains));
+                worn[inside] = url = choice == null ? null : choice.url;
+                Debug.Log("[KerbachCrew] " + inside + " wears " + (url ?? "KSP's own suit"));
+            }
+            if (string.IsNullOrEmpty(url)) return null;
             Texture2D picture = GameDatabase.Instance.GetTexture(url, false);
-            if (picture == null) { Debug.LogWarning("[KerbachCrew] no uniform " + url); worn.Remove(inside); }
+            if (picture == null) { Debug.LogWarning("[KerbachCrew] no uniform " + url); worn[inside] = null; }
             return picture;
         }
 
