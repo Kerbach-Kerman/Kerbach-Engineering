@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**220 parts** so far. Click a heading to open its list.
+**221 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -114,7 +114,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Cockpits</b> (49)</summary>
+<summary><b>Cockpits</b> (50)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -160,6 +160,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Lockheed P-80A Shooting Star Cockpit | USA | WWII, from 1943 | The whole front half of the P-80A Shooting Star: a smooth nose with ports for six heavy machine guns, a bubble canopy, an air intake on each side, and the 207 gallon tank behind the pilot. |
 | Messerschmitt Me 163 B Komet Cockpit | Germany | WWII, from 1943 | The whole front of the Me 163 B Komet: a barrel with a clear blown hood, a little propeller on the nose that drives the generator, and the landing skid's housing under the belly. |
 | Messerschmitt Me 262 A Cockpit | Germany | WWII, from 1943 | The whole nose of the Me 262 A: a rounded triangle that is widest at the bottom, four gun ports, and the pilot under a small framed canopy a long way back. |
+| Mitsubishi G4M Cockpit | Japan | WWII, from 1943 | The nose of the later G4M, the Japanese Navy's long-range bomber: a glazed cone, a band of windows round the navigator's room and the long greenhouse over the flight deck, ending where the fuselage and its hump run on to the wing. |
 | North American B-25J Mitchell Cockpit | USA | WWII, from 1943 | The glazed nose of the B-25J, from its clear tip to the bulkhead behind the pilots: two pilots side by side under a roof with strips of glass, and ahead of them, down in the greenhouse, the bombardier behind his sight. |
 | North American P-51D Mustang Cockpit | USA | WWII, from 1943 | The pilot's office of the P-51D Mustang: a flat windscreen, a blown bubble hood with a view all the way round, and the radiator housing under the floor that was said to give a little push of its own. |
 | Vought F4U Corsair Cockpit | USA | WWII, from 1943 | The pilot's office of the F4U-1A Corsair, a long way behind the propeller, because the 237 gallon fuel tank sits between the engine and the instrument panel. |
