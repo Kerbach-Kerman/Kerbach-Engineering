@@ -19,10 +19,11 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); the first one, (x, how far behind, how far outside), follows the windscreen's hoop so that no gap opens between them; a short one, (x, how far outside), follows the spine's outline like the glazing behind it
 # tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
 # lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
-# bits = ('ribs',) more wall sections where the opening starts, for strongly curved skins, ('gunner', x, height of the eyes, x of the plate behind the pilot, x of the gun) a second seat facing back under the same hood, ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height, how far its top leans forward or nothing) on the spine, ('brace',) a narrow turnover brace in place of the back armour, ('breeches', side, up) two machine guns reaching into the cockpit, ('rail', x, x) under the hood, ('step', (x, side, up) ...) a stirrup on one side, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
+# bits = ('ribs',) more wall sections where the opening starts, for strongly curved skins, ('gunner', x, height of the eyes, x of the plate behind the pilot, x of the gun) a second seat facing back under the same hood, ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front ('lean', m per m) with its upper lip that far forward, ('mast', x, height, how far its top leans forward or nothing) on the spine, ('brace',) a narrow turnover brace in place of the back armour, ('breeches', side, up) two machine guns reaching into the cockpit, ('rail', x, x) under the hood, ('step', (x, side, up) ...) a stirrup on one side, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
 # cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
 # panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not, faces along a curve or nothing). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
 # ('blister', x, x, side, half width, height): a teardrop bump on both sides of the upper skin, blunt in front; keep its start 10 mm behind the joint
+# ('shelf', n, d): the level shelf under the rear glazing in n pieces, ending d ahead of the glazing's end
 # ('headplate', up): how high the plate behind the head reaches, under a bubble hood
 # bits for these: ('bulge', reach) the rear halves of the bumps over the gun breeches, whose front halves are on the engine's cowl (BULGE)
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
@@ -471,6 +472,8 @@ COCKPITS['bristolf2b'] = Cockpit('Bristol F.2B Two-Seat Cockpit', 'ww1', 'uk', 2
    second=dict(sill=ww1.hole(2.15, 3.095, 3.745, .325), ring=(1.27, .352, .334, .400, .048), eye=(1.29, .66), deck=.59, drums=((1.14, .10, 1), (1.36, .10, 1), (1.36, .10, -1)))))
 import koi_v12_cockpits                                 # Il-2, Hurricane, Ju 87, He 51, Fury
 COCKPITS.update(koi_v12_cockpits.entries(Cockpit))
+import us_cockpits                                      # SBD Dauntless, P-51D
+COCKPITS.update(us_cockpits.entries(Cockpit))
 PARTS = list(COCKPITS)
 def radii(k, x): return lerp([(a, *r) for a, r in k.real], x)
 def skin_r(R, a): f = (90-math.degrees(a))/7.5; i = min(23, max(0, int(f))); return R[i]+(R[i+1]-R[i])*(f-i)      # distance to the skin at an angle above the horizontal
@@ -836,7 +839,7 @@ def inner(k, b):
     if k.tail:                                                                                                                         # shelf under the rear glazing
         x1 = k.sill[-1][0]
         if k.panes:                                                                                                                    # level shelf, and the skin's inside from there up to the slanted frame
-            z = edge(k, xk)[1]-.012; x2_ = x1-(.15 if ('brace',) in k.bits else .02); X = [xk+(x2_-xk)*i/6 for i in range(7)]; c = [[b.at(x, y, u) for y, u in (lambda p: [on_cut(p, find(p, z+(max(z, edge(k, x)[1])-z)*j/4, 1)) for j in range(5)])([(q[0]-t*.6, q[1]) for q in cut_at(k, x)])] for x in X]
+            z = edge(k, xk)[1]-.012; n_, d_ = next((q[1:] for q in k.bits if q[0] == 'shelf'), (6, .15 if ('brace',) in k.bits else .02)); x2_ = x1-d_; X = [xk+(x2_-xk)*i/n_ for i in range(n_+1)]; c = [[b.at(x, y, u) for y, u in (lambda p: [on_cut(p, find(p, z+(max(z, edge(k, x)[1])-z)*j/4, 1)) for j in range(5)])([(q[0]-t*.6, q[1]) for q in cut_at(k, x)])] for x in X]
             for p, r_, x_, x2 in zip(c, c[1:], X, X[1:]):
                 b.sheet(wall, [(x_, -p[0].x, z), (x2, -r_[0].x, z), (x2, r_[0].x, z), (x_, p[0].x, z)], (0, 0, 1))
                 for j in range(4):
@@ -953,7 +956,7 @@ def build(out, id):
         hull(frames, 'RingHull', [b.at(x+r*math.cos(a), r*math.sin(a), u) for a in (2*math.pi*i/16 for i in range(16)) for u in (z-.03, z+h_)], 0)
     else: hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in (k.body[::2 if len(k.body) > 10 else 1] if ('nose',) not in k.bits else [k.body[i] for i in (0, 4, 7, 10, len(k.body)*2//3, len(k.body)-1)]) for y, z in outline(k, s_[0])[::3 if ('nose',) in k.bits else 2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
     if k.pit:
-        if k.panes: hull(frames, 'CanopyHull', [b.at(x, m*y, z) for p in k.panes for c in p[:-3] for x, y, z in c for m in (1, -1)], 0)
+        if k.panes: hull(frames, 'CanopyHull', [b.at(x, m*y, z) for p in k.panes for c in p if isinstance(c, tuple) and isinstance(c[0], tuple) for x, y, z in c for m in (1, -1)], 0)
         if 'rest' in k.pit: hull(frames, 'RestHull', [b.at(x, m*w, z) for x, w, t in k.pit['rest'] for m in (1, -1) for z in (t, k.body[-1][3]-.02)], 0)
     else: hull(frames, 'CanopyHull', [p*1.0 for h in k.hood[::2] for p in full(hoop(b, k, h))[::6]]+[b.at(k.foot[0], m*k.foot[1], edge(k, k.foot[0])[1]) for m in (1, -1)]+[b.at(k.sill[-1][0], y, z) for y, z in ((0, k.body[-2][3]), (.2, .55), (-.2, .55))], 0)
     for q in k.bits:
@@ -966,8 +969,9 @@ def build(out, id):
 
 def tub(k, x, a, z, n=5., N=16, lean=.18):
     """Section of the radiator housing, from the left edge (inside the belly) round below to the right one; its upper part leans forward at the mouth."""
-    t = lerp(k.body, x)[3]+.20; P = []; low = next(q for q in k.bits if q[0] == 'scoop')[1][2]
-    for i in range(N+1): c, s = math.cos(math.pi*i/N), math.sin(math.pi*i/N); u = t-(t-z)*s**(2/n); P.append((x-lean*max(0, 1-(x-.475)/.4)*(u-low), -a*math.copysign(abs(c)**(2/n), c), u))
+    t = lerp(k.body, x)[3]+.20; P = []; low = next(q for q in k.bits if q[0] == 'scoop')[1][2]; x0 = .475
+    if (m := next((q[1] for q in k.bits if q[0] == 'lean'), 0)): lean, x0 = m, next(q for q in k.bits if q[0] == 'scoop')[1][0]
+    for i in range(N+1): c, s = math.cos(math.pi*i/N), math.sin(math.pi*i/N); u = t-(t-z)*s**(2/n); P.append((x-lean*max(0, 1-(x-x0)/.4)*(min(u-low, .17) if m else u-low), -a*math.copysign(abs(c)**(2/n), c), u))
     return P
 def scoop(k, id, b, fr, I):
     x0 = I[0][0]; T = [tub(k, *q) for q in I]; g = lengths([p[1:] for p in T[4]]); N = len(g)-1; run = I[-1][0]-x0
