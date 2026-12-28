@@ -34,8 +34,8 @@ namespace KerbachQA
             string family = Family(mount.partConfig);
             if (family == null) { result.Fail("not a gun mount"); yield break; }
             // every gun that a .cfg promises, whether the game took it or not
-            List<string> wanted = GameDatabase.Instance.GetConfigNodes("PART")
-                .Where(p => Family(p) == family && !Module(p).HasValue("empty")).Select(p => p.GetValue("name").Replace('_', '.')).OrderBy(n => n).ToList();
+            List<string> wanted = GameDatabase.Instance.GetConfigs("PART")      // the loaded nodes no longer have their name inside
+                .Where(p => Family(p.config) == family && !Module(p.config).HasValue("empty")).Select(p => p.name.Replace('_', '.')).OrderBy(n => n).ToList();
             result.Notes.Add(wanted.Count + " guns in the .cfg files: " + string.Join(", ", wanted.ToArray()));
 
             yield return Tests.LoadAlone(mount, report, result);

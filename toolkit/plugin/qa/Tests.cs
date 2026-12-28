@@ -97,8 +97,9 @@ namespace KerbachQA
         // Log lines since a test began: our errors and every exception fail it; warnings and other mods' errors are noted.
         public static void LogProblems(Report report, int since, Report.Result result)
         {
-            // KSP says this of the crew of the craft before, whenever the test save is made anew
-            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]")).Distinct().Take(10))
+            // KSP says this of the crew of the craft before, whenever the test save is made anew;
+            // and the rest of a craft file made without KSP, whose modules stand in another order
+            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]") && !l.Contains("PartModule indexing mismatch") && !l.Contains("module found at index")).Distinct().Take(10))
                 if (e.StartsWith("[Error, ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
         }
 
@@ -156,6 +157,19 @@ namespace KerbachQA
                 part.AddValue("attN", m.PartNode + "," + Id(root, 1));
             }
             return craft;
+        }
+
+        // BDArmory's weapon manager on the first part's surface: without one on the craft no gun fires.
+        public static void AddWeaponManager(ConfigNode craft, AvailablePart root)
+        {
+            AvailablePart manager = PartLoader.getPartInfoByName("missileController");
+            if (manager == null) throw new Exception("BDArmory's weapon manager is not loaded");
+            int number = craft.GetNodes("PART").Length + 1;
+            var middle = new Vector3(0, 10, 0);
+            ConfigNode part = AddPart(craft, manager, number, middle, Quaternion.identity, middle);
+            part.SetValue("attm", "1");
+            part.AddValue("srfN", "srfAttach," + Id(root, 1));
+            craft.GetNode("PART").AddValue("link", Id(manager, number));
         }
 
         // The second part below the first, joined at the first's bottom node and the second's top node.
