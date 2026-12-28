@@ -47,6 +47,7 @@ namespace KerbachEngineering
         static int station;                                     // the picked rib: 0 = root
         static WingStation current;                             // a copy of it, changed here and handed back
         static Rect window = new Rect(120, 100, Wide, High);
+        static Vector2 put;                                 // where PartsList.Beside left it
         static string message = "", number = "", saveName = "";
         static int shelf;                                       // 0 ready-made, 1 aircraft, 2 files, 3 the player's own, 4 outlines from above, 5 fuel
         static Vector2 scroll;
@@ -72,6 +73,7 @@ namespace KerbachEngineering
 
         public static void Open(KerbachProceduralWing module)
         {
+            PartsList.Beside(ref window, ref put);
             open = true;
             Load();
             if (module == null || module == target) return;
@@ -81,6 +83,7 @@ namespace KerbachEngineering
 
         public static void OpenAny()
         {
+            PartsList.Beside(ref window, ref put);
             open = true;
             Load();
             ProfileEditor.typing.Clear();
