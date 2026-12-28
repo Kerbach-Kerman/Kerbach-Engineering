@@ -200,6 +200,14 @@ static class WingTests
             }
         }
 
+        // the rudder of a cambered fin, straight on its fuselage: KSP takes its lift along z, so flying straight ahead (y of the fin) there may be none
+        foreach (bool flip in new[] { false, true })
+        {
+            var fin = new WingShape { span = 1.425f, smooth = true, stations = new List<WingStation> { Rib(0, 3, 0, "2412"), Rib(.21818f, 1.43353f, .79176f, "2412"), Rib(.4386f, .9f, 1.025f, "2412"), Rib(.78947f, .675f, 1.0625f, "2412"), Rib(1, .375f, 1.0875f, "2412") } };
+            ControlBody rudder = ControlBuilder.Build(fin.Ready(), new WingNotch { from = .2f, to = .8f, hinge = .65f, outer = .6f }, flip);
+            Check(Math.Abs(rudder.z.y) < .002f, "rudder of a cambered fin: turned " + Math.Asin(rudder.z.y) * 180 / Math.PI + " degrees out of the fin");
+        }
+
         // random wings
         var random = new System.Random(5);
         Func<double, double, float> any = (a, b) => (float)(a + (b - a) * random.NextDouble());
