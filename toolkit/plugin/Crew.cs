@@ -102,6 +102,53 @@ namespace KerbachEngineering
             if (kerbal.textureTargets == null) return;
             foreach (Renderer r in kerbal.textureTargets) if (r != null) r.material.mainTexture = picture;
         }
+
+        /// <summary>A uniform has no helmet, so the ring the helmet sits on goes too.</summary>
+        public static void TakeRingOff(Kerbal kerbal)
+        {
+            if (kerbal.textureTargets == null) return;
+            foreach (Renderer r in kerbal.textureTargets)
+            {
+                SkinnedMeshRenderer s = r as SkinnedMeshRenderer;
+                if (s == null || s.sharedMesh == null) continue;
+                Mesh bare;
+                if (!ringless.TryGetValue(s.sharedMesh, out bare)) ringless[s.sharedMesh] = bare = Ringless(s.sharedMesh, Array.FindIndex(s.bones, b => b != null && b.name == "bn_helmet01"));
+                if (bare != null) s.sharedMesh = bare;
+            }
+        }
+        static readonly Dictionary<Mesh, Mesh> ringless = new Dictionary<Mesh, Mesh>();
+
+        /// <summary>A copy of a suit without the pieces that hang on the helmet's bone alone, or null if there are none. The suit's opening round the neck gets an inside, because one can look into it now.</summary>
+        static Mesh Ringless(Mesh suit, int bone)
+        {
+            if (bone < 0 || !suit.isReadable) return null;
+            BoneWeight[] w = suit.boneWeights;
+            int[] all = suit.triangles, root = new int[w.Length];
+            float[] held = new float[w.Length];
+            for (int i = 0; i < w.Length; i++)
+            {
+                root[i] = i;
+                held[i] = (w[i].boneIndex0 == bone ? w[i].weight0 : 0f) + (w[i].boneIndex1 == bone ? w[i].weight1 : 0f) + (w[i].boneIndex2 == bone ? w[i].weight2 : 0f) + (w[i].boneIndex3 == bone ? w[i].weight3 : 0f);
+            }
+            Func<int, int> top = i => { while (root[i] != i) i = root[i] = root[root[i]]; return i; };
+            for (int i = 0; i < all.Length; i += 3) { root[top(all[i + 1])] = top(all[i]); root[top(all[i + 2])] = top(all[i]); }
+            bool[] other = new bool[w.Length];                                          // pieces that hang on something else too
+            for (int i = 0; i < w.Length; i++) if (held[i] < 0.8f) other[top(i)] = true;
+            List<int> kept = new List<int>(), inner = new List<int>();
+            for (int i = 0; i < all.Length; i += 3)
+            {
+                if (!other[top(all[i])]) continue;
+                kept.Add(all[i]); kept.Add(all[i + 1]); kept.Add(all[i + 2]);
+                if (held[all[i]] + held[all[i + 1]] + held[all[i + 2]] > 0.01f) { inner.Add(all[i]); inner.Add(all[i + 2]); inner.Add(all[i + 1]); }
+            }
+            if (kept.Count == all.Length) return null;
+            kept.AddRange(inner);
+            Mesh bare = UnityEngine.Object.Instantiate(suit);
+            bare.name = suit.name + " without ring";
+            bare.triangles = kept.ToArray();
+            Debug.Log("[KerbachCrew] " + suit.name + ": neck ring left out, " + all.Length / 3 + " to " + kept.Count / 3 + " triangles");
+            return bare;
+        }
     }
 
     /// <summary>One kerbal seen from outside.</summary>
@@ -142,6 +189,7 @@ namespace KerbachEngineering
             {
                 Texture2D cloth = uniform != null ? uniform : crew.veteran ? kerbal.textureVeteran : kerbal.textureStandard;                    // as Kerbal.SetupKerbalModel does
                 if (cloth != null) Uniforms.Put(kerbal, cloth);
+                if (uniform != null) Uniforms.TakeRingOff(kerbal);
                 if (kerbal.helmetTransform != null) UnityEngine.Object.DestroyImmediate(kerbal.helmetTransform.gameObject);     // too big for these cockpits
             }
             // only the picture stays: no portrait, no camera, no ears, nothing that KSP could take for a second crew member. The holder is still switched off, so none of it has ever run
@@ -242,6 +290,7 @@ namespace KerbachEngineering
                 if (age - insideSince < 0.5f) return;                                   // KSP puts its own suit on when the copy starts
                 inside = theirs;
                 Uniforms.Put(theirs, uniform);
+                Uniforms.TakeRingOff(theirs);
                 return;
             }
             if (dressed || crew.KerbalRef == null || age < 1f) return;

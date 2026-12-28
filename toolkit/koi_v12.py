@@ -1,5 +1,5 @@
-"""Early V12 engines of Kerbals of Iron, one adjustable model for all: AM-38, Merlin III, Jumo 211, BMW VI and Kestrel, each in the cowl of its aircraft.
-Usage: python koi_v12.py OUTDIR id   (am38 merlin3 jumo211 bmw6 kestrel; OUTDIR = GameData/KerbachEngineering/Parts) writes <id>.mu; koi_v12_cfg.py writes the .cfg, koi_v12_sheet.py the pictures.
+"""Early V12 engines of Kerbals of Iron, one adjustable model for all: AM-38, AM-42, Merlin III, Jumo 211, BMW VI and Kestrel, each in the cowl of its aircraft.
+Usage: python koi_v12.py OUTDIR id   (am38 am42 merlin3 jumo211 bmw6 kestrel; OUTDIR = GameData/KerbachEngineering/Parts) writes <id>.mu; koi_v12_cfg.py writes the .cfg, koi_v12_sheet.py the pictures.
 x = 0 is the tip of the spinner, heights are measured from the propeller line. Looks and object names are those of r1830.py. The engine itself is v12kit.py's, scaled by k:
 crank = height of the crankshaft, chosen so that the exhausts come out where the aircraft's drawing has them; flip = inverted; six = separate cylinders. New engine = a Body, a SPECS entry and an ENGINES entry."""
 import sys
@@ -8,6 +8,7 @@ E_ = lambda **k: k
 ENGINES = dict(
  # prop: x, radius, blades, widest chord, root chord, thickness at the root; exhaust: kind
  am38=E_(k=1.08, x0=1.202, pitch=.172, crank=-.335, prop=(.43, 1.70, 3, .285, .15, .115), exhaust='swept', pipes=.60),
+ am42=E_(k=1.08, x0=1.245, pitch=.172, crank=-.270, prop=(.47, 1.80, 3, .300, .15, .115), exhaust='swept', pipes=.60),
  merlin3=E_(k=.97, x0=.881, pitch=.154, crank=-.29, prop=(.42, 1.635, 3, .270, .15, .110), exhaust='ejector', pipes=.50),
  jumo211=E_(k=1., x0=1.075, pitch=.168, crank=.20, flip=True, prop=(.44, 1.70, 3, .260, .15, .110), exhaust='low', pipes=.52),
  bmw6=E_(k=1.08, x0=.645, pitch=.188, crank=0., six=True, prop=(.27, 1.55, 2, .250, .17, .110), exhaust='down', pipes=.55),
@@ -102,6 +103,11 @@ if __name__ == '__main__':
                 for (a, d) in zip(P, P[1:]+P[:1]): F = [pt(w, *v) for v in (M_, a, d)]; (F[1]-F[0]).cross(F[2]-F[0]).z < 0 and F.reverse(); w.quad(F, [w.sw('black', .5, .5)]*3)
                 w.pipe('paint', at(*P, P[0]), .008, 5, 1)
                 for t in (-.05, 0, .05): w.pipe('iron', at(*[(fx(s*.115+t, u)-.003, s*.115+t, u) for u in (.40, .44, .475, .51, .55)]), .005, 4, 1)
+        if id == 'am42':                                     # air intakes on the cheeks right behind the spinner, fading into the skin
+            m, X = 8, [.672, .678, .74, .85, .96, 1.06, 1.10]; hs = [.108, .112, .118, .118, .112, .100, .09]; o_ = [.040, .047, .047, .038, .023, .008, -.004]; vv = [-1+2*j/m for j in range(m+1)]
+            for s in (1, -1):
+                R = [(x, [(s*(reach(sec(x), .085+h*v)-.004+(o+.004)*(1-v**6)), .085+h*v) for v in vv]) for x, h, o in zip(X, hs, o_)]; skin(w, R, c.plain('paint'))
+                F = [(s*(reach(sec(X[0]), .085+hs[0]*v)-.006), .085+hs[0]*v) for v in vv]; cap(w, X[0]+.0005, R[0][1]+F[::-1], c.plain('black'))
         if id == 'merlin3':                                  # teardrop over the end of the camshaft cover
             n, m = 8, 8; bx = lambda i: .845+.31*i/n; bw = lambda i: .045*max(0, math.sin(math.pi*(i/n)**.62))**.7
             for s in (1, -1): skin(w, [(bx(i), [(s*(reach(sec(bx(i)), .265+bw(i)*v)-.003+.030*(bw(i)/.045)*(1-v*v)), .265+bw(i)*v) for v in (-1+2*j/m for j in range(m+1))]) for i in range(n+1)], c.plain('paint'))
