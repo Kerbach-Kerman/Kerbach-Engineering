@@ -143,3 +143,5 @@ Procedural landing gear: parts kerbachGear_procedural_retract and _fixed (GameDa
 End-of-day check: `python3 toolkit/check_github.py SHARED [PC_LIST.json]` compares GitHub main with the mod zip, pc-sync, the toolkit zip, unmerged branches and, if its file list is given, the PC folder. It only reads.
 
 drawing_overlays/: the scripts that laid each cockpit and engine over its real drawing. The drawings themselves are not in the repository, and the paths inside are those of the machine they ran on.
+
+Guided weapons (KoI batch 12): guided.py writes every .mu and .cfg in Guided/ and their shared picture kerbach_guided.png; it borrows the shapes from bombs.py. Check with check_bomb.py. First part: Fritz X, the test of BDArmory's steering (homingType pronav, targetingType laser, so it needs BDArmory's targeting camera on the aircraft).
