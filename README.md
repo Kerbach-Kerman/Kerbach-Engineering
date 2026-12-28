@@ -24,6 +24,7 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | Klimov VK-105 (Yakovlev Yak-9) | Propeller |
 | Napier Sabre IIA (Hawker Typhoon) | Propeller |
 | Liberty L-12 (American DH-4) | Propeller |
+| Liberty L-12 pusher (Curtiss HS-2L flying boat) | Propeller, behind the engine |
 | Clerget 9B (Sopwith Camel) | Propeller, rotary: the whole engine spins |
 | Hispano-Suiza 8Be (SPAD S.XIII) | Propeller |
 | Oberursel UR.II (Fokker Dr.I) | Propeller, rotary: the whole engine spins |
