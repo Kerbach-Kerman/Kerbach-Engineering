@@ -45,14 +45,14 @@ class Nose:
             i = [add((u, v)) for u in p.us if u <= end]; edges += list(zip(i, i[1:]))
         if p.main:                             # the first rows lie much closer together than their points: hold each ring together, or the net jumps over it
             for u in p.us[1:]:
-                if u < .16: i = [add((u, v)) for v in p.vs]; edges += list(zip(i, i[1:]))
+                if u < .16 or u in getattr(p, 'hold', ()): i = [add((u, v)) for v in p.vs]; edges += list(zip(i, i[1:]))
         lines = [c.exterior for c, _ in cuts]
         for u in p.us[1:-1]:
             for v in p.vs[1:-1]:
                 q = Point(u, v)
                 if not any(l.distance(q) < .022 for l in lines) and not any(abs(v-c) < .01 and u <= e for c, e in p.crease): add((u, v))
         vs, _, tris, _, _, _ = geometry.delaunay_2d_cdt([V(q) for q in pts], edges, [], 0, 1e-5); X = [p.at(*q) for q in vs]; N = [p.normal(*q) for q in vs]
-        if p.main:                             # the front edge of the net is one point, the tip
+        if p.main and s.q.get('front') is None:          # the front edge of the net is one point, the tip
             tip = [i for i, q in enumerate(vs) if q[0] < 1e-6]; c = np.mean([X[i] for i in tip], axis=0)*(1, len(p.sides) == 1, 1)
             for i in tip: X[i], N[i] = c, np.array((-1., 0, 0))
         kind = lambda t: next((k for c, k in cuts if c.contains(Point(sum(vs[i][0] for i in t)/3, sum(vs[i][1] for i in t)/3))), 'skin')
@@ -123,7 +123,7 @@ class Crews(dict):                                      # id -> CREW of noses/<i
     def __missing__(s, id): m = shapes.nose(id); s[id] = dict(m.CREW, furnish=m.furnish, outside=getattr(m, 'outside', None)); return s[id]
 CREWS = Crews()
 
-# shape() may return spots: empty places for the mod's own turrets, (name, x, up, direction out of the skin as (back, up), node size, and its place to the right if it isn't in the middle)
+# shape() may return front: the height of a joint for an engine in the nose (the body then starts with a whole section, noses/sm79.py), hulls: lists of points (x, side, up) for more colliders, and spots: empty places for the mod's own turrets, (name, x, up, direction out of the skin as (back, up), node size, and its place to the right if it isn't in the middle)
 CFG = '''// A bomber's cockpit of Kerbach Engineering. Written by toolkit/big_cockpits.py; change the tables there, not this file.
 PART
 {{
@@ -135,7 +135,7 @@ PART
 		model = KerbachEngineering/Parts/cockpit_{id}
 	}}
 	rescaleFactor = 1
-	node_stack_bottom = 0.0, -{h:.4f}, {back:.3f}, 0.0, -1.0, 0.0, {node}{spots}
+	node_stack_bottom = 0.0, -{h:.4f}, {back:.3f}, 0.0, -1.0, 0.0, {node}{front}{spots}
 	attachRules = 1,0,1,1,0
 	TechRequired = aviation
 	entryCost = {entry}
@@ -169,7 +169,7 @@ PART
 '''
 def config(id, n):
     k = CREWS[id]; q = shapes.NOSES[id](); rest = open(os.path.dirname(os.path.abspath(__file__))+'/cockpits.py').read(); rest = rest[rest.index('	MODULE\n	{{\n		name = ModuleScienceExperiment'):rest.index('{intake}')]      # crew report, storage and battery are the same as in the small cockpits
-    return tagged(CFG.format(id=id, h=q['L']/2, back=-q['node']+0., spots=''.join(f'\n\tnode_stack_{n} = {sum(y)+0.:.{3 if y else 1}f}, {q["L"]/2-x:.4f}, {-z+0.:.3f}, 0.0, {-d[0]+0.:.1f}, {-d[1]+0.:.1f}, {size}' for n, x, z, d, size, *y in q.get('spots', ())), node=2 if k['size'] == 'size2' else 1, mass=k['kg']/1000, n=n, **{a: k[a] for a in 'entry cost title text crew tags size'.split()})+rest.replace('{{', '{').replace('}}', '}').replace('amount = 50', f'amount = {50*n}').replace('maxAmount = 50', f'maxAmount = {50*n}')+'}\n')
+    return tagged(CFG.format(id=id, h=q['L']/2, back=-q['node']+0., front='' if q.get('front') is None else f'\n\tnode_stack_top = 0.0, {q["L"]/2:.4f}, {-q["front"]+0.:.3f}, 0.0, 1.0, 0.0, 1', spots=''.join(f'\n\tnode_stack_{n} = {sum(y)+0.:.{3 if y else 1}f}, {q["L"]/2-x:.4f}, {-z+0.:.3f}, 0.0, {-d[0]+0.:.1f}, {-d[1]+0.:.1f}, {size}' for n, x, z, d, size, *y in q.get('spots', ())), node=2 if k['size'] == 'size2' else 1, mass=k['kg']/1000, n=n, **{a: k[a] for a in 'entry cost title text crew tags size'.split()})+rest.replace('{{', '{').replace('}}', '}').replace('amount = 50', f'amount = {50*n}').replace('maxAmount = 50', f'maxAmount = {50*n}')+'}\n')
 
 def build(out, id, iva):
     k = CREWS[id]; s = Nose(id); q = s.q; root, _ = start('cockpit_'+id); tex = 'kerbach_nose_'+id; b = s.off; L = s.L
@@ -180,6 +180,8 @@ def build(out, id, iva):
         if y < sill[0] and z > 0: break
         low.append((y, z))
     rim = low+q['rear']; rim = rim+[(-y, z) for y, z in rim[::-1] if y > 1e-6]; c = q['node']; wide = 2.05*max(max(abs(y), abs(z-c)) for y, z in rim); s.skin.face([b.at(L, y, z) for y, z in rim], [s.uv('back', .5-(z-c)/wide, .5+y/wide) for y, z in rim], V((0, 0, -1)))
+    if q.get('front') is not None:                       # an engine in the nose: the body starts with a whole section, closed by a flat firewall
+        f = [tuple(s.body.at(0, v)[1:]) for v in np.linspace(0, s.body.W, 81)]; f = f+[(-y, z) for y, z in f[::-1] if y > 1e-6]; c = q['front']; wide = 2.05*max(max(abs(y), abs(z-c)) for y, z in f); s.skin.face([b.at(0, y, z) for y, z in f], [s.uv('back', .5-(z-c)/wide, .5+y/wide) for y, z in f], V((0, 0, 1)))
     if q['dome']:                                        # the navigator's astrodome on its collar
         x0, r, z0, z1 = q['dome']; n = 24; A = [2*math.pi*i/n for i in range(n)]; skin = lambda x, y: float(s.body.at(*s.body.find('top', (x, abs(y))))[2]); ring = lambda R, z: [(x0+R*math.cos(a), R*math.sin(a), z if z is not None else skin(x0+R*math.cos(a), R*math.sin(a))) for a in A]
         for a_, c_, d, m in ((ring(r+.085, None), ring(r+.035, z0-.008), 1, 'plain'), (ring(r+.035, z0-.008), ring(r+.012, z0), 1, 'plain'), (ring(r+.012, z0), ring(r-.004, z0), 1, 'plain'), (ring(r-.004, z0), ring(r-.004, None), -1, 'plain')):
@@ -199,6 +201,7 @@ def build(out, id, iva):
     hull(skin, 'NoseHull', [p for x in (.0, .03*L, .08*L, .16*L, cut) for p in pts(x, 9) if -p.y < up+.001]+([b.at(x, y, up) for x in (.10, cut) for y in (-.3, .3)] if up < 99 else []), 0); hull(skin, 'SkinHull', [p for x in (cut, (cut+x1)/2, x1, L) for p in under(x)], 0)
     own = q.get('apart', ())                              # patches that line an empty turret spot get no hull and no bars, so that the spot stays free
     hull(frames, 'CanopyHull', [b.at(p[0], m*p[1], p[2]) for n in q['patches'] if n.name not in own for p in n.P[::30, ::12].reshape(-1, 3) for m in n.sides], 0)
+    for i, h in enumerate(q.get('hulls', ())): hull(skin, f'TopHull{i+1}', [b.at(x, m*y, z) for x, y, z in h for m in (1, -1)], 0)      # what the hulls above leave out, such as a hump that is part of the body
     ex, z = k['hatch']; side = s.wide(ex, z, -1)+DEEP; d, u = V((1, 0, 0)), V((0, -1, 0))                                        # way in and out on the left; see cockpits.py
     for t in ('Airlock', 'Ladder'):
         e = empty(t.lower(), b.at(ex, -side-.20, z-.05), 0, root); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = t, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.60, .45, .50)

@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**218 parts** so far. Click a heading to open its list.
+**220 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -114,7 +114,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Cockpits</b> (47)</summary>
+<summary><b>Cockpits</b> (49)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -129,12 +129,14 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Fiat CR.42 Falco Cockpit | Italy | Interwar | The pilot's office of the CR.42 Falco, last of the great biplane fighters: no hood, just a good windscreen, a leather-padded rim and the wind. |
 | Hawker Fury Cockpit | UK | Interwar | The open cockpit of the Hawker Fury, the RAF's first fighter to pass 200 miles an hour in level flight. |
 | Heinkel He 51 Cockpit | Germany | Interwar | The open cockpit of the He 51, the Luftwaffe's first fighter: a small windscreen, a padded rim, a headrest and plenty of fresh air. |
+| Savoia-Marchetti SM.79 Cockpit | Italy | Interwar | The front of the SM.79 Sparviero, the three-engined bomber with the hump. |
 | Tupolev TB-3 Cockpit | USSR | Interwar | The nose of the TB-3, the big corrugated bomber of the 1930s. |
 | Curtiss P-40E Warhawk Cockpit | USA | WWII, to 1942 | The pilot's office of the P-40E: a wide, framed sliding hood, a flat windscreen, and windows let into the spine, so that the pilot can look back over both shoulders. |
 | Douglas SBD Dauntless Cockpit | USA | WWII, to 1942 | The long glasshouse of the SBD Dauntless, the dive bomber that turned the war in the Pacific in about five minutes. |
 | Gloster Gladiator Cockpit | UK | WWII, to 1942 | The pilot's office of the Gladiator, the last British biplane fighter and the first with a roof over the pilot: a framed windscreen, a sliding hood and doors in both sides. |
 | Grumman F4F Wildcat Cockpit | USA | WWII, to 1942 | The pilot's office of the F4F-4 Wildcat: high up on a barrel of a fuselage, with a framed sliding hood and a solid spine behind the pilot's head. |
 | Hawker Hurricane Mk I Cockpit | UK | WWII, to 1942 | The pilot's office of the Hurricane Mk I: a framed hood that slides back over the hump, a flat bulletproof windscreen and fabric over stringers behind the pilot. |
+| Heinkel He 111 H Cockpit | Germany | WWII, to 1942 | The all-glass nose of the He 111 H, from the ball at its tip to the bulkhead behind the seats. |
 | Henschel Hs 123 Cockpit | Germany | WWII, to 1942 | The pilot's office of the Hs 123, a dive bomber that was meant to retire in 1937 and was still being asked for in 1943. |
 | Ilyushin Il-2 Cockpit | USSR | WWII, to 1942 | The pilot's end of the Il-2 Sturmovik, first version with one seat. |
 | Junkers Ju 87 B Stuka Cockpit | Germany | WWII, to 1942 | The long glasshouse of the Ju 87 B Stuka, with the pilot in front and the gunner looking back over the tail. |
