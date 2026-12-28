@@ -83,7 +83,7 @@ In the editor, open the advanced part list (arrow at the top left), then Filter 
 - `GameData/`: the mod itself
 - `toolkit/`: the scripts that build the models, textures and sounds
 - `previews/`: pictures of each engine
-- `docs/research/`: research notes
+- `docs/`: research notes, the Kerbals of Iron parts plan and drawing requests
 
 ## License
 - The mod (models, textures, sounds, configs and previews): [CC BY-NC-SA 4.0](LICENSE). Credit Kerbach-Kerman, no commercial use, and share changed versions under the same license.

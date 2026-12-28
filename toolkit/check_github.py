@@ -105,18 +105,18 @@ with zipfile.ZipFile(SHARED + 'jet-kit.zip') as z:
     for i in z.infolist():
         if not i.is_dir() and 'io_object_mu' not in i.filename and not i.filename.endswith('.pyc') and blob(z.read(i)) not in ever:
             bad.append('KIT ONLY ' + i.filename)
-for pattern in ('*.py', '*.cs', '*.js', 'research/*', 'cockpit-research/tools/*'):
+for pattern in ('*.py', '*.cs', '*.js', 'research/*', 'koi/*', 'requests/*', 'cockpit-research/tools/*'):
     for p in glob.glob(SHARED + pattern):
         if os.path.isfile(p) and blob(read(p)) not in ever:
             bad.append('SHARED ONLY ' + p[len(SHARED):])
 previews = {os.path.basename(p) for p in tree if p.startswith('previews/')}
-for p in glob.glob(SHARED + '*preview*') + glob.glob(SHARED + '*/*_preview.*'):
+for p in glob.glob(SHARED + '*preview*') + glob.glob(SHARED + '*/*_preview.*') + glob.glob(SHARED + 'previews/*'):
     n = os.path.basename(p)
     if os.path.isfile(p) and n not in previews and n not in KNOWN and 'over-drawing' not in n and '/pc-' not in p:
         bad.append('PREVIEW ONLY ' + p[len(SHARED):])
 
 # 6. shared folders that appeared in the last day, so a new kind of work is not overlooked
-known = ('pc-', 'cockpit-research', 'research', 'requests', 'logs', 'logo-options', 'ammo-boxes', 'light-guns', 'sound-tests', 'shape-window', 'procedural-wings')
+known = ('pc-', 'koi', 'previews', 'cockpit-research', 'research', 'requests', 'logs', 'logo-options', 'ammo-boxes', 'light-guns', 'sound-tests', 'shape-window', 'procedural-wings')
 for e in os.scandir(SHARED):
     if e.is_dir() and not e.name.startswith(known):
         bad.append('NEW FOLDER, look inside: ' + e.name)
