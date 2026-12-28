@@ -76,7 +76,7 @@ namespace KerbachEngineering
             GUI.skin = WindowStyle.Skin;
             window.height = target == null ? 72 : small ? 104 : Mathf.Min(High, Screen.height - 60);
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
-            window = GUI.Window(0x4B45474D, window, Window, "Gun Mount");
+            window = GUI.Window(0x4B45474D, window, Window, "");
             // while the pointer is over the window, clicks must not reach the craft behind it; undo still works
             if (window.Contains(Event.current.mousePosition)) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
@@ -84,7 +84,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
-            WindowStyle.Header();
+            WindowStyle.Header("Gun Mount");
             if (GUI.Button(new Rect(Wide - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
             {

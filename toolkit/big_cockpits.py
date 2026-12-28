@@ -193,7 +193,7 @@ def build(out, id, iva):
     skin, frames, panes, inside, lining = s.skin.obj('Skin', mat, root, 33), s.fr.obj('Canopy', mat, root, 40), s.gl.obj('Glass', glass, root, 50), b.obj('Office', of, root, 40), s.lining.obj('Lining', mat, root, 45)
     tri = [len(o.data.polygons) for o in (skin, frames, panes, inside, lining)]; print(id, 'skin, frames, glass, furniture, lining', tri, sum(tri), 'triangles'); assert sum(tri) < 22000
     if iva: [bpy.data.objects.remove(o) for o in (skin, panes)]; return interior(out, id, root, (frames, inside, lining), crew)
-    X = lambda a, c, n: [a+(c-a)*i/(n-1) for i in range(n)]; cut = .30*L; pts = lambda x, m: [b.at(x, e*p[1], p[2]) for p in (s.body.at(x, v) for v in np.linspace(0, s.body.W, m)) for e in (1, -1)]
+    X = lambda a, c, n: [a+(c-a)*i/(n-1) for i in range(n)]; cut = q.get('cut', .30*L); pts = lambda x, m: [b.at(x, e*p[1], p[2]) for p in (s.body.at(x, v) for v in np.linspace(0, s.body.W, m)) for e in (1, -1)]
     x1 = q['foot'][0][0]; under = lambda x: [p for p in pts(x, 11) if x <= x1 or -p.y <= q['foot'][-1][2]+.02]
     cut, up = q.get('deck', (cut, 99))                    # a nose with an open deck: (where it ends, its height); the front hull stops there, so a turret can stand on it
     hull(skin, 'NoseHull', [p for x in (.0, .03*L, .08*L, .16*L, cut) for p in pts(x, 9) if -p.y < up+.001]+([b.at(x, y, up) for x in (.10, cut) for y in (-.3, .3)] if up < 99 else []), 0); hull(skin, 'SkinHull', [p for x in (cut, (cut+x1)/2, x1, L) for p in under(x)], 0)
