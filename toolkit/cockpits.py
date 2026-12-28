@@ -8,7 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
-import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri
+import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, ww1_shape as ww1
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
@@ -33,6 +33,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 #   roll = radius of the leather padding on the rim, start = x where it begins; arch = padded hoop behind the windscreen, (x, side, up) from its foot to the crown; sight = how far the gun sight stands (behind, above) its usual place; stick = how far the stick stands ahead of the eyes, if not .33;
 #   shield = thickness of a plate that closes the arch, keep = points of the measured sections (of 25) that are corners and must stay, dials = the few instruments of an early aircraft in place of the usual panel: (name, side, up from the panel's edge, radius) or (name, side, side, up, up);
 #   cover = True if the deck runs on over the instrument panel, which then fills the fuselage up to it (dials are then measured from its top); board = its material;
+#   second = a gunner behind the pilot, facing aft: sill = the rim of the second opening like sill, ring = (x, up, inner, outer radius, height) of the Scarff ring round it, eye = (x, up), drums = Lewis drums on the wall as (x, up, side +1 or -1). The aircraft then has two seats
 #   rest = headrest fairing on the spine, (x, half width, top) from its face to its end; its leather pad sits on the face
 # A hood hoop may also be measured: (((x, side, up), ...), ) from sill to crown.
 Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall real window crest curve cuts panes pit', defaults=(None,)*7)
@@ -277,7 +278,6 @@ COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, so
   "The pilot's office of the Sopwith Camel: a hole in a wooden box with a leather rim, a knee-high windscreen and a wooden board with a handful of dials. The hump in front of it once covered two machine guns and gave the aircraft its name. The petrol tanks sit right behind the seat, which nobody liked to think about. Both ends are the Camel's own fuselage: attach a Clerget 9B and press its Match button, and the round cowl runs straight into the square box.",
   'wood', cuts=sop.CUTS, panes=((((.198, .175, .626), (.198, .09, .629), (.198, 0, .629)), ((.243, .150, .705), (.243, .08, .712), (.243, 0, .714)), (.010, .012, .012, 0), True, 'across'),),
   pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.15, -.115, .058), ('compass', 0, -.085, .05), ('airspeed', .15, -.115, .058), ('altimeter', .02, -.205, .05), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034), ('switches', -.14, -.05, -.235, -.19), ('card', -.055, .0, -.315, -.265))))
-PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95 p59'
 PLACES += '  me163 mig15 f86d hunter  fw190 f4u typhoon sbd  p51 albatros dh4 bristolf2b  bulldog p12e i16 hs123  gladiator he51 hurricane fury  ju87 il2 seafury beaufighter'      # reserved for the KoI batches (2026-12-28); a cockpit under another id goes at the end
@@ -319,6 +319,44 @@ def find(p, v, n):
         a, b = p[j][n], p[j+1][n]
         if min(a, b)-1e-9 <= v <= max(a, b)+1e-9: return j+(v-a)/(b-a) if abs(b-a) > 1e-9 else j
     return len(p)-1
+# Albatros D.Va, DH-4, Bristol F.2B: shapes in ww1_shape.py, which their engines' cowls use too. Height 0 is the middle of each engine's flat end; x = 0 is its joint.
+def lines_at(J, zero, L): return tuple(([(round(x-J, 4), round(z-zero, 4)) for x, z in p], r) for p, r in L)
+def shield(A, zero, x0, half, x1, top, h1):
+    """Small windscreen standing on the deck: foot from the middle to `half` at x0, upper edge at x1, `top` up."""
+    J = A.JOINT; C = ww1.cuts(A, (x0,), zero, sharp=True)[0][1] if A is not ww1.albatros else ww1.cuts(A, (x0,), zero, opening=False)[0][1]; z = lambda y: on_cut(C, find(C, y, 0))[1]-.004
+    return ((tuple((x0-J, half*i, z(half*i)) for i in (1, .5, 0)), ((x1-J, h1, top-zero-.012), (x1-J, h1*.5, top-zero-.003), (x1-J, 0, top-zero)), (.010, .012, .012, 0), True, 'across'),)
+def wood_dials(*more): return (('rpm', -.15, -.115, .055), ('compass', 0, -.085, .05), ('altimeter', .15, -.115, .055))+more
+COCKPITS['albatros'] = Cockpit('Albatros D.Va Cockpit', 'ww1', 'de', 1.74, ww1.body(ww1.ALBATROS, (1.98, 2.43, 2.80, 3.13, 3.42, 3.72), 1.98),
+  ww1.sill(1.98, -.12, ((2.425, .012, None), (2.428, .08, None), (2.436, .150, None), (2.452, None, .585), (2.475, None, .535), (2.51, None, .488), (2.55, None, .448), (2.60, None, .413), (2.66, None, .385), (2.73, None, .369), (2.80, None, .365), (2.87, None, .372), (2.94, None, .390), (3.00, None, .418), (3.05, None, .456), (3.085, None, .498), (3.11, .165, None), (3.123, .09, None), (3.13, .012, None))),
+  (.40, .15, None), None, None, ((1.15, ()),), None,
+  lines_at(1.98, -.12, (([(1.98, .253), (2.30, .270), (3.00, .270), (3.72, .262)], 2), ([(1.98, -.39), (2.50, -.40), (3.20, -.38), (3.72, -.355)], 2), ([(2.43, .270), (2.43, -.58)], 2), ([(3.18, .270), (3.18, -.52)], 2), ([(3.18, .270), (3.18, .57)], 1), ([(2.05, .28), (2.05, .60)], 1))),
+  ([(.012, .70), (.012, -.44)], [(1.725, .60), (1.725, -.33)]), tuple((x, .44) for x in (.12, .24, .36)), (), (('step', ((.93, -.29, -.36), (.93, -.31, -.50), (1.06, -.31, -.49), (1.06, -.28, -.35))),), .40, (.80, .865), 120, 0, 140,
+  'albatros d.v d.va d5 d5a mercedes fighter biplane shark german luftstreitkraefte jasta wwi great war open cockpit windscreen pilot command',
+  "The pilot's office of the Albatros D.Va: a leather rim, a small windscreen and a plywood shell as smooth as a fish. The real one kept its fuel behind the engine, so bring a tank. Both ends are the Albatros's own oval fuselage: attach a Mercedes D.IIIa, press its Match button, and the spinner, the cowl and the cockpit make one line.",
+  'wood', cuts=ww1.ALBATROS, panes=shield(ww1.albatros, -.12, 2.355, .125, 2.415, .752, .085),
+  pit=dict(roll=.018, sight=None, cover=True, board='wood', stick=.30, dials=wood_dials(('fuel', .02, -.205, .040), ('oilpress', .185, -.225, .034), ('switches', -.17, -.08, -.255, -.205))))
+COCKPITS['dh4'] = Cockpit('Airco DH-4 Two-Seat Cockpit', 'ww1', 'us', 3.16, ww1.body(ww1.DH4, (2.05, 2.885, 3.96, 4.10, 4.52, 4.93, 5.21), 2.05),
+  ww1.sill(2.05, .14, ((2.25, .012, None), (2.254, .09, None), (2.265, .165, None), (2.285, None, .665), (2.32, None, .615), (2.36, None, .570), (2.41, None, .520), (2.47, None, .473), (2.54, None, .445), (2.61, None, .438), (2.68, None, .452), (2.74, None, .485), (2.79, None, .535), (2.825, None, .592), (2.85, None, .645), (2.866, None, .690), (2.876, .13, None), (2.882, .07, None), (2.885, .012, None))),
+  (.17, .165, None), None, None, ((.835, ()),), None,
+  lines_at(2.05, .14, (([(2.05, .385), (4.00, .385), (4.90, .360), (5.21, .350)], 2), ([(2.05, -.42), (2.50, -.445), (3.00, -.445), (3.60, -.42), (4.0, -.395), (4.5, -.35), (5.21, -.29)], 1), ([(2.51, .385), (2.51, -.50)], 2), ([(2.93, .385), (2.93, -.50)], 1), ([(3.62, .385), (3.62, -.47)], 2), ([(4.31, .375), (4.31, -.42)], 1), ([(4.88, .36), (4.88, -.37)], 1),
+   ([(2.95, .385), (2.95, .74)], 1), ([(3.60, .385), (3.60, .74)], 2), ([(3.90, .385), (3.90, .74)], 1), ([(4.96, .36), (4.96, .58)], 1), ([(2.62, -.10), (2.78, -.10), (2.78, -.22), (2.62, -.22), (2.62, -.10)], 0))),
+  ([(.015, .58), (.015, -.59)], [(3.145, .40), (3.145, -.46)]), tuple((x, .275) for x in (.10, .26, .60, .74)), ((1.20, .52),), (('step', ((1.90, -.33, -.55), (1.90, -.35, -.68), (2.03, -.35, -.67), (2.03, -.33, -.54))),), .115, (.545, .745), 210, 180, 230,
+  'airco dh-4 dh.4 de havilland liberty two seat bomber reconnaissance biplane american army air service aef wwi great war open cockpit gunner observer scarff ring pilot command',
+  "The two cockpits of the American DH-4: the pilot up front, the observer far behind under a gun ring, and the main fuel tank between them. That is why the crew had to shout, and why the aircraft got its unkind nickname. The ring takes any gun you attach to it; turn it to face the tail. Both ends are the DH-4's own fuselage: attach a Liberty L-12, press its Match button, and the tall cowl runs straight into it.",
+  'wood', cuts=ww1.DH4, panes=shield(ww1.dh4, .14, 2.165, .150, 2.225, .868, .115),
+  pit=dict(roll=.018, sight=None, cover=True, board='wood', keep=(14,), dials=wood_dials(('airspeed', .02, -.210, .05), ('temp', .185, -.235, .034), ('oilpress', -.185, -.235, .034), ('switches', -.13, -.05, -.250, -.200), ('card', -.055, 0, -.330, -.275)),
+   rest=((.880, .125, .722), (1.05, .110, .700), (1.25, .080, .668), (1.45, .035, .630)), second=dict(sill=ww1.hole(2.05, 4.185, 4.865, .335), ring=(2.475, .462, .342, .405, .048), eye=(2.44, .80), deck=2.0, drums=((2.62, .16, 1), (2.62, .16, -1), (2.40, .16, 1)))))
+COCKPITS['bristolf2b'] = Cockpit('Bristol F.2B Two-Seat Cockpit', 'ww1', 'uk', 2.15, ww1.body(ww1.BRISTOL, (2.15, 2.42, 2.72, 2.76, 3.0, 3.83, 4.30), 2.15),
+  ww1.sill(2.15, .12, ((2.42, .012, None), (2.423, .09, None), (2.430, .165, None), (2.445, None, .625), (2.465, None, .580), (2.49, None, .535), (2.52, None, .498), (2.56, None, .460), (2.60, None, .436), (2.65, None, .414), (2.70, None, .402), (2.72, None, .400), (2.742, .350, .409), (2.765, .318, None), (2.80, .288, None), (2.84, .268, None), (2.88, .252, None), (2.92, .230, None), (2.95, .195, None), (2.97, .140, None), (2.981, .080, None), (2.985, .012, None))),
+  (.18, .165, None), None, None, ((.835, ()),), None,
+  lines_at(2.15, .12, (([(2.15, .15), (2.50, .29), (2.72, .355), (3.00, .43), (3.83, .43), (4.30, .405)], 2), ([(2.15, -.395), (4.0, -.40), (4.30, -.392)], 1), ([(2.40, .25), (2.40, -.45)], 2), ([(2.985, .42), (2.94, -.45)], 1), ([(3.83, .43), (3.90, -.45)], 1), ([(4.27, .40), (4.27, -.44)], 1), ([(2.40, .25), (2.40, .66)], 1), ([(2.20, .18), (2.20, .66)], 0))),
+  ([(.015, .50), (.015, -.55)], [(2.135, .27), (2.135, -.54)]), tuple((x, .30) for x in (.08, .19)), (), (('step', ((.98, -.33, -.56), (.98, -.35, -.68), (1.11, -.35, -.68), (1.11, -.33, -.56))),), .175, (.550, .725), 170, 125, 220,
+  'bristol f.2b fighter brisfit falcon rolls-royce two seat fighter biplane british rfc raf wwi great war open cockpit gunner observer scarff ring pilot command',
+  "The two cockpits of the Bristol Fighter: pilot and observer sit back to back, so close that a nudge is enough to give an order. The observer has a gun ring that takes any gun you attach to it; turn it to face the tail. The main fuel tank sits between the engine and the pilot's feet. Both ends are the Bristol's own fuselage: attach a Falcon III, press its Match button, and the tall cowl runs straight into it.",
+  'wood', cuts=ww1.BRISTOL, panes=shield(ww1.bristol, .12, 2.335, .140, 2.395, .805, .105),
+  pit=dict(roll=.018, sight=None, cover=True, board='wood', keep=(14,), dials=wood_dials(('airspeed', .02, -.210, .05), ('oilpress', .185, -.235, .034), ('clock', -.185, -.235, .034), ('switches', -.13, -.05, -.250, -.200)),
+   second=dict(sill=ww1.hole(2.15, 3.095, 3.745, .325), ring=(1.27, .352, .334, .400, .048), eye=(1.29, .66), deck=.59, drums=((1.14, .10, 1), (1.36, .10, 1), (1.36, .10, -1)))))
+PARTS = list(COCKPITS)
 def radii(k, x): return lerp([(a, *r) for a, r in k.real], x)
 def skin_r(R, a): f = (90-math.degrees(a))/7.5; i = min(23, max(0, int(f))); return R[i]+(R[i+1]-R[i])*(f-i)      # distance to the skin at an angle above the horizontal
 def upat(k, x, side):
@@ -335,19 +373,24 @@ def sideat(k, x, up):
     return skin_r(R, hi)*math.cos(hi), up
 def pane_at(k, x): e = k.window[0]; return lerp(e, min(e[-1][0], max(e[0][0], x)))      # the window's lower and upper edge
 def glazed(k, x): return bool(k.window) and k.window[0][0][0] < x < k.window[0][-1][0]
+def second(k): return (k.pit or {}).get('second')
+def rim_at(k, x):
+    """The rim that counts at x: the pilot's, or the gunner's from halfway between the two openings."""
+    q = second(k); return q['sill'] if q and x > (k.sill[-1][0]+q['sill'][0][0])/2 else k.sill
 def edge(k, x):
     """(half width, up) of the opening's edge; before and behind the opening the point of the skin that carries on from it."""
-    s = k.sill; pts = [(a, on_cut(cut_at(k, a), find(cut_at(k, a), z, 1))[0] if y is None else y, upat(k, a, y) if z is None else z) for a, y, z in s]
+    s = rim_at(k, x); pts = [(a, on_cut(cut_at(k, a), find(cut_at(k, a), z, 1))[0] if y is None else y, upat(k, a, y) if z is None else z) for a, y, z in s]
     if k.window and x >= s[-1][0]-1e-9: return sideat(k, x, pane_at(k, x)[0])
     if x <= s[0][0]+1e-9 or x >= s[-1][0]-1e-9: y = pts[0 if x <= s[0][0]+1e-9 else -1][1]; return y, upat(k, x, y)
     if not k.real and any(p[2] is None and q[2] is None and p[0] <= x <= q[0] for p, q in zip(s, s[1:])): y = lerp(pts, x)[0]; return y, upat(k, x, y)      # between two points on the skin it stays on the skin
     return lerp(pts, x)
-def opened(k, x): return k.sill[0][0]+1e-6 < x < k.sill[-1][0]-1e-6
+def opened(k, x): s = rim_at(k, x); return s[0][0]+1e-6 < x < s[-1][0]-1e-6
 def outline(k, x, grow=0.):
     """The section at x as (side, up): from the belly over the right side to the sill, then on to the crown (as if there were no opening). grow moves it outwards."""
     if k.cuts:                                                                             # the lower corner stays a corner; above it the points are spread evenly up to the sill
         p = cut_at(k, x); e = edge(k, x); u = find(p, e[1], 1); T_ = [i if i <= 4 else 4+(u-4)*(i-4)/(NS-4) for i in range(NS)]
-        for c in (k.pit or {}).get('keep', ()): T_[min(range(5, NS), key=lambda i: abs(T_[i]-c))] = c
+        for c in (k.pit or {}).get('keep', ()):
+            if c < u-.6 or not second(k): T_[min(range(5, NS), key=lambda i: abs(T_[i]-c))] = c
         q = [on_cut(p, i) for i in T_]+[e]+[on_cut(p, u+(len(p)-1-u)*i/NT) for i in range(1, NT+1)]; o = []
         for i, (y, z) in enumerate(q):
             (a, b), (c, d) = q[max(0, i-1)], q[min(len(q)-1, i+1)]; r = max(1e-9, math.hypot(c-a, d-b)); o.append((max(0, y+(d-b)/r*grow) if 0 < i < len(q)-1 else 0, z-(c-a)/r*grow))
@@ -379,7 +422,8 @@ def place(k, x, up):
     return 0 if up < 0 else d[-1]
 def stations(k):
     xs = {s[0] for s in k.body}|{s[0] for s in k.cuts or ()}|{s[0] for s in (k.window[0] if k.window else ())}|{s[0] for s in k.sill}|{.06, .21, .40, .58, .74}; o = [x for x in k.sill if 1]; xs |= {(a[0]+b[0])/2 for a, b in zip(o, o[1:])}
-    xs = sorted(xs); return [x for i, x in enumerate(xs) if i == 0 or x-xs[i-1] > .012 or x in {s[0] for s in k.sill}|{s[0] for s in (k.window[0] if k.window else ())}|{k.L}]
+    more = {s[0] for s in second(k)['sill']} if second(k) else set(); xs |= more
+    xs = sorted(xs); return [x for i, x in enumerate(xs) if i == 0 or x-xs[i-1] > .012 or x in more|{s[0] for s in k.sill}|{s[0] for s in (k.window[0] if k.window else ())}|{k.L}]
 def resample(p, ts):
     """Points of a polyline of vectors at fractions ts of its length."""
     d = [0]
@@ -668,6 +712,30 @@ def inner(k, b):
     y = -y; b.block(S('black'), xq+.02, xq+.17, y-.065, y, zq-.09, zq+.03); b.tube(S('steel'), [(xq+.09, y-.06, zq-.02), (xq+.07, y-.085, zq+.09)], .008, 6); b.tube(S('red'), [(xq+.07, y-.105, zq+.10), (xq+.07, y-.070, zq+.10)], .014, 8)
     b.tube(S('brass'), [(ex-.02, y-.045, zq-.30), (ex-.02, y-.045, zq-.05)], .035, 10)
 
+def gunner(k, fr, b):
+    """The second cockpit: a tub with a stool, drums for the gun on its walls, and the Scarff ring round the opening. The ring takes a gun like any other surface."""
+    q = second(k); S = lambda n: (lambda u, v: office(n, u, v)); s = q['sill']; ex, ez = q['eye']; x0, x1 = s[0][0]-.07, s[-1][0]+.07; fl = ez-1.05; t = .018; roof = upat(k, q['ring'][0], q['ring'][2])-.03; X = [x0+(x1-x0)*i/8 for i in range(9)]; rb = []
+    for x in X:
+        p = outline(k, x, -t)[:NS+1]; j = next((j for j, c in enumerate(p) if c[1] > roof), len(p)); (y0, z0), (y1, z1) = p[j-1], p[min(j, len(p)-1)]; p = p[:j]+[(y0+(y1-y0)*(roof-z0)/max(1e-6, z1-z0), roof)]*(j < len(p)); i = next(j for j, c in enumerate(p) if c[1] > fl); (y0, z0), (y1, z1) = p[i-1], p[i]; f = (fl-z0)/(z1-z0); rb.append(resample([b.at(x, y, z) for y, z in [(y0+(y1-y0)*f, fl)]+p[i:]], [j/7 for j in range(8)]))
+    for i, (p, r) in enumerate(zip(rb, rb[1:])):
+        for j in range(7):
+            for m in (1, -1): b.face([V((m*v.x, v.y, v.z)) for v in (p[j], r[j], r[j+1], p[j+1])], [office(k.wall, .02+.96*((i+e)/8), .98-.96*(j+d)/7) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((-m, -.2, 0)))
+        b.sheet(S('dark'), [(X[i], -p[0].x, fl), (X[i+1], -r[0].x, fl), (X[i+1], r[0].x, fl), (X[i], p[0].x, fl)], (0, 0, 1))
+    for r, x, o in ((rb[0], x0, 1), (rb[-1], x1, -1)): p = [(v.x, -v.y) for v in r]; b.sheet(S(k.wall), [(x, y, z) for y, z in p+[(-y, z) for y, z in p[::-1]]], (o, 0, 0))
+    # ring: three flat rails one above the other, with rollers between them
+    xc, zr, ri, ro, h = q['ring']; n = 40; A = [2*math.pi*i/n for i in range(n+1)]; P = lambda r, a, z: (xc+r*math.cos(a), r*math.sin(a), z); sw = lambda u, v: uv_of(k, 'metal', u, v); low = min(upat(k, x, y) for x, y in ((xc-ro, .02), (xc+ro, .02), (xc, min(ro, max(c[0] for c in cut_at(k, xc))-.012))))-.02
+    for a0, a1 in zip(A, A[1:]):
+        am = (a0+a1)/2; o = (math.cos(am), math.sin(am), 0); inw = (-o[0], -o[1], 0)
+        def wall(r, z0, z1, out, tex=sw): fr.sheet(tex, [P(r, a0, z0), P(r, a1, z0), P(r, a1, z1), P(r, a0, z1)], out)
+        def flat(r0, r1, z, up): fr.sheet(sw, [P(r0, a0, z), P(r0, a1, z), P(r1, a1, z), P(r1, a0, z)], (0, 0, up))
+        dark = lambda u, v: uv_of(k, 'dark', u, v); d = .010; flat(ri, ro, zr+h, 1); wall(ro, zr+h*.62, zr+h, o); flat(ro-d, ro, zr+h*.62, -1); wall(ro-d, zr+h*.38, zr+h*.62, o, dark); flat(ro-d, ro, zr+h*.38, 1); wall(ro, low, zr+h*.38, o); wall(ri, roof-.012, zr+h, inw)
+    for i in range(12): a = 2*math.pi*(i+.5)/12; fr.tube(lambda u, v: uv_of(k, 'dark', u, v), [P((ri+ro)/2, a, zr+h-.002), P((ri+ro)/2, a, zr+h+.005)], .008, 6)      # studs
+    # folding stool on a post, belt and drums
+    z = ez-.80; b.tube(S('steel'), [(ex, 0, fl), (ex, 0, z-.03)], .022, 8); b.tube(S('steel'), [(ex, 0, z-.045), (ex, 0, z-.01)], .165, 16); b.tube(S('leather'), [(ex, 0, z-.01), (ex, 0, z+.03)], .160, 16)
+    for x, up, m in q.get('drums', ()):
+        y = m*(min(c[0] for c in outline(k, x)[:NS+1] if up-.10 < c[1] < up+.10)-.030); b.tube(S('black'), [(x, y, up), (x, y-m*.045, up)], .105, 18); b.tube(S('steel'), [(x, y-m*.045, up), (x, y-m*.058, up)], .034, 10)
+def uv_of(k, name, u, v): return uv(next(i for i, c in COCKPITS.items() if c is k), name, u, v)
+
 # ---- parts
 def shader(name, kind, tex, nrm=True, shine=.35):
     mat = bpy.data.materials.new(name); p = mat.mumatprop; p.shaderName = kind
@@ -689,7 +757,7 @@ def build(out, id):
                 b.face(f, [uv(id, 'skin', D_[p][q]/g, xs[p]/L) for p, q in c], V((ctr.x, ctr.y, 0)))
     for x, o, nm in ((0, 1, 'end'), (L, -1, 'back')):
         p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, nm, .5+y/1.36, .5-(z-sum(k.body[0 if x == 0 else -1][3:5])/2)/1.36) for y, z in p], V((0, 0, o)))
-    fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); k.pit and pit(k, id, fr, off); k.window and windows(k, id, fr, gl, off); inner(k, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
+    fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); k.pit and pit(k, id, fr, off); k.window and windows(k, id, fr, gl, off); inner(k, off); second(k) and gunner(k, fr, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
     for bit in k.bits:
         if bit[0] == 'blister': blisters(k, id, fr, *bit[1:])
         if bit[0] == 'bulge': bulges(k, id, fr, bit[1])
@@ -718,7 +786,11 @@ def build(out, id):
     # a seat's view shows the same frames and furniture, so the interior is written from the same meshes
     skin, frames, panes_, inside = b.obj('Skin', mat, root, 40), fr.obj('Canopy', mat, root, 40), gl.obj('Glass', glass, root, 30), off.obj('Office', of, root, 40); tri = [len(o.data.polygons) for o in (skin, frames, panes_, inside)]; print(id, 'skin, frames, glass, inside', tri, sum(tri), 'triangles'); assert sum(tri) <= 9000
     if IVA: [bpy.data.objects.remove(o) for o in (skin, panes_)]; return interior(out, id, root, (frames, inside))
-    hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in k.body[::2 if len(k.body) > 10 else 1] for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
+    solid = lambda name, S_: hull(skin, name, [b.at(s_[0], m*y, z) for s_ in S_ for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
+    if second(k):                                        # two boxes, so that the lower deck behind the pilot stays free for the ring
+        x, z, _, r, h_ = second(k)['ring']; cut = second(k)['deck']; solid('SkinHull', [s_ for s_ in k.body if s_[0] < cut]); solid('SkinHull2', [s_ for s_ in k.body if s_[0] > cut])
+        hull(frames, 'RingHull', [b.at(x+r*math.cos(a), r*math.sin(a), u) for a in (2*math.pi*i/16 for i in range(16)) for u in (z-.03, z+h_)], 0)
+    else: solid('SkinHull', k.body[::2 if len(k.body) > 10 else 1])
     if k.pit:
         if k.panes: hull(frames, 'CanopyHull', [b.at(x, m*y, z) for p in k.panes for c in p[:-3] for x, y, z in c for m in (1, -1)], 0)
         if 'rest' in k.pit: hull(frames, 'RestHull', [b.at(x, m*w, z) for x, w, t in k.pit['rest'] for m in (1, -1) for z in (t, k.body[-1][3]-.02)], 0)
@@ -751,12 +823,15 @@ def interior(out, id, root, objs):
     for o in objs: o.parent = pivot
     ex, ez = k.eye
     for n, p in (('Eyes', b.at(ex, 0, ez)), ('Seat', b.at(ex, 0, ez-.42))): empty(n, p, 90, pivot)                          # a kerbal sits with his head to local Unity Y and looks along local Z: roof and nose
+    for x, z in [second(k)['eye']] if second(k) else ():                                                                    # the gunner, who looks aft
+        for n, p in (('Eyes2', b.at(x, 0, z)), ('Seat2', b.at(x, 0, z-.42))): e = empty(n, p, 90, pivot); e.rotation_euler = (e.rotation_euler.to_matrix()@M.Rotation(math.pi, 3, 'Z')).to_euler()
     l = bpy.data.lights.new('Lamp', 'POINT'); l.color = (1, .95, .86); l.energy = 450; l.use_custom_distance = True; l.cutoff_distance = 1.6
     for i in range(32): l.mulightprop.cullingMask[i] = i in (16, 20)                                                        # kerbals and interiors only
     lamp = bpy.data.objects.new('Lamp', l); bpy.context.collection.objects.link(lamp); lamp.parent = pivot; lamp.location = b.at(ex-.20, 0, ez+.03)
+    if second(k): l2 = l.copy(); o2 = bpy.data.objects.new('Lamp2', l2); bpy.context.collection.objects.link(o2); o2.parent = pivot; o2.location = b.at(second(k)['eye'][0], 0, second(k)['eye'][1]+.03)
     for q in bpy.data.objects: q.muproperties.layer = 20
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/cockpit_iva_{id}.mu')); os.makedirs(out+'/../Spaces', exist_ok=True)
-    open(f'{out}/../Spaces/cockpit_iva_{id}.cfg', 'w').write(f'// Interior of a cockpit. Written by toolkit/cockpits.py.\nINTERNAL\n{{\n\tname = kerbachCockpit_{id}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/cockpit_iva_{id}\n\t}}\n\tMODULE\n\t{{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat\n\t\tallowCrewHelmet = false\n\t}}\n}}\n')
+    open(f'{out}/../Spaces/cockpit_iva_{id}.cfg', 'w').write(f'// Interior of a cockpit. Written by toolkit/cockpits.py.\nINTERNAL\n{{\n\tname = kerbachCockpit_{id}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/cockpit_iva_{id}\n\t}}\n\tMODULE\n\t{{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat\n\t\tallowCrewHelmet = false\n\t}}\n'+('\tMODULE\n\t{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat2\n\t\tallowCrewHelmet = false\n\t}\n' if second(k) else '')+'}\n')
 
 CFG = '''// A cockpit of Kerbach Engineering. Written by toolkit/cockpits.py; change the COCKPITS table there, not this file.
 PART
@@ -779,7 +854,7 @@ PART
 	subcategory = 0
 	title = {k.title}
 	manufacturer = Kerbach Engineering
-	description = {k.text} Room for one kerbal, who climbs in on the left.
+	description = {k.text} {room}
 	tags = {k.tags} cockpit aircraft plane kerbach
 	mass = {mass:.3f}
 	dragModelType = default
@@ -790,7 +865,7 @@ PART
 	maxTemp = 2000
 	skinMaxTemp = 2200
 	vesselType = Plane
-	CrewCapacity = 1
+	CrewCapacity = {crew}
 	bulkheadProfiles = size1
 	INTERNAL
 	{{
@@ -843,7 +918,7 @@ TANK = '''	RESOURCE
 '''
 def config(id):
     k = COCKPITS[id]; units = round(k.fuel/5)          # a unit of liquid fuel weighs 5 kg
-    e = k.body[-1]; return tagged(CFG.format(id=id, k=k, h=k.L/2, back=-(e[3]+e[4])/2, mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units) if units else ''))
+    e = k.body[-1]; return tagged(CFG.format(id=id, k=k, crew=2 if second(k) else 1, room='Room for two kerbals, who climb in on the left.' if second(k) else 'Room for one kerbal, who climbs in on the left.', h=k.L/2, back=-(e[3]+e[4])/2, mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units) if units else ''))
 
 IVA = 'iva' in sys.argv[3:]
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
