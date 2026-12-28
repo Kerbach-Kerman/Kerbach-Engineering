@@ -39,14 +39,22 @@ static class ShapeTests
                 Vector3 n = m.normals[a] + m.normals[b] + m.normals[c];
                 // seen along the axis for the skin: a very short section between very different outlines lies almost flat, and there
                 // the lengthwise part of a normal changes sign from one corner of a face to the next
-                if (m == body.skin) { face.y = 0; n.y = 0; }
+                // (raked outlines are looked at as they stand first: there a steep skin can face inwards as seen along the axis, and be right)
+                bool flat = m == body.skin && size.stations.All(k => k.rake == 0);
+                if (flat) { face.y = 0; n.y = 0; }
                 float shortest = Math.Min((m.vertices[a] - m.vertices[b]).magnitude, Math.Min((m.vertices[b] - m.vertices[c]).magnitude, (m.vertices[c] - m.vertices[a]).magnitude));
                 float longest = Math.Max((m.vertices[a] - m.vertices[b]).magnitude, Math.Max((m.vertices[b] - m.vertices[c]).magnitude, (m.vertices[c] - m.vertices[a]).magnitude));
                 if (face.magnitude < 1e-7f || m == body.skin && (!skinToo || shortest < .02f * longest)) continue;               // a sliver in a nearly sharp corner
                 // at a knife edge the corners of a face disagree, so a face is wrong only if it looks away from all three of them
                 Vector3 na = m.normals[a], nb = m.normals[b], nc = m.normals[c];
-                if (m == body.skin) { na.y = 0; nb.y = 0; nc.y = 0; }
+                if (flat) { na.y = 0; nb.y = 0; nc.y = 0; }
                 bool good = m == body.skin ? Vector3.Dot(face, na) > 0 || Vector3.Dot(face, nb) > 0 || Vector3.Dot(face, nc) > 0 : Vector3.Dot(face, n) > 0;
+                if (!good && m == body.skin && !flat)       // raked: right as it stands, or as seen along the axis
+                {
+                    face.y = 0; na.y = 0; nb.y = 0; nc.y = 0;
+                    // (a stretch that lies almost flat across the part, between very different outlines close together, is not judged)
+                    good = Vector3.Dot(face, na) > 0 || Vector3.Dot(face, nb) > 0 || Vector3.Dot(face, nc) > 0 || Math.Max(na.magnitude, Math.Max(nb.magnitude, nc.magnitude)) < .25f;
+                }
                 Check(good, (m == body.skin ? "SKIN " : "END ") + name + ": a face looks inwards" + (Environment.GetEnvironmentVariable("SHAPE_DEBUG") == null ? "" : " at " + m.vertices[a].ToString("F3") + m.vertices[b].ToString("F3") + m.vertices[c].ToString("F3") + " normals " + na + nb + nc + " " + string.Join("|", size.stations.Select(k => k.ToString()).ToArray())));
             }
         }
@@ -166,6 +174,14 @@ static class ShapeTests
                 s.stations[k].outline = s.stations[0].outline.Clone();
                 s.stations[k].width = s.stations[k - 1].width * pick(.75f, 1.33f); s.stations[k].height = s.stations[k - 1].height * pick(.75f, 1.33f);
             }
+            // two in three: raked outlines, each leaning its own way, as far as they have room for
+            if (i % 3 != 2) { foreach (Station k in s.stations) k.rake = (float)Math.Round(pick(-70, 70)); s.LimitRake(); }
+            for (int k = 0; k + 1 < s.stations.Count; k++)
+            {
+                Station sa = s.stations[k], sb = s.stations[k + 1];
+                double gap = (sb.at - sa.at) * s.length - Math.Abs(Math.Tan(sa.rake * Math.PI / 180)) * sa.height / 2 - Math.Abs(Math.Tan(sb.rake * Math.PI / 180)) * sb.height / 2;
+                Check(gap > .015, "cuts " + i + ": raked outlines meet: " + gap);
+            }
             Station copy = Station.Parse(s.stations[1].ToString());
             Check(copy != null && copy.ToString() == s.stations[1].ToString(), "a cut changes when saved and loaded: " + s.stations[1]);
             // a curve between very different outlines can crease near a corner (see Section): those are only checked for gaps
@@ -173,6 +189,21 @@ static class ShapeTests
             Body cut = s.Build();
             float widest = s.stations.Max(k => k.width), highest = s.stations.Max(k => k.height);
             Check(cut.skin.vertices.All(v => Math.Abs(v.x) <= widest / 2 + 1e-3f && Math.Abs(v.z) <= highest / 2 + 1e-3f), "cuts " + i + ": the skin swings out past its outlines");
+        }
+        // rake slides every slice along the part, so it changes no volume; the top of an outline raked 45 degrees stands half its height forward
+        {
+            SectionSize upright = Size(4, 2, 1.5f, .5f, 1, 1, 1), raked = Size(4, 2, 1.5f, .5f, 1, 1, 1);
+            foreach (Station k in raked.stations) k.rake = 45;
+            raked.LimitRake();
+            Body ub = upright.Build(), rb = raked.Build();
+            Near(ub.volume, rb.volume, 1e-4, "a raked section's volume");
+            Check(Math.Abs(rb.skin.vertices.Max(v => v.y) - (2 + .75f)) < 1e-4 && Math.Abs(rb.skin.vertices.Min(v => v.y) - (-2 - .5f)) < 1e-4, "where a raked section's ends reach");
+            Sound(raked, "raked 45");
+            // something on the skin stays on the skin: a corner point of the upright part is the same corner point of the raked one
+            for (int i = 0; i < ub.skin.vertices.Count; i += 7)
+                Check((upright.Move(ub.skin.vertices[i], raked) - rb.skin.vertices[i]).magnitude < 2e-3f && (raked.Move(rb.skin.vertices[i], upright) - ub.skin.vertices[i]).magnitude < 2e-3f, "a part on the skin of a raked section is left behind");
+            Station back = Station.Parse(raked.stations[0].ToString());
+            Check(back != null && back.rake == 45 && Station.Parse(upright.stations[0].ToString()).rake == 0, "rake is lost when saved and loaded");
         }
         Check(Station.Parse("") == null && Station.Parse("0.5:1:1") == null && Station.Parse("0.5:0:1:0,-1,0 1,-1,1 1,1,1 0,1,0") == null, "a broken cut is accepted");
         // matching another part: the outline found from points on a shape is that shape again

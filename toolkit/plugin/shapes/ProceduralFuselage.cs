@@ -40,6 +40,8 @@ namespace KerbachEngineering
         // the outline of each end as drawn in the profile window (Outline.ToString); empty = a box rounded by the slider
         [KSPField(isPersistant = true)] public string frontProfile = "";
         [KSPField(isPersistant = true)] public string rearProfile = "";
+        [KSPField(isPersistant = true)] public float frontRake;   // degrees the end leans: its top forward (+) or back (-)
+        [KSPField(isPersistant = true)] public float rearRake;
         // the loop cuts between the ends, from the rear: Station.ToString of each, with | between
         [KSPField(isPersistant = true)] public string cuts = "";
         [KSPField(isPersistant = true)] public bool smooth;      // a curve through the cuts instead of straight stretches
@@ -57,6 +59,7 @@ namespace KerbachEngineering
         readonly List<Mesh> hullMeshes = new List<Mesh>();
         SectionSize built;                                  // what the meshes show now
         bool isBuilt;
+        List<Vector2[]> side = new List<Vector2[]>();
         float skinArea;                                     // 0 until measured
         float settleTime;
         bool settling;
@@ -66,13 +69,13 @@ namespace KerbachEngineering
             get
             {
                 if (stations != null) return stations;
-                stations = new List<Station> { new Station { at = 0, width = rearWidth, height = rearHeight, outline = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100) } };
+                stations = new List<Station> { new Station { at = 0, width = rearWidth, height = rearHeight, rake = rearRake, outline = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100) } };
                 foreach (string text in cuts.Split('|'))
                 {
                     Station cut = Station.Parse(text);
                     if (cut != null && stations.Count <= MaxCuts) stations.Add(cut);
                 }
-                stations.Add(new Station { at = 1, width = frontWidth, height = frontHeight, outline = Outline.Parse(frontProfile) ?? Outline.Box(frontRoundness / 100) });
+                stations.Add(new Station { at = 1, width = frontWidth, height = frontHeight, rake = frontRake, outline = Outline.Parse(frontProfile) ?? Outline.Box(frontRoundness / 100) });
                 Tidy();
                 return stations;
             }
@@ -98,6 +101,7 @@ namespace KerbachEngineering
         void Store()
         {
             Station rear = stations[0], front = stations[stations.Count - 1];
+            rearRake = rear.rake; frontRake = front.rake;
             rearWidth = rear.width; rearHeight = rear.height; rearProfile = rear.outline.ToString();
             frontWidth = front.width; frontHeight = front.height; frontProfile = front.outline.ToString();
             var text = new List<string>();
@@ -111,7 +115,9 @@ namespace KerbachEngineering
             {
                 var copy = new List<Station>();
                 foreach (Station s in Stations) copy.Add(s.Clone());
-                return new SectionSize { length = length, smooth = smooth, stations = copy };
+                var size = new SectionSize { length = length, smooth = smooth, stations = copy };
+                size.LimitRake();                           // only in the copy: a part made short for a moment gets its rake back
+                return size;
             }
         }
 
@@ -123,7 +129,7 @@ namespace KerbachEngineering
 
         void OnDestroy()
         {
-            ProfileEditor.Close(this);
+            ProfileEditor.Lost(this);
             Destroy(skinMesh); Destroy(endsMesh);
             foreach (Mesh mesh in hullMeshes) Destroy(mesh);
         }
@@ -140,16 +146,26 @@ namespace KerbachEngineering
         [KSPEvent(guiActiveEditor = true, guiName = "Shape...", groupName = Group, groupDisplayName = GroupTitle)]
         public void EditShape() { ProfileEditor.Open(this); }
 
-        void OnGUI() { ProfileEditor.Draw(this); }
-
         public string WeightText { get { return weightText; } }
         public int StationCount { get { return Stations.Count; } }
-        public Station GetStation(int index) { return Stations[Mathf.Clamp(index, 0, Stations.Count - 1)].Clone(); }
+        /// <summary>A copy of an end or cut, with the rake it really has: less than was set if the part has become too short for that.</summary>
+        public Station GetStation(int index) { return Wanted.stations[Mathf.Clamp(index, 0, Stations.Count - 1)]; }
 
-        /// <summary>A changed end or cut, from the shape window.</summary>
+        /// <summary>The part from the side: the top and the belly at every ring, from the rear (see Body.side).</summary>
+        public List<Vector2[]> Side { get { return side; } }
+
+        /// <summary>A changed end or cut, from the shape window. Its rake stops where it would touch the outline before or after it.</summary>
         public void SetStation(int index, Station station)
         {
-            Stations[index] = station.Clone();
+            station = station.Clone();
+            float room = float.MaxValue;
+            foreach (int n in new[] { index - 1, index + 1 })
+                if (n >= 0 && n < Stations.Count)
+                    room = Mathf.Min(room, Mathf.Abs(stations[n].at - station.at) * length - SectionSize.Apart - Mathf.Abs(Mathf.Tan(stations[n].rake * Mathf.Deg2Rad)) * stations[n].height / 2);
+            float most = Mathf.Min(SectionSize.MaxRake, Mathf.Atan(Mathf.Max(0, room) / (station.height / 2)) * Mathf.Rad2Deg);
+            if (station.rake == GetStation(index).rake) station.rake = stations[index].rake;       // not touched: keep what was set
+            else station.rake = Mathf.Clamp(station.rake, -most, most);
+            stations[index] = station;
             Edited();
         }
 
@@ -160,7 +176,7 @@ namespace KerbachEngineering
             if (Stations.Count - 2 >= MaxCuts) return -1;
             int before = Mathf.Clamp(index, 0, stations.Count - 2);
             Station a = stations[before], b = stations[before + 1];
-            stations.Insert(before + 1, new Station { at = (a.at + b.at) / 2, width = (a.width + b.width) / 2, height = (a.height + b.height) / 2, outline = a.outline.Clone() });
+            stations.Insert(before + 1, new Station { at = (a.at + b.at) / 2, width = (a.width + b.width) / 2, height = (a.height + b.height) / 2, rake = (a.rake + b.rake) / 2, outline = a.outline.Clone() });
             Edited();
             return before + 1;
         }
@@ -184,7 +200,7 @@ namespace KerbachEngineering
             {
                 var module = twin.Modules.GetModule<KerbachProceduralFuselage>();
                 if (module == null) continue;
-                module.length = length; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
+                module.length = length; module.frontRake = frontRake; module.rearRake = rearRake; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
                 module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.stations = null;
                 module.Edited(false);
             }
@@ -198,7 +214,7 @@ namespace KerbachEngineering
             Part other = node == null ? null : node.attachedPart;
             if (other == null) return "Nothing is attached to this end.";
             float plane = atFront ? length / 2 : -length / 2, side = atFront ? 1 : -1;
-            Outline found = null; float width = 0, height = 0;
+            Outline found = null; float width = 0, height = 0, rake = 0;
 
             // another of these parts, in line with this one: its own outline, exactly
             var same = other.Modules.GetModule<KerbachProceduralFuselage>();
@@ -207,7 +223,7 @@ namespace KerbachEngineering
             if (same != null && theirs != null && (theirs.id == "top" || theirs.id == "bottom") && Mathf.Abs(along) > .999f && Mathf.Abs(across) > .999f)
             {
                 Station end = same.GetStation(theirs.id == "top" ? same.StationCount - 1 : 0);
-                found = end.outline; width = end.width; height = end.height;
+                found = end.outline; width = end.width; height = end.height; rake = end.rake * Mathf.Sign(across);
                 if (along * across < 0)                         // turned belly up against this one: the outline upside down
                 {
                     found = new Outline();
@@ -251,7 +267,7 @@ namespace KerbachEngineering
                 }
             }
             if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
-            SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, width = width, height = height, outline = found });
+            SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, width = width, height = height, rake = rake, outline = found });
             return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
         }
 
@@ -259,6 +275,7 @@ namespace KerbachEngineering
         {
             Body body = Wanted.Build();
             skinArea = body.skinArea;
+            side = body.side;
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
 
