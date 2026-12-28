@@ -43,7 +43,8 @@ namespace KerbachEngineering
         {
             this.part = part; name = part.name; title = part.title; cost = part.cost; tonnes = part.partPrefab.mass;
             caliber = mount.caliber; shells = mount.shells; boxes = mount.boxes; pictures = mount.pictures; picture = mount.picture; pictureRows = mount.pictureRows;
-            string[] words = (part.partConfig.GetValue("tags") ?? "").Split(' ');
+            // the part's own field: in KSP (2026-12-28) partConfig gave no country
+            string[] words = (part.tags ?? "").Split(' ');
             era = Words(Eras, words); country = Words(Countries, words);
             foreach (ConfigNode module in part.partConfig.GetNodes("MODULE"))
             {
