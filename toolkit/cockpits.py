@@ -30,11 +30,25 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # crest = (x, half width, up) up the rounded upper end of the flat front pane from brow to its top; above it the brow is glass too
 # curve = x of the bends of windscreen side panes that are not flat
 # pit = open cockpit, no hood: hood is then ((x of the opening's rear edge, ()),), brow, arch and tail None, sill the rim right round to the rear edge, and panes only the windscreen's (or None). A dictionary, any entry may be left out:
-#   roll = radius of the leather padding on the rim, start = x where it begins; arch = padded hoop behind the windscreen, (x, side, up) from its foot to the crown; sight = how far the gun sight stands (behind, above) its usual place;
+#   roll = radius of the leather padding on the rim, start = x where it begins; arch = padded hoop behind the windscreen, (x, side, up) from its foot to the crown; sight = how far the gun sight stands (behind, above) its usual place; stick = how far the stick stands ahead of the eyes, if not .33;
 #   cover = True if the deck runs on over the instrument panel, which then fills the fuselage up to it; board = its material, dials = its dials (name, side, up from its top, radius), plates = (name, side, side, up, up) of its flat pieces;
 #   rest = headrest fairing on the spine, (x, half width, top) from its face to its end; its leather pad sits on the face
 # A hood hoop may also be measured: (((x, side, up), ...), ) from sill to crown.
 Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall real window crest curve cuts panes pit', defaults=(None,)*7)
+def even(P, n):
+    """n+1 points spread evenly along a line of points."""
+    d = [0]
+    for a, b in zip(P, P[1:]): d.append(d[-1]+math.dist(a, b))
+    o = []
+    for t in (d[-1]*i/n for i in range(n+1)): i = min(len(P)-2, next(j for j in range(len(P)-1) if d[j+1] >= t-1e-9)); f = (t-d[i])/(d[i+1]-d[i]); o.append((P[i][0]+(P[i+1][0]-P[i][0])*f, P[i][1]+(P[i+1][1]-P[i][1])*f))
+    return o
+# SPAD S.XIII: half sections as drawn, (side, up from the propeller line) from the belly to the lower corner, and on from there to the crown
+SPAD = tuple((x, tuple((round(y, 4), round(z+.13, 4)) for y, z in even(low, 4)+even(up, 20)[1:])) for x, low, up in (
+ (0, ((0, -.590), (.18, -.572), (.34, -.514), (.437, -.424)), ((.437, -.424), (.454, -.350), (.471, -.240), (.482, -.120), (.485, 0), (.475, .160), (.453, .272), (.420, .338), (.38, .380), (.33, .414), (.28, .438), (.24, .452), (.19, .461), (.10, .469), (0, .470))),
+ (.13, ((0, -.588), (.18, -.569), (.34, -.510), (.433, -.422)), ((.433, -.422), (.450, -.348), (.467, -.240), (.478, -.120), (.481, 0), (.472, .160), (.451, .270), (.419, .334), (.38, .374), (.33, .406), (.28, .428), (.24, .441), (.19, .452), (.10, .464), (0, .468))),
+ (.40, ((0, -.584), (.17, -.565), (.33, -.503), (.427, -.417)), ((.427, -.417), (.443, -.340), (.458, -.230), (.468, -.110), (.471, .010), (.464, .150), (.447, .262), (.418, .320), (.38, .355), (.33, .381), (.28, .400), (.24, .412), (.19, .424), (.10, .436), (0, .440))),
+ (.87, ((0, -.558), (.15, -.537), (.30, -.482), (.410, -.396)), ((.410, -.396), (.423, -.300), (.434, -.180), (.438, -.060), (.438, .050), (.430, .180), (.416, .272), (.396, .312), (.34, .347), (.28, .375), (.20, .404), (.12, .425), (.06, .434), (0, .437))),
+ (1.668, ((0, -.468), (.12, -.455), (.24, -.412), (.325, -.330)), ((.325, -.330), (.336, -.240), (.345, -.140), (.350, -.040), (.350, .060), (.344, .170), (.332, .262), (.312, .304), (.27, .343), (.22, .376), (.16, .405), (.10, .424), (.05, .433), (0, .436)))))
 COCKPITS = dict(
  # Spitfire: sections and panel lines measured off Jumpei Temma's drawings, checked against the Duet table (width .86, .83, .80; height 1.26, 1.10, 1.39). The Merlin's flat end sits .12 below its thrust line, and so does the zero here.
  spitfire=Cockpit('Supermarine Spitfire Mk IX Cockpit', 'ww2early', 'uk', 2.67,
@@ -183,6 +197,25 @@ COCKPITS = dict(
    (((1.416, .085, .905), (1.416, .045, .916), (1.416, 0, .919)), ((1.590, .100, .962), (1.589, .052, .975), (1.588, 0, .979)), (.012, .045, .020, 0), True, 'across'),
    (((1.280, .110, .753), (1.2801, .1099, .7531)), ((1.35, .150, .745), (1.35, .0973, .833)), ((1.45, .205, .727), (1.442, .160, .835), (1.416, .085, .905)), ((1.55, .250, .701), (1.535, .195, .840), (1.505, .0925, .934)), ((1.625, .273, .667), (1.610, .225, .830), (1.590, .100, .962)), (.004, .040, .026, .014), True, 'both')),
   dict(roll=.017, start=1.64, arch=((1.632, .256, .672), (1.622, .248, .760), (1.614, .218, .840), (1.606, .165, .905), (1.599, .095, .950), (1.595, 0, .966)), sight=(.10, -.075), rest=((2.165, .100, .893), (2.30, .104, .872), (2.45, .100, .843), (2.62, .086, .802), (2.80, .060, .750), (2.95, .032, .705), (3.04, .008, .682)))),
+ # SPAD S.XIII: lines, sections and top view off the three-view on drawingdatabase.com (333 points a metre). The drawing shows no firewall: x = 0 is the Hispano-Suiza 8Be's flat end, 1.55 m behind the front of its propeller hub. Height 0 is that flat end's middle, .13 below the propeller line.
+ # The front section is the last one of HALF in hispano8be_cowl.py: change both together. The one at .87 is the drawing's section BB. The rear end lies where the headrest runs out.
+ spad13=Cockpit('SPAD S.XIII Cockpit', 'ww1', 'fr', 1.668,
+  ((0, .485, .13, .600, -.460, 2.7, 2.5), (.55, .465, .13, .582, -.450, 2.7, 2.5), (.87, .437, .13, .567, -.428, 2.7, 2.5), (1.668, .350, .13, .566, -.340, 2.7, 2.5)),
+  ((.135, .160, None), (.165, .215, None), (.21, .255, None), (.28, .288, None), (.36, .308, None), (.45, .313, None), (.53, .295, None), (.585, .255, None), (.62, .205, None), (.637, .150, None)),
+  (.135, .160, None), None, None, ((.637, ()),), None,
+  (([(0, .414), (1.668, .412)], 1), ([(0, .388), (1.668, .392)], 0), ([(.628, .55), (.628, .414)], 1), ([(.622, .388), (.555, -.274)], 1), ([(.872, .56), (.872, .388)], 2), ([(1.082, .388), (1.082, -.248)], 2),
+   ([(.09, -.032), (.575, -.032)], 1), ([(1.082, .198), (1.668, .213)], 0), ([(1.082, -.032), (1.668, .004)], 0), ([(0, -.294), (.558, -.276), (1.082, -.248), (1.668, -.200)], 1),
+   ([(.558, -.362), (1.668, -.285)], 0), ([(.558, -.400), (1.668, -.310)], 0), ([(.872, .455), (1.668, .452)], 0), ([(.872, .488), (1.668, .486)], 0), ([(.872, .520), (1.668, .518)], 0),
+   ([(1.07, -.250), (1.085, -.325), (1.215, -.322), (1.225, -.240)], 0)),
+  ([(.02, .36), (.02, -.25)], [(.60, .36), (.545, -.24)], [(.66, .54), (.85, .54)]),
+  tuple((x, u) for x in (.18, .30, .42, .54) for u in (.356,)), (), (('bar', ((.078, 0, .600), (.128, 0, .732))),), .150, (.470, .760), 130, 80, 150,
+  'spad xiii s.xiii 13 hispano suiza biplane fighter french france wwi ww1 great war open cockpit windscreen pilot command',
+  "The pilot's office of the SPAD S.XIII: a small V windscreen, a leather rim, a rounded headrest that runs out into the spine, and the whole sky. The front is sheet metal, the rear is doped fabric over stringers. The belly tank under the pilot's feet comes with it. Both ends are the SPAD's own fuselage: attach a Hispano-Suiza 8Be and press its Match button, and the cowl runs straight into it, with the long exhausts down both sides.",
+  'grey', None, None, None, None,
+  SPAD,
+  # two panes that meet in a V
+  ((((.158, .250, .568), (.140, .190, .584), (.118, .125, .596), (.078, 0, .600)), ((.192, .200, .682), (.174, .150, .710), (.154, .090, .727), (.128, 0, .732)), (.022, .014, .016, 0), True, 'across'),),
+  dict(roll=.016, start=.180, stick=.20, rest=((.640, .150, .684), (.87, .155, .684), (1.05, .155, .659), (1.25, .154, .624), (1.42, .148, .596), (1.55, .110, .580), (1.65, .020, .569)))),
  # A6M2 Model 21: measured in a6m2_shape.py. Height 0 is the Sakae's propeller line.
  a6m2=Cockpit('Mitsubishi A6M2 Zero Cockpit', 'ww2early', 'jp', 2.77, zero.BODY, zero.SILL,
   (.345, .130, .703), (.685, .120, .938), ((.836, .348, .563), (.836, .200, .934), (.836, 0, 1.040)),
@@ -526,7 +559,7 @@ def tail_curve(k, x):
 def inner(k, b):
     """Everything round the pilot, on the shared office picture: used for the view through the glass and for the view from the seat."""
     S = lambda n: (lambda u, v: office(n, u, v)); wall = S(k.wall); ex, ez = k.eye; xp = k.panel; xk = rear(k)-.025; fl = ez-.98; t = .022
-    cover = k.pit and k.pit.get('cover'); xs = [max(.02, xp-.30), max(.09, xp-.14)]+[xp+(xk-xp)*i/6 for i in range(7)]
+    cover = k.pit and k.pit.get('cover'); xs = [max(.02 if cover else .015, xp-.30), max(.09 if cover else .045, xp-.14)]+[xp+(xk-xp)*i/6 for i in range(7)]
     def rib(x): p = [(y-t*.8, z) for y, z in outline(k, x)[:NS+1]] if not cover or x > k.sill[0][0] else outline(k, x, -t*.8)[:NS+1]; i = next(j for j, q in enumerate(p) if q[1] > fl); (y0, z0), (y1, z1) = p[i-1], p[i]; f = (fl-z0)/(z1-z0); return resample([b.at(x, y, z) for y, z in [(y0+(y1-y0)*f, fl)]+p[i:]], [j/7 for j in range(8)])
     rb = [rib(x) for x in xs]
     for i, (p, q) in enumerate(zip(rb, rb[1:])):
@@ -574,7 +607,7 @@ def inner(k, b):
     if sight: b.tube(S('leather'), [(xp+.045, -.06, z+.022), (xp+.045, .06, z+.022)], .018, 8)                                                   # crash pad
     xp = xs_
     # spade grip stick
-    gx, gz = ex-.33, ez-.42; b.tube(S('green' if k.wall == 'green' else 'steel'), [(gx+.02, 0, fl), (gx+.01, 0, gz-.30), (gx, 0, gz-.06)], .021, 8)
+    gx, gz = ex-((k.pit or {}).get('stick') or .33), ez-.42; b.tube(S('green' if k.wall == 'green' else 'steel'), [(gx+.02, 0, fl), (gx+.01, 0, gz-.30), (gx, 0, gz-.06)], .021, 8)
     ring = [(gx+.012*math.sin(a), .074*math.sin(a), gz+.012+.074*math.cos(a)) for a in (2*math.pi*i/16 for i in range(16))]
     if ('grip',) in k.bits: b.tube(S('black'), [(gx, 0, gz-.07), (gx-.004, 0, gz-.01), (gx-.022, 0, gz+.075)], .019, 8); b.block(S('red'), gx-.045, gx-.030, -.006, .006, gz+.045, gz+.060)
     else: b.tube(S('black'), ring, .0125, 7, True); b.block(S('brass'), gx+.006, gx+.030, -.075, -.045, gz+.030, gz+.065); b.block(S('steel'), gx-.018, gx+.018, -.018, .018, gz-.085, gz-.055)
