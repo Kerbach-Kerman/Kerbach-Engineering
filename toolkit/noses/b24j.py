@@ -1,7 +1,7 @@
 """Consolidated B-24J Liberator: shape off the drawing, furniture and data. Loaded by big_shapes.py and big_cockpits.py; see toolkit/README.md, Medium and heavy cockpits."""
 from big_shapes import *
 
-# ---- B-24J. Polish 1:72 sheets (airwar.ru draw/b24), 161.6 points a metre by their own scale bar; reference line = the cross line of its sections a to d. Tip = the front of the lower nose.
+# ---- B-24J. Scale sheets from airwar.ru (draw/b24), 161.6 points a metre by their own scale bar; reference line = the cross line of its sections a to d. Tip = the front of the lower nose.
 # The nose turret (Emerson type) is part of the nose: a glazed hood standing on the flat deck of the lower nose, without its guns
 LINE = -.55                                             # height of the widest place from section a on
 SECT = {  # x: points (side, up) of the upper and the lower half, off the sections; the ends are the half width at LINE and the crown or belly
