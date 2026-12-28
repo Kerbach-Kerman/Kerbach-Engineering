@@ -8,7 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
-import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, radial9_shapes as early, ww1_shape as ww1, jet_shapes as jet
+import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, koi_shapes as koi, radial9_shapes as early, ww1_shape as ww1, jet_shapes as jet
 import seafury_shape as fury, beaufighter_shape as beau
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
@@ -23,6 +23,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
 # panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not, faces along a curve or nothing). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
 # ('blister', x, x, side, half width, height): a teardrop bump on both sides of the upper skin, blunt in front; keep its start 10 mm behind the joint
+# ('headplate', up): how high the plate behind the head reaches, under a bubble hood
 # bits for these: ('bulge', reach) the rear halves of the bumps over the gun breeches, whose front halves are on the engine's cowl (BULGE)
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
 # real, window, crest and curve are for shapes that ovals don't fit, and may be left out:
@@ -281,6 +282,38 @@ COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, so
   "The pilot's office of the Sopwith Camel: a hole in a wooden box with a leather rim, a knee-high windscreen and a wooden board with a handful of dials. The hump in front of it once covered two machine guns and gave the aircraft its name. The petrol tanks sit right behind the seat, which nobody liked to think about. Both ends are the Camel's own fuselage: attach a Clerget 9B and press its Match button, and the round cowl runs straight into the square box.",
   'wood', cuts=sop.CUTS, panes=((((.198, .175, .626), (.198, .09, .629), (.198, 0, .629)), ((.243, .150, .705), (.243, .08, .712), (.243, 0, .714)), (.010, .012, .012, 0), True, 'across'),),
   pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.15, -.115, .058), ('compass', 0, -.085, .05), ('airspeed', .15, -.115, .058), ('altimeter', .02, -.205, .05), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034), ('switches', -.14, -.05, -.235, -.19), ('card', -.055, .0, -.315, -.265))))
+# Fw 190 A-8: measured in koi_shapes.py off Jumpei Temma's sheets, whose sizes are printed on them. Height 0 is the BMW 801's propeller line, 10 mm below the fuselage's reference line; the front end is 85 mm ahead of frame 1.
+COCKPITS['fw190'] = Cockpit('Focke-Wulf Fw 190 A-8 Cockpit', 'ww2late', 'de', 2.60, koi.body(koi.FW190), koi.FW_SILL, (.560, .130, None), (1.030, .1265, 1.008), ((1.10, .311, .500), (1.03, .1265, 1.008), (1.03, 0, 1.008)), koi.FW_HOOD, (1.98, 2.245),
+  (([(.08, .488), (.08, -.10)], 1), ([(.41, .455), (.41, -.03)], 1), ([(2.215, .56), (2.215, -.315)], 2), ([(.08, -.03), (2.215, -.03)], 1), ([(0, .485), (.08, .488)], 0), ([(.08, .445), (.50, .468), (1.085, .492)], 1), ([(.50, .468), (.55, .50), (.575, .56), (.575, .72)], 1), ([(1.14, .497), (2.215, .562), (2.60, .583)], 0),
+   ([(2.215, .388), (2.60, .383)], 1), ([(1.575, .02), (1.705, .02), (1.705, .155), (1.575, .155), (1.575, .02)], 0), ([(2.085, .385), (2.195, .385), (2.195, .44), (2.085, .44), (2.085, .385)], 0),
+   ([(0, -.103), (.08, -.105), (.50, -.128), (1.03, -.165), (1.60, -.235), (2.21, -.315), (2.42, -.355)], 0), ([(.215, -.115), (.215, -.50)], 0), ([(1.03, -.165), (1.03, -.50)], 0), ([(2.265, -.34), (2.265, -.47)], 0)),
+  ([(.10, .42), (.10, -.01)], [(.39, .43), (.39, -.01)], [(.43, .43), (.43, -.01)], [(.72, .44), (.72, -.02)], [(1.10, .46), (1.10, -.02)], [(1.45, .48), (1.45, -.02)], [(1.80, .50), (1.80, -.02)], [(2.195, .37), (2.195, -.02)], [(2.24, .36), (2.24, -.30)], [(.10, .24), (2.19, .24)], [(2.24, .16), (2.58, .16)], [(.10, -.06), (2.19, -.06)], [(2.24, .60), (2.58, .61)]),
+  ((1.60, .135), (1.68, .135), (1.60, .04), (1.68, .04), (.16, .41), (.33, .418), (.60, .44), (.85, .453)),
+  (), (('mast', 2.46, .30), ('bar', tuple((x, y+.004, z) for x, y, z in ((1.135, .311, .506), (1.43, .293, .521), (1.74, .2715, .538), (1.98, .2715, .551))))), 1.095, (1.60, .815), 340, 388, 300,
+  'fw190 fw 190 focke wulf focke-wulf wurger a-8 bmw801 fighter german luftwaffe cockpit canopy pilot command',
+  "The pilot's office of the Fw 190 A-8: a thick sloping armoured pane, a sliding hood that runs far back over the fuselage and more switches than any other fighter of its day. The two fuel tanks lie under the floor, as on the real aircraft, and hold 524 litres. Both ends are the 190's own fuselage: attach a BMW 801 and press its Match button, and the cowl runs straight into it.",
+  'grey', None, None, None, None, koi.FW190, koi.fw_panes())
+# F4U-1A: measured in koi_shapes.py off Jumpei Temma's sheets (station s of the drawing is at x = .0254 s - 1.829). Height 0 is the propeller line, which is the fuselage's reference line. The R-2800 ends half a metre ahead of the firewall.
+COCKPITS['f4u'] = Cockpit('Vought F4U Corsair Cockpit', 'ww2late', 'us', 3.20, koi.body(koi.F4U), koi.F4U_SILL, (1.612, .030, None), (2.14, .140, 1.150), ((2.17, .416, .605), (2.17, .28, 1.0), (2.17, 0, 1.189)), koi.F4U_HOOD[1:], None,
+  (([(.49, .765), (.49, .38), (.71, -.14)], 1), ([(0, .665), (.49, .695)], 1), ([(.38, .265), (.38, .535), (.49, .535)], 0), ([(.38, .265), (.53, .265)], 0), ([(.49, .475), (.87, .475), (.87, .42), (1.57, .487), (2.17, .545)], 1), ([(1.57, .487), (1.57, .82)], 2), ([(1.89, .515), (1.89, .665)], 1),
+   ([(1.69, .492), (1.69, -.24)], 1), ([(2.90, .63), (2.90, -.60)], 1), ([(0, -.105), (.70, -.105)], 1), ([(.50, .345), (.605, .345), (.605, .415), (.50, .415)], 0), ([(2.90, .63), (3.0, .64), (3.05, .675), (3.065, .72), (3.055, .83), (3.0, 1.12)], 0), ([(2.91, .62), (3.20, .60)], 1),
+   ([(0, -.20), (.12, -.150), (.40, -.120), (.71, -.120), (1.10, -.160), (1.69, -.250), (2.20, -.345), (2.53, -.410)], 0), ([(.71, -.125), (.71, -.60)], 1), ([(1.69, -.255), (1.69, -.56)], 0), ([(1.92, -.50), (1.92, -.565), (2.09, -.565), (2.09, -.48)], 0)),
+  ([(.92, .39), (.92, -.12)], [(1.15, .42), (1.15, -.14)], [(1.40, .44), (1.40, -.18)], [(1.72, .47), (1.72, -.23)], [(1.95, .49), (1.95, -.28)], [(2.20, .53), (2.20, -.32)], [(2.45, .56), (2.45, -.37)], [(2.87, .60), (2.87, -.55)], [(.72, .15), (1.67, .15)], [(1.72, .15), (2.87, .15)], [(2.93, .30), (3.18, .30)], [(2.93, -.10), (3.18, -.10)], [(2.93, .95), (3.18, .93)]),
+  ((.04, .55), (.04, .40), (.04, .25), (.04, .10), (.04, -.05), (.545, .235), (.60, .13), (.65, .01), (.55, .38)),
+  (), (('grip',), ('spine',), ('mast', 3.12, .42), ('bar', ((1.775, .262, .748), (1.96, .200, .955), (2.15, .142, 1.170)))), 2.02, (2.50, .985), 380, 640, 300,
+  'f4u f4u-1 corsair vought chance vought r-2800 bent wing whistling death fighter bomber carrier american navy marines cockpit canopy pilot command',
+  "The pilot's office of the F4U-1A Corsair, a long way behind the propeller, because the 237 gallon fuel tank sits between the engine and the instrument panel. That is why landing one on a carrier was an adventure. The blown hood gives a good view of everything except what is straight ahead. Both ends are the Corsair's own round fuselage: attach an R-2800 with either propeller and press its Match button, and the cowl runs straight into it.",
+  'zinc', None, None, None, None, koi.F4U, koi.f4u_panes())
+# Typhoon IB, late, with the sliding bubble hood: measured in koi_shapes.py off a scale three-view and two model plans. Height 0 is the Sabre's flat end, .03 below the propeller line; the front end is 2.85 m behind the spinner's tip.
+COCKPITS['typhoon'] = Cockpit('Hawker Typhoon IB Cockpit', 'ww2late', 'uk', 2.30, koi.body(koi.TY), koi.TY_SILL, (.212, .125, None), (.510, .108, .914), ((.562, .287, .55), (.562, .20, .85), (.562, 0, .928)), koi.TY_HOOD, (1.55, 2.055),
+  (([(.012, .148), (.012, .61)], 1), ([(0, .148), (1.085, .148)], 1), ([(.42, .148), (.475, .56)], 0), ([(1.085, .148), (1.145, .55)], 0), ([(1.085, .148), (1.085, -.54)], 2), ([(1.09, .372), (2.30, .372)], 1), ([(1.09, .030), (1.65, .030), (1.70, .050), (2.30, .055)], 1), ([(1.09, -.272), (2.30, -.245)], 1),
+   ([(0, -.200), (.40, -.245), (.90, -.320), (1.40, -.420), (1.98, -.555)], 0), ([(.35, .60), (.80, .575), (1.60, .545), (2.10, .535)], 0), ([(.53, .175), (.64, .175), (.64, .255), (.53, .255), (.53, .175)], 0), ([(.735, -.180), (.81, -.130), (.89, -.180), (.81, -.230), (.735, -.180)], 0), ([(1.10, -.02), (1.22, 0), (1.245, -.135), (1.13, -.165), (1.10, -.02)], 0), ([(.88, .49), (.985, .49), (.96, .345), (.915, .345), (.88, .49)], 0)),
+  ([(.05, .12), (1.05, .12)], [(.05, .42), (.40, .42)], [(.36, .12), (.36, -.20)], [(.72, .12), (.72, -.12)], [(1.12, .34), (2.28, .34)], [(1.12, -.24), (2.28, -.215)], [(1.45, .52), (1.45, -.38)], [(1.85, .50), (1.85, -.48)], [(2.18, .50), (2.18, -.50)], [(1.12, -.50), (1.12, -.78)]),
+  ((.07, .085), (.38, .085), (.60, .085), (.96, .085), (1.055, .05), (1.055, -.25), (1.055, -.48), (.43, .30)),
+  (), (('mirror',), ('headplate', .845)), .690, (1.170, .795), 330, 0, 280,
+  'typhoon hawker mk ib napier sabre fighter bomber ground attack rocket british raf cockpit canopy pilot command',
+  "The pilot's office of a late Typhoon IB: a thick flat windscreen and the one-piece bubble hood that replaced the early car doors. A deep, slab-sided fuselage with a lot of engine in front of it. All its fuel is in the wings, as on the real aircraft, so bring tanks. Both ends are the Typhoon's own fuselage: attach a Sabre and press its Match button, and the cowl runs straight into it.",
+  'green', None, None, None, None, koi.TY, koi.ty_panes())
 COCKPITS.update({id: early.cockpit(id, Cockpit) for id in early.DETAIL})      # Bulldog, P-12E, I-16, Hs 123 and Gladiator: radial9_shapes.py, beside the cowls of their engines
 # ---- noses of jets and of the Komet: a whole nose with a closed, blunt tip (bit 'nose': no attach point in front) and one joint behind. Sections in jet_shapes.py.
 # More bits for these: ('tub', d) keeps the cockpit's walls d outside the sill where the fuselage is much wider; ('bubble',) no frame between hood and rear glazing; ('dark', ((x, up), ...)) and ('port', x, up, half length, half height), near the crown ('topport', x, side, half length, half width), painted on both sides: windows and gun ports;
@@ -788,7 +821,7 @@ def inner(k, b):
         for m in (1, -1): b.tube(S('steel'), [(xk-.012, m*.150, z-.02), (xk-.012, m*.090, ez+.02), (xk-.012, m*.045, ez+.10), (xk-.012, 0, ez+.115)], .014, 6); b.tube(S('steel'), [(xk+.30, m*.11, z-.02), (xk, m*.060, ez+.08)], .010, 6)
         b.block(S('leather'), xk-.060, xk-.022, -.075, .075, ez-.06, ez+.03); b.block(S('steel'), xk+.10, xk+.34, -.13, .13, z-.02, z+.09)
     else:
-        y, z = edge(k, xk); ht = ez+.05 if ar else min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
+        y, z = edge(k, xk); ht = next((q[1] for q in k.bits if q[0] == 'headplate'), None) or (ez+.05 if ar else min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05)); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
         if k.pit: o = [(y-.014, z) for y, z in outline(k, xk)[:NS+1] if z > fl]; o += [(o[-1][0]*(1-i/4), upat(k, k.sill[-1][0], o[-1][0]*(1-i/4))-.006) for i in range(1, 5)]; pl = o+[(-y, z) for y, z in o[-2::-1]]       # a wall across the fuselage
         for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
         if not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
