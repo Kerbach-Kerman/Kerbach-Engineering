@@ -1,4 +1,4 @@
-"""Medium and heavy cockpits: the whole nose of a bomber, glazed as the real one, with a furnished cockpit for two or three kerbals.
+"""Medium and heavy cockpits: the whole nose of a bomber, glazed as the real one, with a furnished cockpit for two to four kerbals.
 Usage: python big_cockpits.py OUTDIR id [iva]   writes cockpit_<id>.mu, cockpit_iva_<id>.mu, cockpit_<id>.cfg and ../Spaces/cockpit_iva_<id>.cfg. OUTDIR is GameData/KerbachEngineering/Parts.
 Shapes and windows are in big_shapes.py; the outside's picture kerbach_nose_<id>.png comes from big_cockpit_sheet.py, the furniture's kerbach_office.png from cockpit_sheet.py.
 A new one = an entry in big_shapes.NOSES, one in CREWS below with its furniture, and a line in strategy_tags.py (role cockpit). Axes and the way KSP hangs an interior are as in cockpits.py: roof = Unity -Z.
@@ -146,7 +146,7 @@ def furnish_b17g(s):
     b.tube(S('steel'), [(2.70, -.50, -.03), (2.70, -.50, f2)], .015, 6); s.seat(2.72, -.62, .42, 'green', high=.36, floor=f2); s.dial('compass', 1.905, -.60, .10, .05); b.block(S('black'), 1.86, 1.905, -.68, -.52, .0, .18)
     for x in (1.70, 2.10, 2.50): w = s.fit(x, x+.30, -.62, -.28); b.block(S('green'), x, x+.30, w-.24, w, -.62, -.28)                                    # ammunition boxes
     w = s.fit(2.9, 3.2, -.3, .25); [b.tube(S('yellow'), [(2.95+.14*i, w-.09, -.30), (2.95+.14*i, w-.09, .25)], .06, 10) for i in range(2)]
-    return [('Pilot', (ex, -.42, ez), False), ('CoPilot', (ex, .42, ez), False), ('Bombardier', (1.42, 0, .42), False)]
+    return [('Pilot', (ex, -.42, ez), False), ('CoPilot', (ex, .42, ez), False), ('Bombardier', (1.42, 0, .42), False), ('Navigator', (2.72, -.62, .42), False)]
 
 def furnish_tu2(s):
     b = s.off; xp = 1.86; fl = -.22; ex, ey, ez = 2.27, -.10, .81; top = lambda t: (.44*t, .585-.115*t**2)
@@ -173,7 +173,7 @@ def furnish_tu2(s):
 CREWS = dict(
  b17g=dict(title='Boeing B-17G Flying Fortress Cockpit', furnish=furnish_b17g, kg=1150, cost=780, entry=5200, size='size2', hatch=(3.95, .75), lamps=((3.95, 0, 1.40, 1.9), (1.5, 0, .55, 2.0)),
   tags='b-17 b17 flying fortress boeing wright cyclone heavy bomber american usaaf eighth air force cockpit nose canopy pilot command',
-  text="The nose of the B-17G, from its clear tip to the bulkhead behind the pilots: flight deck for two, and below it the bombardier behind his flat aiming pane and the navigator's table under the astrodome. This is a Fortress without cheek guns and chin turret, so the windows are clean; any turret can be put on the belly. The rear end is the real fuselage with the cabin roof running on.", crew='Room for three kerbals: two pilots and a bombardier.', wall=(88, 98, 68)),
+  text="The nose of the B-17G, from its clear tip to the bulkhead behind the pilots: flight deck for two, and below it the bombardier behind his flat aiming pane and the navigator's table under the astrodome. This is a Fortress without cheek guns and chin turret, so the windows are clean; any turret can be put on the belly. The rear end is the real fuselage with the cabin roof running on.", crew='Room for four kerbals: two pilots, a bombardier and a navigator.', wall=(88, 98, 68)),
  tu2=dict(title='Tupolev Tu-2S Cockpit', furnish=furnish_tu2, kg=620, cost=520, entry=3600, size='size1', hatch=(2.40, .45), lamps=((2.35, 0, .92, 1.5), (1.0, 0, .2, 1.2)),
   tags='tu-2 tu2 tupolev shvetsov ash-82 medium bomber soviet russian vvs cockpit nose canopy pilot command',
   text="The nose of the Tu-2S: a framed canopy that grows out of the fuselage sides, and the glazed chin through which the bombs were aimed. The pilot sits in front, a little to the left; behind the armour the navigator faces the tail. The rear end is the real fuselage.", crew='Room for two kerbals: pilot and navigator.', wall=(98, 106, 112)))

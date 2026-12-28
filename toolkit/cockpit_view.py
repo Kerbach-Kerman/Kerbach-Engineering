@@ -35,7 +35,7 @@ views = sys.argv[4:]
 box = lambda o: [f(v.co[i] for v in o.data.vertices) for i in range(3) for f in (min, max)]
 for n in ('Office', 'Canopy'): a, b = box(found['out'+n+'_mesh']), box(found['in'+n+'_mesh']); assert max(abs(p-q) for p, q in zip(a, b)) < .002, ('the interior is not where the outside shows it', n, a, b)
 seat, eyes = found['inSeat'], found['inEyes']; head, look = seat.to_3x3()@V((0, 0, 1)), seat.to_3x3()@V((0, 1, 0)); assert head.y < -.99 and look.z > .99, 'the seat is turned wrongly'; print('interior and seat are in place')
-for k in ('2', '3'):
+for k in ('2', '3', '4'):
     if 'inSeat'+k in found: q = found['inSeat'+k].to_3x3(); assert (q@V((0, 0, 1))).y < -.99 and abs((q@V((0, 1, 0))).z) > .99, ('a seat is turned wrongly', k)      # a co-pilot looks ahead, a gunner or navigator aft
 sk = box(found['outSkin_mesh']); L = -2*sk[4]      # the rear end; a glazed nose reaches further forward than its skin
 if views[0].startswith('engine:'):
