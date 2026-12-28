@@ -22,6 +22,8 @@ namespace KerbachQA
                 case "seats": return SeatTests.Run(node, result, report, alive);
                 case "flaps": return FlapTests.Run(node, result, report, alive);
                 case "windows": return WindowTests.Run(node, result, report, alive);
+                case "guns": return GunTests.Run(node, result, report, alive);
+                case "radars": return RadarTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }
