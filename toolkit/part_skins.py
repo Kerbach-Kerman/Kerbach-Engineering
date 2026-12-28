@@ -16,7 +16,7 @@ from multiprocessing import get_context
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-OUT = sys.argv[1] if len(sys.argv) > 1 else '.'; SKIP = ('Guns', 'Gear', 'Shapes'); NORM = .78        # mean brightness of the paint in _WORN
+OUT = sys.argv[1] if len(sys.argv) > 1 else '.'; SKIP = ('Guns', 'Gear', 'Shapes', 'Tank'); NORM = .78        # mean brightness of the paint in _WORN
 c = lambda *v: np.array(v, 'f4')/255
 
 # skin: title, main, second and detail color as (name, title, color, shine, metal), all by eye. The names and values that
