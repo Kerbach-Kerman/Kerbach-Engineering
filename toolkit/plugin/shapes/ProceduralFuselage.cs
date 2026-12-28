@@ -63,7 +63,7 @@ namespace KerbachEngineering
 
         List<Station> stations;                             // rear end, cuts, front end: read from the fields above when first needed
         Mesh skinMesh, endsMesh;
-        readonly List<MeshCollider> colliders = new List<MeshCollider>();       // one for each stretch between two stations
+        readonly List<MeshCollider> colliders = new List<MeshCollider>();       // one for each stretch between two stations, more where it is hollow
         readonly List<Mesh> hullMeshes = new List<Mesh>();
         SectionSize built;                                  // what the meshes show now
         bool isBuilt;
@@ -150,7 +150,7 @@ namespace KerbachEngineering
         {
             SectionSize old = built, now = Wanted;
             MoveAttached(old, now);
-            Rebuild();
+            Rebuild(true);
             settleTime = .3f;                               // wait until the slider rests: measuring the shape for the drag is slow
             leads |= lead;
             if (!settling) StartCoroutine(Settle());
@@ -300,15 +300,16 @@ namespace KerbachEngineering
             return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
         }
 
-        void Rebuild()
+        // coarse: its collision shapes run straight over hollows. For while it is being changed: following the hollows takes longer
+        void Rebuild(bool coarse = false)
         {
-            Body body = Wanted.Build();
+            Body body = Wanted.Build(coarse);
             skinArea = body.skinArea;
             side = body.side;
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
 
-            // a collision shape for each stretch. A copy of the part (symmetry, Alt-drag) arrives with the shapes its original had
+            // its collision shapes: one for each stretch, more where that is hollow. A copy of the part (symmetry, Alt-drag) arrives with the shapes its original had
             if (colliders.Count == 0)
                 foreach (Transform t in part.FindModelTransforms("Hull"))
                     if (t.GetComponent<MeshCollider>() != null) colliders.Add(t.GetComponent<MeshCollider>());
@@ -414,6 +415,7 @@ namespace KerbachEngineering
                 yield return null;
             }
             settling = false;
+            Rebuild();
             if (EditorLogic.RootPart != null)
                 part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver);
             bool lead = leads;
@@ -436,7 +438,7 @@ namespace KerbachEngineering
             part.DragCubes.ResetCubeWeights();
         }
 
-        float SkinArea { get { return skinArea > 0 ? skinArea : skinArea = Wanted.Build().skinArea; } }
+        float SkinArea { get { return skinArea > 0 ? skinArea : skinArea = Wanted.Build(true).skinArea; } }
         float Mass { get { return SkinArea * skinMass; } }
 
         public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return Mass - defaultMass; }

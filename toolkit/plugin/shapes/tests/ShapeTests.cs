@@ -30,6 +30,47 @@ static class ShapeTests
         Check(from.ToString() == new Station { width = 2, height = 1, outline = Outline.Box(.5f) }.ToString(), "moving a corner leaves the first station as it was");
     }
 
+    // the game makes every collision shape convex: just outside a hollow in the skin there must still be nothing
+    static void Hollows()
+    {
+        // User's: two lobes and a waist; a hollow back; a cross; a circle, which has none
+        string[] shapes = { "0,-1,0 1,-0.55,1 0.35,0,1 1,0.55,1 0,1,0", "0,-0.4,1 0.6,-1,0.5 1,0,1 0,1,0", "0,-1,0 0.3,-1,0 0.3,-0.3,0 1,-0.3,0 1,0.3,0 0.3,0.3,0 0.3,1,0 0,1,0", "0,-1,0 1,-1,1 1,1,1 0,1,0" };
+        for (int s = 0; s < shapes.Length; s++)
+            foreach (bool smooth in new[] { false, true })
+            {
+                var size = SectionSize.Simple(4, new Station { width = 1.4f, height = 4, outline = Outline.Parse(shapes[s]) }, new Station { width = 1.2f, height = 3.6f, outline = Outline.Parse(shapes[s]) });
+                if (smooth) { size.smooth = true; size.stations.Insert(1, new Station { at = .5f, width = .7f, height = 2, outline = Outline.Parse(shapes[s]) }); }
+                Body body = size.Build();
+                float worst = 0;
+                for (int i = 0; i < body.skin.triangles.Count; i += 3)
+                {
+                    Vector3 a = body.skin.vertices[body.skin.triangles[i]], b = body.skin.vertices[body.skin.triangles[i + 1]], c = body.skin.vertices[body.skin.triangles[i + 2]], n = Vector3.Cross(b - a, c - a);
+                    if (n.magnitude < 1e-3f) continue;
+                    n = n.normalized;
+                    for (float beyond = .01f; beyond < .5f; beyond += .01f)
+                        if (body.hulls.Any(h => Holds(h, (a + b + c) / 3 + n * beyond, n))) worst = Mathf.Max(worst, beyond); else break;
+                }
+                if (Environment.GetEnvironmentVariable("SHAPE_DEBUG") != null) Console.WriteLine("hollow " + s + (smooth ? " smooth" : "") + ": " + body.hulls.Count + " pieces, stands out " + worst);
+                Check(worst <= .045f, "hollow shape " + s + (smooth ? " smooth" : "") + ": the collision shape stands out " + worst + " m");
+                if (s == 3 && !smooth) Check(body.hulls.Count == 1, "a round part has one collision shape");
+            }
+    }
+
+    // is a point inside the convex shape round a mesh's corners? Tried with many directions that could part them, half of them close to the skin's own
+    static bool Holds(MeshData mesh, Vector3 p, Vector3 n)
+    {
+        Vector3 u = Vector3.Cross(n, Mathf.Abs(n.y) < .9f ? Vector3.up : Vector3.right).normalized, v = Vector3.Cross(n, u);
+        for (int i = 0; i < 800; i++)
+        {
+            float r = 3f * Mathf.Pow(i / 400f, 3), a = i * 2.39996f, level = 1 - (i - 399.5f) / 200, wide = Mathf.Sqrt(Mathf.Max(0, 1 - level * level));
+            Vector3 way = i < 400 ? n + (u * Mathf.Cos(a) + v * Mathf.Sin(a)) * r : new Vector3(wide * Mathf.Cos(a), level, wide * Mathf.Sin(a));
+            float here = Vector3.Dot(way, p); bool parted = true;
+            foreach (Vector3 q in mesh.vertices) if (Vector3.Dot(way, q) >= here) { parted = false; break; }
+            if (parted) return false;
+        }
+        return true;
+    }
+
     static SectionSize Size(float l, float fw, float fh, float fr, float rw, float rh, float rr)
     {
         return SectionSize.Simple(l, new Station { width = rw, height = rh, outline = Outline.Box(rr) }, new Station { width = fw, height = fh, outline = Outline.Box(fr) });
@@ -96,6 +137,7 @@ static class ShapeTests
                 for (int k = 0; k < 3; k++)
                 {
                     string p = Key(hull.vertices[hull.triangles[i + k]]), q = Key(hull.vertices[hull.triangles[i + (k + 1) % 3]]);
+                    if (p == q) continue;
                     bool forward = string.CompareOrdinal(p, q) < 0;
                     string e = forward ? p + "|" + q : q + "|" + p;
                     int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
@@ -105,10 +147,10 @@ static class ShapeTests
             Check(edges.Values.All(n => n == 0), name + ": a collision shape has gaps");
             Check(hull.vertices.Count <= 255, name + ": too many points for a collision shape");
         }
-        Check(body.hulls.Count == size.stations.Count - 1, name + ": not one collision shape for each stretch");
+        Check(body.hulls.Count >= size.stations.Count - 1 && body.hulls.Count <= 64, name + ": " + body.hulls.Count + " collision shapes");
         Near(hullVolume, body.volume, size.smooth ? .2 : name.StartsWith("drawn") ? .15 : name.StartsWith("cuts") ? 8e-2 : 1e-3, name + ": volume of the collision shapes");
         Check(body.volume > 0 && body.skinArea > 0, name + ": no volume");
-        int last = body.skin.uv.Count - 1, count = body.skin.uv.Count / (body.hulls.Count * ((size.smooth && size.stations.Count > 2 ? 6 : 4) + 1));
+        int last = body.skin.uv.Count - 1, count = body.skin.uv.Count / ((size.stations.Count - 1) * ((size.smooth && size.stations.Count > 2 ? 6 : 4) + 1));
         Check(Math.Abs(body.skin.uv[count - 1].x - Math.Round(body.skin.uv[count - 1].x)) < 1e-4 && Math.Abs(body.skin.uv[last].y - Math.Round(body.skin.uv[last].y)) < 1e-4, name + ": the picture doesn't close");
     }
 
@@ -189,6 +231,7 @@ static class ShapeTests
         Func<int, bool> mine = i => part == 0 || i % 4 == part - 1;
         Cowling();
         Corners();
+        Hollows();
         Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
         Near(b.volume, Math.PI * .625 * .625 * 2, .01, "volume of a cylinder"); Near(b.skinArea, Math.PI * 1.25 * 2, .01, "skin of a cylinder");
         Check(b.skinCentre.magnitude < 1e-4, "centre of a cylinder");
