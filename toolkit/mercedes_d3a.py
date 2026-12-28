@@ -1,12 +1,14 @@
 """Mercedes D.IIIa, the Albatros D.Va's upright straight six, with its two-blade wooden propeller and round spinner. Usage: python mercedes_d3a.py OUTDIR
-Needs kerbach_mercedes.png (mercedes_sheet.py) next to the shared sheet. x = 0 is the tip of the spinner; the propeller sits straight on the crankshaft.
+Needs kerbach_mercedes.png (mercedes_sheet.py) next to the shared sheet. the tip of the spinner is at x = .07; the propeller sits straight on the crankshaft.
 Engine 1.65 m long, 0.49 m wide, 1.07 m high; propeller 2.78 m across with 2.05 m pitch. x = 2.05 is the firewall. Points are (x, side, up), side + = left.
 The cylinders stand out of a long opening in the top of the cowl, as on the aircraft. Exhaust on the right, carburettor on the left.
 A fifth look is the Fokker D.VII's nose, with its square radiator (kerbach_mercedes_grille.png from mercedes_grille_sheet.py) and a bare propeller hub:
 objects ExtraCowl, Radiator and PlainHub, shown instead of Cowl and Hub."""
 import sys
 from v12kit import *
-L, XP, RP, RS, XS = 2.05, .27, 1.39, .355, .42            # length, propeller, spinner radius and length
+import ww1_cowl as wc
+L, XP, RP, RS, XT, XS = 2.05, .27, 1.39, .330, .07, .365  # length, propeller, spinner radius, its tip and its back
+MOVE = .08                                               # the engine is described where it first stood and moved forward by this, to its place in the Albatros
 root, mat = start('mercedes_d3a'); mymat = own_mat('kerbach_mercedes', 'KSP/Specular', 'kerbach_mercedes'); blurmat = own_mat('kerbach_mercedes_blur', 'KSP/Alpha/Translucent', 'kerbach_mercedes')
 CYL = [.72+.187*i for i in range(6)]
 JACKET, CASE, SUMP, SPRING, PIPE, CAM = (0, 128), own(128, 256), own(512, 592, 512), (592, 640), own(640, 704, 512), own(832, 896, 512)
@@ -46,7 +48,7 @@ def pan(f): return [(s*a, -.022+(u+.022)*f) for s, P in ((1, LOW), (-1, LOW[::-1
 SH = [(XC0, .62), (.72, .85), (1.10, 1), (1.62, 1), (XC1, .80)]; skin(y, [(x, pan(f)) for x, f in SH], SUMP)
 for x, f, fr in ((XC0, SH[0][1], True), (XC1, SH[-1][1], False)): cap(y, x, [(a, u) for a, u in UP_]+pan(f)[1:-1]+[(-a, u) for a, u in UP_[::-1]], END, fr)
 y_ = [(.175*math.cos(t), .175*math.sin(t)) for t in (2*math.pi*j/28 for j in range(28))]                                   # round cover round the crankshaft
-skin(y, [(.485, [(a*.93, u*.93) for a, u in y_]), (.50, y_), (.572, y_)], SUMP, True); cap(y, .485, [(a*.93, u*.93) for a, u in y_], NOSE)
+skin(y, [(.525, [(a*.93, u*.93) for a, u in y_]), (.54, y_), (.572, y_)], SUMP, True); cap(y, .525, [(a*.93, u*.93) for a, u in y_], NOSE)
 for x in CYL:
     post(y, x, 0, [(.198, .100), (.212, .100), (.214, .074), (.250, .074), (.262, .087), (.598, .087), (.622, .080), (.640, .060)], JACKET, 20); top(y, x, 0, .640, .060, TOP, 20)
     for s in (1, -1):
@@ -61,7 +63,7 @@ y.quad([path[-1]+(p-path[-1])*.9-(path[-1]-path[-2]).normalized()*.006 for p in 
 
 # ---- always shown, on the shared sheet
 c = Mesh(L)
-c.lathe('steel', [(.10, 0), (.10, .030), (.36, .032), (.485, .040)], 14); c.lathe('steel', [(.36, .032), (.36, .105), (.375, .105), (.376, .034)], 20)
+c.lathe('steel', [(.19, 0), (.19, .030), (.36, .032), (.485, .040)], 14); c.lathe('steel', [(.36, .032), (.36, .105), (.375, .105), (.376, .034)], 20)
 for x, s in [(x, s) for x in (CYL[0]-.095, *[q+.0935 for q in CYL]) for s in (1, -1)]:                                     # webs and studs of the crankcase
     if x < XC1: c.box('alu', x, *sq(s*.195, .085), (.13, .045, .018), .006, spin=0); c.cyl('steel', x, *sq(s*.078, .206), .012, .022, 'out', 6)
 for x in (.66, 1.20, 1.74):
@@ -104,8 +106,10 @@ for s in (1, -1):
     b.pipe('black', at((1.25, s*.268, -.09), (2.02, s*.268, -.36)), .016, 7, 1); b.pipe('black', at((2.02, s*.268, -.05), (2.02, s*.268, -.38)), .016, 7, 1); b.pipe('black', at((1.80, s*.268, -.05), (2.02, s*.30, .26)), .014, 7, 1); brick(b, 'iron', 2.03, s*.268, -.38, (.08, .08, .03)); brick(b, 'iron', 2.03, s*.30, .27, (.07, .07, .03))
 b.pipe('black', at((2.02, .268, -.055), (2.02, -.268, -.055)), .016, 7, 1); b.pipe('black', at((2.02, .30, .27), (2.02, -.30, .27)), .014, 7, 1)
 
-# ---- cowl: takes the spinner's round shape back into a 1.25 m round flat end; long opening along the top for the cylinders
-ZE, RE, WO, XO = -.12, .625, .210, (.54, 1.90)           # centre and radius of the flat end, half width and ends of the opening
+for m_ in (c, y): wc.move(m_, MOVE)
+wc.move(b, MOVE, 1.92)
+# ---- nacelles' cowl: takes the spinner's round shape back; long opening along the top for the cylinders. The Albatros's own cowl follows below
+ZE, RE, WO, XO = -.12, .625, .210, (.47, 1.80)           # centre and radius of the flat end, half width and ends of the opening
 def ease(t): t = min(1, max(0, t)); return t*t*(3-2*t)
 def lerp(a, b, t): return a+(b-a)*t
 X0 = XS+.008; NB, NT = 42, 6                             # points round the body and across the top
@@ -121,7 +125,7 @@ def paintskin(w, X, sec, v, hole=None):
             for j in range(len(P)-1):
                 k = j+part*NB; F4 = [pt(w, x0, *P[j]), pt(w, x1, *Q[j]), pt(w, x1, *Q[j+1]), pt(w, x0, *P[j+1])]; T = [(.25-k/N, p), (.25-k/N, q), (.25-(k+1)/N, q), (.25-(k+1)/N, p)]; w.quad(F4[::-1], T[::-1])
 body = lambda x: (shape(x)[0],)*2+(shape(x)[1],)
-XB_ = [X0, .48, XO[0], .64, .77, .92, 1.10, 1.30, 1.50, 1.70, XO[1]]
+XB_ = [X0, .42, XO[0], .56, .68, .84, 1.02, 1.22, 1.42, 1.62, XO[1]]
 def front(w, sec=body, X=XB_, scale=None):
     paintskin(w, X, sec, [(x-X0)/(L-X0) for x in X], XO); r = RS-.004; cap(w, X0+.001, [(r*math.cos(2*math.pi*j/36), r*math.sin(2*math.pi*j/36)) for j in range(36)], flat('iron'))
     edge = lambda x, s: section(sec(x))[0][0 if s > 0 else -1]; I = [x for x in X if XO[0] <= x <= XO[1]]
@@ -131,16 +135,21 @@ def front(w, sec=body, X=XB_, scale=None):
         w.pipe('iron', at((I[0]-.007, *edge(I[0], s)), *[(x, *edge(x, s)) for x in I[1:-1]], (I[-1]+.007, *edge(I[-1], s))), .007, 5, 1)
     for x, d in ((XO[0], 1), (XO[1], -1)):               # ends of the opening
         T = section(sec(x))[1]; q = [(-WO, .03)]+T+[(WO, .03)]; cap(w, x, q, flat('iron'), d < 0); w.pipe('iron', at(*[(x, *p) for p in T]), .007, 5, 1)
-    for i in range(18): a = 360*(i+.5)/18; r_, z = shape(.462); w.cyl('steel', .462, r_-.001, a, .006, .005, 'out', 6)
+    for i in range(18): a = 360*(i+.5)/18; r_, z = shape(.41); w.cyl('steel', .41, r_-.001, a, .006, .005, 'out', 6)
     for s in (1, -1):                                    # cooling gills low on each side
         for k in range(4):
             x = .74+.09*k; w_, h, z = sec(x); t = math.radians(-58); a, u = s*w_*math.cos(t), z+h*math.sin(t); w.box('paint', x, *sq(a*1.004, u*1.004), (.17, .016, .045), .007); w.box('dark', x+.026, *sq(a*1.0, u*1.0), (.15, .012, .012), .002)
-w = Mesh(L); front(w); X = [XO[1], 1.97, L]; paintskin(w, X, body, [(x-X0)/(L-X0) for x in X])
-r_, z_ = shape(L); assert abs(r_-RE) < 1e-6 and abs(z_-ZE) < 1e-6
-S_ = section(body(L)); w_ = S_[0]+S_[1][1:-1]; cap(w, L, w_, (.2, .5, w.bv('steel', .1), w.bv('steel', .9)), False)
+# ---- the Albatros's cowl: its own sections and picture (ww1_cowl.py, ww1_cowl_sheet.py)
+SK, w = wc.SHARK, wc.Skin(L); X = [SK.x0, .42, XO[0], .56, .68, .84, 1.02, 1.22, 1.42, 1.62, XO[1]]; SK.wrap(w, X+[XO[1]+(L-XO[1])*i/8 for i in range(1, 9)], SK.flare, XO); SK.end(w)
+r = RS-.004; cap(w, SK.x0+.001, [(r*math.cos(2*math.pi*j/36), r*math.sin(2*math.pi*j/36)) for j in range(36)], (*w.sw('iron', .1, .1), *w.sw('iron', .9, .9))[0:1]+(w.sw('iron', .9, .1)[0], w.sw('iron', .1, .9)[1], w.sw('iron', .1, .1)[1]))
+lip = lambda x, s: (s*SK.half(x)[20][0], SK.half(x)[20][1]); I = [x for x in X if x >= XO[0]]
+for s in (1, -1):                                        # inner walls and rim of the opening
+    for x0, x1 in zip(I, I[1:]): (a, u0), (_, u1) = lip(x0, s), lip(x1, s); w.plate('iron', [(x0, a, u0), (x1, a, u1), (x1, a, .03), (x0, a, .03)], (-s, 0, 0))
+    w.pipe('iron', at((I[0]-.007, *lip(I[0], s)), *[(x, *lip(x, s)) for x in I[1:-1]], (I[-1]+.007, *lip(I[-1], s))), .007, 5, 1)
+for x, d in ((XO[0], -1), (XO[1], 1)): T = [(a, u) for a, u in SK.half(x)[20:]]; T += [(-a, u) for a, u in T[-2::-1]]; w.plate('iron', [(x, *p) for p in [(WO, .03)]+T+[(-WO, .03)]], (0, 0, d)); w.pipe('iron', at(*[(x, *p) for p in T]), .007, 5, 1)
 
 # ---- nacelles: slimmer behind, with a long tail, to hang on a wing
-TAIL = 3.75; RN, XM = .50, 1.90
+TAIL = 3.75; RN, XM = .50, XO[1]
 def nacelle(lift):
     """lift = height of the tail tip: .22 keeps the top nearly level and sweeps the belly up, 0 is straight."""
     def sec(x):
@@ -162,8 +171,8 @@ def tail(n, sec):                                        # behind the opening th
 n, ring1 = nacelle(.22); z, ring0 = nacelle(-.03)
 
 # ---- the Fokker D.VII's nose: square radiator shell with a slight prow, flat sides, the same round flat end
-FW = [(.54, .355, .640, .360, 4.0), (.625, .368, .636, .410, 4.0), (.72, .385, .590, .450, 3.9), (.84, .402, .565, .490, 3.7), (1.05, .435, .557, .550, 3.3), (1.30, .475, .550, .605, 2.9), (1.55, .520, .540, .655, 2.5), (1.75, .562, .527, .695, 2.25), (1.90, .595, .516, .724, 2.1), (L, RE, ZE+RE, RE-ZE, 2.0)]
-FXO, FN = (.625, 1.90), NB+NT                              # ends of the opening, points round
+FW = [(.50, .355, .640, .360, 4.0), (.555, .364, .637, .390, 4.0), (.625, .368, .632, .410, 4.0), (.72, .385, .590, .450, 3.9), (.84, .402, .565, .490, 3.7), (1.05, .435, .557, .550, 3.3), (1.30, .475, .550, .605, 2.9), (1.55, .520, .540, .655, 2.5), (1.75, .562, .527, .695, 2.25), (1.90, .595, .516, .724, 2.1), (L, RE, ZE+RE, RE-ZE, 2.0)]
+FXO, FN = (.555, 1.90), NB+NT                              # ends of the opening, points round
 def fdim(x):                                               # half width, top, depth, squareness
     for A, B in zip(FW, FW[1:]):
         if x <= B[0]: return [lerp(a, b, (x-A[0])/(B[0]-A[0])) for a, b in zip(A[1:], B[1:])]
@@ -185,9 +194,9 @@ def band(m, A, B, v0, v1):                                 # skin between two lo
     p, q = m.bv('paint', v0), m.bv('paint', v1)
     for j in range(FN): k = (j+1) % FN; m.quad([pt(m, *A[j]), pt(m, *A[k]), pt(m, *B[k]), pt(m, *B[j])], [(.62+.02*math.sin(2*math.pi*j_/FN), w_) for j_, w_ in ((j, p), (j+1, p), (j+1, q), (j, q))])      # plain paint, no rivets
 lip = [(prow(s)+.034, s, u) for s, u in loop_(0, FRONT)]; mid_ = [(prow(s)+.010, s, u) for s, u in loop_(0, FRONT, .975)]; face = [(prow(s), s, u) for s, u in loop_(0, FRONT, .925)]
-band(fk, face, mid_, .28, .285); band(fk, mid_, lip, .285, .29); band(fk, lip, [(.54, *p) for p in loop_(.54)], .29, .31)
+band(fk, face, mid_, .28, .285); band(fk, mid_, lip, .285, .29); band(fk, lip, [(FW[0][0], *p) for p in loop_(FW[0][0])], .29, .31)
 for (x0, *_), (x1, *_) in zip(FW, FW[1:]):
-    A, B = fsection(x0), fsection(x1); p, q = (fk.bv('paint', (x-.54)/(L-.54)) for x in (x0, x1))
+    A, B = fsection(x0), fsection(x1); p, q = (fk.bv('paint', (x-FW[0][0])/(L-FW[0][0])) for x in (x0, x1))
     for part, (P, Q) in enumerate(zip(A, B)):
         if part and FXO[0] <= x0 and x1 <= FXO[1]: continue
         for j in range(len(P)-1): k = j+part*NB; fk.quad([pt(fk, x0, *P[j]), pt(fk, x0, *P[j+1]), pt(fk, x1, *Q[j+1]), pt(fk, x1, *Q[j])], [(.25-k/FN, p), (.25-(k+1)/FN, p), (.25-(k+1)/FN, q), (.25-k/FN, q)])
@@ -238,13 +247,13 @@ for s in (1, -1):
     for x, u in ((.60, .33), (.60, -.06), (.76, .20), (1.42, .10), (1.42, -.34), (.80, -.34)): f = pt(fk, x, s*side(x, u, .004), u); fk.cyl('brass', x, *sq(f.x, u), .010, .012, 'out', 8)
 for s in (1, -1):
     for z_ in (.09, .20): x = prow(z_); fk.cyl('brass', x-.004, *sq(s*z_, -.075), .009, .012, 'along', 8); fk.cyl('brass', x-.004, *sq(s*z_, -.115), .009, .012, 'along', 8)
-upright(fk, 'brass', .505, .175, .56, .715, .022, 12); upright(fk, 'brass', .505, .175, .715, .742, .036, 12); upright(fk, 'copper', .505, .175, .742, .752, .022, 10)
+upright(fk, 'brass', .47, .175, .56, .715, .022, 12); upright(fk, 'brass', .47, .175, .715, .742, .036, 12); upright(fk, 'copper', .47, .175, .742, .752, .022, 10)
 
 # ---- propeller: round spinner, wooden blades
 h = Mesh(L)
-h.lathe('paint', [(0, 0), (.004, .045), (.018, .095), (.045, .150), (.085, .203), (.135, .249), (.195, .289), (.26, .319), (.33, .342), (.385, .352), (XS-.006, RS)], 40, v=(.04, .27)); h.lathe('steel', [(XS-.006, RS), (XS, RS-.006), (XS+.001, .06)], 40)
-for k in (90, 270): h.cyl('dark', XP, .292, k, .105, .060, 'out', 18)
-for i in range(12): a = 15+30*i; h.cyl('steel', .392, .352, a, .006, .006, 'out', 6)
+SP = [(XT+(XS-XT)*a, RS*b) for a, b in ((0, 0), (.0095, .127), (.043, .268), (.107, .423), (.202, .572), (.321, .701), (.464, .814), (.619, .899), (.786, .963), (.917, .992), (.985, 1))]; h.lathe('paint', SP, 40, v=(.04, .27)); h.lathe('steel', [(XS-.006, RS), (XS, RS-.006), (XS+.001, .06)], 40)
+for k in (90, 270): h.cyl('dark', XP, .272, k, .092, .060, 'out', 18)
+for i in range(12): a = 15+30*i; h.cyl('steel', .345, .327, a, .006, .006, 'out', 6)
 p = Mesh(L); pitch = lambda r: math.degrees(math.atan(2.05/(2*math.pi*r)))
 blades(p, XP, RP, 2, [(r, ch, t, wd or pitch(r)) for r, ch, t, wd in ((.03, .170, .118, 8), (.12, .140, .114, 22), (.24, .150, .100, 38), (.36, .165, .074, 0), (.50, .192, .054, 0), (.66, .212, .040, 0), (.84, .216, .030, 0), (1.02, .204, .023, 0), (1.18, .178, .017, 0), (1.29, .142, .012, 0), (1.35, .100, .009, 0), (1.38, .060, .007, 0), (RP, .026, .005, 0))], tex=(.001, .999, 261, 389, 118))
 ph = Mesh(L); wood = lambda j: (.02+.10*abs((j/6) % 2-1))      # bare hub of the Fokker look: wooden boss between two plates (own picture)
@@ -257,12 +266,13 @@ for i in range(8): ph2.cyl('black', .178, .083, 45*i, .013, .020, 'along', 6); p
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 250))
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (fk, 'ExtraCowl')): O[k] = m.obj(k, mat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (fk, 'ExtraCowl')): O[k] = m.obj(k, wc.material() if k == 'Cowl' else mat, root)
 O['Cylinders'] = y.obj('Cylinders', mymat, root); hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 grille = own_mat('kerbach_mercedes_grille', 'KSP/Specular', 'kerbach_mercedes_grille'); O['Radiator'] = rad.obj('Radiator', grille, O['ExtraCowl'])
 O['Hub'] = h.obj('Hub', mat, spin); O['PlainHub'] = ph2.obj('PlainHub', mat, spin); O['Boss'] = ph.obj('Boss', mymat, O['PlainHub']); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
-for name, sec in (('Cowl', body), ('Nacelle', ring1), ('Straight', ring0)):      # below the opening everything must stay inside the cowl
+print('outside Cowl', SK.outside((c, y), .40, lambda x, a, u: a < WO+.001 and u > 0 and XO[0]-.01 < x < XO[1]+.01 or u > .55 and x > 1.7))
+for name, sec in (('Nacelle', ring1), ('Straight', ring0)):      # below the opening everything must stay inside the cowl
     bad = set()
     for m in (c, y):
         for v in m.v:
@@ -274,14 +284,13 @@ for name, sec in (('Cowl', body), ('Nacelle', ring1), ('Straight', ring0)):     
 # attachment surfaces. The propeller blades have none, so they cannot hit anything.
 R_ = lambda f, *X, k=3: [pt(c, x, *p) for x in X for p in sum(section(f(x)), [])[::k]]
 def Rt(f, *X, m=16): return [pt(c, x, f(x)[0]*math.cos(2*math.pi*j/m), f(x)[2]+f(x)[1]*math.sin(2*math.pi*j/m)) for x in X for j in range(m)]
-hull(O['Core'], 'CoreHull1', [(.0, .03), (.045, .150), (.135, .249), (.26, .319), (XS, RS)], L, 14)
-hull(O['Core'], 'CoreHull2', [pt(c, x, s, u) for x in (.62, 1.76) for s, u in ((.10, .20), (-.10, .20), (.10, .60), (-.10, .60), (.05, .74), (-.05, .74))], L)
-hull(O['Bare'], 'BareHull1', [pt(c, x, s, u) for x in (.57, 1.83) for s, u in ((.10, .2), (-.10, .2), (.27, .03), (-.27, .03), (.27, -.08), (-.27, -.08), (.11, -.28), (-.11, -.28))], L)
-hull(O['Bare'], 'BareHull2', [pt(c, x, s, u) for x in (1.83, L) for s, u in ((.30, .28), (-.30, .28), (.30, -.38), (-.30, -.38))], L)
-for o, k, g in (('Cowl', 'CowlHull', body), ('AltCowl', 'AltHull', ring1), ('StraightCowl', 'StraightHull', ring0)):
-    hull(O[o], k+'1', Rt(g, X0, .60, .92, 1.30), L)
-    if o == 'Cowl': hull(O[o], k+'2', Rt(g, 1.30, 1.66, L, m=20), L)
-    else: hull(O[o], k+'2', Rt(g, 1.30, 1.80, 2.30, 2.80), L); hull(O[o], k+'3', Rt(g, 2.80, 3.22, 3.54, 3.72, 3.7499), L)
+hull(O['Core'], 'CoreHull1', [SP[1], SP[3], SP[5], SP[7], (XS, RS)], L, 14)
+hull(O['Core'], 'CoreHull2', [pt(c, x, s, u) for x in (.54, 1.68) for s, u in ((.10, .20), (-.10, .20), (.10, .60), (-.10, .60), (.05, .74), (-.05, .74))], L)
+hull(O['Bare'], 'BareHull1', [pt(c, x, s, u) for x in (.49, 1.75) for s, u in ((.10, .2), (-.10, .2), (.27, .03), (-.27, .03), (.27, -.08), (-.27, -.08), (.11, -.28), (-.11, -.28))], L)
+hull(O['Bare'], 'BareHull2', [pt(c, x, s, u) for x in (1.75, L) for s, u in ((.30, .28), (-.30, .28), (.30, -.38), (-.30, -.38))], L)
+for o, k, g in (('Cowl', 'CowlHull', None), ('AltCowl', 'AltHull', ring1), ('StraightCowl', 'StraightHull', ring0)):
+    if o == 'Cowl': Rc = lambda *X: [pt(c, x, *p) for x in X for p in SK.flare(x)[::3]]; hull(O[o], k+'1', Rc(SK.x0, .56, .92, 1.30), L); hull(O[o], k+'2', Rc(1.30, XO[1], 1.93, L), L)
+    else: hull(O[o], k+'1', Rt(g, X0, .60, .92, 1.30), L); hull(O[o], k+'2', Rt(g, 1.30, 1.80, 2.30, 2.80), L); hull(O[o], k+'3', Rt(g, 2.80, 3.22, 3.54, 3.72, 3.7499), L)
 Rf = lambda *X, k=3: [pt(c, x, *p) for x in X for p in loop_(x)[::k]]
 hull(O['ExtraCowl'], 'ExtraHull1', [pt(c, *p) for p in lip[::3]+face[::4]]+Rf(.625), L); hull(O['ExtraCowl'], 'ExtraHull2', Rf(.625, .84, 1.30), L); hull(O['ExtraCowl'], 'ExtraHull3', Rf(1.30, 1.75, L), L)
 bad = set()                                                # what sticks out of the Fokker cowl below its opening (the exhaust pipe should)
@@ -289,9 +298,9 @@ for m in (c, y):
     for v in m.v:
         x = L/2-v.z
         if x < .39 or (abs(v.x) < WO+.001 and v.y > 0 and x > FXO[0]-.012 and x < FXO[1]+.01): continue
-        W, T_, B_, n = fdim(min(L, max(x, .54))); m_ = (T_-B_)/2; f = abs(v.x/W)**n+abs((v.y-m_)/((T_+B_)/2))**n
+        W, T_, B_, n = fdim(min(L, max(x, FW[0][0]))); m_ = (T_-B_)/2; f = abs(v.x/W)**n+abs((v.y-m_)/((T_+B_)/2))**n
         if f > .97 or x < prow(v.x)+.004: bad.add((round(x, 2), round(v.x, 1), round(v.y, 1)))
 print('outside Fokker', sorted(bad)[:60])
-empty('exhaustTransform', (-.265, .66, L/2-2.06), 180, root)
+empty('exhaustTransform', (-.265, .66, L/2-1.98), 180, root)
 f = sys.argv[1]+'/mercedes_d3a.mu'; finish(root, L, f, XP)
 animate(f, 'mercedes_d3a')
