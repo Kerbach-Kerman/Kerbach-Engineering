@@ -1,27 +1,45 @@
-# Paints what Stub.cs writes down as a picture: draw.py OUT.png LIST.txt...
-import sys,math
+# Paints what Stub.cs writes down as a picture, with the pictures and fonts of WindowStyle.cs: draw.py OUT.png LIST.txt...
+# Says which texts are wider than their place.
+import sys,math,functools
 from PIL import Image,ImageDraw,ImageFont
-F=lambda z:ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',z)
-f=F(12); im=Image.new('RGB',(2560,1500),(110,112,118)); d=ImageDraw.Draw(im,'RGBA')
-for n,fn in enumerate(sys.argv[2:]):
-    ox=oy=0; W=[0,0]
+im=Image.new('RGB',(2560,1500),(110,112,118)); d=ImageDraw.Draw(im,'RGBA'); styles={}
+font=functools.lru_cache(None)(lambda path,size:ImageFont.truetype(path,size))
+def look(t):
+    p=t.split(','); c=tuple(round(255*float(q)) for q in p[:3])
+    return c,Image.frombytes('RGBA',(int(p[3]),int(p[4])),bytes.fromhex(p[5])).transpose(Image.FLIP_TOP_BOTTOM) if len(p)>3 else None
+def style(l):
+    name,path,size,anchor,pad,edge,fixed,usual,on=l.split('\t')[1:]
+    styles[name]=dict(font=font(path,int(size)),anchor=int(anchor),pad=[*map(int,pad.split(','))],edge=[*map(int,edge.split(','))],fixed=float(fixed),looks=(look(usual),look(on)))
+def nine(p,edge,x,y,w,h):               # stretched as Unity does it: the borders keep their size
+    a,b,c,e=edge; W,H=p.size; x,y,w,h=map(round,(x,y,w,h))
+    for sx,sw,tx,tw in((0,a,0,a),(a,W-a-b,a,w-a-b),(W-b,b,w-b,b)):
+        for sy,sh,ty,th in((0,c,0,c),(c,H-c-e,c,h-c-e),(H-e,e,h-e,e)):
+            if min(sw,sh,tw,th)>0: q=p.crop((sx,sy,sx+sw,sy+sh)).resize((tw,th),Image.NEAREST); im.paste(q,(x+tx,y+ty),q)
+def put(name,x,y,w,h,text='',on=0,tint=None):
+    s=styles[name]; color,p=s['looks'][1 if on and s['looks'][1][1] else 0]; l,r,t,b=s['pad']
+    if p: nine(p,s['edge'],x,y,s['fixed'] or w,h)
+    if not text: return
+    f=s['font']; color=tint or color; wide=f.getlength(text); room=w-l-r
+    if wide>room and not(name=='label' and h>25): print('too wide by',round(wide-room),name,text)
+    if s['anchor']==2: d.text((x+l+room/2,y+t+(h-t-b)/2),text,font=f,fill=color,anchor='mm')
+    elif s['anchor']==1: d.text((x+l,y+t+(h-t-b)/2),text,font=f,fill=color,anchor='lm')
+    else: d.text((x+l,y+t),text,font=f,fill=color)
+for fn in sys.argv[2:]:
+    W=[0,0]
     for l in open(fn):
-        k,x,y,w,h,a,c,v,t=l.rstrip('\n').split('\t'); x,y,w,h,a,v=map(float,(x,y,w,h,a,v)); c=tuple(int(255*float(q)) for q in c.split(','))
-        if k=='window': W=[x,y]; d.rectangle([x,y,x+w,y+h],fill=(62,66,74)); d.text((x+w/2,y+13),t,font=f,fill=(190,240,40),anchor='mm'); continue
+        l=l.rstrip('\n')
+        if l.startswith('style\t'): style(l); continue
+        k,x,y,w,h,a,c,v,t=l.split('\t'); x,y,w,h,a,v=map(float,(x,y,w,h,a,v)); c=tuple(int(255*float(q)) for q in c.split(','))
+        if k=='window': W=[x,y]; put('window',x,y,w,h,t); continue
         if k=='tri': q=list(map(float,t.split())); d.polygon([(x,y),(w,h),tuple(q)],fill=c); continue
         x+=W[0];y+=W[1]
         if k=='rect':
-            q=math.radians(a); X,Y=x,y+ (h/2 if a else 0)
+            q=math.radians(a)
             if w==h and w>9: d.rectangle([x,y,x+w,y+h],fill=c)
+            elif w==8 and h==8: d.rectangle([x,y,x+w,y+h],fill=c)
             elif w>9 or a or h<3: d.line([x,y+h/2,x+w*math.cos(q),y+h/2+w*math.sin(q)],fill=c,width=max(1,round(h)))
-            elif w==8: d.rectangle([x,y,x+w,y+h],fill=c)
             else: d.line([x,y,x+w,y+h/2],fill=c)
-            continue
-        g=(190,240,40) if c[:3]==(255,255,255) else c
-        if k in('button','tab'): d.rectangle([x,y,x+w,y+h],fill=(35,38,44) if v else (112,124,142)); d.text((x+w/2,y+h/2),t,font=f,fill='white',anchor='mm')
-        if k=='box': d.rectangle([x,y,x+w,y+h],fill=(48,52,60))
-        if k=='label': d.text((x+3,y+5),t,font=f,fill=g)
-        if k=='toggle': d.ellipse([x+4,y+5,x+18,y+19],fill=(90,230,90) if v else (30,30,30)); d.text((x+26,y+5),t,font=f,fill='white')
-        if k=='slider': d.rectangle([x,y,x+w,y+h],fill=(30,30,34)); p=x+(w-24)*min(1,max(0,v)); d.rectangle([p,y,p+24,y+h],fill=(130,145,165))
-        if k=='field': d.rectangle([x,y,x+w,y+h],fill=(25,25,28)); d.text((x+6,y+5),t,font=f,fill=(250,190,40))
+        elif k=='image': p=Image.open(t).convert('RGBA').resize((round(w),round(h)),Image.LANCZOS); im.paste(p,(round(x),round(y)),p)
+        elif k=='slider': put('slider',x,y,w,h); put('thumb',x+(w-12)*min(1,max(0,v)),y-1,12,h+2)
+        else: put({'tab':'button'}.get(k,k),x,y,w,h,t,v,c if k=='label' and c[:3]!=(255,255,255) else None)
 im.save(sys.argv[1])

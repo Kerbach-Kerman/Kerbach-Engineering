@@ -114,7 +114,7 @@ namespace KerbachEngineering
         {
             if (!open) return;
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && pulled == null) Find();
-            GUI.skin = HighLogic.Skin;
+            GUI.skin = WindowStyle.Skin;
             window.height = target == null ? 104 : High();
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool over = window.Contains(Event.current.mousePosition);
@@ -148,6 +148,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
+            WindowStyle.Header();
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
             {

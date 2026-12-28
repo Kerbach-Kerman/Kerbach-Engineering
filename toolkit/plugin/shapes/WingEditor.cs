@@ -166,7 +166,7 @@ namespace KerbachEngineering
         {
             if (!open) return;
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && dragging == Drag.None && !Pulling) Find();
-            GUI.skin = HighLogic.Skin;
+            GUI.skin = WindowStyle.Skin;
             window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + (fuelShown ? FuelHigh : 0) : High;
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition), busy = dragging != Drag.None;
@@ -199,6 +199,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
+            WindowStyle.Header();
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null || !target.IsShown)
             {
@@ -207,7 +208,7 @@ namespace KerbachEngineering
                 GUI.DragWindow();
                 return;
             }
-            if (GUI.Button(new Rect(8, 5, 62, 22), new GUIContent(small ? "Full" : "Small", small ? "Shows the pictures and the airfoils too" : "Shows only the numbers"))) { small = !small; Save(); return; }
+            if (GUI.Button(new Rect(window.width - 98, 5, 62, 22), new GUIContent(small ? "Full" : "Small", small ? "Shows the pictures and the airfoils too" : "Shows only the numbers"))) { small = !small; Save(); return; }
             string weighs = "Area " + target.Body.area.ToString("0.0#") + " m\u00b2    " + target.WeightText;
 
             if (small)
@@ -371,7 +372,7 @@ namespace KerbachEngineering
                 for (int i = 0; i < ready.Count; i++)
                 {
                     var place = new Rect(Right + i % 4 * (w + 4), y + i / 4 * (h + 3), w, h);
-                    if (GUI.Button(place, new GUIContent("", ready[i].name))) Take(ready[i]);
+                    if (GUI.Button(place, new GUIContent("", ready[i].name), WindowStyle.Picture)) Take(ready[i]);
                     if (Event.current.type == EventType.Repaint) TraceFoil(ready[i], new Vector2(place.x + 7, place.center.y + 1), w - 14, Color.white, 1.5f);
                 }
                 y += 3 * (h + 3) + 1;

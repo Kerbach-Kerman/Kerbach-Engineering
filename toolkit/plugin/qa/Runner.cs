@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace KerbachQA
@@ -13,8 +14,6 @@ namespace KerbachQA
     public class Runner : MonoBehaviour
     {
         public const string Argument = "-kerbachqa";
-        const string Save = "KerbachQA";                 // the tests' own save; User's saves are never opened
-        const string Marker = "made-by-kerbach-qa.txt";  // proves that the save is ours
 
         Report report;
         float lastStep;       // when the run last made progress
@@ -31,10 +30,32 @@ namespace KerbachQA
             DontDestroyOnLoad(gameObject);
             Application.runInBackground = true;
             string home = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "KerbachQA");
+            CleanUp(Path.Combine(home, "reports"));
             report = new Report(Path.Combine(home, "reports", DateTime.Now.ToString("yyyy-MM-dd_HHmmss")));
             Application.logMessageReceived += report.OnLog;
             Step("start", 1800);
             StartCoroutine(Run(Path.Combine(home, "run.cfg")));
+        }
+
+        // Only the newest run keeps its pictures and craft; of older ones report.json stays (a few hundred KB at most).
+        // Also removes the thumbnails KSP makes of the test craft. Touches nothing but folders named like a run.
+        static void CleanUp(string reports)
+        {
+            if (!Directory.Exists(reports)) return;
+            string thumbs = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "Ships", "@thumbs");
+            foreach (string folder in Directory.GetDirectories(reports))
+            {
+                string run = Path.GetFileName(folder);
+                if (!Regex.IsMatch(run, @"^\d{4}-\d\d-\d\d_\d{6}$")) continue;
+                try
+                {
+                    foreach (string file in Directory.GetFiles(folder))
+                        if (file.EndsWith(".jpg") || file.EndsWith(".craft") || file.EndsWith(".loadmeta")) File.Delete(file);
+                    string made = Path.Combine(thumbs, run);
+                    if (Directory.Exists(made)) Directory.Delete(made, true);
+                }
+                catch (IOException e) { Debug.LogWarning("[KerbachQA] could not clean up " + run + ": " + e.Message); }
+            }
         }
 
         void OnDestroy()
@@ -87,7 +108,7 @@ namespace KerbachQA
             Close("finished");
         }
 
-        // Waits for the main menu, makes a fresh sandbox save and opens the SPH.
+        // Waits for the main menu. Each test then opens the scene it needs (Scenes.cs).
         IEnumerator Prepare()
         {
             Step("loading KSP", 1800);
@@ -95,31 +116,7 @@ namespace KerbachQA
             report.LoadSeconds = Time.realtimeSinceStartup;
             yield return new WaitForSecondsRealtime(5);
 
-            Step("making the test save", 300);
             Screen.SetResolution(1280, 720, false);   // a window, for this run only; KSP's settings are not saved
-            string folder = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "saves", Save);
-            string marker = Path.Combine(folder, Marker);
-            if (Directory.Exists(folder) && !File.Exists(marker))
-                throw new Exception("saves/" + Save + " exists but was not made by the tests, so it was left alone");
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(marker, "Made by KerbachQA, overwritten by every test run.");
-
-            Game game = GamePersistence.CreateNewGame(Save, Game.Modes.SANDBOX,
-                GameParameters.GetDefaultParameters(Game.Modes.SANDBOX, GameParameters.Preset.Normal),
-                "Squad/Flags/default", GameScenes.SPACECENTER, EditorFacility.SPH);
-            HighLogic.CurrentGame = game;
-            HighLogic.SaveFolder = Save;
-            GamePersistence.UpdateScenarioModules(game);
-            GamePersistence.SaveGame("persistent", Save, SaveMode.OVERWRITE);
-            GameEvents.onGameNewStart.Fire();
-            game.Start();
-            while (HighLogic.LoadedScene != GameScenes.SPACECENTER) yield return null;
-            yield return new WaitForSecondsRealtime(5);
-
-            Step("opening the SPH", 300);
-            EditorDriver.StartEditor(EditorFacility.SPH);
-            while (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch == null || EditorLogic.fetch.ship == null) yield return null;
-            yield return new WaitForSecondsRealtime(3);
         }
 
         // A heavily modded KSP can take long to load; only a standstill of the loaded parts counts as stuck.

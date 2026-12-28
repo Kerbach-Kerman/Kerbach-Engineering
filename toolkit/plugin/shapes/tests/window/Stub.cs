@@ -5,7 +5,18 @@ namespace UnityEngine{
 public enum EventType{Layout,Repaint,MouseDown,MouseDrag,MouseUp} public enum FocusType{Passive}
 public class Event{public static Event current=new Event();public EventType type=EventType.Repaint;public Vector2 mousePosition;public int button;public EventType GetTypeForControl(int c){return type;}public void Use(){}}
 public class GUIContent{public static GUIContent none=new GUIContent("");public string text,tooltip;public GUIContent(string t,string h=""){text=t;tooltip=h;}}
-public class GUIStyle{} public class GUISkin{public GUIStyle button=new GUIStyle();}
+public class GUIStyleState{public Texture2D background;public Color textColor;} public enum TextAnchor{UpperLeft,MiddleLeft,MiddleCenter} public enum TextClipping{Overflow,Clip}
+public class RectOffset{public int left,right,top,bottom;public RectOffset(){}public RectOffset(int l,int r,int t,int b){left=l;right=r;top=t;bottom=b;}}
+public class Font{public string path;public HideFlags hideFlags;public Font(string p){path=p;}} public class Object{public static T Instantiate<T>(T t){return t;}}
+public class GUIStyle{public Font font;public int fontSize;public TextAnchor alignment;public RectOffset padding=new RectOffset(),border=new RectOffset(),margin=new RectOffset();public bool richText,wordWrap;public TextClipping clipping;public float fixedWidth;
+public GUIStyleState normal=new GUIStyleState(),hover=new GUIStyleState(),active=new GUIStyleState(),focused=new GUIStyleState(),onNormal=new GUIStyleState(),onHover=new GUIStyleState(),onActive=new GUIStyleState(),onFocused=new GUIStyleState();
+public GUIStyle(){}public GUIStyle(GUIStyle s){foreach(var f in typeof(GUIStyle).GetFields())f.SetValue(this,f.GetValue(s));}}
+public class GUISettings{public Color cursorColor,selectionColor;}
+public class GUISkin{public HideFlags hideFlags;public Font font;public GUISettings settings=new GUISettings();public GUIStyle button,window,label,box,toggle,textField,horizontalSlider,horizontalSliderThumb,verticalScrollbar,verticalScrollbarThumb,verticalScrollbarUpButton,verticalScrollbarDownButton,scrollView;
+// each style for draw.py: name, font, size, anchor, padding, border, fixed width, then the usual and the switched-on picture with their text colors
+public void Write(){var all=new Dictionary<string,GUIStyle>{{"button",button},{"window",window},{"label",label},{"box",box},{"toggle",toggle},{"field",textField},{"slider",horizontalSlider},{"thumb",horizontalSliderThumb},{"picture",WindowStyle.Picture},{"row",WindowStyle.Row}};
+foreach(var p in all){var s=p.Value;Console.WriteLine(string.Join("\t",new object[]{"style",p.Key,s.font.path,s.fontSize,(int)s.alignment,Four(s.padding),Four(s.border),s.fixedWidth,Look(s.normal),Look(s.onNormal)}));}}
+static string Four(RectOffset r){return r.left+","+r.right+","+r.top+","+r.bottom;}static string Look(GUIStyleState s){return s.textColor.r+","+s.textColor.g+","+s.textColor.b+(s.background==null?"":","+s.background.Text());}}
 public class Transform{public Vector3 position,right=Vector3.right,up=Vector3.up,forward=Vector3.forward;
 public Vector3 TransformDirection(Vector3 v){return right*v.x+up*v.y+forward*v.z;}public Vector3 TransformVector(Vector3 v){return TransformDirection(v);}public Vector3 TransformPoint(Vector3 v){return position+TransformDirection(v);}}
 public class Camera{public Transform transform=new Transform();public float f=1600;
@@ -17,21 +28,24 @@ public static void Vertex3(float x,float y,float z){v.Add(x.ToString("R"));v.Add
 public enum KeyCode{LeftShift,RightShift}
 public static class Input{public static Vector3 mousePosition;public static bool down,shift;public static bool GetMouseButton(int i){return i==0&&down;}public static bool GetKey(KeyCode k){return shift;}}
 public static class GUIUtility{public static int keyboardControl;public static int hotControl;public static int GetControlID(FocusType f){return 7;}public static void RotateAroundPivot(float a,Vector2 p){GUI.angle=a;}}
-public class Texture2D{public Texture2D(int a,int b){}public void SetPixel(int a,int b,Color c){}public void Apply(){}}
+public enum TextureFormat{RGBA32} public enum FilterMode{Point} public enum TextureWrapMode{Clamp}
+public class Texture2D{public string file;int w,h;Color32[] all;public HideFlags hideFlags;public FilterMode filterMode;public TextureWrapMode wrapMode;public Texture2D(int a,int b){}public Texture2D(int a,int b,TextureFormat f,bool m){w=a;h=b;}public void SetPixels32(Color32[] c){all=c;}
+public string Text(){return w+","+h+","+string.Join("",all.Select(c=>c.r.ToString("x2")+c.g.ToString("x2")+c.b.ToString("x2")+c.a.ToString("x2")));}public void SetPixel(int a,int b,Color c){}public void Apply(){}}
 public static class Time{public static float realtimeSinceStartup=5;} public static class Screen{public static int width=2560,height=1500;}
 public static class GUI{public static GUISkin skin=new GUISkin();public static string tooltip="";public static Color color=Color.white,contentColor=Color.white;public static float angle;static Matrix4x4 m;public static Matrix4x4 matrix{get{return m;}set{angle=0;}}
 static Vector2 off;static void O(string k,Rect r,string t,Color c,float v=0){Console.WriteLine(string.Join("\t",new[]{k,(r.x+off.x).ToString("R"),(r.y+off.y).ToString("R"),r.width.ToString("R"),r.height.ToString("R"),angle.ToString("R"),c.r+","+c.g+","+c.b+","+c.a,v.ToString("R"),t}));}
-public static bool Button(Rect r,string t){O("button",r,t,contentColor);return false;}public static bool Button(Rect r,GUIContent t){return Button(r,t.text);}
+public static bool Button(Rect r,string t){O("button",r,t,contentColor);return false;}public static bool Button(Rect r,GUIContent t){return Button(r,t.text);}public static bool Button(Rect r,GUIContent t,GUIStyle s){O("picture",r,t.text,contentColor);return false;}
 public static void Label(Rect r,string t){O("label",r,t,contentColor);}public static void Label(Rect r,GUIContent t){Label(r,t.text);}
 public static void Box(Rect r,GUIContent t){O("box",r,t.text,color);}
 public static bool Toggle(Rect r,bool b,GUIContent t){O("toggle",r,t.text,contentColor,b?1:0);return b;}public static bool Toggle(Rect r,bool b,string t){return Toggle(r,b,new GUIContent(t));}public static bool Toggle(Rect r,bool b,GUIContent t,GUIStyle s){return Toggle(r,b,t.text,s);}public static bool Toggle(Rect r,bool b,string t,GUIStyle s){O("tab",r,t,contentColor,b?1:0);return b;}
 public static float HorizontalSlider(Rect r,float v,float a,float b){O("slider",r,"",color,(v-a)/(b-a));return v;}
 public static string TextField(Rect r,string t,int n){O("field",r,t,color);return t;}
-public static void DrawTexture(Rect r,Texture2D t){O("rect",r,"",color);}
+public static void DrawTexture(Rect r,Texture2D t){O(t.file!=null?"image":"rect",r,t.file??"",color);}
 public static Vector2 BeginScrollView(Rect a,Vector2 s,Rect b){off=a.position;return s;}public static void EndScrollView(){off=Vector2.zero;}
 public delegate void WindowFunction(int id);public static Rect Window(int i,Rect r,WindowFunction f,string t){O("window",r,t,color);f(i);return r;}public static void DragWindow(){}}}
 public enum ControlTypes{ALLBUTCAMERAS=3,EDITOR_UNDO_REDO=1} public enum ConstructionMode{Place,Move} namespace UnityEngine.EventSystems{public class EventSystem{public static EventSystem current;public bool IsPointerOverGameObject(){return false;}}} public static class InputLockManager{public static void SetControlLock(ControlTypes c,string s){}public static void RemoveControlLock(string s){}}
-public static class HighLogic{public static GUISkin Skin=new GUISkin();} public static class KSPUtil{public static string ApplicationRootPath="/tmp/";}
+public class GameDatabase{public static GameDatabase Instance=new GameDatabase();public Texture2D GetTexture(string s,bool b){return new Texture2D(1,1){file=KSPUtil.ApplicationRootPath+"GameData/"+s+".png"};}}
+public static class HighLogic{public static GUISkin Skin=new GUISkin();} public static class KSPUtil{public static string ApplicationRootPath=Environment.GetEnvironmentVariable("MODROOT")??"/tmp/";}
 public class ConfigNode{public static ConfigNode Load(string s){return null;}public ConfigNode[] GetNodes(string s){return new ConfigNode[0];}public ConfigNode AddNode(string s){return this;}public void AddValue(string a,object b){}public string GetValue(string s){return "";}public bool HasValue(string s){return false;}public void Save(string f){}}
 public class Mods{public object m;public T GetModule<T>(){return (T)m;}}
 public class Part{public Transform transform=new Transform();public Part parent;public uint craftID;public Mods Modules=new Mods();public List<Part> symmetryCounterparts=new List<Part>();public void SetHighlight(bool a,bool b){}}
@@ -67,4 +81,4 @@ if(a.Length==3){ // drags every handle and says how far it ends up from the poin
   Vector2 best=new Vector2(9999,0);foreach(object z in (System.Collections.IEnumerable)get("shown"))if(G(z,"what").ToString()==w&&w!="Ring"){Vector2 dd=(Vector2)G(z,"at")-(at+mv);if(dd.magnitude<best.magnitude)best=dd;}
   real.WriteLine(w+G(h,"station")+" hovered="+got+" now station "+st+" "+lab+" | "+(w.StartsWith("Corner")?c0.outline.points[(int)G(h,"corner")]+">"+c1.outline.points[(int)G(h,"corner")]:"")+" w "+c0.width+">"+c1.width+" h "+c0.height+">"+c1.height+" at "+c0.at+">"+c1.at+" len "+f.length+" | handle off pointer by "+best.magnitude.ToString("0.0")+" px of "+mv.magnitude.ToString("0"));}
  return;}
-var tw=Console.Out;Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);Console.SetOut(tw);ev(EventType.Repaint);}}
+var tw=Console.Out;Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);Console.SetOut(tw);GUI.skin=WindowStyle.Skin;WindowStyle.Skin.Write();ev(EventType.Repaint);}}
