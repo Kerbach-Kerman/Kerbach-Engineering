@@ -38,6 +38,7 @@ namespace KerbachEngineering
         [KSPField] public Vector3 belly = new Vector3(0, 0, -1);
         [KSPField] public float sides = .85f;                       // m from the joint to where the change begins: the sides and top
         [KSPField] public float under = 1.6f;                       // and the belly
+        [KSPField] public float chin = 1;                           // 1 = the belly slopes evenly, 3 = most of its depth comes early
 
         [KSPField(isPersistant = true)] public string outline = ""; // Radii.ToString of the part it was matched to; empty = round, as built
 
@@ -129,7 +130,7 @@ namespace KerbachEngineering
             Matrix4x4 m = ToPart(original);
             if (fit == null)
             {
-                fit = new CowlFit { joint = joint, belly = new Vector2(belly.x, belly.z).normalized, sides = sides, under = under };
+                fit = new CowlFit { joint = joint, belly = new Vector2(belly.x, belly.z).normalized, sides = sides, under = under, chin = chin };
                 var triangles = new List<Vector3>();
                 Vector3[] vertices = source.sharedMesh.vertices;
                 foreach (int index in source.sharedMesh.triangles) triangles.Add(m.MultiplyPoint3x4(vertices[index]));

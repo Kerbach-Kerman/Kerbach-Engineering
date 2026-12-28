@@ -1,5 +1,6 @@
 """Writes OUT.mu, an engine with its cowling bent to a cockpit by the plugin's own code, for cockpit_view.py's engine: view.
-Usage: python fit_preview.py PARTS engine cockpit MANAGED OUT.mu [mesh]   (needs Mono; MANAGED = KSP_x64_Data/Managed; reads the joint and reach from engine.cfg)"""
+Usage: python fit_preview.py PARTS engine cockpit MANAGED OUT.mu [mesh] [lengths]   (needs Mono; MANAGED = KSP_x64_Data/Managed; reads the joint and reach from engine.cfg)
+lengths = old:new,old:new... tries other lengths: distances behind the spinner tip, moved with everything on the engine, the flat end staying where it is."""
 import sys, os, re, subprocess, tempfile, shutil
 import bpy
 from mathutils import Vector as V, Quaternion as Q, Matrix
@@ -18,13 +19,21 @@ J = [float(v) for v in get('joint').split(',')]; top = float(re.search(r'node_st
 mu, E = meshes(f'{d}/{eng}.mu'); _, C = meshes(f'{d}/cockpit_{cock}.mu')
 uni = lambda p: (p.x, p.z, p.y)                         # Blender's axes to Unity's; that also turns the faces over, which does not matter here
 def faces(s, w, f): return [f(uni(w@V(s.verts[i]))) for sub in s.submeshes for t in sub for i in t]
+if len(sys.argv) > 7:
+    K = [tuple(map(float, k.split(':'))) for k in sys.argv[7].split(',')]
+    def remap(x):
+        for (a, p), (b, q) in zip(K, K[1:]):
+            if x <= b: break
+        return p+(q-p)*(x-a)/(b-a)
+    for s, w in E.values():
+        i = w.inverted(); v = [w@V(p) for p in s.verts]; s.verts = [tuple(i@V((p.x, p.y, J[1]+K[-1][1]-remap(J[1]+K[-1][0]-p.z)))) for p in v]
 cs, cw = E[mesh]; A = faces(cs, cw, lambda p: p)
 B = [q for s, w in C.values() for q in faces(s, w, lambda p: (-p[0], p[1]-top+J[1], -p[2]+J[2]))]      # the engine turned roof up onto the cockpit
 pts = [(*uni(cw@V(v)), *uni(cw.to_3x3()@V(n))) for v, n in zip(cs.verts, cs.normals)]
 t = tempfile.mkdtemp()
 for l in ('UnityEngine.CoreModule', 'UnityEngine.SharedInternalsModule'): shutil.copy(f'{managed}/{l}.dll', t)
 P = f'{H}/plugin/shapes'; subprocess.run(['mcs', '-optimize+', f'-out:{t}/bend.exe', f'-r:{t}/UnityEngine.CoreModule.dll', f'{P}/ShapeBuilder.cs', f'{P}/CowlFit.cs', f'{P}/tests/BendTool.cs'], check=True)
-txt = '\n'.join([' '.join(map(str, [get('sides'), get('under'), *J]))]+[l for L in (A, B, pts) for l in [str(len(L))]+[' '.join(map(repr, p)) for p in L]])
+txt = '\n'.join([' '.join(map(str, [get('sides'), get('under'), get('chin'), *J]))]+[l for L in (A, B, pts) for l in [str(len(L))]+[' '.join(map(repr, p)) for p in L]])
 r = subprocess.run(['mono', f'{t}/bend.exe'], input=txt, text=True, capture_output=True); assert r.returncode == 0, r.stderr+r.stdout
 R = [list(map(float, l.split())) for l in r.stdout.split('\n') if l]; back = cw.inverted(); shutil.rmtree(t)
 cs.verts = [tuple(back@V((a[0], a[2], a[1]))) for a in R]; cs.normals = [tuple(back.to_3x3()@V((a[3], a[5], a[4]))) for a in R]

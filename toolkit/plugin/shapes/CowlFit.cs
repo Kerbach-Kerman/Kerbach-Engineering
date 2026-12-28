@@ -74,6 +74,7 @@ namespace KerbachEngineering.Shapes
         public Vector3 joint;                       // middle of the flat end: the attachment node
         public Vector2 belly = new Vector2(0, -1);  // which way the belly is, as (x, z)
         public float sides = .85f, under = 1.6f;    // how far from the joint the change begins, on the sides and top and under the belly
+        public float chin = 1;                      // 1 = the belly slopes evenly; more = it drops early, behind the spinner, like a Spitfire's (3)
         public Radii target;                        // null = as built
 
         readonly List<float> ringAt = new List<float>();        // distance from the joint, growing
@@ -140,10 +141,19 @@ namespace KerbachEngineering.Shapes
             if (target == null || !Ready) return 0;
             float down = Mathf.Cos(angle) * belly.x + Mathf.Sin(angle) * belly.y;
             float w = Mathf.Clamp01((down - .05f) / .75f);
-            float reach = Mathf.Min(Mathf.Lerp(sides, under, w * w * (3 - 2 * w)), ringAt[ringAt.Count - 1]);
+            w = w * w * (3 - 2 * w);
+            return (1 - w) * Shift(d, angle, sides, 1) + w * Shift(d, angle, under, chin);
+        }
+
+        float Shift(float d, float angle, float reach, float fullness)
+        {
+            reach = Mathf.Min(reach, ringAt[ringAt.Count - 1]);
             if (d >= reach) return 0;
+            float t = Mathf.Clamp01(1 - d / reach), from = Own(reach, angle), to = target.At(angle), whole = to - from;
+            // a chin: most of the depth is reached early on, and the rest runs level into the part behind
+            if (fullness > 1) return from + whole * (1 - Mathf.Pow(1 - t, fullness)) - Own(d, angle);
             // from the skin where the change begins, carrying on in its own direction, to the target: one smooth curve that ignores the flare between
-            float t = Mathf.Clamp01(1 - d / reach), from = Own(reach, angle), to = target.At(angle), whole = to - from, ahead = Mathf.Min(reach + .1f, ringAt[ringAt.Count - 1]);
+            float ahead = Mathf.Min(reach + .1f, ringAt[ringAt.Count - 1]);
             float slope = ahead - reach < .02f ? whole : (from - Own(ahead, angle)) / (ahead - reach) * reach;
             slope = whole >= 0 ? Mathf.Clamp(slope, 0, 2 * whole) : Mathf.Clamp(slope, 2 * whole, 0);      // never past the target and back
             float t2 = t * t, t3 = t2 * t;
