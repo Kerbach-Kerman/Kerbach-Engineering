@@ -11,7 +11,7 @@ Country = where it was designed or, for a licensed type, whose version it is; ''
 import glob, os, re, sys
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
-ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile'.split()
 
 # role: part name, era, country
 PARTS = {name: (era, country, role) for role, table in dict(
@@ -51,6 +51,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachRocket_m8 ww2late us;    kerbachRocket_s5 postwar ussr''',
     torpedo='''
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
+    missile='''
+        kerbachMissile_fritzx ww2late de''',
     ammo='''
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late de

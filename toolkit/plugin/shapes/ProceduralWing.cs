@@ -23,6 +23,10 @@ namespace KerbachEngineering
         [KSPField(isPersistant = true)] public bool oneFoil = true;         // every rib has the same airfoil (but its own thickness)
         [KSPField(isPersistant = true)] public float strength = 1;          // times the weight; Ferram lets a heavier wing bear more
 
+        [KSPField(isPersistant = true)] public bool tank;                   // fuel between the spars
+        [KSPField(isPersistant = true)] public float tankReach = .6f;       // from the root out to this share of the span
+        [KSPField(isPersistant = true)] public string fuels = "LiquidFuel:1";       // the share of the tank that each fuel gets (FuelMix.cs)
+
         [KSPField(guiActiveEditor = true, guiName = "Weight", groupName = Group, groupDisplayName = GroupTitle)]
         public string weightText = "";
 
@@ -30,13 +34,19 @@ namespace KerbachEngineering
         [KSPField] public float skinMass = .0135f;                          // t per m2 of skin (top and bottom), spars and ribs included
         [KSPField] public float skinCost = 45f;                             // funds per m2 of skin
 
+        [KSPField] public float tankUse = .85f;                             // the share of the room between the spars that a tank can fill
+        [KSPField] public float tankMass = .08f;                            // t per m3 a tank holds: kg per litre
+        [KSPField] public float tankCost = 60;                              // funds per m3
+
         List<WingStation> stations;
         Mesh skinMesh, endsMesh;
         readonly List<MeshCollider> colliders = new List<MeshCollider>();   // one for each stretch
         readonly List<Mesh> hullMeshes = new List<Mesh>();
         WingShape built;                                                    // what the meshes show now
         WingBody body;
-        float skinArea, settleTime;
+        float skinArea, settleTime, room;                                   // room: m3 between the spars, as far as the tank reaches
+        Vector3 roomCentre;
+        int mixed;                                                          // which of the craft's engines the tank was last filled for
         bool settling, leads;
 
         List<WingStation> Stations
@@ -66,7 +76,7 @@ namespace KerbachEngineering
         // sizes within bounds, the root's middle on the attachment point, and every cut between its neighbours with a little room
         void Tidy()
         {
-            span = Mathf.Clamp(span, .1f, MostSpan); strength = Mathf.Clamp(strength, .1f, 5);
+            span = Mathf.Clamp(span, .1f, MostSpan); strength = Mathf.Clamp(strength, .1f, 5); tankReach = Mathf.Clamp(tankReach, .05f, 1);
             int n = stations.Count;
             stations[0].at = 0; stations[n - 1].at = 1;
             float room = Mathf.Min(Mathf.Max(.01f, .03f / span), .5f / n), back = stations[0].back, up = stations[0].up;
@@ -128,7 +138,8 @@ namespace KerbachEngineering
 
         // ---- for the window
 
-        public string WeightText { get { return weightText; } }
+        /// <summary>With the fuel in it.</summary>
+        public string WeightText { get { return (Mass + (tank ? FuelMix.Mass(part) : 0)).ToString("F3") + " t"; } }
         public int StationCount { get { return Stations.Count; } }
         public WingStation GetStation(int index) { return Stations[Mathf.Clamp(index, 0, Stations.Count - 1)].Clone(); }
         /// <summary>The shape as it stands on the craft now.</summary>
@@ -200,6 +211,7 @@ namespace KerbachEngineering
                 var module = twin.Modules.GetModule<KerbachProceduralWing>();
                 if (module == null) continue;
                 module.span = span; module.ribs = ribs; module.smooth = smooth; module.roundTip = roundTip; module.oneFoil = oneFoil; module.strength = strength;
+                module.tank = tank; module.tankReach = tankReach; module.fuels = fuels;
                 module.stations = null;
                 module.Edited(false, shift);
             }
@@ -237,7 +249,40 @@ namespace KerbachEngineering
             if (!settling) StartCoroutine(Settle());
         }
 
-        void Update() { if (HighLogic.LoadedSceneIsEditor) MakeRoom(); }
+        void Update()
+        {
+            if (!HighLogic.LoadedSceneIsEditor) return;
+            MakeRoom();
+            Balance();                                                      // the player may move the fuel slider in the right-click menu
+        }
+
+        void FixedUpdate() { if (HighLogic.LoadedSceneIsFlight && tank) Balance(); }
+
+        // ---- the fuel tank
+
+        /// <summary>What a tank in here holds, in m3.</summary>
+        public float TankVolume { get { return room * tankUse; } }
+        public float Share(string fuel) { return FuelMix.Share(fuels, fuel); }
+        public void SetShare(string fuel, float share) { fuels = FuelMix.With(fuels, fuel, share); Edited(); }
+
+        /// <summary>Fills the tank with what the craft's engines burn. Pressed again: for the next kind of engine. Returns what to tell the player.</summary>
+        public string FillForEngines()
+        {
+            string before = fuels, said = FuelMix.ForEngines(ref fuels, ref mixed);
+            if (fuels != before) Edited();
+            return said;
+        }
+
+        float SkinMass { get { return SkinArea * skinMass * strength; } }
+
+        // the centre of mass lies between skin and tank, and moves as the fuel is burnt
+        void Balance()
+        {
+            if (body == null) return;
+            float skin = SkinMass, full = tank ? TankVolume * tankMass + FuelMix.Mass(part) : 0;
+            // these belong to the part, not to its model
+            part.CoMOffset = Vector3.Scale((body.skinCentre * skin + roomCentre * full) / (skin + full), part.mirrorVector);
+        }
 
         void Rebuild()
         {
@@ -248,14 +293,16 @@ namespace KerbachEngineering
             Show("Ends", body.ends, ref endsMesh);
             Collide();
 
+            room = built.Tank(tankReach, out roomCentre);
+            FuelMix.Fill(part, tank ? TankVolume : 0, fuels);
+            Balance();
             Vector3 hand = part.mirrorVector;                               // these belong to the part, not to its model
-            part.CoMOffset = Vector3.Scale(body.skinCentre, hand);
             part.CoLOffset = part.CoPOffset = Vector3.Scale(body.quarter, hand);
             part.breakingForce = part.breakingTorque = Mathf.Max(100, 150 * body.area * strength);
             var lifting = part.Modules.GetModule<ModuleLiftingSurface>();
             if (lifting != null) lifting.deflectionLiftCoeff = body.area / 3.52f;       // KSP's own wings: 1 for 3.52 m2
             TellFerram(false);
-            weightText = Mass.ToString("F3") + " t";
+            weightText = Mass.ToString("F3") + (tank ? " + " + FuelMix.Mass(part).ToString("F3") : "") + " t";
             part.UpdateMass();
         }
 
@@ -390,11 +437,11 @@ namespace KerbachEngineering
         }
 
         float SkinArea { get { return skinArea > 0 ? skinArea : skinArea = Wanted.Build().skinArea; } }
-        float Mass { get { return SkinArea * skinMass * strength; } }
+        float Mass { get { return SkinMass + (tank ? TankVolume * tankMass : 0); } }
 
         public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return Mass - defaultMass; }
         public ModifierChangeWhen GetModuleMassChangeWhen() { return HighLogic.LoadedSceneIsEditor ? ModifierChangeWhen.CONSTANTLY : ModifierChangeWhen.FIXED; }
-        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return SkinArea * skinCost - defaultCost; }
+        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return SkinArea * skinCost + (tank ? TankVolume * tankCost + FuelMix.Cost(part) : 0) - defaultCost; }
         public ModifierChangeWhen GetModuleCostChangeWhen() { return GetModuleMassChangeWhen(); }
     }
 }
