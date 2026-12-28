@@ -1,0 +1,144 @@
+// The tests a run.cfg can ask for. A new kind of test: one more case in Start and one coroutine.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+namespace KerbachQA
+{
+    public static class Tests
+    {
+        public static IEnumerator Start(ConfigNode node, Report.Result result, Report report, Action alive)
+        {
+            switch (node.GetValue("type"))
+            {
+                case "parts": return Parts(node, result, report, alive);
+                default: throw new Exception("unknown test type: " + node.GetValue("type"));
+            }
+        }
+
+        // Puts each matching part alone in the SPH, in every look, and takes a picture of it.
+        // part = pattern with * (several allowed); looks = false for the first look only
+        static IEnumerator Parts(ConfigNode node, Report.Result summary, Report report, Action alive)
+        {
+            string pattern = "^(" + string.Join("|", node.GetValues("part")
+                .Select(p => Regex.Escape(p.Replace('_', '.')).Replace("\\*", ".*")).ToArray()) + ")$";
+            List<AvailablePart> parts = PartLoader.LoadedPartsList
+                .Where(p => p.partPrefab != null && Regex.IsMatch(p.name.Replace('_', '.'), pattern)).OrderBy(p => p.name).ToList();
+            if (parts.Count == 0) throw new Exception("no loaded part matches " + pattern);
+            summary.Notes.Add(parts.Count + " parts");
+            bool allLooks = node.GetValue("looks") != "false";
+
+            foreach (AvailablePart info in parts)
+            {
+                alive();
+                Report.Result result = report.Add(info.name);
+                float began = Time.realtimeSinceStartup;
+                int errors = report.ErrorCount;
+
+                string craft = Path.Combine(report.Folder, "test.craft");
+                OnePartCraft(info).Save(craft);
+                EditorLogic.LoadShipFromFile(craft);
+                for (int i = 0; i < 300 && !Loaded(info); i++) yield return null;
+                if (!Loaded(info)) { result.Fail("did not load in the SPH"); continue; }
+                Part part = EditorLogic.fetch.ship.parts[0];
+                for (int i = 0; i < 30; i++) yield return null;
+
+                List<string> looks = part.variants == null || !allLooks
+                    ? new List<string> { null } : part.variants.variantList.Select(v => v.Name).ToList();
+                var paint = new Paint(part);
+                List<string> paints = allLooks && paint.Names.Count > 0 ? paint.Names : new List<string> { null };
+                var sheet = new Photo.Sheet(paints.Count, looks.Count);
+                result.Notes.Add("rows: " + string.Join(", ", looks.Select(l => l ?? "as it comes").ToArray()));
+                result.Notes.Add("columns: " + string.Join(", ", paints.Select(l => l ?? "as it comes").ToArray()));
+                for (int row = 0; row < looks.Count; row++)
+                {
+                    if (looks[row] != null) part.variants.SetVariant(looks[row]);
+                    for (int column = 0; column < paints.Count; column++)
+                    {
+                        alive();
+                        if (paints[column] != null) paint.Set(column);
+                        for (int i = 0; i < 3; i++) yield return null;
+                        yield return new WaitForEndOfFrame();
+                        Photo.Look seen = sheet.Take(part, column, row);
+                        string where = (looks[row] ?? "") + (paints[column] == null ? "" : " / " + paints[column]);
+                        if (where != "") where += ": ";
+                        if (seen.Share < 0.005f) result.Fail(where + "nothing to see in the picture");
+                        else if (seen.Brightness < 0.04f) result.Fail(where + "the picture is black");
+                        foreach (string m in seen.Problems) result.Fail(where + m);
+                        result.Notes.Add(where + string.Format("fills {0:0.0}% of the picture, brightness {1:0.00}", seen.Share * 100, seen.Brightness));
+                    }
+                }
+                sheet.Save(Path.Combine(report.Folder, info.name + ".jpg"));
+                result.Pictures.Add(info.name + ".jpg");
+                foreach (string e in report.ErrorsSince(errors).Distinct().Take(10))
+                    if (e.Contains(", ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
+                result.Seconds = Time.realtimeSinceStartup - began;
+                report.Write();
+            }
+        }
+
+        static bool Loaded(AvailablePart info)
+        {
+            ShipConstruct ship = EditorLogic.fetch.ship;
+            return ship != null && ship.parts.Count == 1 && ship.parts[0] != null
+                && ship.parts[0].partInfo != null && ship.parts[0].partInfo.name == info.name;
+        }
+
+        public static ConfigNode OnePartCraft(AvailablePart info)
+        {
+            var craft = new ConfigNode();
+            craft.AddValue("ship", "KerbachQA");
+            craft.AddValue("version", Versioning.GetVersionString());
+            craft.AddValue("description", "");
+            craft.AddValue("type", "SPH");
+            craft.AddValue("size", "1,1,1");
+            ConfigNode part = craft.AddNode("PART");
+            string[] values = {
+                "part", info.name + "_4290000001", "partName", "Part", "persistentId", "4290000001",
+                "pos", "0,10,0", "attPos", "0,0,0", "attPos0", "0,10,0",
+                "rot", "0,0,0,1", "attRot", "0,0,0,1", "attRot0", "0,0,0,1", "mir", "1,1,1",
+                "symMethod", "Mirror", "autostrutMode", "Off", "rigidAttachment", "False",
+                "istg", "0", "resPri", "0", "dstg", "0", "sidx", "-1", "sqor", "-1", "sepI", "-1",
+                "attm", "0", "modCost", "0", "modMass", "0", "modSize", "0,0,0" };
+            for (int i = 0; i < values.Length; i += 2) part.AddValue(values[i], values[i + 1]);
+            foreach (string n in new[] { "EVENTS", "ACTIONS", "PARTDATA" }) part.AddNode(n);
+            return craft;
+        }
+    }
+
+    // The paint choices of a part: Textures Unlimited's KSPTextureSwitch, used without needing that mod to build.
+    class Paint
+    {
+        public readonly List<string> Names = new List<string>();
+        readonly List<PartModule> switches = new List<PartModule>();
+
+        public Paint(Part part)
+        {
+            foreach (PartModule m in part.Modules)
+                if (m.moduleName == "KSPTextureSwitch") switches.Add(m);
+            if (switches.Count > 0) Names.AddRange(Options(switches[0]));
+        }
+
+        static string[] Options(PartModule m)
+        {
+            var control = m.Fields["currentTextureSet"].uiControlEditor as UI_ChooseOption;
+            return control == null || control.options == null ? new string[0] : control.options;
+        }
+
+        // The same choice on every painted section of the part.
+        public void Set(int index)
+        {
+            foreach (PartModule m in switches)
+            {
+                string[] options = Options(m);
+                if (index >= options.Length) continue;
+                m.Fields["currentTextureSet"].SetValue(options[index], m);
+                m.GetType().GetMethod("enableTextureSet").Invoke(m, new object[] { options[index], false, true });
+            }
+        }
+    }
+}
