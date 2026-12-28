@@ -58,26 +58,33 @@ def blister(w, a, st, seg=10):
     for i, (s, t) in enumerate(zip(st, st[1:])):
         v0, v1 = (w.bv('paint', .08+.84*k/(len(st)-1)) for k in (i, i+1))
         for j in range(seg): w.quad([P(s, j), P(t, j), P(t, j+1), P(s, j+1)], [(u(j), v0), (u(j), v1), (u(j+1), v1), (u(j+1), v0)])
-def front(w):
+def rise(x, a):
+    """How much higher the Fw 190's gun cover lies than the round body, falling to nothing at the flat end."""
+    e = max(0, min(1, (50-abs((a-90+180) % 360-180))/25)); t = max(0, min(1, (x-2.03)/(L-2.03))); return .062*e*e*(3-2*e)*(1-t*t*(3-2*t))
+def front(w, stub=0):
     w.lathe('paint', [(.66, .398), (.60, .400), (.572, .412), (.560, .435), (.566, .462), (.60, .500), (.67, .540), (.76, .583), (.90, .632), (1.02, .651), (1.10, .656), (1.40, .663), (1.55, RC)], 56, uo=-.395)     # armoured ring with the oil tank and cooler inside
     for x, r in ((.675, .543), (.905, .634)): w.lathe('dark', [(x, r+.0012), (x+.007, r+.0042)], 56)                                # its two joints
     w.lathe('paint', [(1.55, RC), (1.555, RC-.004), (1.56, RC), (1.89, RC)], 56, uo=-.395)
     w.lathe('dark', [(1.89, RC-.008), (1.30, RC-.010), (1.03, .643), (.90, .620), (.84, .47), (.66, .398)], 40)
     w.lathe('dark', [(1.85, .54), (1.90, .55), (1.99, .620)], 40)
-    def arc(band, a0, a1, r0, r1, x0, x1, n=8, t=.008, v=(.70, .97)):
-        P = lambda i, k, d: w.p((x0, x1)[k], (r0, r1)[k]-d, a0+(a1-a0)*i/n); u = lambda i: (a0+(a1-a0)*i/n)/360
+    def arc(band, a0, a1, r0, r1, x0, x1, n=8, t=.008, v=(.70, .97), top=0):
+        P = lambda i, k, d: S(i, k, d); u = lambda i: (a0+(a1-a0)*i/n)/360; m = max(1, round((x1-x0)/.06)); A = lambda i: a0+(a1-a0)*i/n; S = lambda i, c, d=0: w.p(x0+(x1-x0)*c, r0+(r1+rise(x1, A(i))*top-r0)*c-d, A(i))
         for i in range(n):
-            w.quad([P(i, 0, 0), P(i, 1, 0), P(i+1, 1, 0), P(i+1, 0, 0)], [(u(i), w.bv(band, v[0])), (u(i), w.bv(band, v[1])), (u(i+1), w.bv(band, v[1])), (u(i+1), w.bv(band, v[0]))])
+            for k in range(m): c, d = k/m, (k+1)/m; w.quad([S(i, c), S(i, d), S(i+1, d), S(i+1, c)], [(u(i), w.bv(band, v[0]+(v[1]-v[0])*c)), (u(i), w.bv(band, v[0]+(v[1]-v[0])*d)), (u(i+1), w.bv(band, v[0]+(v[1]-v[0])*d)), (u(i+1), w.bv(band, v[0]+(v[1]-v[0])*c))])      # short pieces, so that they bend with the skin
             w.quad([P(i, 1, 0), P(i, 1, t), P(i+1, 1, t), P(i+1, 1, 0)], [w.sw('iron', .5+.1*q, .5) for q in (0, 1, 1, 0)])
             w.quad([P(i+1, 0, 0), P(i+1, 0, t), P(i, 0, t), P(i, 0, 0)], [w.sw('iron', .5+.1*q, .5) for q in (0, 1, 1, 0)])
         for i, o in ((0, 1), (n, -1)): w.quad([P(i, 0, 0), P(i, 0, t), P(i, 1, t), P(i, 1, 0)][::o], [w.sw('iron', .5+.1*q, .5) for q in (0, 1, 1, 0)])
-    for a0, a1, n in ((45, 135, 12), (197, 220, 4), (320, 343, 4)): arc('paint', a0, a1, RC, RB+.003, 1.89, 2.03, n)                 # closed between the groups of pipes
+    for a0, a1, n in ((45, 135, 12), (197, 220, 4), (320, 343, 4)): arc('paint', a0, a1, RC, RB+.003, 1.89, 2.03, n, top=stub)                 # closed between the groups of pipes
     for m in (14, 166):                                   # three cooling slots behind the pipes on each side
         arc('steel', m-29, m+29, RB+.004, RB+.004, 2.05, 2.40, 8, .010)
         for k in range(3): x = 2.17+.062*k; arc('dark', m-22, m+22, RB+.0055, RB+.0055, x, x+.030, 8, .003, (.3, .7)); arc('paint', m-22, m+22, RB+.005, RB+.018, x+.030, x+.052, 8, .010)
     for a in (-8, 188): blister(w, a, [(.93, .01, 0, .628), (1.00, .070, .022, .640), (1.12, .110, .045, .652), (1.35, .125, .056, .660), (1.62, .120, .052, RC), (1.80, .095, .032, RC), (1.885, .06, .010, RC)])     # over the air ducts
-w = Mesh(L); front(w)                                             # standard: flat end that bolts to a fuselage
-w.lathe('paint', [(1.95, .605), (2.00, RB-.004), (2.08, RB), (L, RB)], 48, uo=.3); w.lathe('steel', [(L, RB), (L+.001, 0)], 48)
+w = Mesh(L); front(w, 1)                                          # standard: flat end that bolts to a fuselage
+X = [1.95, 2.00, 2.03, 2.08, 2.14, 2.20, 2.26, 2.32, 2.38, L]
+for x0, x1 in zip(X, X[1:]):                                      # in short rings, so that the Match button can bend it
+    v0, v1 = (w.bv('paint', (x-X[0])/(L-X[0])) for x in (x0, x1)); R = lambda x, a: (RB if x > 2.00 else RB-.030*(2.00-x)/.05)+rise(x, a)
+    for j in range(48): a, b_ = 7.5*j, 7.5*(j+1); w.quad([w.p(x0, R(x0, a), a), w.p(x1, R(x1, a), a), w.p(x1, R(x1, b_), b_), w.p(x0, R(x0, b_), b_)], [(.3+j/48, v0), (.3+j/48, v1), (.3+(j+1)/48, v1), (.3+(j+1)/48, v0)])
+w.lathe('steel', [(L, RB), (L+.001, 0)], 48)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
 TAIL, X0 = 4.30, 2.42
@@ -132,7 +139,7 @@ for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
 hull(O['Core'], 'CoreHull1', [(.0, .03), (.05, .118), (.16, .204), (.33, .264), (.545, .282)], L, 12); hull(O['Core'], 'CoreHull2', [(.61, .27), (.80, .27), (.94, .30)], L)
 hull(O['Bare'], 'BareHull1', [(.99, .635), (1.47, .635)], L); hull(O['Bare'], 'BareHull2', [(1.47, .57), (1.69, .57)], L); hull(O['Bare'], 'BareHull3', [(1.69, .45), (L, .57)], L)
 FH = [(.560, .435), (.60, .500), (.76, .583), (.90, .632), (1.10, .656), (1.89, RC), (2.03, .640)]
-hull(O['Cowl'], 'CowlHull1', FH, L); hull(O['Cowl'], 'CowlHull2', [(2.03, RB), (L, RB)], L)
+hull(O['Cowl'], 'CowlHull1', FH, L); hull(O["Cowl"], "CowlHull2", [(x, RB) for x in (2.03, 2.17, 2.31, L)], L)
 for o, k, f in (('AltCowl', 'AltHull', ring), ('StraightCowl', 'StraightHull', ring0)):
     hull(O[o], k+'1', FH, L)
     hull(O[o], k+'2', [v for x in (2.03, 2.42, 2.85, 3.31) for v in f(x, 18)], L); hull(O[o], k+'3', [v for x in (3.31, 3.74, 4.05, 4.25, TAIL) for v in f(x, 18)], L)
