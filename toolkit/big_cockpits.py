@@ -123,7 +123,7 @@ class Crews(dict):                                      # id -> CREW of noses/<i
     def __missing__(s, id): m = shapes.nose(id); s[id] = dict(m.CREW, furnish=m.furnish, outside=getattr(m, 'outside', None)); return s[id]
 CREWS = Crews()
 
-# shape() may return spots: empty places for the mod's own turrets, (name, x, up, direction out of the skin as (back, up), node size)
+# shape() may return spots: empty places for the mod's own turrets, (name, x, up, direction out of the skin as (back, up), node size, and its place to the right if it isn't in the middle)
 CFG = '''// A bomber's cockpit of Kerbach Engineering. Written by toolkit/big_cockpits.py; change the tables there, not this file.
 PART
 {{
@@ -169,7 +169,7 @@ PART
 '''
 def config(id, n):
     k = CREWS[id]; q = shapes.NOSES[id](); rest = open(os.path.dirname(os.path.abspath(__file__))+'/cockpits.py').read(); rest = rest[rest.index('	MODULE\n	{{\n		name = ModuleScienceExperiment'):rest.index('{intake}')]      # crew report, storage and battery are the same as in the small cockpits
-    return tagged(CFG.format(id=id, h=q['L']/2, back=-q['node']+0., spots=''.join(f'\n\tnode_stack_{n} = 0.0, {q["L"]/2-x:.4f}, {-z+0.:.3f}, 0.0, {-d[0]+0.:.1f}, {-d[1]+0.:.1f}, {size}' for n, x, z, d, size in q.get('spots', ())), node=2 if k['size'] == 'size2' else 1, mass=k['kg']/1000, n=n, **{a: k[a] for a in 'entry cost title text crew tags size'.split()})+rest.replace('{{', '{').replace('}}', '}').replace('amount = 50', f'amount = {50*n}').replace('maxAmount = 50', f'maxAmount = {50*n}')+'}\n')
+    return tagged(CFG.format(id=id, h=q['L']/2, back=-q['node']+0., spots=''.join(f'\n\tnode_stack_{n} = {sum(y)+0.:.{3 if y else 1}f}, {q["L"]/2-x:.4f}, {-z+0.:.3f}, 0.0, {-d[0]+0.:.1f}, {-d[1]+0.:.1f}, {size}' for n, x, z, d, size, *y in q.get('spots', ())), node=2 if k['size'] == 'size2' else 1, mass=k['kg']/1000, n=n, **{a: k[a] for a in 'entry cost title text crew tags size'.split()})+rest.replace('{{', '{').replace('}}', '}').replace('amount = 50', f'amount = {50*n}').replace('maxAmount = 50', f'maxAmount = {50*n}')+'}\n')
 
 def build(out, id, iva):
     k = CREWS[id]; s = Nose(id); q = s.q; root, _ = start('cockpit_'+id); tex = 'kerbach_nose_'+id; b = s.off; L = s.L
