@@ -33,6 +33,11 @@ def paint(n):
             x0, y0, w, h = r[e_]; fill('rectangle', (x0-4, y0-4, x0+w+4, y0+h+4), 'metal', 140); cx, cy = x0+w/2, y0+h/2
             for q in range(-3, 4): seam((cx+q*34, y0), (cx+q*34, y0+h)); [bolt(cx+q*34+5, y0+4+i*9, 1.3, 'iron') for i in range(29)]
             fill('ellipse', (cx-16, cy-16, cx+16, cy+16), 'iron', 175)
+        if any(q[0] == 'scoop' for q in k.bits):                                                          # radiator housing: one half, belly at the top edge; and the radiator's face
+            x0, y0, w, h = r['scoop']; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'paint'); [seam((x0+w*u, y0-5), (x0+w*u, y0+h+5), c=(118, 120, 124)) for u in (.12, .56, .80)]; [rivets([(x0+w*u, y0), (x0+w*u, y0+h)], 0, 7, .8) for u in (.10, .14, .54, .58, .82)]
+            x0, y0, w, h = r['grille']; fill('rectangle', (x0-5, y0-5, x0+w+5, y0+h+5), 'iron', 90)
+            for i in range(44):
+                for j in range(10): cx, cy = x0+(i+.5*(j % 2))*6, y0+3+j*5.3; D['col'].ellipse([(cx-2.1)*K, (cy-2.1)*K, (cx+2.1)*K, (cy+2.1)*K], fill=(14, 15, 16))
         for t, m_ in (('plain', 'paint'), ('dark', 'dark'), ('metal', 'metal')): x0, y0, w, h = r[t]; fill('rectangle', (x0-6, y0-6, x0+w+6, y0+h+6), m_)
     save(sys.argv[1], f'kerbach_cockpits{n}', False)
 def k_tones(k): return ()                                # room for painted areas; the skin stays plain, so that a new color covers all of it
