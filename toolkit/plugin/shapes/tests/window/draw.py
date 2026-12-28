@@ -40,6 +40,7 @@ for fn in sys.argv[2:]:
             elif w>9 or a or h<3: d.line([x,y+h/2,x+w*math.cos(q),y+h/2+w*math.sin(q)],fill=c,width=max(1,round(h)))
             else: d.line([x,y,x+w,y+h/2],fill=c)
         elif k=='image': p=Image.open(t).convert('RGBA').resize((round(w),round(h)),Image.LANCZOS); im.paste(p,(round(x),round(y)),p)
+        elif k=='part': q,u,v,n=t.split('|'); p=Image.open(q).convert('RGBA'); u,v,n=(round(float(z)*p.width) for z in(u,v,n)); p=p.crop((u,p.height-v-n,u+n,p.height-v)); im.paste(p,(round(x),round(y)),p)
         elif k=='slider': put('slider',x,y,w,h); put('thumb',x+(w-12)*min(1,max(0,v)),y-1,12,h+2)
         else: put({'tab':'button'}.get(k,k),x,y,w,h,t,v,c if k=='label' and c[:3]!=(255,255,255) else None)
 im.save(sys.argv[1])

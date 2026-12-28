@@ -7,10 +7,12 @@ public class Event{public static Event current=new Event();public EventType type
 public class GUIContent{public static GUIContent none=new GUIContent("");public string text,tooltip;public GUIContent(string t,string h=""){text=t;tooltip=h;}}
 public class GUIStyleState{public Texture2D background;public Color textColor;} public enum TextAnchor{UpperLeft,MiddleLeft,MiddleCenter} public enum TextClipping{Overflow,Clip}
 public class RectOffset{public int left,right,top,bottom;public RectOffset(){}public RectOffset(int l,int r,int t,int b){left=l;right=r;top=t;bottom=b;}}
-public class Font{public string path;public HideFlags hideFlags;public Font(string p){path=p;}} public class Object{public static T Instantiate<T>(T t){return t;}}
+// stands in for the computer's fonts: FONT, a .ttf of about the width of Bahnschrift
+public static class Debug{public static void Log(object o){}public static void LogError(object o){Console.Error.WriteLine(o);}public static void LogWarning(object o){}}
+public class Font{public string path;public bool dynamic=true;public HideFlags hideFlags;public static string[] GetOSInstalledFontNames(){return new[]{"Bahnschrift"};}public static Font CreateDynamicFontFromOSFont(string n,int s){return new Font{path=Environment.GetEnvironmentVariable("FONT")??"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"};}} public class Object{public static T Instantiate<T>(T t){return t;}}
 public class GUIStyle{public Font font;public int fontSize;public TextAnchor alignment;public RectOffset padding=new RectOffset(),border=new RectOffset(),margin=new RectOffset();public bool richText,wordWrap;public TextClipping clipping;public float fixedWidth;
 public GUIStyleState normal=new GUIStyleState(),hover=new GUIStyleState(),active=new GUIStyleState(),focused=new GUIStyleState(),onNormal=new GUIStyleState(),onHover=new GUIStyleState(),onActive=new GUIStyleState(),onFocused=new GUIStyleState();
-public GUIStyle(){}public GUIStyle(GUIStyle s){foreach(var f in typeof(GUIStyle).GetFields())f.SetValue(this,f.GetValue(s));}}
+public Vector2 CalcSize(GUIContent c){return new Vector2(99,9);}public GUIStyle(){}public GUIStyle(GUIStyle s){foreach(var f in typeof(GUIStyle).GetFields())f.SetValue(this,f.GetValue(s));}}
 public class GUISettings{public Color cursorColor,selectionColor;}
 public class GUISkin{public HideFlags hideFlags;public Font font;public GUISettings settings=new GUISettings();public GUIStyle button,window,label,box,toggle,textField,horizontalSlider,horizontalSliderThumb,verticalScrollbar,verticalScrollbarThumb,verticalScrollbarUpButton,verticalScrollbarDownButton,scrollView;
 // each style for draw.py: name, font, size, anchor, padding, border, fixed width, then the usual and the switched-on picture with their text colors
@@ -40,7 +42,7 @@ public static void Box(Rect r,GUIContent t){O("box",r,t.text,color);}
 public static bool Toggle(Rect r,bool b,GUIContent t){O("toggle",r,t.text,contentColor,b?1:0);return b;}public static bool Toggle(Rect r,bool b,string t){return Toggle(r,b,new GUIContent(t));}public static bool Toggle(Rect r,bool b,GUIContent t,GUIStyle s){return Toggle(r,b,t.text,s);}public static bool Toggle(Rect r,bool b,string t,GUIStyle s){O("tab",r,t,contentColor,b?1:0);return b;}
 public static float HorizontalSlider(Rect r,float v,float a,float b){O("slider",r,"",color,(v-a)/(b-a));return v;}
 public static string TextField(Rect r,string t,int n){O("field",r,t,color);return t;}
-public static void DrawTexture(Rect r,Texture2D t){O(t.file!=null?"image":"rect",r,t.file??"",color);}
+public static void DrawTextureWithTexCoords(Rect r,Texture2D t,Rect u){O("part",r,t.file+"|"+u.x+"|"+u.y+"|"+u.width,color);}public static void DrawTexture(Rect r,Texture2D t){O(t.file!=null?"image":"rect",r,t.file??"",color);}
 public static Vector2 BeginScrollView(Rect a,Vector2 s,Rect b){off=a.position;return s;}public static void EndScrollView(){off=Vector2.zero;}
 public delegate void WindowFunction(int id);public static Rect Window(int i,Rect r,WindowFunction f,string t){O("window",r,t,color);f(i);return r;}public static void DragWindow(){}}}
 public enum ControlTypes{ALLBUTCAMERAS=3,EDITOR_UNDO_REDO=1} public enum ConstructionMode{Place,Move} namespace UnityEngine.EventSystems{public class EventSystem{public static EventSystem current;public bool IsPointerOverGameObject(){return false;}}} public static class InputLockManager{public static void SetControlLock(ControlTypes c,string s){}public static void RemoveControlLock(string s){}}

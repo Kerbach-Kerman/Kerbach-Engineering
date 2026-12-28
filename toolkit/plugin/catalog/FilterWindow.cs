@@ -57,7 +57,7 @@ namespace KerbachEngineering
             window.height = Height();
             window.x = Mathf.Clamp(window.x, 60 - Wide, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             Rect before = window;
-            window = GUI.Window(0x4B455054, window, Window, "Kerbach Engineering");
+            window = GUI.Window(0x4B455054, window, Window, "");
             if (window.position != before.position) moved = true;
             // while the pointer is over the window, clicks must not reach the craft behind it
             if (window.Contains(Event.current.mousePosition)) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
@@ -75,7 +75,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
-            WindowStyle.Header();
+            WindowStyle.Header("Kerbach Engineering");
             if (GUI.Button(new Rect(Wide - Pad - 54, 5, 54, 22), small ? "Full" : "Small")) small = !small;
             float y = 34;
             int found = Count(EraNow, Type, Country);
