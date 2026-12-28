@@ -1,6 +1,6 @@
 """Paints uniforms for the kerbals in the cockpits: one picture per uniform, on the layout of KSP's standard suit (men and women share it). No part of KSP's own picture is used.
 Usage: python uniforms.py KSP_x64_Data OUT [name ...]     OUT is GameData/KerbachEngineering/Crew. Needs numpy, pillow, scipy and UnityPy; reads the suit's mesh from KSP's sharedassets0.assets, which never goes into the repository.
-Which cockpit wears what stands in OUT/uniforms.cfg; plugin/Crew.cs puts it on. Each texel knows the island it is on and its place on the seated kerbal (metres: side, up, ahead), so a uniform is a function of those."""
+Which cockpit wears what stands in OUT/uniforms.cfg; plugin/Crew.cs puts it on. Each texel knows the island it is on and its place on the seated kerbal (metres: side, up, ahead), so a uniform is a function of those. The plugin leaves the suit's neck ring (parts ring and collar) out, so what is painted there does not show."""
 import sys, os
 import numpy as np
 from PIL import Image
@@ -57,7 +57,7 @@ def raf(I, P):
         if gloss is not None: A[k] = gloss
     blue, dark, yellow, web, glove, boot, fleece, metal = (84, 96, 118), (52, 60, 77), (212, 164, 44), (171, 156, 118), (104, 68, 41), (60, 43, 33), (198, 182, 150), (150, 146, 134)
     put(I >= 0, metal, .5)                                                                         # buckles and other small bits
-    put(on('front', 'seat', 'back', 'arm', 'thigh'), blue); put(on('throat'), (142, 160, 184)); put(on('throat') & (z < -.02), blue); put(on('throat') & (x < .012) & (z > 0), (24, 25, 30)); put(on('collar'), dark)
+    put(on('front', 'seat', 'back', 'arm', 'thigh'), blue); put(on('throat'), (142, 160, 184)); put(on('throat') & (z < -.02), blue); put(on('throat') & (z > -.02) & (x > .030+.9*np.clip(y-.315, 0, 1)), blue); put(on('throat') & (x < .010) & (z > -.02) | np.isin(I, (60, 72, 74, 75, 76)), (24, 25, 30), .15); put(on('collar'), dark)
     vest = on('front') & (y > .215); put(vest, yellow, .16); put(on('ring', 'pocket'), yellow, .16)
     seam = np.zeros((S, S), bool)
     seam |= vest & (x < .0022) | on('front') & (np.abs(y-.215) < .0022); [seam.__ior__(vest & (np.abs(x-q) < .0011)) for q in (.030, .060)]
@@ -68,6 +68,7 @@ def raf(I, P):
     reach = z+.55*x                                                                                # along the seated kerbal's sleeve, more towards the hand
     a = on('arm'); r = np.where(a, reach, np.nan); top = np.nanpercentile(r, 97)
     for d, w, c in ((.012, .0055, (22, 24, 30)), (.012, .0032, (134, 164, 196)), (.026, .0055, (22, 24, 30)), (.026, .0032, (134, 164, 196))): put(a & (np.abs(top-d-reach) < w), c)      # two rings: a flight lieutenant
+    lapel = on('throat') & (z > -.02) & (np.abs(x-.030-.9*np.clip(y-.315, 0, 1)) < .0014); seam |= lapel
     # cloth, leather, wear
     soft = noise(1, 9, 26); fine = noise(2, .7); fold = noise(3, 5); cloth = ~on('glove', 'gauntlet', 'boot', 'sole') & (I >= 0)
     L = 1+.045*soft+np.where(cloth, .035*fine+.03*fold, .02*fine+.05*fold)
