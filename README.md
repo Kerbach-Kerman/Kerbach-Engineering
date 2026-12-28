@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**218 parts** so far. Click a heading to open its list.
+**220 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -114,7 +114,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Cockpits</b> (47)</summary>
+<summary><b>Cockpits</b> (49)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -135,6 +135,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Gloster Gladiator Cockpit | UK | WWII, to 1942 | The pilot's office of the Gladiator, the last British biplane fighter and the first with a roof over the pilot: a framed windscreen, a sliding hood and doors in both sides. |
 | Grumman F4F Wildcat Cockpit | USA | WWII, to 1942 | The pilot's office of the F4F-4 Wildcat: high up on a barrel of a fuselage, with a framed sliding hood and a solid spine behind the pilot's head. |
 | Hawker Hurricane Mk I Cockpit | UK | WWII, to 1942 | The pilot's office of the Hurricane Mk I: a framed hood that slides back over the hump, a flat bulletproof windscreen and fabric over stringers behind the pilot. |
+| Heinkel He 111 H Cockpit | Germany | WWII, to 1942 | The all-glass nose of the He 111 H, from the ball at its tip to the bulkhead behind the seats. |
 | Henschel Hs 123 Cockpit | Germany | WWII, to 1942 | The pilot's office of the Hs 123, a dive bomber that was meant to retire in 1937 and was still being asked for in 1943. |
 | Ilyushin Il-2 Cockpit | USSR | WWII, to 1942 | The pilot's end of the Il-2 Sturmovik, first version with one seat. |
 | Junkers Ju 87 B Stuka Cockpit | Germany | WWII, to 1942 | The long glasshouse of the Ju 87 B Stuka, with the pilot in front and the gunner looking back over the tail. |
@@ -159,6 +160,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Lockheed P-80A Shooting Star Cockpit | USA | WWII, from 1943 | The whole front half of the P-80A Shooting Star: a smooth nose with ports for six heavy machine guns, a bubble canopy, an air intake on each side, and the 207 gallon tank behind the pilot. |
 | Messerschmitt Me 163 B Komet Cockpit | Germany | WWII, from 1943 | The whole front of the Me 163 B Komet: a barrel with a clear blown hood, a little propeller on the nose that drives the generator, and the landing skid's housing under the belly. |
 | Messerschmitt Me 262 A Cockpit | Germany | WWII, from 1943 | The whole nose of the Me 262 A: a rounded triangle that is widest at the bottom, four gun ports, and the pilot under a small framed canopy a long way back. |
+| Mitsubishi G4M Cockpit | Japan | WWII, from 1943 | The nose of the later G4M, the Japanese Navy's long-range bomber: a glazed cone, a band of windows round the navigator's room and the long greenhouse over the flight deck, ending where the fuselage and its hump run on to the wing. |
 | North American P-51D Mustang Cockpit | USA | WWII, from 1943 | The pilot's office of the P-51D Mustang: a flat windscreen, a blown bubble hood with a view all the way round, and the radiator housing under the floor that was said to give a little push of its own. |
 | Vought F4U Corsair Cockpit | USA | WWII, from 1943 | The pilot's office of the F4U-1A Corsair, a long way behind the propeller, because the 237 gallon fuel tank sits between the engine and the instrument panel. |
 | Gloster Meteor F.4 Cockpit | UK | Postwar | The whole nose of the Gloster Meteor F.4: a short, blunt nose with two cannon ports on each side, a windscreen of thick flat panes, a sliding hood and a clear fairing over the ammunition bay behind it. |
