@@ -84,7 +84,8 @@ namespace KerbachEngineering.Shapes
         public struct Place { public string name; public Vector3 at; public Turn turn; }
 
         public const float Sag = .35f;                  // share of the spring's way that the rated weight uses up
-        const float Proud = -.015f;                     // a folded tire stands this far out of the surface, so that the well behind it doesn't hide it
+        const float DoorFace = -.02f;                   // the outside of a closed door, from the surface
+        float door, proud = -.015f;                     // thickness of the door; how deep the lowest of a folded tire lies: a little out of the surface, or behind the door
 
         public readonly GearSize size;
         public readonly List<Piece> pieces = new List<Piece>();
@@ -119,8 +120,10 @@ namespace KerbachEngineering.Shapes
             way = (forward * Mathf.Tan(size.lean * Mathf.Deg2Rad) + outward * Mathf.Tan(size.splay * Mathf.Deg2Rad) - up).normalized;
             Vector3 fold = size.fold == GearSize.In || size.fold == GearSize.Out ? Vector3.right * Mathf.Sign(outward.x) * (size.fold == GearSize.Out ? 1 : -1) : Vector3.forward * Mathf.Sign(forward.z) * (size.fold == GearSize.Forward ? 1 : -1);
             bool beside = size.Wheels == 1 && size.style == GearSize.Strut;
-            float depth = 1.15f * radius + .01f;
-            if (size.folds && lying && !beside) depth = Mathf.Max(depth, (size.abreast == 2 ? gap + hub : hub + (size.axles > 1 ? 2 * radius : .03f + .7f * radius)) + Proud);
+            door = Mathf.Clamp(.02f + .025f * d, .022f, .06f);
+            if (size.cover == 2) proud = DoorFace + door + .008f;
+            float depth = (size.cover > 0 ? 1.3f : 1.15f) * radius + .01f + (size.cover > 0 ? Mathf.Max(0, DoorFace + door) : 0);
+            if (size.folds && lying && !beside) depth = Mathf.Max(depth, (size.abreast == 2 ? gap + hub : hub + (size.axles > 1 ? 2 * radius : .03f + .7f * radius)) + proud);
             if (!size.folds) depth = 0;
             offset = 0;
             for (int round = 0; ; round++)
@@ -196,8 +199,8 @@ namespace KerbachEngineering.Shapes
                 Vector3 pin = all.On(side);
                 foreach (Vector3 c in wheels)
                     lowest = Mathf.Min(lowest, (pivot + all.On(Rocked(c, 1) - pivot)).y - size.tire / 2 * Mathf.Sqrt(Mathf.Max(0, 1 - pin.y * pin.y)) - Mathf.Max(hub, size.width / 2) * Mathf.Abs(pin.y));
-                if (lowest >= Proud - .001f) return 0;
-                if (tilt >= 15) return Proud - lowest;
+                if (lowest >= proud - .001f) return 0;
+                if (tilt >= 15) return proud - lowest;
             }
         }
 
@@ -408,7 +411,7 @@ namespace KerbachEngineering.Shapes
         {
             Turn turn = Folded(1);
             Vector3 pin = turn.On(side);
-            float r = size.tire / 2 * 1.03f, strip = Mathf.Max(.035f, 1.7f * radius);
+            float r = size.tire / 2 * 1.03f, strip = size.cover == 0 ? Mathf.Max(.035f, 1.7f * radius) : Mathf.Max(.05f, 2.3f * radius, .17f * size.tire);
             float first = float.MaxValue, last = 0;
             var spots = new List<Vector2>();
             foreach (Vector3 c in wheels)
@@ -434,6 +437,11 @@ namespace KerbachEngineering.Shapes
                     lo = Mathf.Min(lo, c.y - half); hi = Mathf.Max(hi, c.y + half);
                 }
                 if (lo > hi) { lo = edges.Count > 0 ? edges[edges.Count - 1].x : -strip; hi = edges.Count > 0 ? edges[edges.Count - 1].y : strip; }
+                if (all && size.cover > 0)                                      // rounded where the door's end is
+                {
+                    float corner = Mathf.Min(.42f * (hi - lo), Mathf.Max(.03f, .1f * size.tire)), left = Mathf.Max(0, corner - (s - from)), cut = corner - Mathf.Sqrt(corner * corner - left * left);
+                    lo += cut; hi -= cut;
+                }
                 at.Add(s); edges.Add(new Vector2(lo, hi));
             }
         }
@@ -471,19 +479,165 @@ namespace KerbachEngineering.Shapes
             }
         }
 
-        // the door: flush with the surface when folded, so it is made there and brought back to where the leg is folded out
+        // the door: made as it lies in the surface when folded, and brought back to where the leg is folded out. A crowned outer skin, a rounded edge as
+        // thick as a real door's, and inside it a rim round a hollow back with ribs. It is bolted to the leg in two places.
         void Door(MeshData m, MeshData arm)
         {
             var at = new List<float>(); var edges = new List<Vector2>();
             Outline(at, edges, 0, false);
-            float low = size.cover == 2 ? Proud - .012f : -.012f, high = low + .007f;
             Turn turn = Folded(1);
-            Sheet(m, at, edges, low, high, p => p, v => turn.Back(v - pivot), v => turn.Back(v));
-            foreach (float share in new[] { .25f, .8f })                        // what holds it on the leg
+            System.Func<Vector3, Vector3> place = v => turn.Back(v - pivot), back = v => turn.Back(v);
+            // one wide stretch for all wheels, not a notch between each two; and where it widens it does so in a slope, not in a step
+            for (int i = 0; i < edges.Count; i++)
             {
-                Vector3 on = way * upper * share, below = pivot + turn.On(on);
-                Rod(arm, on, turn.Back(new Vector3(below.x, high, below.z) - pivot), .35f * radius, .35f * radius, forward, Steel);
+                Vector2 before = edges[i], after = edges[i];
+                for (int k = 0; k <= i; k++) before = new Vector2(Mathf.Min(before.x, edges[k].x), Mathf.Max(before.y, edges[k].y));
+                for (int k = i; k < edges.Count; k++) after = new Vector2(Mathf.Min(after.x, edges[k].x), Mathf.Max(after.y, edges[k].y));
+                edges[i] = new Vector2(Mathf.Max(before.x, after.x), Mathf.Min(before.y, after.y));
             }
+            var sloped = new List<Vector2>();
+            for (int i = 0; i < at.Count; i++)
+            {
+                Vector2 e = edges[i];
+                for (int k = 0; k < at.Count; k++) { float less = .8f * Mathf.Abs(at[i] - at[k]); e = new Vector2(Mathf.Min(e.x, edges[k].x + less), Mathf.Max(e.y, edges[k].y - less)); }
+                sloped.Add(e);
+            }
+            edges = sloped;
+            float start = at[0], end = at[at.Count - 1], narrow = float.MaxValue;
+            foreach (Vector2 e in edges) narrow = Mathf.Min(narrow, e.y - e.x);
+            float corner = Mathf.Min(.42f * narrow, .4f * (end - start), Mathf.Max(.03f, .1f * size.tire));
+
+            // its places along the leg, closer together at the rounded corners
+            var spots = new List<float>();
+            for (int i = 0; i <= 6; i++) spots.Add(start + corner * (1 - Mathf.Cos(Mathf.PI / 12 * i)));
+            for (int i = 1; i < 30; i++) spots.Add(Mathf.Lerp(start + corner, end - corner, i / 30f));
+            for (int i = 6; i >= 0; i--) spots.Add(end - corner * (1 - Mathf.Cos(Mathf.PI / 12 * i)));
+            int n = spots.Count, all = 2 * n;
+            var ring = new Vector2[all];                                        // x across, y along: up one side and down the other
+            // the edges at any place along the leg: x on one side, y on the other
+            System.Func<float, Vector2> width = q =>
+            {
+                // both sides run straight through the rounded corners, so they can't meet there
+                float f = Mathf.Clamp01((Mathf.Clamp(q, start + corner, end - corner) - start) / (end - start)) * (at.Count - 1);
+                int k = Mathf.Min((int)f, at.Count - 2);
+                Vector2 e = Vector2.Lerp(edges[k], edges[k + 1], f - k);
+                float left = Mathf.Clamp(corner - Mathf.Min(q - start, end - q), 0, corner), cut = corner - Mathf.Sqrt(corner * corner - left * left);
+                return new Vector2(e.x + cut, e.y - cut);
+            };
+            for (int i = 0; i < n; i++) { Vector2 e = width(spots[i]); ring[i] = new Vector2(e.y, spots[i]); ring[all - 1 - i] = new Vector2(e.x, spots[i]); }
+            var away = new Vector2[all];                                        // straight out from the edge
+            for (int i = 0; i < all; i++)
+            {
+                Vector2 run = ring[(i + 1) % all] - ring[(i + all - 1) % all];
+                away[i] = i == 0 || i == all - 1 ? new Vector2(0, -1) : i == n - 1 || i == n ? new Vector2(0, 1) : new Vector2(run.y, -run.x).normalized;
+            }
+            // the same edge so far inside it, everywhere: each place takes the narrowest that a disc of that size round it allows
+            var inner = new Dictionary<float, Vector2[]>();
+            System.Func<int, float, float, Vector3> on = (i, inset, high) =>
+            {
+                Vector2[] line;
+                if (!inner.TryGetValue(inset, out line))
+                {
+                    inner[inset] = line = new Vector2[all];
+                    for (int k = 0; k < n; k++)
+                    {
+                        float q = Mathf.Lerp(start + inset, end - inset, (spots[k] - start) / (end - start));
+                        Vector2 e = new Vector2(-float.MaxValue, float.MaxValue);
+                        for (int j = -8; j <= 8; j++)
+                        {
+                            float off = j / 8f; Vector2 there = width(q + off * inset); float reach = inset * Mathf.Sqrt(1 - off * off);
+                            e = new Vector2(Mathf.Max(e.x, there.x + reach), Mathf.Min(e.y, there.y - reach));
+                        }
+                        line[k] = new Vector2(e.y, q); line[all - 1 - k] = new Vector2(e.x, q);
+                    }
+                }
+                return across * line[i].x + along * line[i].y + Vector3.up * high;
+            };
+
+            float bend = Mathf.Min(.3f * door, .35f * corner), rim = Mathf.Min(Mathf.Max(.016f, .5f * door), .8f * corner), top = DoorFace + door, floor = DoorFace + .4f * door;
+            // the edge, from the outer skin round to the rim: inset, height, and how far its normal leans up (radians)
+            var section = new[] { new Vector3(bend, DoorFace, -1.5f), new Vector3(.3f * bend, DoorFace + .3f * bend, -.78f), new Vector3(0, DoorFace + bend, 0), new Vector3(0, top - .5f * bend, 0), new Vector3(.5f * bend, top, .9f) };
+            Bands(m, section, on, away, across, along, place, back, -1);
+            Bands(m, new[] { new Vector3(.5f * bend, top, Mathf.PI / 2), new Vector3(rim, top, Mathf.PI / 2) }, on, away, across, along, place, back, -1);
+            Bands(arm, new[] { new Vector3(rim, top, Mathf.PI), new Vector3(rim, floor, Mathf.PI) }, on, away, across, along, place, back, Steel);
+
+            // the outer skin, a little rounded across; and the hollow's floor
+            float crown = Mathf.Min(.012f, .3f * door);
+            foreach (bool outside in new[] { true, false })
+            {
+                MeshData to = outside ? m : arm;
+                int columns = outside ? 8 : 1, first = to.vertices.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    float inset = outside ? bend : rim, share = 2f * i / (n - 1) - 1, high = crown * (1 - share * share * share * share);
+                    Vector3 a = on(all - 1 - i, inset, outside ? DoorFace : floor), b = on(i, inset, outside ? DoorFace : floor);
+                    float wide = Mathf.Max(.01f, (b - a).magnitude);
+                    for (int c = 0; c <= columns; c++)
+                    {
+                        float t = c / (float)columns, slope = -high * 4 * (1 - 2 * t) / wide;
+                        Vector3 p = Vector3.Lerp(a, b, t) - (outside ? Vector3.up * high * 4 * t * (1 - t) : Vector3.zero);
+                        Vector3 normal = outside ? (across * slope - Vector3.up).normalized : Vector3.up;
+                        to.Vertex(place(p), back(normal), back((across + normal * -Vector3.Dot(across, normal)).normalized), back(along), outside ? new Vector2(Vector3.Dot(p, across), Vector3.Dot(p, along)) : new Vector2(Vector3.Dot(p, along), Steel + Band * (2 * t - 1)));
+                    }
+                }
+                for (int i = 0; i < n - 1; i++)
+                    for (int c = 0; c < columns; c++)
+                    {
+                        int k = first + i * (columns + 1) + c;
+                        Quad(to, k, k + 1, k + columns + 2, k + columns + 1, back(outside ? Vector3.down : Vector3.up));
+                    }
+            }
+            // ribs across the hollow
+            int ribs = Mathf.Clamp(Mathf.RoundToInt((end - start) / Mathf.Max(.13f, .26f * size.tire)), 2, 9);
+            float thick = .3f * door;
+            for (int r = 1; r <= ribs; r++)
+            {
+                int i = 6 + Mathf.RoundToInt(30f * r / (ribs + 1));
+                Rod(m, place(on(all - 1 - i, rim * .9f, floor + thick * .6f)), place(on(i, rim * .9f, floor + thick * .6f)), .9f * thick, thick, back(along), -1);
+            }
+            // what holds it on the leg: a clamp and two bolts
+            foreach (float share in new[] { .25f, .8f })
+            {
+                Vector3 hold = way * upper * share, below = pivot + turn.On(hold);
+                Rod(arm, hold - way * .35f * radius, hold + way * .35f * radius, 1.16f * radius, 1.16f * radius, forward, Dark);
+                foreach (int e in new[] { 1, -1 })
+                {
+                    Vector3 from = below + across * e * .6f * radius;
+                    Rod(arm, place(from), place(new Vector3(from.x, floor, from.z)), .3f * radius, .3f * radius, back(along), Steel);
+                }
+            }
+        }
+
+        static bool Facing(MeshData m, int a, int b, int c, Vector3 normal) { return Vector3.Dot(Vector3.Cross(m.vertices[b] - m.vertices[a], m.vertices[c] - m.vertices[a]), normal) >= 0; }
+
+        // strips that run round an edge, one between each two of a row of lines: inset, height, lean of the normal
+        static void Bands(MeshData m, Vector3[] section, System.Func<int, float, float, Vector3> on, Vector2[] away, Vector3 across, Vector3 along, System.Func<Vector3, Vector3> place, System.Func<Vector3, Vector3> back, float band)
+        {
+            int all = away.Length, first = m.vertices.Count, count = section.Length;
+            for (int i = 0; i <= all; i++)
+            {
+                int k = i % all;
+                foreach (Vector3 s in section)
+                {
+                    // straight out from this line, which further in runs differently from the edge itself
+                    Vector3 outward = across * away[k].x + along * away[k].y, line = on((k + 1) % all, s.x, 0) - on((k + all - 1) % all, s.x, 0);
+                    if (k != 0 && k != all - 1 && k != all / 2 - 1 && k != all / 2 && line.sqrMagnitude > 1e-10f) outward = across * Vector3.Dot(line, along) - along * Vector3.Dot(line, across);
+                    outward = outward.normalized;
+                    Vector3 p = on(k, s.x, s.y), normal = (outward * Mathf.Cos(s.z) + Vector3.up * Mathf.Sin(s.z)).normalized;
+                    Vector2 uv = band < 0 ? new Vector2(p.x + p.y, p.z + p.y) : new Vector2(.1f * (i % 8), band + (s == section[0] ? Band : -Band));
+                    Vector3 run = Vector3.Cross(Vector3.up, outward);
+                    m.Vertex(place(p), back(normal), back(run), back(Vector3.Cross(normal, run)), uv);
+                }
+            }
+            for (int i = 0; i < all; i++)
+                for (int k = 0; k < count - 1; k++)
+                {
+                    int a = first + i * count + k;
+                    Vector3 normal = m.normals[a] + m.normals[a + 1] + m.normals[a + count] + m.normals[a + count + 1];
+                    // four corners that make a dart are split at the inner one
+                    bool dart = Facing(m, a, a + 1, a + count + 1, normal) != Facing(m, a, a + count + 1, a + count, normal);
+                    if (dart) Quad(m, a + 1, a + count + 1, a + count, a, normal); else Quad(m, a, a + 1, a + count + 1, a + count, normal);
+                }
         }
 
         void Sheet(MeshData m, List<float> at, List<Vector2> edges, float low, float high, System.Func<Vector2, Vector2> uv, System.Func<Vector3, Vector3> place, System.Func<Vector3, Vector3> turn)

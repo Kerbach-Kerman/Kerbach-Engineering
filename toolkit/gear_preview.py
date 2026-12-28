@@ -1,5 +1,5 @@
 """Pictures of the ready-made landing gears, from the .json files that tests/GearTests.cs writes: each folded out, on its way, and in, the last seen from below.
-Usage: python gear_preview.py GEARDIR SHAPESDIR JSONDIR OUT.png [numbers, comma between] [columns]      (needs bpy)"""
+Usage: python gear_preview.py GEARDIR SHAPESDIR JSONDIR OUT.png [numbers, comma between] [columns] [view: x,y,z of the camera, minus y in front]      (needs bpy)"""
 import sys, json, glob, os
 import bpy, numpy as np
 from mathutils import Matrix, Vector as V
@@ -35,7 +35,7 @@ for n, d in enumerate(data):
         for o in set(sc.collection.objects)-before: o.matrix_world = Matrix.Translation((cx+dx, 0, cz-(cell*.35 if k else 0)))@tip@Matrix.Scale(1.35/max(d['height'], .9), 4)@o.matrix_world
 rows = (len(data)-1)//cols+1; W, H = cols*cell*2, rows*cell+cell*.45
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(W, H); sc.collection.objects.link(cam); sc.camera = cam
-d = V((-.6, -1, -.12)).normalized(); mid = V((W/2-cell*.55, 0, -H/2+cell*.35)); cam.location = mid+d*200; cam.data.clip_end = 1000; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+d = V([float(q) for q in sys.argv[7].split(',')] if len(sys.argv) > 7 else (-.6, -1, -.12)).normalized(); mid = V((W/2-cell*.55, 0, -H/2+cell*.35)); cam.location = mid+d*200; cam.data.clip_end = 1000; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
 for vec, e in (((-.5, -1, .6), 3), ((.7, -.8, -.5), 1.6)):
     l = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); l.data.energy = e; l.rotation_euler = V(vec).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(l)
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; sc.world.node_tree.nodes['Background'].inputs[0].default_value = (.5, .53, .57, 1); sc.world.node_tree.nodes['Background'].inputs[1].default_value = .7
