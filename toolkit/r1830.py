@@ -1,12 +1,13 @@
 """Pratt & Whitney R-1830-86 Twin Wasp with the F4F-4 Wildcat's three-blade propeller. Usage: python r1830.py OUTDIR
-Needs kerbach_radial.png (radial_sheet.py) next to the shared sheet. x = 0 is the tip of the propeller hub.
+Needs kerbach_radial.png (radial_sheet.py) and kerbach_r1830_cowl.png (r1830_cowl_sheet.py) next to the shared sheet. The Wildcat's own cowl is in r1830_cowl.py. x = 0 is the tip of the propeller hub.
 Engine 1.22 m across, propeller 2.97 m (9 ft 9 in). x = 2.15 is the firewall, where it bolts to the aircraft."""
 import sys
 from propkit import *
-L, XP, RP = 2.15, .40, 1.486
-root, mat = start('r1830'); cylmat = radial_mat('kerbach_radial', 'KSP/Specular'); blurmat = radial_mat('kerbach_blur', 'KSP/Alpha/Translucent')
+import r1830_cowl as wild
+L, XP, RP = 2.15, .535, 1.486                          # the blades turn .23 m in front of the cowl, as on the F4F-4
+root, mat = start('r1830'); cylmat = radial_mat('kerbach_radial', 'KSP/Specular'); cowlmat = wild.own_mat('kerbach_r1830_cowl', 'KSP/Bumped Specular', 'kerbach_r1830_cowl', True); blurmat = radial_mat('kerbach_blur', 'KSP/Alpha/Translucent')
 
-# looks: Bare, Cowl = standard with a flat end, AltCowl / StraightCowl = nacelles for radial attachment, skewed and straight,
+# looks: Bare, Cowl = the Wildcat's, with a flat end, AltCowl / StraightCowl = nacelles for radial attachment, skewed and straight,
 # ExtraCowl = the B-24 Liberator's wide oval nacelle, for radial attachment too
 # ---- cylinders: two rows of seven, fins painted
 y = Mesh(L)
@@ -69,8 +70,7 @@ def front(w):
     w.box('paint', .85, .548, 90, (.26, .075, .12), .016); w.box('dark', .787, .548, 90, (.21, .045, .012), .003)      # air scoop inside the lip
     for s in (-1, 1):
         e = 270+s*15; w.pipe('iron', [(1.55, .60, e), (1.70, .655, e), (1.90, .690, e)], .060, 10, 2); w.cyl('dark', 1.898, .690, e, .048, .012, 'along', 10)
-w = Mesh(L); front(w)                                             # standard: flat end that bolts to a fuselage
-w.lathe('paint', [(1.68, .636), (1.76, .650), (1.90, .657), (2.15, .657)], 40, uo=.3); w.lathe('steel', [(2.15, .657), (2.151, 0)], 40)
+w = wild.Skin(L); wild.cowl(w)                                     # standard: flat end that bolts to a fuselage
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
 TAIL = 3.95
@@ -152,22 +152,23 @@ B.pipe('iron', [(TX+.12, tb+.015, 270), (TX+.27, tb+.02, 270), (TX+.36, tb+.055,
 
 # ---- propeller
 h = Mesh(L)
-h.lathe('alu', [(0, 0), (.004, .035), (.018, .058), (.05, .072), (.22, .076), (.235, .090), (.29, .092), (.31, .105), (.33, .115), (.47, .115), (.49, .10), (.50, .055)], 20)
-for k in range(3): h.cyl('steel', XP, .145, 90+120*k, .062, .13, 'out', 12); h.cyl('iron', XP, .205, 90+120*k, .070, .022, 'out', 12)
+h.lathe('steel', [(.079, 0), (.079, .050), (.086, .057), (.270, .057)], 18); h.lathe('alu', [(.270, .057), (.272, .098), (.284, .107), (.455, .107), (.464, .115)], 22)      # Curtiss Electric: the pitch motor in front of the hub
+h.lathe('steel', [(.464, .110), (.466, .150), (.480, .162), (.590, .162), (.604, .150), (.606, .102), (.640, .098), (.642, .05)], 24); h.bolts(.271, .083, 8, .008); h.bolts(.465, .134, 9, .009)
+for k in range(3): h.cyl('steel', XP, .175, 90+120*k, .066, .09, 'out', 12); h.cyl('iron', XP, .222, 90+120*k, .072, .022, 'out', 12)
 p = Mesh(L); pitch = lambda r: math.degrees(math.atan(.75*RP*math.tan(math.radians(26))/r))
 blades(p, XP, RP, 3, [(r, ch, t, min(62, pitch(r))) for r, ch, t in ((.20, .098, .098), (.30, .115, .085), (.45, .185, .058), (.65, .232, .040), (.90, .242, .028), (1.15, .220, .020), (1.35, .172, .014), (1.45, .110, .010), (RP, .040, .006))])
 q = Mesh(L); disc(q, XP, RP)
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (B, 'ExtraCowl')): O[k] = m.obj(k, mat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (B, 'ExtraCowl')): O[k] = m.obj(k, cowlmat if k == 'Cowl' else mat, root)
 O['Cylinders'] = y.obj('Cylinders', cylmat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', cylmat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
 # attachment surfaces. The propeller has none, so it cannot hit anything.
-hull(O['Core'], 'CoreHull1', [(.0, .06), (.50, .10)], L, 12); hull(O['Core'], 'CoreHull2', [(.62, .10), (.74, .23), (.93, .30)], L)
+hull(O['Core'], 'CoreHull1', [(.079, .06), (.62, .10)], L, 12); hull(O['Core'], 'CoreHull2', [(.62, .10), (.74, .23), (.93, .30)], L)
 hull(O['Bare'], 'BareHull1', [(.97, .60), (1.42, .60)], L); hull(O['Bare'], 'BareHull2', [(1.42, .52), (1.60, .52)], L); hull(O['Bare'], 'BareHull3', [(1.60, .42), (2.15, .58)], L)
-hull(O['Cowl'], 'CowlHull1', [(.763, .508), (.85, .606), (1.05, .662), (1.47, .672), (1.70, .672)], L); hull(O['Cowl'], 'CowlHull2', [(1.70, .652), (2.15, .657)], L)
+H = lambda x, f: [w.p(x, f(x, 18*i), 18*i) for i in range(20)]; hull(O['Cowl'], 'CowlHull1', [w.p(*wild.nose(k, 18*i), 18*i) for k in (0, 4) for i in range(20)]+H(wild.BEAD, wild.rad)+H(wild.GAP, wild.rad), L); hull(O['Cowl'], 'CowlHull2', H(wild.STEP, wild.body)+H(1.96, wild.body)+H(L, wild.body), L)
 for o, k, g in (('AltCowl', 'AltHull', ring), ('StraightCowl', 'StraightHull', ring0)):
     hull(O[o], k+'1', [(.763, .508), (.85, .606), (1.05, .662), (1.47, .672), (1.70, .672)], L)
     hull(O[o], k+'2', [v for x in (1.70, 1.901, 2.35, 2.85) for v in g(x, 18)], L); hull(O[o], k+'3', [v for x in (2.85, 3.32, 3.66, 3.88, TAIL) for v in g(x, 18)], L)

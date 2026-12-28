@@ -1,6 +1,7 @@
-// The shape window of a procedural part: its length, and for each end the width, the height and the outline, which the player draws: drag corners,
-// click the line for a new one, right-click one to remove it, and give each a rounding. An end can take the shape of the part attached to it.
-// Outlines can be saved under a name for other parts and craft.
+// The shape window of the procedural parts. From top to bottom: which part, its length; the part from the side, where an end or a cut is picked, slid
+// along and leaned; and the picked one's size and outline, which the player draws: drag corners, click the line for a new one, right-click one to
+// remove it, and give each a rounding. An end can take the shape of the part attached to it. Outlines can be saved under a name for other parts and
+// craft. Opened from a part's right-click menu or the button on the editor's toolbar (ShapeButton.cs), which also draws it.
 using System.Collections.Generic;
 using System.IO;
 using KerbachEngineering.Shapes;
@@ -11,7 +12,8 @@ namespace KerbachEngineering
     public static class ProfileEditor
     {
         const string Lock = "KerbachProfileEditor";
-        const float Canvas = 340, Grip = 9;
+        const float Grip = 9, Wide = 700, High = 634, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad;
+        static readonly System.Globalization.CultureInfo Plain = System.Globalization.CultureInfo.InvariantCulture;
 
         // name, outline: ready-made shapes to start from
         static readonly string[,] Presets =
@@ -30,32 +32,61 @@ namespace KerbachEngineering
         };
 
         static KerbachProceduralFuselage target;
-        static bool snap = true, dragging;
+        static uint craftId;                                // the target's, to find it again after an undo, which makes every part anew
+        static bool open, snap = true, dragging;
         static int station;                                 // which end or cut is shown: 0 = rear end
         static Station current;                             // a copy of it, changed here and handed back
         static Outline outline { get { return current.outline; } set { current.outline = value; } }
         static int selected = -1;
-        static Rect window = new Rect(120, 120, 620, 560);
+        static Rect window = new Rect(120, 120, Wide, High);
         static string message = "";
         static readonly Dictionary<string, string> typing = new Dictionary<string, string>();       // number boxes being typed in
         static Vector2 scroll;
         static string saveName = "";
+        static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own
+        static float sideScale;                             // pixels per metre in the side view, held still while something is dragged there
+        static int sideGrip;                                // what is dragged there: -1 the top, 1 the belly, 0 the whole cut
         static List<KeyValuePair<string, string>> saved;
+        static List<KerbachProceduralFuselage> all = new List<KerbachProceduralFuselage>();         // on this craft, one of each symmetry group
+        static float listed = -1;
+        static Part lit;
         static Texture2D white;
 
         static string SavedFile { get { return Path.Combine(KSPUtil.ApplicationRootPath, "GameData/KerbachEngineering/PluginData/profiles.cfg"); } }
 
+        public static bool IsOpen { get { return open; } }
+
+        /// <summary>Opens the window for this part, or turns it to this part if it is open.</summary>
         public static void Open(KerbachProceduralFuselage module)
         {
-            target = module; Show(station); dragging = false;
+            open = true;
             if (saved == null) Load();
+            if (module == null || module == target) return;
+            target = module; craftId = module.part.craftID; dragging = false;
+            Show(station);
         }
 
-        public static void Close(KerbachProceduralFuselage module)
+        /// <summary>From the toolbar: the part shown last if it is still there, else the first on the craft.</summary>
+        public static void OpenAny()
         {
-            if (target != module) return;
-            target = null;
+            open = true;
+            if (saved == null) Load();
+            if (target == null) { Find(); if (target == null && all.Count > 0) Open(all[0]); }
+        }
+
+        public static void Close()
+        {
+            open = false; dragging = false;
+            Light(null);
             InputLockManager.RemoveControlLock(Lock);
+        }
+
+        /// <summary>A part is going away: deleted, or made anew by an undo.</summary>
+        public static void Lost(KerbachProceduralFuselage module)
+        {
+            if (lit == module.part) lit = null;
+            if (target == module) { target = null; dragging = false; }
+            listed = -1;
         }
 
         static void Load()
@@ -80,16 +111,41 @@ namespace KerbachEngineering
             file.Save(SavedFile);
         }
 
-        /// <summary>Called from the part's OnGUI; draws only for the part whose outline is open.</summary>
-        public static void Draw(KerbachProceduralFuselage module)
+        // lists the craft's procedural parts, and finds the target again after an undo
+        static void Find()
         {
-            if (target != module) return;
-            if (!HighLogic.LoadedSceneIsEditor) { Close(module); return; }
+            listed = Time.realtimeSinceStartup;
+            all.Clear();
+            if (EditorLogic.fetch == null || EditorLogic.fetch.ship == null) return;
+            foreach (Part part in EditorLogic.fetch.ship.parts)
+            {
+                var module = part.Modules.GetModule<KerbachProceduralFuselage>();
+                if (module == null) continue;
+                if (target == null && part.craftID == craftId) Open(module);
+                if (!all.Exists(m => m.part.symmetryCounterparts.Contains(part))) all.Add(module);
+            }
+        }
+
+        static void Light(Part part)
+        {
+            if (lit == part) return;
+            if (lit != null) lit.SetHighlight(false, false);
+            lit = part;
+            if (lit != null) lit.SetHighlight(true, false);
+        }
+
+        /// <summary>Called from the toolbar button's OnGUI.</summary>
+        public static void Draw()
+        {
+            if (!open) return;
+            if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && !dragging) Find();
             GUI.skin = HighLogic.Skin;
-            window = GUILayout.Window(module.GetInstanceID(), window, Window, "Shape of " + module.part.partInfo.title, GUILayout.Width(620));
+            window.width = Wide; window.height = target == null ? 104 : High;
+            window.x = Mathf.Clamp(window.x, 60 - Wide, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
+            window = GUI.Window(0x4B455348, window, Window, "Fuselage Shape");
             // while the pointer is over the window, clicks must not reach the craft behind it
             if (window.Contains(Event.current.mousePosition) || dragging) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, Lock);
-            else InputLockManager.RemoveControlLock(Lock);
+            else { InputLockManager.RemoveControlLock(Lock); if (Event.current.type == EventType.Repaint) Light(null); }
         }
 
         static void Show(int index)
@@ -98,30 +154,46 @@ namespace KerbachEngineering
             current = target.GetStation(station); selected = -1; message = ""; typing.Clear();
         }
 
-        static void Apply() { target.SetStation(station, current); }
-
-        // a slider with a box to type the exact number in; true if the number changed
-        static bool Number(string label, ref float value, float least, float most)
+        // hands the changed end or cut back, and takes over what the part made of its place and its rake
+        static void Apply()
         {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(label, GUILayout.Width(62));
+            target.SetStation(station, current);
+            Station now = target.GetStation(station);
+            current.at = now.at; current.rake = now.rake;
+        }
+
+        static void Lean(float degrees)
+        {
+            current.rake = degrees;
+            Apply();
+            message = Mathf.Abs(current.rake - degrees) < .01f ? "" : "It can lean no further here. A longer part, or more room to the next cut, allows more.";
+        }
+
+        static string Name(int index) { return index == 0 ? "Rear end" : index == target.StationCount - 1 ? "Front end" : "Cut " + index; }
+
+        static bool Button(float x, float y, float width, string text, string hint = "") { return GUI.Button(new Rect(x, y, width, 25), new GUIContent(text, hint)); }
+
+        // a slider with a box to type the exact number in; true if the number changed. floor: the smallest number that may be typed
+        static bool Number(float x, float y, float width, string label, string hint, ref float value, float least, float most, float floor, float step, string unit)
+        {
+            GUI.Label(new Rect(x, y, 62, 25), new GUIContent(label, hint));
             float now = value;
-            float held = Mathf.Clamp(now, least, most), slid = GUILayout.HorizontalSlider(held, least, most, GUILayout.Width(120));
-            // only when the slider itself was moved: then in steps of 2.5 cm. A typed or matched number in between stays as it is
-            if (slid != held) { now = Mathf.Clamp(Mathf.Round(slid * 40) / 40, least, most); typing.Remove(label); }
-            string shown, plain = now.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-            float typedValue;
+            float held = Mathf.Clamp(now, least, most), slid = GUI.HorizontalSlider(new Rect(x + 64, y + 7, width - 154, 14), held, least, most);
+            // only when the slider itself was moved: then in whole steps. A typed or matched number in between stays as it is
+            if (slid != held) { now = Mathf.Clamp(Mathf.Round(slid / step) * step, least, most); typing.Remove(label); }
+            string shown, plain = now.ToString("0.###", Plain);
+            float number;
+            var style = System.Globalization.NumberStyles.Float;
             // what is being typed stays as typed ("1." or "1.50") for as long as it still means the number shown
             if (!typing.TryGetValue(label, out shown)) shown = plain;
-            else if (float.TryParse(shown.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out typedValue) && typedValue >= .05f && Mathf.Abs(typedValue - now) > .0005f) shown = plain;
-            string typed = GUILayout.TextField(shown, 7, GUILayout.Width(58));
+            else if (float.TryParse(shown.Replace(',', '.'), style, Plain, out number) && number >= floor && Mathf.Abs(number - now) > .0005f) shown = plain;
+            string typed = GUI.TextField(new Rect(x + width - 82, y, 58, 24), shown, 7);
             if (typed != shown)
             {
                 typing[label] = typed;
-                if (float.TryParse(typed.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out typedValue) && typedValue >= .05f) now = typedValue;
+                if (float.TryParse(typed.Replace(',', '.'), style, Plain, out number) && number >= floor) now = number;
             }
-            GUILayout.Label("m");
-            GUILayout.EndHorizontal();
+            GUI.Label(new Rect(x + width - 20, y, 22, 25), unit);
             if (now == value) return false;
             value = now;
             return true;
@@ -129,109 +201,244 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
-            if (Number("Length", ref target.length, .1f, 15)) target.Edited();
-            // the ends and the cuts between them
+            if (GUI.Button(new Rect(Wide - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
+            if (target == null)
+            {
+                GUI.Label(new Rect(Pad, 34, Wide - 2 * Pad, 25), "Place a Procedural Fuselage, or click one on your craft, to change its shape.");
+                if (all.Count > 0 && Button(Pad, 64, 220, "Show the first on this craft")) Open(all[0]);
+                GUI.DragWindow();
+                return;
+            }
+
+            // the whole part
+            float y = 34;
+            int which = all.FindIndex(m => m == target || target.part.symmetryCounterparts.Contains(m.part));
+            var chooser = new Rect(Pad, y, 196, 25);
+            if (all.Count > 1)
+            {
+                int turn = 0;
+                if (Button(Pad, y, 28, "<", "The fuselage before this one on the craft")) turn = -1;
+                GUI.Label(new Rect(Pad + 34, y, 128, 25), which < 0 ? "Not attached yet" : "Fuselage " + (which + 1) + " of " + all.Count);
+                if (Button(Pad + 166, y, 28, ">", "The next fuselage on the craft")) turn = 1;
+                if (turn != 0) { Open(all[(Mathf.Max(which, 0) + turn + all.Count) % all.Count]); return; }
+            }
+            if (Event.current.type == EventType.Repaint) Light(all.Count > 1 && chooser.Contains(Event.current.mousePosition) ? target.part : null);
+            if (Number(226, y, 300, "Length", "Length of the whole part", ref target.length, .1f, 15, .05f, .025f, "m")) target.Edited();
+            GUI.Label(new Rect(552, y, 140, 25), "Weight " + target.WeightText);
+
+            y = 64;
+            DrawSide(new Rect(Pad, y, Wide - 2 * Pad, 130));
+
+            // which end or cut
+            y = 200;
             int count = target.StationCount;
-            var names = new string[count];
-            for (int i = 0; i < count; i++) names[i] = i == 0 ? "Rear end" : i == count - 1 ? "Front end" : "Cut " + i;
-            int chosen = GUILayout.Toolbar(Mathf.Min(station, count - 1), names);
-            if (chosen != station) Show(chosen);
-            GUILayout.BeginHorizontal();
-            bool isCut = station > 0 && station < count - 1;
-            if (count - 2 < KerbachProceduralFuselage.MaxCuts && GUILayout.Button(station == count - 1 ? "Add a cut before this end" : "Add a cut after this", GUILayout.Width(190)))
+            if (Button(Pad, y, 28, "<", "Go one towards the rear") && station > 0) Show(station - 1);
+            GUI.Label(new Rect(Pad + 38, y, 74, 25), Name(station));
+            if (Button(Pad + 114, y, 28, ">", "Go one towards the front") && station < count - 1) Show(station + 1);
+            if (count - 2 < KerbachProceduralFuselage.MaxCuts && Button(170, y, 84, "Add cut", "A new cut halfway to the next one, shaped as the skin is there"))
             {
                 int added = target.AddCut(station == count - 1 ? station - 1 : station);
                 if (added > 0) Show(added);
             }
-            if (isCut && GUILayout.Button("Remove this cut", GUILayout.Width(130))) { target.RemoveCut(station); Show(station); }
+            count = target.StationCount;
+            if (station > 0 && station < count - 1 && Button(260, y, 106, "Remove cut")) { target.RemoveCut(station); Show(station); }
+            count = target.StationCount;
             if (count > 2)
             {
-                bool smooth = GUILayout.Toggle(target.smooth, "Smooth curve through the cuts");
+                bool smooth = GUI.Toggle(new Rect(392, y, 290, 25), target.smooth, new GUIContent("Smooth curve through the cuts", "A curve along the part instead of straight stretches"));
                 if (smooth != target.smooth) { target.smooth = smooth; target.Edited(); }
             }
-            GUILayout.EndHorizontal();
-            count = target.StationCount; isCut = station > 0 && station < count - 1;
+            bool isCut = station > 0 && station < count - 1;
+
+            // its outline
+            y = 234;
+            DrawCanvas(new Rect(Pad, y, 332, 332));
+            if (selected >= 0 && selected < outline.points.Count)
+            {
+                GUI.Label(new Rect(Pad, 572, 130, 25), "Corner rounding");
+                float held = outline.rounding[selected], slid = GUI.HorizontalSlider(new Rect(Pad + 126, 579, 150, 14), held, 0, 1);
+                GUI.Label(new Rect(Pad + 284, 572, 56, 25), Mathf.RoundToInt(slid * 100) + " %");
+                if (slid != held) { outline.rounding[selected] = Mathf.Round(slid * 20) / 20; Apply(); }
+            }
+            else GUI.Label(new Rect(Pad, 572, 332, 25), "Click a corner to round it.");
+
+            // its place, size and lean
             if (isCut)
             {
                 float from = current.at * target.length;
-                if (Number("From rear", ref from, target.GetStation(station - 1).at * target.length + .05f, target.GetStation(station + 1).at * target.length - .05f))
-                {
-                    current.at = from / target.length; Apply(); current.at = target.GetStation(station).at;
-                }
+                if (Number(Right, y, RightWide, "Position", "Distance of this cut from the rear end", ref from, target.GetStation(station - 1).at * target.length + .05f, target.GetStation(station + 1).at * target.length - .05f, .05f, .025f, "m"))
+                { current.at = from / target.length; Apply(); }
             }
+            else if (Button(Right, y, RightWide, "Match attached part", "Takes the outline and size of the part attached to this end")) { string said = target.Match(station > 0); Show(station); message = said; }
+            y += Row;
+            if (Number(Right, y, RightWide, "Width", "", ref current.width, .1f, 10, .05f, .025f, "m")) Apply();
+            y += Row;
+            if (Number(Right, y, RightWide, "Height", "", ref current.height, .1f, 10, .05f, .025f, "m")) Apply();
+            y += Row;
+            float rake = current.rake;
+            if (Number(Right, y, RightWide, "Rake", "Leans it: above 0 the top goes forward, below 0 it goes back", ref rake, -SectionSize.MaxRake, SectionSize.MaxRake, -SectionSize.MaxRake, 1, "\u00b0")) Lean(rake);
+            y += Row + 2;
+            float half = (RightWide - 6) / 2;
+            if (station > 0 && Button(Right, y, half, "Copy " + Name(station - 1), "Takes the outline and size of the one behind this")) Copy(station - 1);
+            if (station < count - 1 && Button(Right + half + 6, y, half, "Copy " + Name(station + 1), "Takes the outline and size of the one in front of this")) Copy(station + 1);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.BeginVertical(GUILayout.Width(Canvas));
-            Rect canvas = GUILayoutUtility.GetRect(Canvas, Canvas, GUILayout.Width(Canvas), GUILayout.Height(Canvas));
-            DrawCanvas(canvas);
-            GUILayout.Label("Drag a corner. Click the line for a new corner. Right-click a corner to remove it.");
-            if (selected >= 0 && selected < outline.points.Count)
-            {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("Rounding of this corner: " + Mathf.RoundToInt(outline.rounding[selected] * 100) + " %", GUILayout.Width(200));
-                float r = Mathf.Round(GUILayout.HorizontalSlider(outline.rounding[selected], 0, 1) * 20) / 20;
-                if (r != outline.rounding[selected]) { outline.rounding[selected] = r; Apply(); }
-                GUILayout.EndHorizontal();
-            }
-            else GUILayout.Label("Click a corner to set its rounding.");
-            if (outline.Crosses(current.width, current.height))
-            {
-                Color old = GUI.contentColor;
-                GUI.contentColor = new Color(1, .4f, .3f);
-                GUILayout.Label("The outline crosses itself. Move a corner until it doesn't.");
-                GUI.contentColor = old;
-            }
-            GUILayout.EndVertical();
+            // outlines to start from
+            y += Row + 6;
+            if (GUI.Toggle(new Rect(Right, y, half, 25), shelf == 0, "Ready-made shapes", GUI.skin.button)) shelf = 0;
+            if (GUI.Toggle(new Rect(Right + half + 6, y, half, 25), shelf == 1, "My shapes", GUI.skin.button)) shelf = 1;
+            y += Row + 2;
+            if (shelf == 0) DrawPresets(y); else DrawSaved(y);
 
-            GUILayout.BeginVertical();
-            if (Number("Width", ref current.width, .1f, 10) | Number("Height", ref current.height, .1f, 10)) Apply();
-            if (!isCut)
-            {
-                if (GUILayout.Button("Match the part attached here")) { string said = target.Match(station > 0); Show(station); message = said; }
-                if (message != "") GUILayout.Label(message);
-            }
-            if (GUILayout.Button(station == 0 ? "Copy the next one" : "Copy the one before"))
-            {
-                Station other = target.GetStation(station == 0 ? 1 : station - 1);
-                current.width = other.width; current.height = other.height; current.outline = other.outline;
-                selected = -1; typing.Clear(); Apply();
-            }
-            snap = GUILayout.Toggle(snap, "Snap corners to the grid");
-            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Height(190));
-            GUILayout.Label("Start from");
+            // one line of help
+            snap = GUI.Toggle(new Rect(Right, 576, RightWide, 25), snap, new GUIContent("Snap corners to the grid", "Dragged corners jump in steps of 5 %"));
+            bool crosses = outline.Crosses(current.width, current.height);
+            string help = crosses ? "The outline crosses itself. Move a corner until it doesn't." : GUI.tooltip != "" ? GUI.tooltip : message != "" ? message
+                : "Drag a corner to move it, click the line to add one, right-click one to remove it.";
+            Color old = GUI.contentColor;
+            if (crosses) GUI.contentColor = new Color(1, .4f, .3f);
+            GUI.Label(new Rect(Pad, 604, Wide - 2 * Pad, 24), help);
+            GUI.contentColor = old;
+            GUI.DragWindow();
+        }
+
+        static void Copy(int from)
+        {
+            Station other = target.GetStation(from);
+            current.width = other.width; current.height = other.height; current.outline = other.outline;
+            selected = -1; message = ""; typing.Clear(); Apply();
+        }
+
+        static void Take(string text) { outline = Outline.Parse(text); selected = -1; message = ""; Apply(); }
+
+        // the ready-made outlines as little pictures, four in a row
+        static void DrawPresets(float top)
+        {
+            const float w = 78, h = 48;
             for (int i = 0; i < Presets.GetLength(0); i++)
-                if (GUILayout.Button(Presets[i, 0])) { outline = Outline.Parse(Presets[i, 1]); selected = -1; Apply(); }
-            if (saved.Count > 0) GUILayout.Label("Your profiles");
-            for (int i = 0; i < saved.Count; i++)
             {
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button(saved[i].Key)) { outline = Outline.Parse(saved[i].Value); selected = -1; Apply(); }
-                if (GUILayout.Button("X", GUILayout.Width(28))) { saved.RemoveAt(i); Save(); }
-                GUILayout.EndHorizontal();
+                var place = new Rect(Right + i % 4 * (w + 5), top + i / 4 * (h + 5), w, h);
+                if (GUI.Button(place, new GUIContent("", Presets[i, 0]))) Take(Presets[i, 1]);
+                if (Event.current.type == EventType.Repaint) Trace(Outline.Parse(Presets[i, 1]), new Vector2(1, 1), place.center, h - 14, Color.white, 1.5f);
             }
-            GUILayout.EndScrollView();
-            GUILayout.Label("Save this profile as");
-            GUILayout.BeginHorizontal();
-            saveName = GUILayout.TextField(saveName, 30);
-            if (GUILayout.Button("Save", GUILayout.Width(60)) && saveName.Trim().Length > 0)
+        }
+
+        static void DrawSaved(float top)
+        {
+            saveName = GUI.TextField(new Rect(Right, top, RightWide - 76, 25), saveName, 30);
+            if (Button(Right + RightWide - 70, top, 70, "Save", "Saves this outline under the name on the left") && saveName.Trim().Length > 0)
             {
                 saved.RemoveAll(p => p.Key == saveName.Trim());
                 saved.Add(new KeyValuePair<string, string>(saveName.Trim(), outline.ToString()));
                 Save();
             }
-            GUILayout.EndHorizontal();
-            GUILayout.Label("Weight " + target.WeightText);
-            if (GUILayout.Button("Close")) Close(target);
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
-            GUI.DragWindow();
+            var place = new Rect(Right, top + 31, RightWide, 122);
+            if (saved.Count == 0) { GUI.Label(place, "Shapes you save here can be used on every part and craft."); return; }
+            scroll = GUI.BeginScrollView(place, scroll, new Rect(0, 0, RightWide - 22, saved.Count * Row));
+            int remove = -1;
+            for (int i = 0; i < saved.Count; i++)
+            {
+                if (Button(0, i * Row, RightWide - 58, saved[i].Key)) Take(saved[i].Value);
+                if (Button(RightWide - 52, i * Row, 28, "X", "Deletes this saved shape")) remove = i;
+            }
+            GUI.EndScrollView();
+            if (remove >= 0) { saved.RemoveAt(remove); Save(); }
+        }
+
+        // the part from the side, front to the right. Click an end or a cut to pick it; drag a cut along; drag the square at its top or belly to lean it
+        static void DrawSide(Rect canvas)
+        {
+            List<Vector2[]> side = target.Side;
+            if (side.Count == 0) return;
+            int count = target.StationCount;
+            if (!dragging || sideScale <= 0)
+            {
+                float far = target.length / 2, high = .05f;
+                foreach (Vector2[] ring in side)
+                    foreach (Vector2 p in ring) { far = Mathf.Max(far, Mathf.Abs(p.x)); high = Mathf.Max(high, Mathf.Abs(p.y)); }
+                for (int i = 0; i < count; i++) high = Mathf.Max(high, target.GetStation(i).height / 2);
+                sideScale = Mathf.Min((canvas.width - 120) / 2 / far, (canvas.height - 26) / 2 / high);
+            }
+            Vector2 middle = canvas.center;
+            float scale = sideScale;
+            // the line of an end or cut: its top (-1) or its belly (1)
+            System.Func<Station, int, Vector2> tip = (s, which) => middle + new Vector2((s.at - .5f) * target.length - which * Mathf.Tan(s.rake * Mathf.Deg2Rad) * s.height / 2, which * s.height / 2) * scale;
+
+            GUI.Box(canvas, new GUIContent("", "Click an end or a cut to pick it. Drag a cut along the part, or a yellow square to lean it."));
+            Event e = Event.current;
+            int control = GUIUtility.GetControlID(FocusType.Passive);
+            switch (e.GetTypeForControl(control))
+            {
+                case EventType.MouseDown:
+                    if (!canvas.Contains(e.mousePosition) || e.button != 0) break;
+                    sideGrip = 0;
+                    bool grabbed = false;
+                    foreach (int which in new[] { -1, 1 })
+                        if ((tip(current, which) - e.mousePosition).magnitude <= Grip) { sideGrip = which; grabbed = true; }
+                    if (!grabbed)
+                    {
+                        int nearest = -1; float near = 12;
+                        for (int i = 0; i < count; i++)
+                        {
+                            Station s = target.GetStation(i);
+                            float d = Distance(e.mousePosition, tip(s, -1), tip(s, 1));
+                            if (d < near) { near = d; nearest = i; }
+                        }
+                        if (nearest >= 0) { if (nearest != station) Show(nearest); grabbed = true; }
+                    }
+                    if (grabbed) { dragging = true; GUIUtility.hotControl = control; }
+                    e.Use();
+                    break;
+                case EventType.MouseDrag:
+                    if (!dragging || GUIUtility.hotControl != control) break;
+                    if (sideGrip != 0)
+                    {
+                        float forward = e.mousePosition.x - middle.x - (current.at - .5f) * target.length * scale;
+                        float lean = Mathf.Clamp(Mathf.Round(Mathf.Atan2(-sideGrip * forward, current.height / 2 * scale) * Mathf.Rad2Deg), -SectionSize.MaxRake, SectionSize.MaxRake);
+                        if (lean != current.rake) { typing.Remove("Rake"); Lean(lean); }
+                    }
+                    else if (station > 0 && station < count - 1)
+                    {
+                        float from = Mathf.Round(((e.mousePosition.x - middle.x) / scale + target.length / 2) * 40) / 40;
+                        from = Mathf.Clamp(from, target.GetStation(station - 1).at * target.length + .05f, target.GetStation(station + 1).at * target.length - .05f);
+                        if (Mathf.Abs(from / target.length - current.at) > 1e-5f) { typing.Remove("Position"); current.at = from / target.length; Apply(); }
+                    }
+                    e.Use();
+                    break;
+                case EventType.MouseUp:
+                    if (GUIUtility.hotControl != control) break;
+                    GUIUtility.hotControl = 0; dragging = false;
+                    e.Use();
+                    break;
+                case EventType.Repaint:
+                    for (int i = 0; i < side.Count - 1; i++)
+                        foreach (int k in new[] { 0, 1 }) Line(middle + side[i][k] * scale, middle + side[i + 1][k] * scale, new Color(1, 1, 1, .8f), 1.5f);
+                    for (int i = 0; i < count; i++)
+                    {
+                        Station s = target.GetStation(i);
+                        if (i != station) Line(tip(s, -1), tip(s, 1), new Color(.45f, .7f, 1, .8f), 1.5f);
+                    }
+                    var yellow = new Color(1, .8f, .2f);
+                    Line(tip(current, -1), tip(current, 1), yellow, 2.5f);
+                    foreach (int which in new[] { -1, 1 })
+                    {
+                        Vector2 at = tip(current, which);
+                        Color old = GUI.color;
+                        GUI.color = yellow;
+                        GUI.DrawTexture(new Rect(at.x - 4, at.y - 4, 8, 8), White);
+                        GUI.color = old;
+                    }
+                    GUI.Label(new Rect(canvas.x + 6, canvas.y + 52, 50, 24), "Rear");
+                    GUI.Label(new Rect(canvas.xMax - 48, canvas.y + 52, 46, 24), "Front");
+                    break;
+            }
         }
 
         static void DrawCanvas(Rect canvas)
         {
+            GUI.Box(canvas, GUIContent.none);
             Station neighbour = target.GetStation(station == 0 ? 1 : station - 1);
             Vector2 size = new Vector2(current.width, current.height), other = new Vector2(neighbour.width, neighbour.height);
-            float scale = (Canvas - 30) / Mathf.Max(size.x, size.y, other.x, other.y);          // pixels per metre: both ends fit
+            float scale = (canvas.width - 30) / Mathf.Max(size.x, size.y, other.x, other.y);          // pixels per metre: both ends fit
             Vector2 middle = canvas.center;
             System.Func<Vector2, Vector2> toScreen = p => middle + new Vector2(p.x * size.x / 2, p.y * size.y / 2) * scale;
             System.Func<Vector2, Vector2> toOutline = p => new Vector2((p.x - middle.x) / scale / (size.x / 2), (p.y - middle.y) / scale / (size.y / 2));
@@ -256,7 +463,7 @@ namespace KerbachEngineering
                     {
                         if (hit < 0 && outline.points.Count < Outline.MaxPoints) hit = Insert(e.mousePosition, toScreen, toOutline, size);
                         selected = hit;
-                        if (hit >= 0) { dragging = true; GUIUtility.hotControl = control; }
+                        if (hit >= 0) { dragging = true; message = ""; GUIUtility.hotControl = control; }
                     }
                     e.Use();
                     break;
@@ -273,7 +480,6 @@ namespace KerbachEngineering
                     dragging = false;
                     break;
                 case EventType.Repaint:
-                    GUI.Box(canvas, GUIContent.none);
                     for (int i = -10; i <= 10; i += 5)              // a grid at every half of the half width and height
                     {
                         Line(toScreen(new Vector2(i / 10f, -1)), toScreen(new Vector2(i / 10f, 1)), new Color(1, 1, 1, i == 0 ? .25f : .08f), 1);
@@ -291,8 +497,9 @@ namespace KerbachEngineering
                         GUI.DrawTexture(new Rect(at.x - 4, at.y - 4, 8, 8), White);
                         GUI.color = old;
                     }
-                    GUI.Label(new Rect(canvas.x + 6, canvas.y + 4, 200, 20), "top");
-                    GUI.Label(new Rect(canvas.x + 6, canvas.yMax - 24, 300, 20), station == 0 ? "belly      blue: the next one" : "belly      blue: the one before");
+                    GUI.Label(new Rect(canvas.x + 6, canvas.y + 3, 60, 22), "Top");
+                    GUI.Label(new Rect(canvas.x + 6, canvas.yMax - 25, 60, 22), "Belly");
+                    GUI.Label(new Rect(canvas.xMax - 118, canvas.yMax - 25, 115, 22), "Blue: " + Name(station == 0 ? 1 : station - 1));
                     break;
             }
         }
