@@ -137,6 +137,23 @@ namespace KerbachEngineering.Shapes
             return false;
         }
 
+        /// <summary>The section of a skin at a joint. triangles: three corners each, y along the part. Every triangle edge that crosses the plane at
+        /// y is followed to the plane at joint, or to its own end if it stops short of it, and gives one point (x sideways, z towards the belly).
+        /// So skin that slopes away from the joint is read where it meets the joint, and a small rim or chamfer at the very end is left out.</summary>
+        public static List<Vector2> Cut(List<Vector3> triangles, float y, float joint)
+        {
+            var cloud = new List<Vector2>();
+            for (int i = 0; i + 2 < triangles.Count; i += 3)
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 a = triangles[i + k], b = triangles[i + (k + 1) % 3];
+                    if (a.y < y == b.y < y) continue;
+                    float t = Mathf.Clamp01((joint - a.y) / (b.y - a.y));
+                    cloud.Add(new Vector2(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t));
+                }
+            return cloud;
+        }
+
         /// <summary>The outline that wraps a cloud of points, such as the corners of another part's skin near where it joins: x sideways, y towards the
         /// belly, in metres from the axis. The cloud is taken as the same left and right, and hollows are bridged. Gives a rounded box where one
         /// fits, otherwise up to MaxPoints corners. Null if there are too few points. width and height are what the end must be set to.</summary>

@@ -215,9 +215,10 @@ namespace KerbachEngineering
                 }
             }
 
-            // any other part: where its skin is cut by a plane just beyond the joint. Only just beyond, so that a canopy, an intake or a fin
-            // further along stays out of it. Many parts have a narrow rim at the very end: if the cut is larger a little deeper and then stays
-            // the same, that is the part's real size; if it keeps growing, the part is a cone and the first cut is right
+            // any other part: the skin that a plane just beyond the joint cuts, followed back to the joint itself, so that a canopy fairing
+            // that starts to rise right at the joint, an intake or a fin further along stays out of it. Some parts have a narrow rim at the very
+            // end: if the cut is larger all round a little deeper and then stays the same, that is the part's real size; if it grows on one
+            // side only, or keeps growing, the first cut is right
             if (found == null)
             {
                 var triangles = new List<Vector3>();
@@ -237,14 +238,14 @@ namespace KerbachEngineering
                 int first = -1;
                 for (int d = 0; d < depths.Length && (first < 0 || d < 3); d++)
                 {
-                    List<Vector2> cloud = Slice(triangles, plane + side * depths[d]);
+                    List<Vector2> cloud = Outline.Cut(triangles, plane + side * depths[d], plane);
                     if (cloud.Count >= 6) outlines[d] = Outline.Fit(cloud, out widths[d], out heights[d]);
                     if (outlines[d] != null && first < 0) first = d;
                 }
                 if (first >= 0)
                 {
                     int use = first;
-                    if (first == 0 && outlines[1] != null && outlines[2] != null && widths[1] * heights[1] > widths[0] * heights[0] * 1.01f
+                    if (first == 0 && outlines[1] != null && outlines[2] != null && widths[1] > widths[0] * 1.005f && heights[1] > heights[0] * 1.005f
                         && Mathf.Abs(widths[2] - widths[1]) < .01f * widths[1] && Mathf.Abs(heights[2] - heights[1]) < .01f * heights[1]) use = 1;
                     found = outlines[use]; width = widths[use]; height = heights[use];
                 }
@@ -252,21 +253,6 @@ namespace KerbachEngineering
             if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
             SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, width = width, height = height, outline = found });
             return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
-        }
-
-        // where the triangles (three corners each, in this part's space) cross the plane at this distance along the part: x and z of the crossings
-        static List<Vector2> Slice(List<Vector3> triangles, float y)
-        {
-            var cloud = new List<Vector2>();
-            for (int i = 0; i + 2 < triangles.Count; i += 3)
-                for (int k = 0; k < 3; k++)
-                {
-                    Vector3 a = triangles[i + k], b = triangles[i + (k + 1) % 3];
-                    if (a.y < y == b.y < y) continue;
-                    float t = (y - a.y) / (b.y - a.y);
-                    cloud.Add(new Vector2(Mathf.Lerp(a.x, b.x, t), Mathf.Lerp(a.z, b.z, t)));
-                }
-            return cloud;
         }
 
         void Rebuild()

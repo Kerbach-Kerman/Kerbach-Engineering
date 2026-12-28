@@ -195,6 +195,28 @@ static class ShapeTests
             Check(miss < .03f * Math.Max(w, h), "a matched outline is " + miss + " m off on " + w + " x " + h + ": " + shape + " became " + found);
             if (box) Check(found.points.Count == 4, "a rounded box is not matched as one: " + shape + " became " + found);
         }
+        // a round tube whose top rises away from the joint like a canopy fairing (as the stock Mk1 Inline Cockpit does), with a small chamfer
+        // at the very end: the section read at the joint is the plain circle
+        {
+            var skin = new List<Vector3>();
+            const int around = 24;
+            for (int i = 0; i < around; i++)
+            {
+                Vector3[] ring = new Vector3[6];
+                for (int k = 0; k < 2; k++)
+                {
+                    float a = (i + k) * Mathf.PI * 2 / around, sx = Mathf.Sin(a), cz = -Mathf.Cos(a), rise = cz < -.7f ? 1.2f : 0;
+                    ring[k] = new Vector3(.55f * sx, 0, .55f * cz);                                     // chamfer
+                    ring[2 + k] = new Vector3(.625f * sx, .004f, .625f * cz);                           // the joint's real size
+                    ring[4 + k] = new Vector3(.625f * sx, .5f, .625f * cz + (cz < 0 ? -rise * .5f * -cz : 0));
+                }
+                for (int r = 0; r < 4; r += 2) skin.AddRange(new[] { ring[r], ring[r + 1], ring[r + 2], ring[r + 1], ring[r + 3], ring[r + 2] });
+            }
+            float cw, ch;
+            Outline cut = Outline.Fit(Outline.Cut(skin, .01f, 0), out cw, out ch);
+            Check(cut != null && Mathf.Abs(cw - 1.25f) < .005f && Mathf.Abs(ch - 1.25f) < .005f, "the section at a joint under a rising canopy: " + cw + " x " + ch);
+            Check(cut != null && cut.ToString() == Outline.Box(1).ToString(), "that section is round");
+        }
         float none; Check(Outline.Fit(new List<Vector2>(), out none, out none) == null, "an outline from nothing");
         Check(Outline.Parse("") == null && Outline.Parse("1,2;3") == null && Outline.Parse("0,-1,0;0,1,0") == null, "a broken outline is accepted");
         // file name: writes the section a new part starts as; with length, front width, height, roundness, rear width, height, roundness: that one
