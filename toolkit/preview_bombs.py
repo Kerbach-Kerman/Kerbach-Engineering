@@ -1,4 +1,4 @@
-"""Pictures of the bomb series from the exported files. Usage: python preview_bombs.py BOMBSDIR OUT.jpg [row] [ww1]
+"""Pictures of the bomb series from the exported files. Usage: python preview_bombs.py BOMBSDIR OUT.jpg [row] [ww1|koi]
 Without row: every bomb from behind and from the front, each filling its own frame. With row: all of them side by side at the same scale."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -7,6 +7,7 @@ from mathutils import Vector as V, Quaternion as Q, Matrix as M
 from io_object_mu.mu import Mu
 from PIL import Image, ImageDraw, ImageFont
 if "ww1" in sys.argv: import ww1_bombs
+if "koi" in sys.argv: import koi_bombs
 from bombs import BOMBS
 D, out, row = sys.argv[1], sys.argv[2], 'row' in sys.argv; bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; mats = {}
 def material(t):
@@ -27,7 +28,7 @@ def shot(obs, look, path, w, h, pad=1.04):
 font = ImageFont.truetype(os.path.dirname(os.path.abspath(__file__))+'/SairaStencilOne-Regular.ttf', 26); names = list(BOMBS); obs = {n: load(n) for n in names}
 if row:
     x = 0
-    if os.path.exists(D+'/bomb_anm64.mu'): names.insert(names.index('sc250'), 'anm64'); obs['anm64'] = load('anm64')
+    if 'sc250' in names and os.path.exists(D+'/bomb_anm64.mu'): names.insert(names.index('sc250'), 'anm64'); obs['anm64'] = load('anm64')
     for n in names: o = obs[n]; r = max(abs(v.co.x) for v in o.data.vertices); x += r; o.location = (x, max(v.co.y for v in o.data.vertices)*-1, r); x += r+.22
     bpy.context.view_layer.update(); shot([obs[n] for n in names], (-.25, -.8, -.75), out, 2000, 1000)
 else:

@@ -42,10 +42,13 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachBomb_cooper ww1 uk;      kerbachBomb_puw12 ww1 de
         kerbachBomb_sc50 interwar de;   kerbachBomb_sc250 interwar de; kerbachBomb_fab100 interwar ussr; kerbachBomb_type97 interwar jp
         kerbachBomb_anm64 ww2early us;  kerbachBomb_anm65 ww2early us; kerbachBomb_sc1000 ww2early de; kerbachBomb_sc2500 ww2early de
-        kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr''',
+        kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr
+        kerbachBomb_gp250 interwar uk;  kerbachBomb_anm30 interwar us; kerbachBomb_gp500 ww2early uk
+        kerbachBomb_fab250 ww2early ussr; kerbachBomb_fab1000 ww2early ussr; kerbachBomb_anm56 ww2late us''',
     rocket='''
         kerbachRocket_rs132 interwar ussr; kerbachRocket_rp3 ww2late uk; kerbachRocket_hvar ww2late us
-        kerbachRocket_r4m ww2late de;   kerbachRocket_wgr21 ww2late de''',
+        kerbachRocket_r4m ww2late de;   kerbachRocket_wgr21 ww2late de
+        kerbachRocket_m8 ww2late us;    kerbachRocket_s5 postwar ussr''',
     torpedo='''
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
     ammo='''
