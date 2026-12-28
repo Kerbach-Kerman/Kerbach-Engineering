@@ -25,7 +25,7 @@ def blades(m, x, R, n, stations, a0=90, tex=(0, 1, 258, 258, 124), mirror=False)
     """stations: (radius, chord, thickness, pitch in degrees). Turns clockwise seen from the cockpit, leading edge forwards.
     tex: place on kerbach_radial.png: u at the root and tip, pixel row of the front and of the back face, height of a row.
     mirror: for a propeller that turns the other way."""
-    sec = [(.5, 0), (.28, .42), (-.12, .5), (-.5, 0), (-.12, -.32), (.28, -.34)]; k = len(sec); o, side = (1, -1) if mirror else (-1, 1)      # along the chord (+ = leading edge), forwards
+    sec = [(.5, 0), (.28, .42), (-.12, .5), (-.5, 0), (-.12, -.32), (.28, -.34)]; k = len(sec); o, side = (-1, -1) if mirror else (1, 1)      # o keeps the faces outwards; along the chord (+ = leading edge), forwards
     for b in range(n):
         f = m.frame(x, 0, a0+360*b/n); rings = []
         for r, c, t, w in stations:
@@ -55,7 +55,7 @@ def ribbed(m, x, a, pts, rows, seg=12, sx=1.):
         for j in range(seg):
             P = lambda k, t: f@V((pts[k][1]*sx*math.cos(t), pts[k][0], pts[k][1]*math.sin(t))); t0, t1 = 2*math.pi*j/seg, 2*math.pi*(j+1)/seg
             q = [P(i, t0), P(i+1, t0), P(i+1, t1), P(i, t1)]; w = [rv(y0+(y1-y0)*d[k]/d[-1]) for k in (i, i+1)]; u = [j/seg, (j+1)/seg]
-            m.quad(q[::-1], [(u[0], w[0]), (u[0], w[1]), (u[1], w[1]), (u[1], w[0])][::-1])
+            m.quad(q, [(u[0], w[0]), (u[0], w[1]), (u[1], w[1]), (u[1], w[0])])
 def rocker(m, x, r, a, off, size):                       # rounded cover over each valve
     f = m.frame(x, r, a); w, h, l = (s/2 for s in size); g = [V((off+sx*w*k, yy, sz*l*k)) for yy, k in ((-h, 1), (h*.4, 1), (h, .6)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     for i in (0, 4):

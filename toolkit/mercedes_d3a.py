@@ -20,7 +20,7 @@ def post(m, x, s, pts, rows, seg=16, u=(0, 1)):           # upright lathe: pts =
     W = lambda k: rv(rows[0]+1+(rows[1]-rows[0]-2)*d[k]/d[-1]); U = lambda j: u[0]+(u[1]-u[0])*j/seg
     P = lambda k, j: pt(m, x+pts[k][1]*math.sin(2*math.pi*j/seg), s+pts[k][1]*math.cos(2*math.pi*j/seg), pts[k][0])
     for i in range(len(pts)-1):
-        for j in range(seg): m.quad([P(i, j), P(i, j+1), P(i+1, j+1), P(i+1, j)][::-1], [(U(j), W(i)), (U(j+1), W(i)), (U(j+1), W(i+1)), (U(j), W(i+1))][::-1])
+        for j in range(seg): m.quad([P(i, j), P(i, j+1), P(i+1, j+1), P(i+1, j)], [(U(j), W(i)), (U(j+1), W(i)), (U(j+1), W(i+1)), (U(j), W(i+1))])
 def top(m, x, s, z, r, uv, seg=16):
     q = [(math.cos(2*math.pi*j/seg), math.sin(2*math.pi*j/seg)) for j in range(seg)]
     P = [pt(m, x+r*b, s+r*a, z) for a, b in q]; T = [(uv[0]+(uv[1]-uv[0])*(.5+.5*b), uv[2]+(uv[3]-uv[2])*(.5+.5*a)) for a, b in q]

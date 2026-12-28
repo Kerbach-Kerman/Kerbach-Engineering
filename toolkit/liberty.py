@@ -22,7 +22,7 @@ def turned(m, f, pts, uv, seg=12):
             P = lambda k, t: f@V((pts[k][1]*math.cos(t), pts[k][0], pts[k][1]*math.sin(t))); t0, t1 = 2*math.pi*j/seg, 2*math.pi*(j+1)/seg; a, b = (uv[2]+(uv[3]-uv[2])*d[k]/d[-1] for k in (i, i+1)); U = lambda k: uv[0]+(uv[1]-uv[0])*k/seg
             q = [(P(i, t1), (U(j+1), a)), (P(i+1, t1), (U(j+1), b)), (P(i+1, t0), (U(j), b)), (P(i, t0), (U(j), a))]
             if pts[i+1][1] < 1e-6: q.pop(1)
-            m.quad([p for p, _ in q], [t for _, t in q])
+            m.quad([p for p, _ in q[::-1]], [t for _, t in q[::-1]])
 def kbox(m, name, f, size, bev=.006):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=size, verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bev, segments=1, affect='EDGES'); m.add(bm, name, f)
 def rod(m, name, x, s, a0, h0, a1, h1, r, seg=6, dx=0): m.pipe(name, at((x, *e.bp(s, a0, h0)), (x+dx, *e.bp(s, a1, h1))), r, seg, 1)

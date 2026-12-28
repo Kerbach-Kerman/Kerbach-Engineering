@@ -94,12 +94,6 @@ def nacelle(lift):
     return n, lambda x, m: [pt(n, x, *q) for q in sec(min(x, TAIL-.0001))[::3]]
 n, ring = nacelle(.25); s, ring0 = nacelle(0)
 
-def outward(m):
-    """propkit's blades() and ribbed() wind their faces inside out: from the front KSP would draw the inside of the far face."""
-    i, uv = 0, []
-    for f in m.f: uv += m.uv[i:i+len(f)][::-1]; i += len(f)
-    m.f, m.uv = [f[::-1] for f in m.f], uv
-outward(y); outward(p)
 for m in (y, k, z, c): forward(m, ALL)
 forward(h, ((0, 0), (.182, .182), (.250, .220), (2, 1.97))); forward(b, ((0, -FWD), (.92, .89), (1.05, 1.05), (2, 2)))      # hub and mount stay where they are
 
