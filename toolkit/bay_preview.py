@@ -20,10 +20,11 @@ def add(m, matrix):
     me.normals_split_custom_set_from_vertices([uni(v) for v in m['normals']]); me.materials.append(skin)
     o = bpy.data.objects.new('m', me); sc.collection.objects.link(o); o.matrix_world = matrix
 for n, f in enumerate(files):
-    d = json.load(open(f)); top = 'cargo' in f
+    d = json.load(open(f)); top = 'cargo' in f; rear = 'rear' in os.path.basename(f)      # doors at the rear end: seen from behind
     for k, angle in enumerate((0, 45, 95)):
         # the front to the right and a little nearer, the side with the doors half towards the camera
         front, near = V((.9, -.436, 0)), V((-.436, -.9, 0)); belly = near*.77+V((0, 0, .64 if top else -.64)); belly = -belly if top else belly
+        if rear: front, belly = V((.62, .76, .19)).normalized(), V((0, 0, -1)); belly = (belly-front*belly.dot(front)).normalized()
         base = Matrix.Translation(((k-1)*6, 0, -n*4))@Matrix((-belly.cross(front), -belly, front)).transposed().to_4x4()
         # a closed end is two plates in one place, one for each side: a hair apart here, or they flicker
         d['Ends']['verts'] = [[a+.0015*b for a, b in zip(v, q)] for v, q in zip(d['Ends']['verts'], d['Ends']['normals'])]
@@ -31,7 +32,7 @@ for n, f in enumerate(files):
         for door in d['doors']:
             p, a = uni(door['pivot']), uni(door['axis'])
             # the mirror from Unity's axes to Blender's turns the way round
-            add(door['Door'], base@Matrix.Translation(p)@Matrix.Rotation(math.radians(-angle), 4, a)@Matrix.Translation(-p))
+            add(door['Door'], base@Matrix.Translation(p)@Matrix.Rotation(math.radians(-angle*((110 if door.get('second') else 75 if 'ramp' in f or 'door' in f else 110)/95 if rear else 1)), 4, a)@Matrix.Translation(-p))
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.type = 'ORTHO'; cam.data.ortho_scale = 18; mid = -(len(files)-1)*2; cam.location = (0, -30, mid); cam.rotation_euler = (math.radians(90), 0, 0)
 for rot, e in (((50, 0, -30), 2.1), ((110, 0, 30), 1.6)):

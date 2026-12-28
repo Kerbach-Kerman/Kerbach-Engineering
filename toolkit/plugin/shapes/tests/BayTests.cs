@@ -51,6 +51,19 @@ static class BayTests
         return true;
     }
 
+    // is a point inside a closed mesh? By how much of the view from there it takes up: exact, also for thin shapes
+    static bool Round(MeshData mesh, Vector3 p)
+    {
+        double all = 0;
+        for (int i = 0; i < mesh.triangles.Count; i += 3)
+        {
+            Vector3 a = mesh.vertices[mesh.triangles[i]] - p, b = mesh.vertices[mesh.triangles[i + 1]] - p, c = mesh.vertices[mesh.triangles[i + 2]] - p;
+            double la = a.magnitude, lb = b.magnitude, lc = c.magnitude;
+            all += 2 * Math.Atan2(Vector3.Dot(a, Vector3.Cross(b, c)), la * lb * lc + Vector3.Dot(a, b) * lc + Vector3.Dot(b, c) * la + Vector3.Dot(c, a) * lb);
+        }
+        return Math.Abs(all) > 2 * Math.PI;
+    }
+
     static void Sound(SectionSize s, string name)
     {
         Body body = s.Build();
@@ -60,14 +73,55 @@ static class BayTests
         Check(body.hulls.Count > 0 && body.hulls.Count < 200, name + ": " + body.hulls.Count + " collision shapes");
         Check(body.hulls.Concat(body.doors.SelectMany(d => d.hulls)).All(h => Gaps(h) == 0 && h.vertices.Count <= 255), name + ": a collision shape has gaps or too many points");
         Check(body.inside > 0, name + ": no volume");
-        int doors = s.bay.Tidied(s.length, body.around).rows * (s.bay.kind == Bay.Pair ? 2 : 1);
-        Check(body.doors.Count == doors, name + ": " + body.doors.Count + " doors instead of " + doors);
+        int doors = s.bay.atEnd ? s.bay.kind == EndKind.Pair || s.bay.kind == EndKind.RampAndTop ? 2 : 1 : s.bay.Tidied(s.length, body.around).rows * (s.bay.kind == Bay.Pair ? 2 : 1);
+        // walls that nearly meet leave no room for doors
+        bool narrow = s.bay.atEnd && Mathf.Min(s.stations[0].width, s.stations[0].height) < 4 * s.wall;
+        Check(body.doors.Count == doors || narrow && body.doors.Count < doors, name + ": " + body.doors.Count + " doors instead of " + doors);
         foreach (Door d in body.doors)
         {
             Check(Gaps(d.mesh) == 0, name + ": " + Gaps(d.mesh) + " gaps in a door");
             Check(Volume(d.mesh) > 0 && d.hulls.Count > 0, name + ": a door without volume or collision shape");
             Check(Mathf.Abs(d.axis.magnitude - 1) < 1e-3f, name + ": a door without a hinge");
         }
+    }
+
+    // a round part's rear end: closed by its doors, free without them, and nothing rubs on the way
+    static void RearEnd(int kind, float rake, float high)
+    {
+        string name = "end, kind " + kind + ", rake " + rake + ", height " + high;
+        SectionSize s = Tube(3, 1.6f, 1.6f, 1, new Bay { atEnd = true, kind = kind, width = high, split = .6f, thick = .045f });
+        s.stations[0].rake = rake;
+        Sound(s, name);
+        Body body = s.Build();
+        float tan = Mathf.Tan(rake * Mathf.Deg2Rad), stretch = Mathf.Sqrt(1 + tan * tan);
+        Vector3 out_ = new Vector3(0, -1, -tan) / stretch;
+        int filled = 0, places = 0;
+        for (float x = -.6f; x < .65f; x += .15f)
+            for (float z = -.6f; z < .65f; z += .15f)
+            {
+                if (x * x + z * z > .69f * .69f) continue;
+                Vector3 p = new Vector3(x, -1.5f - tan * z, z) - out_ * .015f;
+                bool plate = z < .74f - 1.48f * high, wall = body.hulls.Any(h => Holds(h, p));
+                if (Mathf.Abs(z - .74f + 1.48f * high) < .05f) continue;
+                Check(wall == plate, name + (plate ? ": no plate at " : ": blocked at ") + x + ", " + z);
+                if (plate) continue;
+                places++; if (body.doors.Any(d => d.hulls.Any(h => Holds(h, p)))) filled++;
+            }
+        Check(filled > places * .85f && places > 0, name + ": the doors fill only " + filled + " of " + places);
+        foreach (Door d in body.doors)
+        {
+            foreach (float angle in new[] { 0f, .5f, 1, 2, 4, 8, 15, 30, 60, 90, 130, 170 })
+                foreach (Vector3 v in d.mesh.vertices)
+                {
+                    Vector3 p = d.Turned(v, angle);
+                    // forward of the plane it must be within the lining. A round of 48 or so corners lies up to 2 mm inside the circle
+                    float before = p.y - (-1.5f - tan * p.z);
+                    if (before > .001f) Check(p.x * p.x + p.z * p.z < .7405f * .7405f && angle < 90, name + ": a door runs into the wall at " + angle + ", " + p);
+                }
+            Vector3 middle = d.mesh.vertices.Aggregate(Vector3.zero, (a, b) => a + b) / d.mesh.vertices.Count;
+            Check(Vector3.Dot(d.Turned(middle, 60) - middle, out_) > .05f, name + ": the door opens inwards");
+        }
+        for (int i = 0; i < body.doors.Count; i++) Check(body.doors[i].second == (kind == EndKind.RampAndTop && i == 1), name + ": which one is above");
     }
 
     static SectionSize Tube(float length, float width, float height, float round, Bay bay)
@@ -80,7 +134,8 @@ static class BayTests
     static int Main(string[] args)
     {
         // a round part: the opening is free, the doors fill it when closed, are outside when open, and weigh about what the skin did
-        foreach (int kind in new[] { 0, 1, 2, 3, 4 })
+        bool ends = Environment.GetEnvironmentVariable("ENDS") != null;             // only the doors of the rear end
+        if (!ends) foreach (int kind in new[] { 0, 1, 2, 3, 4 })
             foreach (float place in new[] { 0f, .25f, .5f, .83f })
             {
                 string name = "round, kind " + kind + " at " + place;
@@ -114,7 +169,7 @@ static class BayTests
         int part; int.TryParse(Environment.GetEnvironmentVariable("SHAPE_PART"), out part);
         var random = new System.Random(3);
         Func<float, float, float> pick = (a, b) => a + (float)random.NextDouble() * (b - a);
-        for (int i = 0; i < 400; i++)
+        for (int i = 0; i < 400 && !ends; i++)
         {
             Outline o = random.Next(3) == 0 ? Outline.Parse("0,-1,0.5 0.7,-0.9,0.6 1,-0.2,0.4 0.9,0.7,0 0.4,1,0.3 0,1,0") : Outline.Box(random.Next(5) / 4f);
             var s = SectionSize.Simple(pick(.5f, 12), new Station { width = pick(.4f, 4), height = pick(.4f, 4), rake = pick(-25, 25), outline = o }, new Station { width = pick(.4f, 4), height = pick(.4f, 4), up = pick(-.5f, .5f), side = pick(-.3f, .3f), outline = o });
@@ -127,11 +182,50 @@ static class BayTests
             s.bay = new Bay { place = random.Next(2) == 0 ? random.Next(4) / 4f : pick(0, 1), width = random.Next(3) == 0 ? .5f : pick(.05f, .7f), from = random.Next(3) == 0 ? .25f : from, to = random.Next(3) == 0 ? .75f : pick(from, 1), kind = random.Next(5), rows = random.Next(1, 5), thick = pick(.01f, .1f) };
             if (part == 0 || i % 4 == part - 1) Sound(s, "random " + i);
         }
+        if (part <= 1) for (int kind = 0; kind < EndKind.Count; kind++) foreach (float rake in new[] { 0f, -35, 30 }) foreach (float high in new[] { 1f, .7f }) RearEnd(kind, rake, high);
+        Outline waist = Outline.Parse("0,-0.6,0.5 0.6,-1,0.6 1,-0.2,0.4 0.5,0.2,0.3 0.9,0.7,0.5 0.4,1,0.3 0,0.7,0");
+        for (int i = 0; i < 200; i++)
+        {
+            Outline o = random.Next(3) == 0 ? Outline.Parse("0,-1,0.5 0.7,-0.9,0.6 1,-0.2,0.4 0.9,0.7,0 0.4,1,0.3 0,1,0") : random.Next(4) == 0 ? waist : Outline.Box(random.Next(5) / 4f);
+            var s = SectionSize.Simple(pick(.3f, 8), new Station { width = pick(.3f, 4), height = pick(.3f, 4), rake = random.Next(3) == 0 ? 0 : pick(-70, 70), up = pick(-.5f, .5f), side = random.Next(2) == 0 ? 0 : pick(-.4f, .4f), outline = o }, new Station { width = pick(.4f, 4), height = pick(.4f, 4), rake = pick(-20, 20), outline = o });
+            if (random.Next(2) == 0) s.stations.Insert(1, new Station { at = .5f, width = pick(.4f, 4), height = pick(.4f, 4), outline = Outline.Box(1) });
+            s.smooth = random.Next(2) == 0;
+            s.LimitRake();
+            s.wall = pick(.01f, .15f); s.openFront = random.Next(2) == 0;
+            s.bay = new Bay { atEnd = true, kind = random.Next(EndKind.Count), width = random.Next(2) == 0 ? 1 : pick(.2f, 1), split = pick(0, 1), thick = s.wall * .75f };
+            if (part != 0 && i % 4 != part - 1) continue;
+            Sound(s, "random end " + i);
+            // no corner of a door goes through a wall on the way. Not looked at: outlines with a waist, where a lining is only roughly right, and very
+            // slanting ends and very short parts, whose walls lean so much that a corner may touch them by a hair
+            if (o == waist || Mathf.Abs(s.stations[0].rake) > 45 || s.length < s.stations.Max(q => Mathf.Max(q.width, q.height)) || Mathf.Min(s.stations[0].width, s.stations[0].height) < 6 * s.wall) continue;
+            Body body = s.Build();
+            foreach (Door d in body.doors)
+            {
+                Vector3 middle = d.mesh.vertices.Aggregate(Vector3.zero, (p, q) => p + q) / d.mesh.vertices.Count;
+                foreach (float angle in new[] { 0f, 4, 20, 80 })
+                    for (int k = i % 7; k < d.mesh.vertices.Count; k += 7)
+                    {
+                        Vector3 p = d.mesh.vertices[k] + (middle - d.mesh.vertices[k]).normalized * .006f;
+                        p = d.Turned(p, angle);
+                        foreach (MeshData h in body.hulls)
+                        {
+                            if (h.vertices.Min(v => v.y) > p.y || h.vertices.Max(v => v.y) < p.y || h.vertices.Max(v => v.x) < p.x || h.vertices.Min(v => v.x) > p.x || h.vertices.Max(v => v.z) < p.z || h.vertices.Min(v => v.z) > p.z) continue;
+                            Check(!Round(h, p), "random end " + i + ", kind " + s.bay.kind + ": a door is in the wall at " + angle);
+                        }
+                    }
+            }
+        }
         Console.WriteLine(failed == 0 ? "bay builder: all checks passed" : failed + " bay checks failed");
         if (args.Length > 0 && failed == 0)
         {
             Write(Path.Combine(args[0], "cargo_bay.json"), Tube(3.75f, 1.5f, 1.5f, 1, new Bay { place = .5f, width = .5f, from = .06f, to = .94f, thick = .045f, rows = 1 }));
             Write(Path.Combine(args[0], "bomb_bay.json"), Tube(3.75f, 1.25f, 1.6f, .9f, new Bay { place = 0, width = .26f, from = .06f, to = .94f, thick = .045f, rows = 1 }));
+        }
+        if (args.Length > 0 && failed == 0)
+        {
+            SectionSize s = Tube(3, 1.5f, 1.5f, 1, new Bay { atEnd = true, kind = EndKind.RampAndTop, width = 1, split = .6f, thick = .045f });
+            s.stations[0].rake = -30;
+            Write(Path.Combine(args[0], "rear_door.json"), s);
         }
         if (args.Length > 1 && failed == 0)                     // harder ones, for bay_preview.py
         {
@@ -143,6 +237,11 @@ static class BayTests
             Write(Path.Combine(args[1], "bay_curved.json"), s);
             s.bay = new Bay { place = 0, width = .3f, from = .05f, to = .5f, kind = Bay.RampFront, thick = .052f };
             Write(Path.Combine(args[1], "bay_ramp.json"), s);
+            s = Tube(3, 1.7f, 2f, .5f, new Bay { atEnd = true, kind = EndKind.Pair, width = 1, thick = .045f });
+            Write(Path.Combine(args[1], "rear_side.json"), s);
+            s = SectionSize.Simple(3.5f, new Station { width = 1.3f, height = 1.5f, up = .25f, rake = -40, outline = Outline.Parse(bomber) }, new Station { width = 1.7f, height = 2.1f, outline = Outline.Parse(bomber) });
+            s.wall = .06f; s.bay = new Bay { atEnd = true, kind = EndKind.Ramp, width = .75f, thick = .045f };
+            Write(Path.Combine(args[1], "rear_ramp.json"), s);
         }
         return failed == 0 ? 0 : 1;
     }
@@ -152,7 +251,7 @@ static class BayTests
     {
         Body body = size.Build();
         var text = new System.Text.StringBuilder("{" + Mesh("Skin", body.skin) + "," + Mesh("Ends", body.ends) + "," + Mesh("Hull", body.hulls[0]) + ",\"hulls\":[" + string.Join(",", body.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"doors\":[");
-        text.Append(string.Join(",", body.doors.Select(d => "{" + Mesh("Door", d.mesh) + "," + "\"hulls\":[" + string.Join(",", d.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"pivot\":" + Text(new[] { d.pivot.x, d.pivot.y, d.pivot.z }) + ",\"axis\":" + Text(new[] { d.axis.x, d.axis.y, d.axis.z }) + "}").ToArray()));
+        text.Append(string.Join(",", body.doors.Select(d => "{" + Mesh("Door", d.mesh) + "," + "\"hulls\":[" + string.Join(",", d.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"pivot\":" + Text(new[] { d.pivot.x, d.pivot.y, d.pivot.z }) + ",\"axis\":" + Text(new[] { d.axis.x, d.axis.y, d.axis.z }) + ",\"second\":" + (d.second ? 1 : 0) + "}").ToArray()));
         text.Append("],\"area\":" + (body.skinArea + 1.5f * body.doors.Sum(d => d.area)).ToString(CultureInfo.InvariantCulture) + "}");
         File.WriteAllText(file, text.ToString());
     }

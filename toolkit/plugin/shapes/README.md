@@ -36,6 +36,7 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 | Skin between outlines | `Outline.Matched` (which point goes to which), `ShapeBuilder.Section`; `SectionSize.LimitRake` keeps leaning ends apart |
 | Collision and surface attach | `ShapeBuilder.Hulls`, `Pieces`, `Sinks`, `Depth`; how fine: `Fine` |
 | Hollow | `ShapeBuilder.Inset` (inner outline), `Hollow`, `Rim`, `Walls`, `Lid`; window `DrawInside` |
+| Doors at the rear end | EndDoorBuilder.cs: `EndDoors` (which doors, by `EndKind`), `EndDoor` (thickness, slant, frame), `Ribs`; window `DrawEndDoors`; `atEnd` in rear_door.cfg |
 | Bays | BayBuilder.cs: `Open` (cuts skin, lining and collision walls), `MakeDoor` (thickness, frame, ribs, hinge), constants Gap, Post, Rib; window `DrawBay`; module `KerbachBayDoors` |
 | Fuel | FuelMix.cs: table `Fuel.All`, `Fill`, `ForEngines`; `tankUse`, `tankMass`, `tankCost` in fuselage.cfg |
 | Weight, cost, drag, undo | `Mass`, `GetModuleCost`, `DragCube`, `Settle` (runs once a change has come to rest) |
@@ -57,6 +58,7 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 - A door turns about one straight line, moved out to the outermost point of its edge, so that it never cuts into the skin. On a part that curves along its length several short doors (`rows`) fit better than one.
 - KSP's ModuleAnimateGeneric opens and closes. Its animation (`kerbachBay`, made by the plugin, moves nothing) is only a clock; `KerbachBayDoors` turns the doors by it. Stay with that module and the words Open and Close: BDArmory opens a bay only through it, by those words, waits 2 seconds and then fires, so doors should take less. It knows a bay by ModuleCargoBay, whose DeployModuleIndex must stay the animation module's place in the .cfg.
 - ModuleCargoBay shields what is inside from the wind. An end that is open counts as closed only with something attached to it (`nodeOuterForeID`, set at start). When the doors stop, the part is measured again for Ferram and for KSP's drag.
+- Doors at the rear end (`atEnd` in the .cfg, `EndDoorBuilder.cs`): the end shows the wall's edge, and every door is a piece of the lining's outline between straight cuts, flat in the end's plane whatever its rake, 4 mm smaller, hinged on its outside at its outermost point. Seen square to the plane its inside is nowhere larger than its outside, so it can't rub on the way. `Narrows` makes the inside smaller where a rake or a part that widens to the rear leans the lining into it. Outline, inside and frame keep their corners in step, so the sides close; knots in outlines moved inwards are taken out (`Untangle`), and a door too narrow for frame and ribs gets thinner, at last a plain board. `kind` is an `EndKind` there, `width` the share of the end's height that opens. The rear node stays for a tail, but does not close the bay; the front node links it to a cargo bay in front (stock KSP then wants the doors of both closed).
 - Doors wear the skin's material (`Paint`), so the recolor file doesn't list them. They weigh and cost 1.5 times plain skin (`doorWeight`).
 
 ## Where to change what in wings and control surfaces

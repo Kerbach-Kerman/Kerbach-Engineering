@@ -11,9 +11,9 @@ Country = where it was designed or, for a licensed type, whose version it is; ''
 import glob, os, re, sys
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
-ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile'.split()
 
-# role: part name, era, country
+# role: part name, era, country (two countries: uk+us)
 PARTS = {name: (era, country, role) for role, table in dict(
     engine='''
         kerbach_clerget9b ww1 fr;       kerbach_oberursel ww1 de;      kerbach_mercedes_d3a ww1 de;  kerbach_hispano8be ww1 fr
@@ -30,7 +30,11 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbach_hispano ww2early uk;    kerbach_mg151 ww2early de;     kerbach_vya23 ww2early ussr;  kerbach_type99 ww2early jp
         kerbach_ho103 ww2early jp;      kerbach_m4 ww2early us;        kerbach_mk108 ww2late de
         kerbach_big_molins ww2late uk;  kerbach_big_ansaldo ww2late it; kerbach_big_ns45 ww2late ussr
-        kerbach_big_bk75 ww2late de;    kerbach_big_ho401 ww2late jp;  kerbach_big_t13e1 ww2late us''',
+        kerbach_big_bk75 ww2late de;    kerbach_big_ho401 ww2late jp;  kerbach_big_t13e1 ww2late us
+        kerbachTank_m1916 ww1 fr;       kerbachTank_qf3pdr interwar uk; kerbachTank_pak36 interwar de; kerbachTank_k20 interwar ussr
+        kerbachTank_kwk38 ww2early de;  kerbachTank_m6 ww2early us;    kerbachTank_qf2pdr ww2early uk; kerbachTank_f34 ww2early ussr
+        kerbachTank_kwk36 ww2late de;   kerbachTank_zis53 ww2late ussr; kerbachTank_m3_90 ww2late us
+        kerbachTank_qf20pdr postwar uk; kerbachTank_l1 postwar uk+us;  kerbachTank_d25ta postwar ussr''',
     turret='''
         kerbach_ww1_lewis_turret ww1 uk; kerbach_ww1_parabellum_turret ww1 de
         kerbach_anm2_turret interwar us; kerbach_browning303_turret interwar uk; kerbach_breda_turret interwar it
@@ -42,16 +46,21 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachBomb_cooper ww1 uk;      kerbachBomb_puw12 ww1 de
         kerbachBomb_sc50 interwar de;   kerbachBomb_sc250 interwar de; kerbachBomb_fab100 interwar ussr; kerbachBomb_type97 interwar jp
         kerbachBomb_anm64 ww2early us;  kerbachBomb_anm65 ww2early us; kerbachBomb_sc1000 ww2early de; kerbachBomb_sc2500 ww2early de
-        kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr''',
+        kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr
+        kerbachBomb_gp250 interwar uk;  kerbachBomb_anm30 interwar us; kerbachBomb_gp500 ww2early uk
+        kerbachBomb_fab250 ww2early ussr; kerbachBomb_fab1000 ww2early ussr; kerbachBomb_anm56 ww2late us''',
     rocket='''
         kerbachRocket_rs132 interwar ussr; kerbachRocket_rp3 ww2late uk; kerbachRocket_hvar ww2late us
-        kerbachRocket_r4m ww2late de;   kerbachRocket_wgr21 ww2late de''',
+        kerbachRocket_r4m ww2late de;   kerbachRocket_wgr21 ww2late de
+        kerbachRocket_m8 ww2late us;    kerbachRocket_s5 postwar ussr''',
     torpedo='''
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
+    missile='''
+        kerbachMissile_fritzx ww2late de''',
     ammo='''
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late de
-        kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late''',
+        kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late;      kerbachAmmo_120mm postwar''',
     cockpit='''
         kerbachCockpit_spitfire ww2early uk; kerbachCockpit_yak9 ww2early ussr; kerbachCockpit_p40e ww2early us; kerbachCockpit_a6m2 ww2early jp; kerbachCockpit_f4f ww2early us
         kerbachCockpit_bf109g ww2early de;   kerbachCockpit_cr42 interwar it; kerbachCockpit_la5fn ww2late ussr
@@ -59,17 +68,17 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachCockpit_seafury ww2late uk; kerbachCockpit_beaufighter ww2late uk''',
     # structure has no role word of its own: era only
     none='''
-        kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_bomb_bay interwar
+        kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
-for n, (e, c, r) in PARTS.items(): assert e in ERAS and c in COUNTRIES+[''] and r in ROLES+['none'], n
+for n, (e, c, r) in PARTS.items(): assert e in ERAS and set(c.split('+')) <= {*COUNTRIES, ''} and r in ROLES+['none'], n
 
 
 def words(name):
     if name not in PARTS: raise SystemExit(f'{name} has no line in PARTS in strategy_tags.py: add its era, country and role there')
     era, country, role = PARTS[name]
-    return ' '.join('ke_'+w for w in (era, country, role) if w and w != 'none')
+    return ' '.join('ke_'+w for w in (era, *country.split('+'), role) if w and w != 'none')
 
 
 def tagged(text):

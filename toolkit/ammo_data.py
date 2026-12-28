@@ -21,14 +21,29 @@ BOXES = [
   Shell('23x152APIBullet', '23x152 API', 23, 905, .200, 0, True, 1), Shell('23x152HEBullet', '23x152 HE-I', 23, 905, .200, .014, True, .5)]),
  Box('30x90', '30x90Ammo', '30x90 mm', 480, 55, 'KAL 30MM', '55 SHELLS', (28, 28, 28), 160, 'the MK 108', [
   Shell('30x90MineBullet', '30x90 Mine Shell', 30, 505, .330, .0825, False, .3)]),
- Box('37x145', '37x145Ammo', '37x145 mm', 900, 20, 'KAL 37MM', '20 SHELLS', (122, 74, 160), 180, 'the M4 cannon', [
-  Shell('37x145APBullet', '37x145 AP', 37, 556, .753, 0, False, 1), Shell('37x145HEBullet', '37x145 HE', 37, 610, .608, .045, False, .5)]),                 # AP (M80 shot): estimate
- Box('57mm', '57mmWW2Ammo', '40-57 mm', 3400, 8, 'KAL 57MM', '8 SHELLS', (62, 150, 150), 190, 'the Molins 57 mm, NS-45 and Ho-401 cannons', [      # one ammo for every big gun below 75 mm; 3.4 kg = average of the complete rounds, estimate
+ Box('37x145', '37x145Ammo', '37x145 mm', 900, 20, 'KAL 37MM', '20 SHELLS', (122, 74, 160), 180, 'the M4 cannon and the 37 mm M1916, M6 and Pak 36', [
+  Shell('37x145APBullet', '37x145 AP', 37, 556, .753, 0, False, 1), Shell('37x145HEBullet', '37x145 HE', 37, 610, .608, .045, False, .5),                 # M4. AP (M80 shot): estimate
+  Shell('37x94RAPBullet', '37x94R AP', 37, 401, .45, 0, False, 1), Shell('37x94RHEBullet', '37x94R HE', 37, 389, .56, .027, False, .5),                   # M1916: FM 23-75 (HE speed), Wikipedia and War Thunder wiki (weights)
+  Shell('37x223RAPBullet', '37x223R AP', 37, 884, .87, 0, False, 1), Shell('37x223RHEBullet', '37x223R HE', 37, 792, .73, .039, False, .5),               # M6: M74 shot, M63 shell
+  Shell('37x249RAPBullet', '37x249R AP', 37, 745, .685, 0, False, 1), Shell('37x249RHEBullet', '37x249R HE', 37, 745, .625, .044, False, .5)]),            # Pak 36. HE: estimate
+ Box('57mm', '57mmWW2Ammo', '40-57 mm', 3400, 8, 'KAL 57MM', '8 SHELLS', (62, 150, 150), 190, 'the Molins 57 mm, NS-45 and Ho-401 cannons and the 2-pounder, 3-pounder, 45 mm 20-K and 5 cm KwK 38', [      # one ammo for every big gun below 75 mm; 3.4 kg = average of the complete rounds, estimate
   Shell('57x441RAPBullet', '57x441R AP', 57, 831, 3.2, 0, False, 1.1), Shell('57x441RHEBullet', '57x441R HE', 57, 820, 2.72, .45, False, .5),            # Molins (six-pounder). HE speed and filling: estimate
   Shell('45x186APBullet', '45x186 AP', 45, 850, 1.065, 0, False, 1), Shell('45x186HEBullet', '45x186 HE', 45, 850, 1.065, .052, True, .5),              # NS-45. AP: estimate, weight and speed of the HE shell; filling: estimate
-  Shell('57x121RHEATBullet', '57x121R HEAT', 57, 495, 1.5, .16, False, 1), Shell('57x121RHEBullet', '57x121R HE', 57, 495, 1.5, .16, False, .5)]),       # Ho-401. Filling: estimate
- Box('75mm', '75mmWW2Ammo', '75-102 mm', 13000, 4, 'KAL 75MM', '4 SHELLS', (236, 236, 230), 220, 'the T13E1 75 mm, BK 7,5 and Ansaldo 102 mm cannons', [      # 13 kg = average of the complete rounds, estimate
+  Shell('57x121RHEATBullet', '57x121R HEAT', 57, 495, 1.5, .16, False, 1), Shell('57x121RHEBullet', '57x121R HE', 57, 495, 1.5, .16, False, .5),       # Ho-401. Filling: estimate
+  Shell('40x304RAPBullet', '2-pounder AP', 40, 792, 1.08, 0, False, 1), Shell('40x304RHEBullet', '2-pounder HE', 40, 792, .86, .085, False, .5),          # QF 2-pounder (Wikipedia)
+  Shell('47x351RAPBullet', '3-pounder AP', 47, 560, 1.47, 0, False, 1), Shell('47x351RHEBullet', '3-pounder HE', 47, 560, 1.47, .10, False, .5),          # QF 3-pounder Mk II. HE: estimate, weight and speed of the AP shell
+  Shell('45x310RAPBullet', '45x310R AP', 45, 760, 1.43, 0, False, 1), Shell('45x310RHEBullet', '45x310R HE', 45, 335, 2.14, .118, False, .5),              # 20-K: BR-240, O-240
+  Shell('50x289RAPBullet', '50x289R AP', 50, 685, 2.06, 0, False, 1), Shell('50x289RHEBullet', '50x289R HE', 50, 550, 1.82, .17, False, .5)]),            # KwK 38: Pzgr. 39, Sprgr. 38 (HE: estimate)
+ Box('75mm', '75mmWW2Ammo', '75-102 mm', 13000, 4, 'KAL 75MM', '4 SHELLS', (236, 236, 230), 220, 'the T13E1 75 mm, BK 7,5 and Ansaldo 102 mm cannons and the 76 mm F-34, 20-pounder, 85 mm ZiS-S-53, 8.8 cm KwK 36 and 90 mm M3', [      # 13 kg = average of the complete rounds, estimate
   Shell('75x350RAPBullet', '75x350R AP', 75, 619, 6.79, 0, False, 1), Shell('75x350RHEBullet', '75x350R HE', 75, 588, 6.67, .67, False, .4),            # T13E1: the M61 and M48 shells of the Sherman's 75 mm
   Shell('75x714RAPBullet', '75x714R AP', 75, 790, 6.8, 0, False, 1.1), Shell('75x714RHEBullet', '75x714R HE', 75, 550, 5.74, .68, False, .4),           # BK 7,5: Pzgr. 39 and Sprgr. 34 of the Pak 40
-  Shell('102x649RAPBullet', '102 mm AP', 102, 700, 13.75, 0, False, 1), Shell('102x649RHEBullet', '102 mm HE', 102, 700, 13.75, 1.1, False, .4)]),      # Ansaldo naval gun. Speed and filling: estimate
+  Shell('102x649RAPBullet', '102 mm AP', 102, 700, 13.75, 0, False, 1), Shell('102x649RHEBullet', '102 mm HE', 102, 700, 13.75, 1.1, False, .4),      # Ansaldo naval gun. Speed and filling: estimate
+  Shell('76x385RAPBullet', '76x385R AP', 76.2, 655, 6.3, 0, False, 1), Shell('76x385RHEBullet', '76x385R HE', 76.2, 680, 6.2, .621, False, .4),           # F-34: BR-350A, OF-350
+  Shell('85x629RAPBullet', '85x629R AP', 85, 792, 9.2, 0, False, 1), Shell('85x629RHEBullet', '85x629R HE', 85, 785, 9.54, .741, False, .4),               # ZiS-S-53: BR-365, O-365K
+  Shell('88x571RAPBullet', '88x571R AP', 88, 773, 10.2, 0, False, 1.1), Shell('88x571RHEBullet', '88x571R HE', 88, 820, 9.0, .87, False, .4),              # KwK 36: Pzgr. 39; Sprgr.: estimate
+  Shell('90x600RAPBullet', '90x600R AP', 90, 814, 10.94, 0, False, 1), Shell('90x600RHEBullet', '90x600R HE', 90, 823, 10.55, 1.21, False, .4),            # M3: M82, M71
+  Shell('84x618RAPBullet', '20-pounder AP', 84, 1020, 9.1, 0, False, 1), Shell('84x618RAPDSBullet', '20-pounder APDS', 50, 1430, 3.22, 0, False, 1), Shell('84x618RHEBullet', '20-pounder HE', 84, 600, 7.5, 1.13, False, .4)]),      # APDS: caliber of the core, estimate
+ Box('120mm', '120mmTankAmmo', '120-122 mm', 38000, 2, 'KAL 120MM', '2 SHELLS', (214, 118, 38), 280, 'the 120 mm L1 and 122 mm D-25TA tank guns', [      # 38 kg = average of shell and charge, estimate
+  Shell('120x864RAPDSBullet', '120 mm APDS', 65, 1493, 6.37, 0, False, 1), Shell('120x864RHESHBullet', '120 mm HESH', 120, 792, 15.87, 3.97, False, .6),   # L1. War Thunder wiki; APDS: caliber of the core, estimate
+  Shell('122x785RAPBullet', '122x785R AP', 122, 795, 25, 0, False, 1), Shell('122x785RHEBullet', '122x785R HE', 122, 795, 25, 3.6, False, .4)]),            # D-25TA: BR-471, OF-471
 ]
