@@ -129,6 +129,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Fiat CR.42 Falco Cockpit | Italy | Interwar | The pilot's office of the CR.42 Falco, last of the great biplane fighters: no hood, just a good windscreen, a leather-padded rim and the wind. |
 | Hawker Fury Cockpit | UK | Interwar | The open cockpit of the Hawker Fury, the RAF's first fighter to pass 200 miles an hour in level flight. |
 | Heinkel He 51 Cockpit | Germany | Interwar | The open cockpit of the He 51, the Luftwaffe's first fighter: a small windscreen, a padded rim, a headrest and plenty of fresh air. |
+| Savoia-Marchetti SM.79 Cockpit | Italy | Interwar | The front of the SM.79 Sparviero, the three-engined bomber with the hump. |
 | Tupolev TB-3 Cockpit | USSR | Interwar | The nose of the TB-3, the big corrugated bomber of the 1930s. |
 | Curtiss P-40E Warhawk Cockpit | USA | WWII, to 1942 | The pilot's office of the P-40E: a wide, framed sliding hood, a flat windscreen, and windows let into the spine, so that the pilot can look back over both shoulders. |
 | Douglas SBD Dauntless Cockpit | USA | WWII, to 1942 | The long glasshouse of the SBD Dauntless, the dive bomber that turned the war in the Pacific in about five minutes. |
