@@ -73,7 +73,7 @@ namespace KerbachEngineering
         public static void Draw()
         {
             if (!open) return;
-            GUI.skin = HighLogic.Skin;
+            GUI.skin = WindowStyle.Skin;
             window.height = target == null ? 72 : small ? 104 : Mathf.Min(High, Screen.height - 60);
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             window = GUI.Window(0x4B45474D, window, Window, "Gun Mount");
@@ -84,6 +84,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
+            WindowStyle.Header();
             if (GUI.Button(new Rect(Wide - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
             {
@@ -131,7 +132,7 @@ namespace KerbachEngineering
         static void DrawGun(GunInfo gun, float y, float width, bool mounted)
         {
             GUI.enabled = gun.blocked == null;
-            if (Pressed(new Rect(0, y, width, Row - 4), mounted, "")) wanted = gun;
+            if (GUI.Toggle(new Rect(0, y, width, Row - 4), mounted, "", WindowStyle.Row) && !mounted) wanted = gun;
             GUI.enabled = true;
             Color before = GUI.color;
             if (gun.blocked != null) GUI.color = new Color(1, 1, 1, .4f);

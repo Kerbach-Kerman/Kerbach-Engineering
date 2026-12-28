@@ -1,0 +1,54 @@
+// Moves between KSP's scenes, always in the tests' own save. Every move starts from a fresh save, so no test meets what an earlier one left behind.
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+
+namespace KerbachQA
+{
+    public static class Scenes
+    {
+        const string Save = "KerbachQA";                 // User's own saves are never opened
+        const string Marker = "made-by-kerbach-qa.txt";  // proves that the save is ours
+
+        static IEnumerator FreshSave()
+        {
+            string folder = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "saves", Save);
+            string marker = Path.Combine(folder, Marker);
+            if (Directory.Exists(folder) && !File.Exists(marker))
+                throw new Exception("saves/" + Save + " exists but was not made by the tests, so it was left alone");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(marker, "Made by KerbachQA, overwritten by every test run.");
+
+            Game game = GamePersistence.CreateNewGame(Save, Game.Modes.SANDBOX,
+                GameParameters.GetDefaultParameters(Game.Modes.SANDBOX, GameParameters.Preset.Normal),
+                "Squad/Flags/default", GameScenes.SPACECENTER, EditorFacility.SPH);
+            HighLogic.CurrentGame = game;
+            HighLogic.SaveFolder = Save;
+            GamePersistence.UpdateScenarioModules(game);
+            GamePersistence.SaveGame("persistent", Save, SaveMode.OVERWRITE);
+            GameEvents.onGameNewStart.Fire();
+            game.Start();
+            while (HighLogic.LoadedScene != GameScenes.SPACECENTER || HighLogic.LoadedSceneIsFlight) yield return null;
+            yield return new WaitForSecondsRealtime(3);
+        }
+
+        public static IEnumerator Editor()
+        {
+            yield return FreshSave();
+            EditorDriver.StartEditor(EditorFacility.SPH);
+            while (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch == null || EditorLogic.fetch.ship == null) yield return null;
+            yield return new WaitForSecondsRealtime(3);
+        }
+
+        // Puts a craft file on the runway and returns as soon as physics has taken hold of it.
+        public static IEnumerator Runway(string craft)
+        {
+            yield return FreshSave();
+            VesselCrewManifest crew = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
+            FlightDriver.StartWithNewLaunch(craft, "Squad/Flags/default", "Runway", crew);
+            while (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null
+                   || FlightGlobals.ActiveVessel.packed) yield return null;
+        }
+    }
+}

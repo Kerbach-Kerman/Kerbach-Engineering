@@ -18,6 +18,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | WingEditor.cs, WingHandles.cs, ControlEditor.cs | The wing's window and its balls and arrows on the part (one class in two files); the control surface's window and balls |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
+| ../ui/WindowStyle.cs | SHARED with the gun mount and parts filter plugins: the look of every window (colors, buttons, lamps, sliders, fonts) |
 | tests/ | ShapeTests (fuselage and cowls), BayTests, WingTests, GearTests; window/ draws the fuselage's window without KSP |
 
 The wing, gear and cowls also use `Outline`, `MeshData` and `Body` from ShapeBuilder.cs and the drawing helpers `Button`, `Number`, `Line`, `Distance` of ProfileEditor.cs: changing those changes their parts too, and `build.sh` tests all of them.
@@ -99,6 +100,6 @@ Part names start with `kerbachShape_` (keeps the engines' recolor file off them)
 1. Merge origin/main. Mono: `apt-get update && apt-get install -y mono-mcs mono-runtime`. MANAGED = the game's `KSP_x64_Data/Managed`; a folder with the .dll files that build.sh names plus UnityEngine.SharedInternalsModule.dll (12 in all) is enough.
 2. `build.sh MANAGED OUTDIR` runs all tests (about a minute, in parallel; prints "all checks passed" for each group), then compiles the plugin into OUTDIR. A failed check stops it.
    For the fuselage tests alone compile ShapeBuilder.cs, CowlFit.cs and tests/ShapeTests.cs as build.sh does; `SHAPE_PART=1` to `4` runs a quarter of the random shapes, `SHAPE_DEBUG=1` prints more. A geometry change needs a check there: `Hollows` (collision), `Tubes` (hollow), `Sound` (any shape: closed, outward, no crossing).
-3. Window or handles changed: `tests/window/preview.sh MANAGED out.png small 1 2` draws it, `preview.sh MANAGED - drag` pulls every handle. 9999 px for a Ring is normal.
+3. Window or handles changed: `tests/window/preview.sh MANAGED out.png small 1 2` draws it with the real style and names texts that are too wide, `preview.sh MANAGED - drag` pulls every handle. 9999 px for a Ring is normal.
 4. Copy KerbachShapes.dll to GameData/KerbachEngineering/Plugins, commit source and plugin together, push.
 5. Install on the PC, read the file back and compare checksums, and check first that the PC's plugin is the one on main. The game must be restarted. The game itself can't be run by the build: say what is untested.
