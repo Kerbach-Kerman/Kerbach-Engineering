@@ -18,6 +18,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | WingEditor.cs, WingHandles.cs, ControlEditor.cs | The wing's window and its balls and arrows on the part (one class in two files); the control surface's window and balls |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
+| ../ui/Scaled.cs | SHARED: windows and handles grow with the screen; GUI, Event and Screen in this mod are the classes in it |
 | ../ui/WindowStyle.cs | SHARED with the gun mount and parts filter plugins: the look of every window (colors, buttons, lamps, sliders, fonts) |
 | tests/ | ShapeTests (fuselage and cowls), BayTests, WingTests, GearTests; window/ draws the fuselage's window without KSP |
 
@@ -83,6 +84,7 @@ A new saved setting: `[KSPField(isPersistant = true)]`, and copy it to the symme
 
 - Wing axes: root middle at the origin, span +X, forward +Y, top -Z. A `WingStation` is a rib: place (share of span), chord, back, up, twist, thickness, airfoil; saved as the text `ribs`.
 - `mirrorRefAxis = 0, 0, -1` in wing.cfg keeps the camber the right way up on the other side of the craft: KSP then flips the model itself, so leave it in. The control surface must NOT have it, or it would turn the wrong way: on a mirrored wing the plugin builds its mirror image (`flipped`).
+- Flaps: KSP's `mirrorDeploy` turns the left one of a pair the other way, wrong for ours, which stand the same way up on both sides. `SameWay` in ProceduralControl.cs keeps `partDeployInvert` equal to it, so both open towards the wing's underside. Ferram has its own flap code; not looked at.
 - A control surface's numbers are shares of the wing it sits on (from, to, inner, outer). The wing asks its children for the room they need and leaves it out of its own skin (`WingNotch`, `MakeRoom`). Every frame in the editor the surface checks that it still fits, so symmetry, undo and picking the wing up need no special care.
 - The surface's axes: x along the hinge, z square to the WING, not to the line from hinge to tail. KSP takes lift along the part's z, and its lift marker flies at only 1 degree: when z followed a cambered airfoil's tail, the rudder of a cambered fin at rest tilted the arrow by 4.6 degrees.
 - The tank lies between 15 and 65 % of the chord, from the root out to `tankReach` of the span, and ends in front of control surfaces. Its size follows every change to the wing; a tank that was half full stays half full.

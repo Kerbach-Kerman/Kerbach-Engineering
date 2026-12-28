@@ -11,7 +11,7 @@ namespace KerbachEngineering
         public static bool OnScreen(Camera camera, Vector3 world, out Vector2 at)
         {
             Vector3 p = camera.WorldToScreenPoint(world);
-            at = new Vector2(p.x, Screen.height - p.y);
+            at = new Vector2(p.x / Scaled.Factor, Screen.height - p.y / Scaled.Factor);
             return p.z > .05f;
         }
 
@@ -121,7 +121,7 @@ namespace KerbachEngineering
             for (int i = 0; i < corners.Count; i++)
             {
                 GL.Color(colors[i / 3]);
-                GL.Vertex3(corners[i].x, Screen.height - corners[i].y, 0);
+                GL.Vertex3(corners[i].x * Scaled.Factor, (Screen.height - corners[i].y) * Scaled.Factor, 0);
             }
             GL.End();
             GL.PopMatrix();

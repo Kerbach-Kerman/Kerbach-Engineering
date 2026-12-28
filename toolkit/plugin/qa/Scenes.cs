@@ -1,4 +1,4 @@
-// Moves between KSP's scenes, always in the tests' own save. Every move starts from a fresh save, so no test meets what an earlier one left behind.
+// Moves between KSP's scenes, always in the tests' own save. Every launch, and the first visit to the hangar, starts from a fresh save.
 using System;
 using System.Collections;
 using System.IO;
@@ -44,8 +44,10 @@ namespace KerbachQA
                 if (b.GetType().Name == "IntroWindowClass") UnityEngine.Object.Destroy(b);
         }
 
+        // Stays in the hangar if the test before was there too: loading a craft replaces the one that is open.
         public static IEnumerator Editor()
         {
+            if (HighLogic.LoadedSceneIsEditor && HighLogic.SaveFolder == Save && EditorLogic.fetch != null && EditorLogic.fetch.ship != null) yield break;
             yield return FreshSave();
             EditorDriver.StartEditor(EditorFacility.SPH);
             while (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch == null || EditorLogic.fetch.ship == null) yield return null;
@@ -53,9 +55,12 @@ namespace KerbachQA
         }
 
         // Puts a craft file on the runway and returns as soon as physics has taken hold of it.
-        public static IEnumerator Runway(string craft)
+        public static IEnumerator Runway(string craft, int seats = 0)
         {
             yield return FreshSave();
+            // a new save has four kerbals; hire until every seat can be filled
+            KerbalRoster roster = HighLogic.CurrentGame.CrewRoster;
+            while (roster.GetAvailableCrewCount() < seats) roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
             VesselCrewManifest crew = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
             FlightDriver.StartWithNewLaunch(craft, "Squad/Flags/default", "Runway", crew);
             while (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null

@@ -47,8 +47,12 @@ namespace KerbachQA
         public IEnumerable<string> ErrorsSince(int count) { return recent.Skip(count); }
         readonly List<string> recent = new List<string>();
 
+        // What the mod's crew figures wrote to the log.
+        public readonly List<string> CrewLines = new List<string>();
+
         public void OnLog(string message, string trace, LogType type)
         {
+            if (message.StartsWith("[KerbachCrew]")) CrewLines.Add(message);
             // the runner's own name is on the stack of everything it sets off, so it does not count
             bool ours = (message + (trace ?? "")).Replace("KerbachQA", "").IndexOf("kerbach", StringComparison.OrdinalIgnoreCase) >= 0;
             bool bad = type == LogType.Exception || type == LogType.Error || type == LogType.Assert;

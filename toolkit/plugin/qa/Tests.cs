@@ -18,7 +18,12 @@ namespace KerbachQA
                 case "parts": return Parts(node, result, report, alive);
                 case "stand": return FlightTests.Stand(node, result, report, alive);
                 case "engines": return FlightTests.Engines(node, result, report, alive);
+                case "mount": return MountTests.Run(node, result, report, alive);
+                case "seats": return SeatTests.Run(node, result, report, alive);
+                case "flaps": return FlapTests.Run(node, result, report, alive);
                 case "windows": return WindowTests.Run(node, result, report, alive);
+                case "guns": return GunTests.Run(node, result, report, alive);
+                case "radars": return RadarTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }
@@ -91,32 +96,64 @@ namespace KerbachQA
         // Log lines since a test began: our errors and every exception fail it; warnings and other mods' errors are noted.
         public static void LogProblems(Report report, int since, Report.Result result)
         {
-            foreach (string e in report.ErrorsSince(since).Distinct().Take(10))
+            // KSP says this of the crew of the craft before, whenever the test save is made anew
+            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]")).Distinct().Take(10))
                 if (e.StartsWith("[Error, ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
         }
 
         // Puts one part into the hangar and gives it time to settle.
         public static IEnumerator LoadAlone(AvailablePart info, Report report, Report.Result result)
         {
-            string craft = Path.Combine(report.Folder, "test.craft");
-            OnePartCraft(info).Save(craft);
-            EditorLogic.LoadShipFromFile(craft);
-            for (int i = 0; i < 300 && !Loaded(info); i++) yield return null;
-            if (!Loaded(info)) { result.Fail("did not load in the SPH"); yield break; }
+            yield return Load(OnePartCraft(info), info, 1, report, result);
+        }
+
+        public static IEnumerator Load(ConfigNode craft, AvailablePart root, int count, Report report, Report.Result result)
+        {
+            string file = Path.Combine(report.Folder, "test.craft");
+            craft.Save(file);
+            EditorLogic.LoadShipFromFile(file);
+            for (int i = 0; i < 300 && !Loaded(root, count); i++) yield return null;
+            if (!Loaded(root, count)) { result.Fail("did not load in the SPH"); yield break; }
             for (int i = 0; i < 30; i++) yield return null;
         }
 
-        static bool Loaded(AvailablePart info)
+        static bool Loaded(AvailablePart info, int count)
         {
             ShipConstruct ship = EditorLogic.fetch.ship;
-            return ship != null && ship.parts.Count == 1 && ship.parts[0] != null
+            return ship != null && ship.parts.Count == count && ship.parts[0] != null
                 && ship.parts[0].partInfo != null && ship.parts[0].partInfo.name == info.name;
         }
 
-        public static ConfigNode OnePartCraft(AvailablePart info)
+        public static ConfigNode OnePartCraft(AvailablePart info) { return OnePartCraft(info, Quaternion.identity); }
+
+        public static ConfigNode OnePartCraft(AvailablePart info, Quaternion turn)
         {
             ConfigNode craft = Craft();
-            AddPart(craft, info, 1, new Vector3(0, 10, 0));
+            AddPart(craft, info, 1, new Vector3(0, 10, 0), turn, Vector3.zero);
+            return craft;
+        }
+
+        // One part to join to a root: the root's node, the part, the part's own node.
+        public class Mount { public string RootNode, PartNode; public AvailablePart Part; public Quaternion Turn; }
+
+        // Each part turned as KSP's editor does when it snaps: the shortest turn that makes the two nodes face each other.
+        public static ConfigNode MountCraft(AvailablePart root, List<Mount> mounts)
+        {
+            ConfigNode craft = Craft();
+            var middle = new Vector3(0, 10, 0);
+            ConfigNode first = AddPart(craft, root, 1, middle);
+            for (int i = 0; i < mounts.Count; i++)
+            {
+                Mount m = mounts[i];
+                AttachNode at = root.partPrefab.FindAttachNode(m.RootNode), own = m.Part.partPrefab.FindAttachNode(m.PartNode);
+                if (at == null) throw new Exception(root.name + " has no node " + m.RootNode);
+                if (own == null) throw new Exception(m.Part.name + " has no node " + m.PartNode);
+                m.Turn = Quaternion.FromToRotation(own.orientation.normalized, -at.orientation.normalized);
+                ConfigNode part = AddPart(craft, m.Part, i + 2, middle + at.position - m.Turn * own.position, m.Turn, middle);
+                first.AddValue("link", Id(m.Part, i + 2));
+                first.AddValue("attN", m.RootNode + "," + Id(m.Part, i + 2));
+                part.AddValue("attN", m.PartNode + "," + Id(root, 1));
+            }
             return craft;
         }
 
@@ -150,12 +187,17 @@ namespace KerbachQA
 
         static ConfigNode AddPart(ConfigNode craft, AvailablePart info, int number, Vector3 at)
         {
+            return AddPart(craft, info, number, at, Quaternion.identity, Vector3.zero);
+        }
+
+        static ConfigNode AddPart(ConfigNode craft, AvailablePart info, int number, Vector3 at, Quaternion turn, Vector3 parent)
+        {
             ConfigNode part = craft.AddNode("PART");
-            string position = KSPUtil.WriteVector(at);
+            string position = KSPUtil.WriteVector(at), start = KSPUtil.WriteVector(at - parent), rotation = KSPUtil.WriteQuaternion(turn);
             string[] values = {
                 "part", Id(info, number), "partName", "Part", "persistentId", (4290000000u + number).ToString(),
-                "pos", position, "attPos", "0,0,0", "attPos0", position,
-                "rot", "0,0,0,1", "attRot", "0,0,0,1", "attRot0", "0,0,0,1", "mir", "1,1,1",
+                "pos", position, "attPos", "0,0,0", "attPos0", start,
+                "rot", rotation, "attRot", "0,0,0,1", "attRot0", rotation, "mir", "1,1,1",
                 "symMethod", "Mirror", "autostrutMode", "Off", "rigidAttachment", "False",
                 "istg", "0", "resPri", "0", "dstg", "0", "sidx", "-1", "sqor", "-1", "sepI", "-1",
                 "attm", "0", "modCost", "0", "modMass", "0", "modSize", "0,0,0" };

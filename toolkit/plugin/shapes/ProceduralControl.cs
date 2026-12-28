@@ -58,6 +58,7 @@ namespace KerbachEngineering
         {
             Rebuild();
             Set(travel);
+            SameWay();
             StartCoroutine(Started());
             if (HighLogic.LoadedSceneIsEditor) GameEvents.onEditorPartEvent.Add(Moved);
         }
@@ -85,6 +86,16 @@ namespace KerbachEngineering
 
         [KSPEvent(guiActiveEditor = true, guiName = "Shape...", groupName = Group, groupDisplayName = GroupTitle)]
         public void EditShape() { ControlEditor.Open(this); }
+
+        // Deployed as a flap: KSP turns one of a mirrored pair the other way (mirrorDeploy), which is right for its own surfaces, half a turn apart. Ours stand
+        // the same way up on both sides, so there the pair would open one up, one down. partDeployInvert, which KSP saves but shows no button for, undoes it.
+        void SameWay()
+        {
+            var own = part.Modules.GetModule<ModuleControlSurface>();
+            if (own != null) own.partDeployInvert = own.mirrorDeploy;
+        }
+
+        void LateUpdate() { if (HighLogic.LoadedSceneIsEditor) SameWay(); }        // KSP sets mirrorDeploy again and again there
 
         // ---- on and off the wing
 

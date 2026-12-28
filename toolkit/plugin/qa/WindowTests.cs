@@ -14,10 +14,18 @@ namespace KerbachQA
 {
     public static class WindowTests
     {
+        // screen = own: at the size of the player's own screen instead of the small test window
         // open = part, class with a static Open that takes the part or one of its modules
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
+            bool own = node.GetValue("screen") == "own";
+            if (own)
+            {
+                Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+                yield return new WaitForSecondsRealtime(2);
+            }
             yield return Scenes.Editor();
+            summary.Notes.Add("screen: " + Screen.width + " x " + Screen.height);
             foreach (string line in node.GetValues("open"))
             {
                 alive();
@@ -59,9 +67,14 @@ namespace KerbachQA
                     if (shown != null && !(bool)shown.GetValue(null)) result.Fail("the window did not open with our tab");
                 }
             }
+            if (own)
+            {
+                Screen.SetResolution(1280, 720, false);
+                yield return new WaitForSecondsRealtime(2);
+            }
         }
 
-        static IEnumerator Shoot(Report report, Report.Result result, string name, int errors)
+        public static IEnumerator Shoot(Report report, Report.Result result, string name, int errors)
         {
             yield return new WaitForSecondsRealtime(1);
             yield return new WaitForEndOfFrame();
@@ -77,7 +90,7 @@ namespace KerbachQA
             if (m != null) m.Invoke(null, null);
         }
 
-        static Type Find(string name)
+        public static Type Find(string name)
         {
             foreach (AssemblyLoader.LoadedAssembly a in AssemblyLoader.loadedAssemblies)
                 if (a.name.StartsWith("Kerbach") && a.assembly != typeof(WindowTests).Assembly)

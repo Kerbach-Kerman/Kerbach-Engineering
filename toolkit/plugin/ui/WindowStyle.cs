@@ -15,32 +15,34 @@ namespace KerbachEngineering
             Key = Hex(0x2b302a), KeyRim = Hex(0x65725f), KeyLit = Hex(0x3b4239), Yellow = Hex(0xf2c230), YellowLit = Hex(0xffd75a), White = Hex(0xf2f2ea), Lamp = Hex(0x8d9a84);
 
         public const float BarHigh = 30;
-        const string Logo = "KerbachEngineering/Agencies/kerbach_tab", Letters = "KerbachEngineering/UI/title";
-        // title.png: the letters from ! on, ten in a row, in squares of 25 pixels; each starts 4 pixels in. Widths: A = 0 pixels, B = 1...
+        const string Logo = "KerbachEngineering/Agencies/kerbach_tab", Letters = "KerbachEngineering/UI/title", LargeLetters = "KerbachEngineering/UI/title2";
+        // title.png, and title2.png at twice the size: the letters from ! on, ten in a row, in squares of 25 pixels; each starts 4 pixels in. Widths: A = 0 pixels, B = 1...
         const string Widths = "FIMLNNEGGFIFHFGMHLLLKLKLLFFHHHJNLLMMJJMMGLLJPMMLMLLKLKRLKKFLFIKFKLJKKHKLFFLFQLKLKJJHLJPJJJGEGI";
         const int Cell = 25, Across = 10, Sheet = 256, Space = 5;
         // the first one this computer has, and its size: Windows, then Mac, then Linux
         static readonly string[] Fonts = { "Bahnschrift", "Segoe UI", "Helvetica Neue", "Noto Sans", "DejaVu Sans" };
         static readonly int[] Sizes = { 13, 12, 12, 12, 11 };
         static int textSize;
+        static float made;                                  // the scale the skin was drawn for; the picture sizes below are for scale 1
+
 
         static GUISkin skin;
         static GUIStyle picture, row;
 
         /// <summary>For GUI.skin, inside OnGUI.</summary>
-        public static GUISkin Skin { get { if (skin == null) Make(); return skin; } }
+        public static GUISkin Skin { get { Ready(); return skin; } }
 
         /// <summary>A button that shows a drawing instead of text.</summary>
-        public static GUIStyle Picture { get { if (skin == null) Make(); return picture; } }
+        public static GUIStyle Picture { get { Ready(); return picture; } }
 
         /// <summary>A large button with white labels on it, as in a list; the chosen one gets a yellow frame.</summary>
-        public static GUIStyle Row { get { if (skin == null) Make(); return row; } }
+        public static GUIStyle Row { get { Ready(); return row; } }
 
         /// <summary>The title bar: the winged K and the window's name. First thing in every window.</summary>
         public static void Header(string title)
         {
             if (Event.current.type != EventType.Repaint) return;
-            Texture2D logo = GameDatabase.Instance.GetTexture(Logo, false), letters = GameDatabase.Instance.GetTexture(Letters, false);
+            Texture2D logo = GameDatabase.Instance.GetTexture(Logo, false), letters = GameDatabase.Instance.GetTexture(made > 1.05f ? LargeLetters : Letters, false);
             if (logo != null) GUI.DrawTexture(new Rect(9, 3, 24, 24), logo);
             if (letters == null) { GUI.Label(new Rect(40, 3, 250, 25), title); return; }
             float x = 40;
@@ -52,6 +54,11 @@ namespace KerbachEngineering
                 x += Widths[place] - 'A';
             }
         }
+
+        static void Ready() { if (skin == null || made != Scaled.Factor) { made = Scaled.Factor; Make(); } }
+
+        // units to whole pixels
+        static int Px(float units) { return units == 0 ? 0 : Math.Max(1, Mathf.RoundToInt(units * made)); }
 
         // whatever goes wrong here, the windows still open, in KSP's own look
         static void Make()
@@ -101,13 +108,13 @@ namespace KerbachEngineering
 
             // a dark groove, 4 pixels of a slider's 14, and a white grip a little taller than that
             s = skin.horizontalSlider = Style(text, TextAnchor.UpperLeft, new RectOffset(0, 0, -1, -1), new RectOffset(3, 3, 0, 0));
-            Paint(s, White, Drawn(12, 14, (x, y) => Over(new Color32(), Dial, Inside(x, y - 5, 12, 4, 2))), null, null, White, null);
+            Paint(s, White, Drawn(Px(12), Px(14), (x, y) => Over(new Color32(), Dial, Inside(x, y - Px(5), Px(12), Px(4), Px(4) / 2f))), null, null, White, null);
             s = skin.horizontalSliderThumb = Style(text, TextAnchor.UpperLeft, new RectOffset(6, 6, 0, 0), new RectOffset(4, 4, 4, 4));
-            s.fixedWidth = 12;
+            s.fixedWidth = Px(12);
             Paint(s, White, Plate(12, 16, 2, White, Rim, 1), Plate(12, 16, 2, YellowLit, Rim, 1), Plate(12, 16, 2, Yellow, Rim, 1), White, null);
 
             s = skin.verticalScrollbar = Style(text, TextAnchor.UpperLeft, new RectOffset(2, 2, 2, 2), new RectOffset(5, 5, 5, 5));
-            s.fixedWidth = 14; s.margin = new RectOffset(4, 0, 0, 0);
+            s.fixedWidth = Px(14); s.margin = Px(new RectOffset(4, 0, 0, 0));
             Paint(s, White, Plate(14, 14, 4, Dial, Dial, 1), null, null, White, null);
             s = skin.verticalScrollbarThumb = Style(text, TextAnchor.UpperLeft, new RectOffset(0, 0, 12, 12), new RectOffset(4, 4, 4, 4));
             Paint(s, White, Plate(10, 10, 3, KeyRim, KeyRim, 1), Plate(10, 10, 3, Lamp, Lamp, 1), Plate(10, 10, 3, Yellow, Yellow, 1), White, null);
@@ -124,21 +131,24 @@ namespace KerbachEngineering
             for (int i = 0; i < Fonts.Length; i++)
             {
                 if (Array.IndexOf(here, Fonts[i]) < 0) continue;
-                Font font = Font.CreateDynamicFontFromOSFont(Fonts[i], Sizes[i]);
+                Font font = Font.CreateDynamicFontFromOSFont(Fonts[i], Px(Sizes[i]));
                 // an empty font is no error for Unity, only text without width
-                if (font == null || !font.dynamic || new GUIStyle { font = font, fontSize = Sizes[i] }.CalcSize(new GUIContent("Kerbach")).x < 20) continue;
-                font.hideFlags = HideFlags.HideAndDontSave; textSize = Sizes[i];
-                Debug.Log("[Kerbach Engineering] Windows use the font " + Fonts[i]);
+                if (font == null || !font.dynamic || new GUIStyle { font = font, fontSize = Px(Sizes[i]) }.CalcSize(new GUIContent("Kerbach")).x < 15) continue;
+                font.hideFlags = HideFlags.HideAndDontSave; textSize = Px(Sizes[i]);
+                Debug.Log("[Kerbach Engineering] Windows use the font " + Fonts[i] + ", scale " + made.ToString("0.00"));
                 return font;
             }
             Debug.Log("[Kerbach Engineering] Windows use KSP's font");
             return null;
         }
 
+        static RectOffset Px(RectOffset r) { return new RectOffset(Signed(r.left), Signed(r.right), Signed(r.top), Signed(r.bottom)); }
+        static int Signed(int units) { return units < 0 ? -Px(-units) : Px(units); }
+
         static GUIStyle Style(Font font, TextAnchor anchor, RectOffset padding, RectOffset border)
         {
             // with KSP's font, its own size
-            return new GUIStyle { font = font, fontSize = font == null ? 0 : textSize, alignment = anchor, padding = padding, border = border, richText = true, clipping = TextClipping.Clip };
+            return new GUIStyle { font = font, fontSize = font == null ? 0 : textSize, alignment = anchor, padding = Px(padding), border = Px(border), richText = true, clipping = TextClipping.Clip };
         }
 
         // over and pressed: null for the usual picture; on: for one that is switched on
@@ -175,16 +185,17 @@ namespace KerbachEngineering
             return outer.a == 0 ? outer : Over(outer, fill, Inside(x - thick, y - thick, wide - 2 * thick, high - 2 * thick, Math.Max(round - thick, 0)));
         }
 
-        static Texture2D Plate(int wide, int high, float round, Color32 fill, Color32 rim, int thick) { return Drawn(wide, high, (x, y) => Framed(x, y, wide, high, round, fill, rim, thick)); }
+        static Texture2D Plate(int wide, int high, float round, Color32 fill, Color32 rim, int thick) { return Drawn(Px(wide), Px(high), (x, y) => Framed(x, y, Px(wide), Px(high), round * made, fill, rim, Px(thick))); }
 
-        static Texture2D WindowPicture() { return Drawn(16, 48, (x, y) => Framed(x, y, 16, 48, 4, y < BarHigh ? Bar : Panel, Rim, 1)); }
+        static Texture2D WindowPicture() { return Drawn(Px(16), Px(48), (x, y) => Framed(x, y, Px(16), Px(48), 4 * made, y < Px(BarHigh) ? Bar : Panel, Rim, Px(1))); }
 
         static Texture2D LampPicture(bool on, Color32 ring)
         {
-            return Drawn(24, 25, (x, y) =>
+            int left = Px(3), top = Px(5), size = Px(15), edge = Px(3);
+            return Drawn(Px(24), Px(25), (x, y) =>
             {
-                Color32 lamp = Framed(x - 3, y - 5, 15, 15, 7.5f, Dial, ring, 1);
-                return on && lamp.a > 0 ? Over(lamp, Yellow, Inside(x - 6, y - 8, 9, 9, 4.5f)) : lamp;
+                Color32 lamp = Framed(x - left, y - top, size, size, size / 2f, Dial, ring, Px(1));
+                return on && lamp.a > 0 ? Over(lamp, Yellow, Inside(x - left - edge, y - top - edge, size - 2 * edge, size - 2 * edge, size / 2f - edge)) : lamp;
             });
         }
 

@@ -1,8 +1,8 @@
 # Paints what Stub.cs writes down as a picture, with the pictures and fonts of WindowStyle.cs: draw.py OUT.png LIST.txt...
 # Says which texts are wider than their place.
-import sys,math,functools
+import sys,os,math,functools
 from PIL import Image,ImageDraw,ImageFont
-im=Image.new('RGB',(2560,1500),(110,112,118)); d=ImageDraw.Draw(im,'RGBA'); styles={}
+im=Image.new('RGB',(int(os.environ.get('WIDE',2560)),int(os.environ.get('HIGH',1500))),(110,112,118)); d=ImageDraw.Draw(im,'RGBA'); styles={}
 font=functools.lru_cache(None)(lambda path,size:ImageFont.truetype(path,size))
 def look(t):
     p=t.split(','); c=tuple(round(255*float(q)) for q in p[:3])
@@ -20,27 +20,27 @@ def put(name,x,y,w,h,text='',on=0,tint=None):
     if p: nine(p,s['edge'],x,y,s['fixed'] or w,h)
     if not text: return
     f=s['font']; color=tint or color; wide=f.getlength(text); room=w-l-r
-    if wide>room and not(name=='label' and h>25): print('too wide by',round(wide-room),name,text)
+    if wide>room and not(name=='label' and h>26*styles['thumb']['fixed']/12): print('too wide by',round(wide-room),name,text)
     if s['anchor']==2: d.text((x+l+room/2,y+t+(h-t-b)/2),text,font=f,fill=color,anchor='mm')
     elif s['anchor']==1: d.text((x+l,y+t+(h-t-b)/2),text,font=f,fill=color,anchor='lm')
     else: d.text((x+l,y+t),text,font=f,fill=color)
 for fn in sys.argv[2:]:
-    W=[0,0]
+    W=[0,0]; f=1
     for l in open(fn):
         l=l.rstrip('\n')
-        if l.startswith('style\t'): style(l); continue
+        if l.startswith('style\t'): style(l); f=styles.get('thumb',{}).get('fixed',12)/12; continue
         k,x,y,w,h,a,c,v,t=l.split('\t'); x,y,w,h,a,v=map(float,(x,y,w,h,a,v)); c=tuple(int(255*float(q)) for q in c.split(','))
         if k=='window': W=[x,y]; put('window',x,y,w,h,t); continue
         if k=='tri': q=list(map(float,t.split())); d.polygon([(x,y),(w,h),tuple(q)],fill=c); continue
         x+=W[0];y+=W[1]
         if k=='rect':
             q=math.radians(a)
-            if w==h and w>9: d.rectangle([x,y,x+w,y+h],fill=c)
-            elif w==8 and h==8: d.rectangle([x,y,x+w,y+h],fill=c)
-            elif w>9 or a or h<3: d.line([x,y+h/2,x+w*math.cos(q),y+h/2+w*math.sin(q)],fill=c,width=max(1,round(h)))
+            if w==h and w>9*f: d.rectangle([x,y,x+w,y+h],fill=c)
+            elif abs(w-8*f)<.6 and abs(h-8*f)<.6: d.rectangle([x,y,x+w,y+h],fill=c)
+            elif w>9*f or a or h<3*f: d.line([x,y+h/2,x+w*math.cos(q),y+h/2+w*math.sin(q)],fill=c,width=max(1,round(h)))
             else: d.line([x,y,x+w,y+h/2],fill=c)
         elif k=='image': p=Image.open(t).convert('RGBA').resize((round(w),round(h)),Image.LANCZOS); im.paste(p,(round(x),round(y)),p)
-        elif k=='part': q,u,v,n=t.split('|'); p=Image.open(q).convert('RGBA'); u,v,n=(round(float(z)*p.width) for z in(u,v,n)); p=p.crop((u,p.height-v-n,u+n,p.height-v)); im.paste(p,(round(x),round(y)),p)
-        elif k=='slider': put('slider',x,y,w,h); put('thumb',x+(w-12)*min(1,max(0,v)),y-1,12,h+2)
+        elif k=='part': q,u,v,n=t.split('|'); p=Image.open(q).convert('RGBA'); u,v,n=(round(float(z)*p.width) for z in(u,v,n)); p=p.crop((u,p.height-v-n,u+n,p.height-v)).resize((round(w),round(h)),Image.BILINEAR); im.paste(p,(round(x),round(y)),p)
+        elif k=='slider': put('slider',x,y,w,h); put('thumb',x+(w-12*f)*min(1,max(0,v)),y-f,12*f,h+2*f)
         else: put({'tab':'button'}.get(k,k),x,y,w,h,t,v,c if k=='label' and c[:3]!=(255,255,255) else None)
 im.save(sys.argv[1])
