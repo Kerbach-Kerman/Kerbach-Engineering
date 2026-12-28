@@ -6,6 +6,7 @@ A nose is a body (one half skin from the belly to the crown) with an opening, an
 Windows are polygons traced straight off the side, top or bottom view; they are cut out of the skin wherever they fall, get an edge and a pane.
 
 body: x -> top, bot (crown and belly), half (greatest half width), wide (height of the widest place), cs, cu (lower corner: side, up; it only shows where flat > 0), flat (1 = straight from the belly to the corner, 0 = round), n (roundness of the upper half, 2 = oval)
+A lopsided nose (noses/he111.py) has two bodies, 'body' for the right half and 'port' for the left, with sides = (1,) and (-1,); side is then measured from the aircraft's middle, not from the nose's.
 windows: (view, points, corner radius, 'glass' or 'hole'); view = side, top, bottom or net (u, v as shares of the patch, for panes that are drawn askew)
 lines: (view, points, rivets 0 none, 1 one side, 2 both)"""
 import math
@@ -16,9 +17,10 @@ from shapely.geometry import Polygon, box
 class Patch:
     """A net of points, evenly spaced in u (along the aircraft) and v (round it), both in metres."""
     def __init__(s, name, P, U, W, us, vs, windows=(), lines=(), crease=(), rivets=()):
+        s.main, s.sides = name in ('body', 'port'), (1, -1)      # main = a fuselage's skin; sides = which halves it makes: 1 right, -1 left
         s.name, s.P, s.U, s.W, s.us, s.vs, s.windows, s.lines, s.crease, s.rivets = name, np.asarray(P, float), U, W, us, vs, windows, lines, crease, rivets
-        a = np.gradient(s.P, axis=0); b = np.gradient(s.P, axis=1); n = np.cross(a, b); l = np.linalg.norm(n, axis=2, keepdims=True); s.N = n/np.maximum(l, 1e-12); mid = np.array((s.P[..., 0].mean(), 0, s.P[..., 2].min() if name != 'body' else 0))
-        s.N[(s.N*(s.P-mid)).sum(2) < 0] *= -1; s.N[0] = (-1, 0, 0) if name == 'body' else s.N[0]; s.back = {}
+        a = np.gradient(s.P, axis=0); b = np.gradient(s.P, axis=1); n = np.cross(a, b); l = np.linalg.norm(n, axis=2, keepdims=True); s.N = n/np.maximum(l, 1e-12); mid = np.array((s.P[..., 0].mean(), 0, s.P[..., 2].min() if not s.main else 0))
+        s.N[(s.N*(s.P-mid)).sum(2) < 0] *= -1; s.N[0] = (-1, 0, 0) if s.main else s.N[0]; s.back = {}
     def at(s, u, v, table=None):
         A = s.P if table is None else table; R, C = A.shape[:2]; i, j = min(max(u/s.U, 0), 1)*(R-1), min(max(v/s.W, 0), 1)*(C-1); a, b = min(int(i), R-2), min(int(j), C-2); f, g = i-a, j-b
         return (A[a, b]*(1-f)+A[a+1, b]*f)*(1-g)+(A[a, b+1]*(1-f)+A[a+1, b+1]*f)*g
@@ -28,7 +30,7 @@ class Patch:
         if view == 'net': return p[0]*s.U, p[1]*s.W
         if view not in s.back:
             R, C = s.P.shape[:2]; u, v = np.meshgrid(np.linspace(0, s.U, R), np.linspace(0, s.W, C), indexing='ij'); k = dict(side=(0, 2), top=(0, 1), bottom=(0, 1))[view]; ok = np.ones((R, C), bool)
-            if s.name == 'body' and view != 'side': w = s.P[..., 1].argmax(1)[:, None]; c = np.arange(C)[None]; ok = c >= w if view == 'top' else c <= w
+            if s.main and view != 'side': w = s.P[..., 1].argmax(1)[:, None]; c = np.arange(C)[None]; ok = c >= w if view == 'top' else c <= w
             q = s.P[..., k][ok]; t = np.stack([u[ok], v[ok]], 1); s.back[view] = LinearNDInterpolator(q, t), NearestNDInterpolator(q, t)
         a, b = s.back[view]; r = a([p])[0]; return tuple(b([p])[0]) if np.isnan(r).any() else tuple(r)
     def trace(s, view, pts, step=.06, closed=False):
@@ -81,7 +83,7 @@ NOSES = {id: (lambda id=id: nose(id).shape()) for id in _ids()}
 # ---- places on a cockpit's own picture: the body's half skin (belly left, crown right, nose at the top), the patches beside it, the inside's lining, plain materials
 SIZE = 2048
 def layout(q):
-    b = q['body']; s = min(1340/b.W, 2024/b.U); r = dict(body=(10, 10, b.W*s, b.U*s)); x0 = 10+b.W*s+18; x, y, h = x0, 10, 0
+    b = q['body']; o = q.get('port'); s = min(q.get('room', 1340)/b.W, 2024/b.U) if not o else min(1340/max(b.W, o.W), 1996/2/b.U); r = dict(body=(10, 10, b.W*s, b.U*s)); r.update(dict(port=(10, 38+b.U*s, o.W*s, o.U*s)) if o else {}); wide = max(b.W, o.W if o else 0); x0 = 10+wide*s+18; x, y, h = x0, 10, 0
     items = [(p.name, p.W*s, p.U*s) for p in q['patches']]+[('lining', b.W*95, b.U*95), ('back', 300, 300)]+[(n, 120, 120) for n in ('plain', 'metal', 'dark', 'inner')]
     for n, w, t in sorted(items, key=lambda i: -i[2]):
         if x+w > SIZE-10: x, y, h = x0, y+h+18, 0

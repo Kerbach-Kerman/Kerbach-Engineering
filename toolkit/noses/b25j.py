@@ -56,7 +56,7 @@ def shape():
     roof = net('roof', [first, part(.30, .46), part(.62, .80), full, arc(2.80), arc(3.1), arc(3.4), arc(L)], 11, 11, C=97, windows=[('top', ((2.405, .022), (2.592, .022), (2.592, .425), (2.545, .425), (2.470, .29), (2.420, .15)), .012, 'glass'), ('top', ((2.69, 0), (3.185, 0), (3.185, .085), (2.69, .085)), 0, 'glass'), ('top', rect(2.69, 3.375, .130, .245), .012, 'glass'), ('top', rect(2.69, 3.115, .295, .480), .012, 'glass')], lines=[('top', ((2.64, 0), (2.64, .50)), 2), ('top', ((3.44, 0), (3.44, .50)), 1)])
     side_ = net('sides', [H, col(2.72), col(3.0), col(3.3), col(L)], 9, [0, .2, .4, .6, .8, 1], windows=[('side', rect(2.685, 3.135, .650, 1.050), .025, 'glass'), ('side', rect(3.205, 3.590, .650, 1.050), .025, 'glass')], lines=[('side', ((3.17, UP+.01), (3.17, 1.09)), 2)])
     stand(b, screen, 'top', True); stand(b, side_, 'side')
-    return dict(L=L, body=b, patches=[screen, side_, roof], sill=sill, foot=[tuple(p) for p in even(foot, 12)], top=rail, rear=[p[1:] for p in col(L)]+[p[1:] for p in arc(L)[::-1][1:]], node=0., dome=None)
+    return dict(L=L, body=b, patches=[screen, side_, roof], sill=sill, foot=[tuple(p) for p in even(foot, 12)], top=rail, rear=[p[1:] for p in col(L)]+[p[1:] for p in arc(L)[::-1][1:]], node=0., dome=None, spots=[('nose', -.015, .03, (-1, 0), 0)])
 
 
 def furnish(s):

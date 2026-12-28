@@ -160,5 +160,5 @@ def dome_config(id, here):
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
-    if len(sys.argv) > 2: print('==', sys.argv[2]); dome(*sys.argv[1:3]); open(f'{sys.argv[1]}/{sys.argv[2]}.cfg', 'w').write(tagged(dome_config(sys.argv[2], os.path.dirname(os.path.abspath(__file__)))))
+    if len(sys.argv) > 2: print('==', sys.argv[2]); dome(*sys.argv[1:3]); open(f'{sys.argv[1]}/{sys.argv[2]}.cfg', 'w').write(tagged(snap(dome_config(sys.argv[2], os.path.dirname(os.path.abspath(__file__))))))
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], q], check=True) for q in PARTS]

@@ -89,4 +89,4 @@ def ball_config(id, here):
     return t[:i]+'\tINTERNAL\n\t{\n\t\tname = kerbachTurret_sperry\n\t}\n'+t[i:]      # built by turret_iva.py
 
 if __name__ == '__main__':
-    sperry(sys.argv[1]); open(f'{sys.argv[1]}/twin50_turret.cfg', 'w').write(tagged(ball_config('twin50_turret', os.path.dirname(os.path.abspath(__file__)))))
+    sperry(sys.argv[1]); open(f'{sys.argv[1]}/twin50_turret.cfg', 'w').write(tagged(snap(ball_config('twin50_turret', os.path.dirname(os.path.abspath(__file__))))))
