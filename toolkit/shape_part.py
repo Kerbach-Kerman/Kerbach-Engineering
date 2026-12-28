@@ -1,6 +1,6 @@
 """Writes the model of a procedural part: the shape it has before anyone moves a slider (also its picture in the part list), with the
 objects the plugin fills in afterwards: Skin and Ends (meshes, one material) and Hull (collision shape).
-Usage: python shape_part.py default.json OUT/fuselage.mu     (default.json, wing.json, control.json, cargo_bay.json and bomb_bay.json come from plugin/shapes/build.sh)"""
+Usage: python shape_part.py default.json OUT/fuselage.mu     (default.json, wing.json, control.json, cargo_bay.json, bomb_bay.json and rear_door.json come from plugin/shapes/build.sh)"""
 import sys, json, os
 import yj93_mufile as mu
 d = json.load(open(sys.argv[1])); name = os.path.splitext(os.path.basename(sys.argv[2]))[0]
