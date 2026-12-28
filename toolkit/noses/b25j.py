@@ -5,7 +5,7 @@ from big_shapes import *
 UP = .593                                               # height of the sill under the side windows
 def shape():
     L = 3.66; X = (0, .02, .05, .1, .15, .2, .3, .4, .5, .6, .8, 1.0, 1.2, 1.5, 1.84, 2.1, 2.5, 3.0, L); T = {}
-    T['top'], T['bot'], T['half'] = tab(X, (.03, .150, .212, .275, .325, .369, .433, .481, .529, .569, .645, .703, .754, .818, .866, .890, 1.0, 1.15, 1.20), (.03, -.09, -.165, -.245, -.335, -.425, -.550, -.622, -.660, -.686, -.721, -.754, -.778, -.810, -.842, -.858, -.882, -.898, -.910), (0, .115, .20, .28, .33, .365, .41, .448, .477, .50, .537, .57, .597, .635, .670, .688, .703, .710, .713))
+    T['top'], T['bot'], T['half'] = tab(X, (.03, .150, .212, .275, .325, .369, .433, .481, .529, .569, .645, .703, .754, .818, .866, .890, 1.0, 1.15, 1.20), (.03, -.09, -.165, -.245, -.335, -.425, -.550, -.622, -.660, -.686, -.721, -.754, -.778, -.810, -.842, -.858, -.882, -.898, -.910), (0, .112, .182, .258, .310, .350, .402, .446, .477, .50, .537, .57, .597, .635, .670, .688, .703, .710, .713))
     T['wide'] = ((0, .03), (.1, 0), (.2, -.03), (.4, -.10), (.8, -.27), (1.3, -.40), (1.84, -.48), (L, -.48)); T['n'] = ((0, 2), (.2, 2.3), (.4, 2.7), (.8, 3.1), (1.84, 3.9), (2.6, 4.2), (L, 4.3))
     # the belly is round at the tip and flat between round edges from the nose joint on
     f = {c: PchipInterpolator(*np.array(T[c]).T) for c in ('wide', 'bot', 'half')}; T['cs'] = [(x, float(f['half'](x))*(.30+.20*min(1, x/1.84))) for x in X]; blend = lambda x: float(np.clip((x-.45)/1.2, 0, 1)); T['flat'] = [(x, blend(x)) for x in X]
@@ -33,8 +33,10 @@ def shape():
     over_ = [('top', ((a, 0), (c, 0), (c, w1), (a, w0)), 0, 'glass') for a, c, w0, w1 in ((.245, .690, .150, .225), (.745, 1.222, .235, .270), (1.300, 1.782, .275, .300))]
     skin = lambda x, y: tuple(float(k) for k in b.at(*b.find('top', (x, y)))); sl = lambda x, z=UP: tuple(float(k) for k in b.at(*b.find('side', (x, z))))
     A0 = sl(2.625); base = [(2.150, 0), (2.170, .18), (2.215, .33), (2.300, .48), (2.40, .585), (2.52, .650), A0[:2]]; foot = [skin(*p) for p in base]
-    sill = [skin(*p)[:2] for p in even(base, 14)]+[sl(x)[:2] for x in np.linspace(2.70, L-.002, 12)]
-    b.windows = [*map(pane, tip), *low, *high, *over_, ('top', [*sill, (L+.05, sill[-1][1]), (L+.05, 0)], 0, 'opening')]
+    rim_ = curve([v for p in base for v in p[::-1]]); arcs = np.r_[0, np.cumsum([math.dist(p, q) for p, q in zip(rim_, rim_[1:])])]; along = lambda y0, y1, n: [tuple(float(np.interp(a, arcs, [p[k] for p in rim_])) for k in (1, 0)) for a in np.linspace(*np.interp((y0, y1), [p[0] for p in rim_], arcs), n)]; POST = (0, .16, .31, .492, A0[1])     # the foot of the windscreen: one curve for the opening and the glass, with its posts
+    lower = [p for i, (y0, y1) in enumerate(zip(POST, POST[1:])) for p in along(y0, y1, 5)[i > 0:]]; sill = [*lower]+[sl(x)[:2] for x in np.linspace(2.70, L-.002, 12)]
+    op = [(u/b.U, v/b.W) for u, v in (b.find('top', p) for p in sill)]; op += [(1.05, op[-1][1]), (1.05, 1.1), (op[0][0], 1.1)]      # past the middle line, or a strip of the crown stays
+    b.windows = [*map(pane, tip), *low, *high, *over_, ('net', op, 0, 'opening')]
     ring = lambda x, z, a, c: [(x+a*math.cos(t), z+c*math.sin(t)) for t in np.linspace(0, 2*math.pi, 15)]; hatch = ((1.872, .565), (3.186, .565), (3.186, -.112), (1.872, -.112), (1.872, .565))
     b.lines = [('side', ((SK, -.61), (SK, -.035), (1.262, -.035), (1.262, .055), (1.848, .055)), 1), ('side', ((1.848, -.80), (1.848, .72)), 2), ('side', ((SK, -.440), (1.848, -.440)), 1), ('side', ((1.848, -.353), (L, -.353)), 1), ('side', ((1.848, -.660), (L, -.660)), 1), ('side', hatch, 1),
                ('side', ((1.963, .475), (1.963, .385), (2.08, .395), (2.18, .435), (2.08, .478), (1.963, .475)), 0), ('top', ((1.848, 0), (1.848, .38)), 2), ('bottom', ((SK, .0), (SK, .12)), 1), ('bottom', ((1.76, .004), (1.76, .24), (L-.12, .24), (L-.12, .004)), 1), ('bottom', ((1.76, .004), (L-.12, .004)), 0), ('side', rect(1.465, 1.535, .485, .590), 0)]
@@ -43,20 +45,28 @@ def shape():
     Zs = (UP, .77, .94, 1.02, 1.095); Ys = (.690, .672, .628, .592, .528)                        # the cabin's section from the sill to the edge of the roof
     lean = lambda x: float(np.interp(x, (2.60, 3.1, L), (.985, 1.0, 1.0))); edge = lambda x, i: (x, Ys[i]*lean(x), Zs[i])
     col = lambda x: [sl(x)]+[edge(x-(.02*(i/4) if x < 2.7 else 0), i) for i in range(1, 5)]; H = col(2.625)
-    rail = [(2.352, 0, 1.108), (2.366, .14, 1.108), (2.400, .265, 1.107), (2.470, .390, 1.104), H[4]]; low_ = [skin(*p) for p in ((2.150, 0), (2.166, .16), (2.206, .31), (2.310, .492))]+[H[0]]
+    rail = [(2.352, 0, 1.108), (2.366, .14, 1.108), (2.400, .265, 1.107), (2.470, .390, 1.104), H[4]]; low_ = [skin(*p) for p in lower[::4]]
     rows = []
-    for t, i in ((0, 0), (.36, 1), (.70, 2), (.86, 3), (1, 4)): rows.append([tuple(p[k]+(q[k]-p[k])*t for k in range(3)) for p, q in zip(low_[:4], rail[:4])]+[H[i]])
+    for t, i in ((0, 0), (.36, 1), (.70, 2), (.86, 3), (1, 4)): rows.append([tuple(p[k]+(q[k]-p[k])*t for k in range(3)) for p, q in zip(low_[:4], rail[:4])]+[H[i] if i else low_[4]])
     fine = lambda r: [tuple(r[i][k]+(r[i+1][k]-r[i][k])*s+(.030 if k == 1 and i == 3 else 0)*4*s*(1-s)*.5 for k in range(3)) for i in range(4) for s in (0, .25, .5, .75)]+[r[4]]
-    lowest = [skin(*p) for i, (p, q) in enumerate(zip(base, base[1:])) for p in [p]]; screen = net('screen', [fine(r) for r in rows], 7, 12); s = [0, *np.cumsum([math.dist(p, q) for p, q in zip(rows[2], rows[2][1:])])]; s = [k/s[-1] for k in s]
+    ry, rx, rz = (np.array([p[k] for p in rail]) for k in (1, 0, 2)); bend, lift = PchipInterpolator(ry, rx), PchipInterpolator(ry, rz); edge_ = [(float(bend(y)), float(y), float(lift(y))) for i, (y0, y1) in enumerate(zip(ry, ry[1:])) for y in np.linspace(y0, y1, 5)[i > 0:]]      # the rail between windscreen and brow
+    screen = net('screen', [[skin(*p) for p in lower], *(fine(r) for r in rows[1:-1]), edge_], 7, 16, R=121); s = [0, *np.cumsum([math.dist(p, q) for p, q in zip(rows[2], rows[2][1:])])]; s = [k/s[-1] for k in s]
     screen.windows = [('net', rect(*a, *c), .015, 'glass') for a, c in (((.11, .90), (.022, s[2]-.022)), ((.11, .90), (s[2]+.022, s[3]-.022)), ((.13, .53), (s[3]+.030, .955)), ((.62, .90), (s[3]+.030, .955)))]
-    F = (0, .10, .20, .30, .40, .50, .62, .74, .85, .93, 1); Z = PchipInterpolator((0, .19, .49, .72, .85, .95, 1), (1, .985, .85, .63, .42, .16, 0)); ye = lambda x: Ys[4]*lean(x)
-    ry, rx, rz = np.array([p[1] for p in rail]), [p[0] for p in rail], [p[2] for p in rail]; bend = PchipInterpolator(ry, rx); c1 = lambda x: float(np.interp(x, (2.605, 2.9, L), (1.203, 1.212, 1.214)))
-    arc = lambda x: [(x, ye(x)*a, Zs[4]+(c1(x)-Zs[4])*float(Z(a))) for a in F]; first = [(float(bend(ry[-1]*a)), ry[-1]*a, float(np.interp(ry[-1]*a, ry, rz))) for a in F]; full = [(H[4][0], *p[1:]) for p in arc(H[4][0]+.001)]
+    F = [screen.at(screen.U, v)[1]/ry[-1] for v in screen.vs]; Z = PchipInterpolator((0, .19, .49, .72, .85, .95, 1), (1, .985, .85, .63, .42, .16, 0)); ye = lambda x: Ys[4]*lean(x)
+    c1 = lambda x: float(np.interp(x, (2.605, 2.9, L), (1.203, 1.212, 1.214)))
+    arc = lambda x: [(x, ye(x)*a, Zs[4]+(c1(x)-Zs[4])*float(Z(a))) for a in F]; first = [tuple(float(c) for c in screen.at(screen.U, v)) for v in screen.vs]; full = [(H[4][0], *p[1:]) for p in arc(H[4][0]+.001)]
     part = lambda k, m: [tuple((p[0]+(q[0]-p[0])*k, p[1], p[2]+(q[2]-p[2])*m)) for p, q in zip(first, full)]
-    roof = net('roof', [first, part(.30, .46), part(.62, .80), full, arc(2.80), arc(3.1), arc(3.4), arc(L)], 11, 11, C=97, windows=[('top', ((2.405, .022), (2.592, .022), (2.592, .425), (2.545, .425), (2.470, .29), (2.420, .15)), .012, 'glass'), ('top', ((2.69, 0), (3.185, 0), (3.185, .085), (2.69, .085)), 0, 'glass'), ('top', rect(2.69, 3.375, .130, .245), .012, 'glass'), ('top', rect(2.69, 3.115, .295, .480), .012, 'glass')], lines=[('top', ((2.64, 0), (2.64, .50)), 2), ('top', ((3.44, 0), (3.44, .50)), 1)])
-    side_ = net('sides', [H, col(2.72), col(3.0), col(3.3), col(L)], 9, [0, .2, .4, .6, .8, 1], windows=[('side', rect(2.685, 3.135, .650, 1.050), .025, 'glass'), ('side', rect(3.205, 3.590, .650, 1.050), .025, 'glass')], lines=[('side', ((3.17, UP+.01), (3.17, 1.09)), 2)])
+    R_ = [first, part(.30, .46), part(.62, .80), full, arc(2.80), arc(3.1), arc(3.4), arc(L)]; w = np.mean([np.r_[0, np.cumsum([math.dist(p, q) for p, q in zip(r, r[1:])])] for r in R_], axis=0)      # its columns stand on those of the windscreen
+    roof = net('roof', R_, 11, list(w/w[-1]), C=193, windows=[('top', ((2.592, .022), (2.592, .425), *((float(bend(y))+.058, float(y)) for y in np.linspace(.41, .022, 9))), .012, 'glass'), ('top', ((2.69, 0), (3.185, 0), (3.185, .085), (2.69, .085)), 0, 'glass'), ('top', rect(2.69, 3.375, .130, .245), .012, 'glass'), ('top', rect(2.69, 3.115, .295, .480), .012, 'glass')], lines=[('top', ((2.64, 0), (2.64, .50)), 2), ('top', ((3.44, 0), (3.44, .50)), 1)])
+    C_ = [H, col(2.72), col(3.0), col(3.3), col(L)]; w = np.mean([np.r_[0, np.cumsum([math.dist(p, q) for p, q in zip(r, r[1:])])] for r in C_], axis=0); w = w/w[-1]      # its rows meet those of the windscreen at the hoop
+    side_ = net('sides', C_, 9, [0, w[1]/2, *w[1:]], C=97, windows=[('side', rect(2.685, 3.135, .650, 1.050), .025, 'glass'), ('side', rect(3.205, 3.590, .650, 1.050), .025, 'glass')], lines=[('side', ((3.17, UP+.01), (3.17, 1.09)), 2)])
+    roof.short = .03
+    slow = np.linalg.norm(np.gradient(roof.P, axis=0), axis=2) < .004                           # where the rows of the brow run together the net has no slope of its own: take that of the row behind
+    for i in range(len(roof.P)-2, -1, -1): roof.N[i][slow[i]] = roof.N[i+1][slow[i]]
     stand(b, screen, 'top', True); stand(b, side_, 'side')
-    return dict(L=L, body=b, patches=[screen, side_, roof], sill=sill, foot=[tuple(p) for p in even(foot, 12)], top=rail, rear=[p[1:] for p in col(L)]+[p[1:] for p in arc(L)[::-1][1:]], node=0., dome=None, spots=[('nose', -.015, .03, (-1, 0), 0)])
+    for p in (screen, roof):                             # turn them so that they start at the hoop and at the roof's edge: there the lining comes out to the skin and no light gets in
+        p.P, p.N, p.back, p.vs = p.P[:, ::-1], p.N[:, ::-1], {}, [p.W-v for v in p.vs[::-1]]; p.windows = [(v, [(x, 1-y) for x, y in q] if v == 'net' else q, r, k) for v, q, r, k in p.windows]
+    return dict(L=L, body=b, patches=[screen, side_, roof], sill=sill, foot=[tuple(p) for p in even(foot, 12)], top=rail, rear=[p[1:] for p in col(L)]+[p[1:] for p in arc(L)[::-1][1:]], node=0., dome=None, spots=[('nose', -.034, .03, (-1, 0), 0)])
 
 
 def furnish(s):
@@ -90,7 +100,11 @@ L_ = lambda s: s.L
 
 def outside(s, P):
     """What stands on the outside besides the skin and frames; P(name) is a plain material of the cockpit's own picture."""
-    for r, x, t in ((.085, -.004, .012), (.045, -.010, .010)): s.fr.tube(P('metal'), [(x, r*math.cos(a), .03+r*math.sin(a)) for a in np.linspace(0, 2*math.pi, 21)], t, 6)      # the empty ball mount of the nose gun in its plate
+    from big_cockpits import V
+    prof = ((0, -.034), (.026, -.034), (.040, -.028), (.044, -.012), (.056, -.012), (.062, -.022), (.084, -.022), (.092, -.012), (.112, -.002), (.130, .030)); A = np.linspace(0, 2*math.pi, 33)      # the empty mount of the nose gun, turned; it closes the tip
+    for (r0, x0), (r1, x1) in zip(prof, prof[1:]):
+        for a, c in zip(A, A[1:]):
+            p = [(x, r*math.cos(t), .03+r*math.sin(t)) for x, r, t in ((x0, r0, a), (x0, r0, c), (x1, r1, c), (x1, r1, a))]; p = p[1:] if r0 == 0 else p; m = (a+c)/2; nx, nr = -(r1-r0), x1-x0; s.fr.face([s.fr.at(*q) for q in p], [P('metal' if r1 < .05 else 'plain')(*q) for q in ((.1, .1), (.1, .9), (.9, .9), (.9, .1))[-len(p):]], V((nr*math.cos(m), -nr*math.sin(m), -nx)))
 
 # what the .cfg needs; weight and cost are estimates. hatch = (x, up) of the way in on the left, lamps = (x, side, up, reach), wall = color of the lining
 CREW = dict(title='North American B-25J Mitchell Cockpit', kg=780, cost=630, entry=4200, size='size2', hatch=(2.95, .30), lamps=((3.0, 0, 1.03, 1.8), (1.35, 0, .42, 1.7)),
