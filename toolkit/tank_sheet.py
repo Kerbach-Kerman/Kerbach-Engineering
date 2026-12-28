@@ -39,16 +39,32 @@ def paint4():
     for a in (x+w*.12, x+w*.88-56):                       # the same on both sides, so front and back agree
         b = y+h*.15; raised(a, b, a+56, b+34, 'paint', 175, 3); fill('rounded_rectangle', (a+10, b+13, a+46, b+20), 'hole', 50, 3); [bolt(a+q, b-4, 4, 'steel') for q in (12, 44)]
     text(x+w*.79, y+h*.68, 'KE', 30, (52, 72, 112)); text(x+w*.22, y+h*.86, 'MIND THE RECOIL', 9, (140, 46, 38))
+# set, title, color preset; never rename a set, saved craft store it. Olive, dark green and desert tan are defined in the other recolor files
+PAINTS = [('Olive', 'Olive drab', 'olive'), ('Green', 'Dark green', 'dark_green'), ('Grey', 'Field grey', 'field_grey'), ('Tan', 'Desert tan', 'desert_tan'), ('Camo', 'Three-color camouflage', 'dark_yellow')]
+OWN_COLORS = [('field_grey', 'Field grey', '94,100,102'), ('dark_yellow', 'Dark yellow', '164,146,102')]
 def recolor(out):
     src = open(out+'/../KerbachEngineering_Recolor_Guns2.cfg').read(); t = src.replace('@PART[kerbach_big_*]', '@PART[kerbachTank_*]').replace('Kerbach_Gun2_', 'Kerbach_Tank_').replace('kerbach_guns2', 'kerbach_tankguns').replace('Written by gun_sheet.py', 'Written by tank_sheet.py').replace('the guns, which have a picture', 'the tank and anti-tank guns, which have a picture').replace('\t\tmesh = Cowl\n', '\t\tmesh = Cowl\n\t\tmesh = Shield\n\t\tmesh = Mantlet\n')
     assert t.count('Mantlet') == 2 and 'guns2' not in t and 'Gun2' not in t
     m = np.asarray(Image.open(out+'/kerbach_tankguns_MASK.png').convert('RGB'), 'f4')/255; col = np.asarray(Image.open(out+'/kerbach_tankguns.png').resize(m.shape[1::-1], Image.BOX), 'f4')/255; met = np.asarray(Image.open(out+'/kerbach_tankguns_MET.png'), 'f4')/255
     for k, a in (('_DiffuseNorm', col[..., :3]@np.array((.299, .587, .114), 'f4')), ('_MetalNorm', met[..., 0]), ('_SmoothnessNorm', col[..., 3])): t, c = re.subn(rf'(vector = {k},).*', lambda q: q[1]+','.join(f'{float((a*m[..., i]).sum()/m[..., i].sum()):.3f}' for i in range(3)), t); assert c == 1
-    open(out+'/../KerbachEngineering_Recolor_Tank.cfg', 'w').write(t)
+    # the shields have a second picture, and every gun a choice of paints
+    t = t.replace('\t\tmesh = Shield\n\t\tmesh = Mantlet\n', ''); own = re.findall(r'\tMATERIAL\n\t\{\n.*?\n\t\}\n', t, re.S); assert len(own) == 2; new = [m.replace('\t\tmesh = Core\n\t\tmesh = Bare\n\t\tmesh = Cowl\n', '\t\tmesh = Shield\n\t\tmesh = Mantlet\n').replace('kerbach_tankguns', 'kerbach_tankshields') for m in own]; assert all('Cowl' not in m for m in new)
+    load = lambda n, f='f4': np.asarray(Image.open(f'{out}/kerbach_tankshields{n}.png').resize((1024, 1024), Image.BOX), f)/255; m, col, met = load('_MASK'), load(''), load('_MET')
+    for k, a in (('_DiffuseNorm', col[..., :3]@np.array((.299, .587, .114), 'f4')), ('_MetalNorm', met[..., 0]), ('_SmoothnessNorm', col[..., 3])): new[1] = re.sub(rf'(vector = {k},).*', lambda q: q[1]+','.join(f'{float((a*m[..., i]).sum()/m[..., i].sum()) if m[..., i].sum() else .5:.3f}' for i in range(3)), new[1])
+    for a, b in zip(own, new): t = t.replace(a, a+b)
+    block = t[t.index('KSP_TEXTURE_SET', t.index('Kerbach_Tank_Paint\n\ttitle')-90):].rstrip()+'\n'; assert block.count('KSP_TEXTURE_SET') == 1
+    for n, title, c in PAINTS:
+        q = block.replace('Kerbach_Tank_Paint', 'Kerbach_Tank_'+n).replace('title = Recolorable', 'title = '+title).replace('mainColor = kerbach_offwhite', 'mainColor = kerbach_'+c); assert q.count(c) == 1
+        if n == 'Camo': q = q.replace(new[1], new[0].replace('_MainTex,KerbachEngineering/Parts/kerbach_tankshields', '_MainTex,KerbachEngineering/Parts/kerbach_tankshields_CAMO')); assert '_CAMO' in q
+        t = t.rstrip()+'\n'+q
+    t = t.replace('textureSet = Kerbach_Tank_Paint\n', 'textureSet = Kerbach_Tank_Paint\n'+''.join(f'\t\ttextureSet = Kerbach_Tank_{n}\n' for n, _, _ in PAINTS), 1)
+    for n, title, c in OWN_COLORS: t += f'KSP_COLOR_PRESET:NEEDS[TexturesUnlimited]\n{{\n\tname = kerbach_{n}\n\ttitle = {title}\n\tcolor = {c}\n\tspecular = 40\n\tmetallic = 0\n}}\n'
+    assert t.count('{') == t.count('}'); open(out+'/../KerbachEngineering_Recolor_Tank.cfg', 'w').write(t)
 def save4(out):
     """gun_sheet.save() on a 1024 px corner: paint at the usual scale, then cut."""
     import tempfile, shutil
     with tempfile.TemporaryDirectory() as d:
         save(d, 'kerbach_tankguns', False)
         for s in ('', '_NRM', '_MASK', '_MET'): im = Image.open(f'{d}/kerbach_tankguns{s}.png'); q = tk.SIZE_4*im.width//SIZE; im.crop((0, 0, q, q)).save(f'{out}/kerbach_tankguns{s}.png')
-if __name__ == '__main__': paint4(); save4(sys.argv[1]); recolor(sys.argv[1])
+if __name__ == '__main__':
+    import subprocess; paint4(); save4(sys.argv[1]); subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__))+'/tank_shields.py', sys.argv[1]], check=True); recolor(sys.argv[1])

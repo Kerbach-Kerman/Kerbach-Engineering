@@ -4,7 +4,7 @@ metal, wood, glass, propellers, engines and interiors keep their look.
 Usage: python part_skins.py GameData/KerbachEngineering [sheet ...]      (needs bpy, scipy, io_object_mu; no sheet named = all, 'none' = only the .cfg)
 
 A NEW PART joins by itself: give it a recolor file with a KSPTextureSwitch and a recolorable set whose name ends in _Paint, as every engine and cockpit has, then run this script.
-Every picture named as _MainTex beside a _MaskTex in KerbachEngineering_Recolor*.cfg is found (guns, gear and procedural parts are left out: SKIP).
+Every picture named as _MainTex beside a _MaskTex in KerbachEngineering_Recolor*.cfg is found (guns, tank guns, gear and procedural parts are left out: SKIP).
 
 For each picture NAME this writes NAME_WORN.png (the picture with its paint greyed, faded and dirtied: it carries all light and dark, the colors come from the game)
 and NAME_<skin>.png (mask: which of the three colors goes where). Normal and metal maps are the picture's own. All skins can be recolored.
@@ -67,7 +67,10 @@ def places(sheet, S):
         t = open(f).read(); mu = f[:-4]+'.mu'
         if not os.path.exists(mu) or sheet.encode() not in open(mu, 'rb').read(): continue
         pit = 'kerbachCockpit_' in t; j = re.search(r'^\s*joint = (.*)', t, re.M) or re.search(r'^\tnode_stack_'+('top' if pit else 'bottom')+' = (.*)', t, re.M)
+        nose = not j                                                                    # a cockpit with a closed nose has no joint in front: count from its middle
+        if nose: j = re.search(r'^\tnode_stack_bottom = (.*)', t, re.M)
         _, jy, jz = [float(q) for q in j[1].split('//')[0].split(',')[:3]]
+        if nose: jy = 0
         for name, tex, v, u, tri in meshes(Mu().read(mu)):
             if tex != sheet or name == 'Canopy': continue                               # frames of a canopy share one swatch
             p = np.stack([jy-v[:, 2], np.abs(v[:, 0]), (jz-v[:, 1]) if pit else (v[:, 1]+jz)], 1); q = np.stack([u[:, 0]*S, (1-u[:, 1])*S], 1)-.5

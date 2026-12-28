@@ -1,0 +1,315 @@
+// Shows the kerbals of a cockpit from outside, sitting in their seats. KSP itself draws its crew only for the view from the seat and for the portraits.
+// Nothing is modelled: each figure is a copy of the kerbal KSP keeps for its own interiors, made when a craft is loaded in flight. Empty seats stay empty.
+// It works for every part whose INTERNAL name starts with kerbachCockpit_. The seats are those of the interior's InternalSeat modules; next to each stands an empty named Eyes...
+// The interior's kerbachCrewPlace = up, ahead (one line per seat, written by toolkit/crew_fit.py) says how far the kerbal's eyes are from there, so that the big head stays under the glass.
+// Build: see the toolkit README.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+[assembly: System.Reflection.AssemblyTitle("KerbachCrew")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+
+namespace KerbachEngineering
+{
+    /// <summary>Where a cockpit's kerbals sit, in the part's own axes. Read once per interior.</summary>
+    class CrewSeats
+    {
+        public struct Seat { public Vector3 eyes; public Quaternion turn; }
+        public const string Prefix = "kerbachCockpit_";
+        static readonly Vector2 Usual = new Vector2(-0.18f, 0.08f);                     // when the interior doesn't say: right for a tight closed hood
+        static readonly Quaternion Hang = Quaternion.Euler(90f, 180f, 0f);              // how KSP hangs an interior in its part (InternalModel.OnUpdate)
+        static readonly Dictionary<string, List<Seat>> known = new Dictionary<string, List<Seat>>();
+
+        /// <summary>The seats of a part, or null if it isn't one of our cockpits.</summary>
+        public static List<Seat> Of(Part part)
+        {
+            if (part.CrewCapacity <= 0 || part.partInfo == null || part.partInfo.internalConfig == null) return null;
+            string name = part.partInfo.internalConfig.GetValue("name");
+            if (name == null || !name.StartsWith(Prefix)) return null;
+            List<Seat> seats;
+            if (!known.TryGetValue(name, out seats)) known[name] = seats = Read(name);
+            return seats.Count > 0 ? seats : null;
+        }
+
+        static List<Seat> Read(string name)
+        {
+            List<Seat> seats = new List<Seat>();
+            InternalModel inside = PartLoader.GetInternalPart(name);
+            ConfigNode config = null;
+            foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("INTERNAL")) if (node.GetValue("name") == name) config = node;
+            if (inside == null || config == null) { Debug.LogWarning("[KerbachCrew] no interior " + name); return seats; }
+            string[] places = config.GetValues("kerbachCrewPlace");
+            List<Transform> eyes = new List<Transform>();
+            foreach (Transform t in inside.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith("Eyes")) eyes.Add(t);
+            Quaternion straight = Quaternion.Inverse(inside.transform.rotation);
+            foreach (ConfigNode module in config.GetNodes("MODULE"))
+            {
+                if (module.GetValue("name") != "InternalSeat") continue;
+                Transform seat = inside.FindModelTransform(module.GetValue("seatTransformName") ?? "");
+                if (seat == null) { Debug.LogWarning("[KerbachCrew] " + name + ": a seat is missing"); seats.Add(new Seat { turn = new Quaternion(0f, 0f, 0f, 0f) }); continue; }     // keeps the numbers of the others right
+                Vector3 look = seat.position + seat.up * 0.42f;
+                float best = float.MaxValue;
+                foreach (Transform t in eyes)
+                {
+                    float far = (t.position - seat.position).sqrMagnitude;
+                    if (far < best && far < 1f) { best = far; look = t.position; }
+                }
+                Vector2 place = Usual;
+                if (seats.Count < places.Length)
+                {
+                    string[] p = places[seats.Count].Split(',');
+                    float up, ahead;
+                    if (p.Length >= 2 && Number(p[0], out up) && Number(p[1], out ahead)) place = new Vector2(up, ahead);
+                }
+                look += seat.up * place.x + seat.forward * place.y;
+                seats.Add(new Seat { eyes = Hang * (straight * (look - inside.transform.position)), turn = Hang * (straight * seat.rotation) });
+            }
+            return seats;
+        }
+
+        static bool Number(string s, out float f)
+        {
+            return float.TryParse(s.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f);
+        }
+    }
+
+    /// <summary>One kerbal seen from outside.</summary>
+    class CrewFigure
+    {
+        static readonly Vector3 EyesAt = new Vector3(0f, 0.565f, 0.08f);                // between the eyes of KSP's seated kerbals, from the figure's origin
+        const float Settle = 2f, Reach = 0.25f;                                         // seconds in which the figure is moved so that its head is where it should be; at most this far
+
+        public readonly ProtoCrewMember crew;
+        public readonly int seat;
+        public readonly ProtoCrewMember.KerbalSuit suit;
+        readonly GameObject holder;
+        readonly Transform body, head;
+        readonly Vector3 rest;                                                          // the head's place in the pose it was built in
+        readonly Animator animator;
+        readonly Renderer[] skins;
+        readonly HashSet<int> has = new HashSet<int>();
+        readonly float seed;
+        float age, mood;
+        bool shown = true, dressed;
+
+        static readonly int Expression = Animator.StringToHash("Expression"), Variance = Animator.StringToHash("Variance"), Variance2 = Animator.StringToHash("SecondaryVariance"),
+            Idle = Animator.StringToHash("isIdle"), IdleKind = Animator.StringToHash("IdleFloatController"), Helmet = Animator.StringToHash("hasHelmet");
+
+        public bool Alive { get { return holder != null; } }
+
+        CrewFigure(ProtoCrewMember crew, int seat, GameObject holder, Transform body)
+        {
+            this.crew = crew; this.seat = seat; this.holder = holder; this.body = body; suit = crew.suit;
+            seed = Mathf.Abs(crew.name.GetHashCode() % 1000);
+            Kerbal kerbal = body.GetComponent<Kerbal>();
+            if (kerbal != null)
+            {
+                Texture2D cloth = crew.veteran ? kerbal.textureVeteran : kerbal.textureStandard;                    // as Kerbal.SetupKerbalModel does
+                if (kerbal.textureTargets != null && cloth != null) foreach (Renderer r in kerbal.textureTargets) if (r != null) r.material.mainTexture = cloth;
+                if (kerbal.helmetTransform != null) UnityEngine.Object.DestroyImmediate(kerbal.helmetTransform.gameObject);     // too big for these cockpits
+            }
+            // only the picture stays: no portrait, no camera, no ears, nothing that KSP could take for a second crew member. The holder is still switched off, so none of it has ever run
+            foreach (Camera c in body.GetComponentsInChildren<Camera>(true)) if (c != null) UnityEngine.Object.DestroyImmediate(c.gameObject);
+            foreach (MonoBehaviour m in body.GetComponentsInChildren<MonoBehaviour>(true)) if (m != null) UnityEngine.Object.DestroyImmediate(m);
+            foreach (Collider c in body.GetComponentsInChildren<Collider>(true)) if (c != null) UnityEngine.Object.DestroyImmediate(c);
+            foreach (Light l in body.GetComponentsInChildren<Light>(true)) if (l != null) UnityEngine.Object.DestroyImmediate(l);
+            foreach (Transform t in body.GetComponentsInChildren<Transform>(true))
+            {
+                t.gameObject.layer = 0;                                                 // the layer of parts: seen by the outside cameras, lit by the sun
+                if (t.name == "bn_headPivot_b01") head = t;
+            }
+            if (head != null) rest = body.InverseTransformPoint(head.position);
+            skins = Array.FindAll(body.GetComponentsInChildren<Renderer>(true), r => r.enabled);
+            foreach (Renderer r in skins)
+            {
+                SkinnedMeshRenderer s = r as SkinnedMeshRenderer;
+                if (s != null) s.updateWhenOffscreen = true;                            // its stored bounds are for an interior; without this it can vanish near the edge of the picture
+            }
+            animator = body.GetComponent<Animator>();
+        }
+
+        public static CrewFigure Make(Part part, ProtoCrewMember crew, int number, CrewSeats.Seat seat)
+        {
+            GameObject source = Source(crew);
+            if (source == null) { Debug.LogWarning("[KerbachCrew] KSP has no figure for " + crew.name); return null; }
+            GameObject holder = new GameObject("KerbachCrew " + crew.name);
+            try
+            {
+                holder.SetActive(false);                                                // so that the copy's own scripts never wake up
+                float size = Size(part);
+                holder.transform.SetParent(part.transform, false);
+                holder.transform.localPosition = seat.eyes * size;
+                holder.transform.localRotation = seat.turn;
+                holder.transform.localScale = Vector3.one * Mathf.Min(1f, size);         // a cockpit made larger keeps a kerbal of the usual size
+                Transform body = UnityEngine.Object.Instantiate(source, holder.transform).transform;
+                body.localPosition = -EyesAt; body.localRotation = Quaternion.identity;
+                CrewFigure figure = new CrewFigure(crew, number, holder, body);
+                holder.SetActive(true);
+                figure.Wake();
+                return figure;
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Object.Destroy(holder);
+                Debug.LogException(e);
+                return null;
+            }
+        }
+
+        /// <summary>KSP's own seated kerbal in this crew member's suit, found the way ProtoCrewMember.Spawn does.</summary>
+        static GameObject Source(ProtoCrewMember crew)
+        {
+            string name = crew.GetKerbalIVAName();
+            GameObject found = null;
+            try
+            {
+                found = name.Contains("Vintage") ? Expansions.Missions.MissionsUtils.MEPrefab("Kerbals/IVA/" + name + ".prefab")
+                    : name.Contains("Future") ? Expansions.Serenity.SerenityUtils.SerenityPrefab("Kerbals/IVA/" + name + ".prefab") : AssetBase.GetPrefab(name);
+            }
+            catch (Exception e) { Debug.LogWarning("[KerbachCrew] " + name + ": " + e.Message); }
+            return found != null ? found : AssetBase.GetPrefab(crew.gender == ProtoCrewMember.Gender.Female ? "kerbalFemale" : "kerbalMale");
+        }
+
+        /// <summary>How much TweakScale has changed the part.</summary>
+        static float Size(Part part)
+        {
+            Transform now = part.transform.Find("model"), was = part.partInfo.partPrefab != null ? part.partInfo.partPrefab.transform.Find("model") : null;
+            return now == null || was == null || was.localScale.x < 1e-4f ? 1f : Mathf.Clamp(now.localScale.x / was.localScale.x, 0.05f, 20f);
+        }
+
+        void Wake()
+        {
+            if (animator == null) return;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            foreach (AnimatorControllerParameter p in animator.parameters) has.Add(p.nameHash);
+            if (animator.layerCount > 1) animator.SetLayerWeight(1, 1f);                // as kerbalExpressionSystem does for a kerbal in a seat
+            if (has.Contains(Helmet)) animator.SetBool(Helmet, false);
+            if (has.Contains(Idle)) animator.SetBool(Idle, false);                      // the long idle gestures reach through the sides of a narrow cockpit
+            if (has.Contains(IdleKind)) animator.SetFloat(IdleKind, 0f);
+        }
+
+        public void Show(bool on)
+        {
+            if (on == shown) return;
+            shown = on;
+            foreach (Renderer r in skins) if (r != null) r.enabled = on;
+        }
+
+        /// <summary>Takes over the faces and suits of KSP's own copy once there is one: texture mods dress only that.</summary>
+        void Dress()
+        {
+            if (dressed || crew.KerbalRef == null || age < 1f) return;
+            dressed = true;
+            foreach (Renderer theirs in crew.KerbalRef.GetComponentsInChildren<Renderer>(true))
+                foreach (Renderer mine in skins)
+                    if (mine != null && mine.name == theirs.name && theirs.sharedMaterial != null && theirs.sharedMaterial.HasProperty("_MainTex") && theirs.sharedMaterial.mainTexture != null)
+                        mine.material.mainTexture = theirs.sharedMaterial.mainTexture;
+        }
+
+        public void Update(Vessel vessel)
+        {
+            float dt = Time.deltaTime;
+            age += dt;
+            Dress();
+            if (animator != null && shown)
+            {
+                float g = (float)vessel.geeForce, spin = vessel.angularVelocity.magnitude;
+                float fear = Mathf.Clamp01((Mathf.Abs(g) - 4f) / 6f + spin / 8f) * (crew.isBadass ? 0.2f : 1f - 0.6f * crew.courage);
+                float joy = Mathf.Clamp01((float)vessel.srfSpeed / 400f + (1f - Mathf.Clamp01(Mathf.Abs(g))) * 0.5f) * (0.4f + 0.6f * crew.stupidity);
+                mood = Mathf.Lerp(mood, Mathf.Clamp(joy - 2f * fear, -1f, 1f), dt);
+                if (has.Contains(Expression)) animator.SetFloat(Expression, mood);
+                if (has.Contains(Variance)) animator.SetFloat(Variance, Mathf.PerlinNoise(Time.time * 0.4f, seed));
+                if (has.Contains(Variance2)) animator.SetFloat(Variance2, Mathf.PerlinNoise(Time.time * 0.4f, seed + 7f));
+            }
+        }
+
+        /// <summary>After the animation: its pose may hold the head somewhere else than the pose the seat was measured with.</summary>
+        public void Straighten()
+        {
+            if (head == null || age > Settle || !shown) return;
+            Vector3 off = Vector3.ClampMagnitude(rest - body.InverseTransformPoint(head.position), Reach);
+            off.x = 0f;
+            body.localPosition = Vector3.Lerp(body.localPosition, off - EyesAt, age < 0.2f ? 1f : 4f * Time.deltaTime);
+        }
+
+        public void Remove() { if (holder != null) UnityEngine.Object.Destroy(holder); }
+    }
+
+    /// <summary>Looks after the figures of all loaded craft.</summary>
+    [KSPAddon(KSPAddon.Startup.Flight, false)]
+    public class KerbachCrew : MonoBehaviour
+    {
+        const float Every = 0.5f;                                                       // seconds between two looks at who sits where; boarding, leaving, moving over and dying all show up here
+        readonly Dictionary<Part, List<CrewFigure>> crews = new Dictionary<Part, List<CrewFigure>>();
+        readonly List<Part> gone = new List<Part>();
+        readonly HashSet<ProtoCrewMember> failed = new HashSet<ProtoCrewMember>();
+        float next;
+
+        void Update()
+        {
+            if (!FlightGlobals.ready) return;
+            if (Time.unscaledTime >= next) { next = Time.unscaledTime + Every; Look(); }
+            CameraManager cameras = CameraManager.Instance;
+            CameraManager.CameraMode mode = cameras != null ? cameras.currentCameraMode : CameraManager.CameraMode.Flight;
+            Kerbal looking = mode == CameraManager.CameraMode.IVA ? cameras.IVACameraActiveKerbal : null;
+            foreach (KeyValuePair<Part, List<CrewFigure>> pair in crews)
+            {
+                if (pair.Key == null || pair.Key.vessel == null) continue;
+                // from the seat KSP draws its own crew of that cockpit in the same place
+                bool show = !(looking != null && looking.InPart == pair.Key || mode == CameraManager.CameraMode.Internal && pair.Key.vessel == FlightGlobals.ActiveVessel);
+                foreach (CrewFigure f in pair.Value) if (f.Alive) { f.Show(show); f.Update(pair.Key.vessel); }
+            }
+        }
+
+        void LateUpdate()
+        {
+            foreach (KeyValuePair<Part, List<CrewFigure>> pair in crews) if (pair.Key != null) foreach (CrewFigure f in pair.Value) if (f.Alive) f.Straighten();
+        }
+
+        void Look()
+        {
+            foreach (Vessel vessel in FlightGlobals.VesselsLoaded) if (vessel != null && vessel.parts != null) foreach (Part part in vessel.parts)
+            {
+                if (part == null) continue;
+                List<CrewSeats.Seat> seats = CrewSeats.Of(part);
+                if (seats != null) Seat(part, seats);
+            }
+            gone.Clear();
+            foreach (Part part in crews.Keys) if (part == null || part.State == PartStates.DEAD) gone.Add(part);
+            foreach (Part part in gone) { foreach (CrewFigure f in crews[part]) f.Remove(); crews.Remove(part); }
+        }
+
+        void Seat(Part part, List<CrewSeats.Seat> seats)
+        {
+            List<CrewFigure> figures;
+            if (!crews.TryGetValue(part, out figures)) { if (part.protoModuleCrew.Count == 0) return; crews[part] = figures = new List<CrewFigure>(); }
+            // seat numbers: KSP's own, and for a craft whose interior was never loaded the first free one
+            ProtoCrewMember[] sits = new ProtoCrewMember[seats.Count];
+            foreach (ProtoCrewMember c in part.protoModuleCrew) if (c != null && c.seatIdx >= 0 && c.seatIdx < sits.Length && sits[c.seatIdx] == null) sits[c.seatIdx] = c;
+            foreach (ProtoCrewMember c in part.protoModuleCrew)
+            {
+                if (c == null || Array.IndexOf(sits, c) >= 0) continue;
+                int free = Array.IndexOf(sits, null);
+                if (free >= 0) sits[free] = c;
+            }
+            for (int i = figures.Count - 1; i >= 0; i--)
+            {
+                CrewFigure f = figures[i];
+                if (f.Alive && sits[f.seat] == f.crew && f.crew.suit == f.suit) { sits[f.seat] = null; continue; }
+                f.Remove(); figures.RemoveAt(i);
+            }
+            for (int i = 0; i < sits.Length; i++)
+            {
+                if (sits[i] == null || seats[i].turn.w == 0f && seats[i].turn.x == 0f && seats[i].turn.y == 0f && seats[i].turn.z == 0f || failed.Contains(sits[i])) continue;
+                CrewFigure f = CrewFigure.Make(part, sits[i], i, seats[i]);
+                if (f == null) { failed.Add(sits[i]); continue; }
+                figures.Add(f);
+                Debug.Log("[KerbachCrew] " + sits[i].name + " sits in " + part.partInfo.title);
+            }
+        }
+
+        void OnDestroy() { foreach (List<CrewFigure> l in crews.Values) foreach (CrewFigure f in l) f.Remove(); crews.Clear(); }
+    }
+}

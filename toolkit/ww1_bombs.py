@@ -5,7 +5,7 @@ import bombs as B
 B.S, B.SHEET = 1024, 'kerbach_bombs_ww1'
 CREAM, SKY = (196, 184, 150), (134, 164, 178)
 B.BOMBS = dict(
-    cooper=dict(title='Cooper 20 lb Bomb', short='Cooper 20 lb', kg=10.9, tnt=1.8, cd=.3, seg=12, colour=CREAM, body=11, lug=(.6, .6), lugs=(0,), end='tip',
+    cooper=dict(blast='KerbachEngineering/Explosions/blast_small', title='Cooper 20 lb Bomb', short='Cooper 20 lb', kg=10.9, tnt=1.8, cd=.3, seg=12, colour=CREAM, body=11, lug=(.6, .6), lugs=(0,), end='tip',
         case=[(0, 1.5), (1.4, 1.75), (1.9, 2.4), (2.9, 2.56), (6.3, 2.3), (11, 1.35), (14.8, .95), (22.4, .3)], fin=[(14.9, .9), (14.9, 3.1), (15.5, 3.68), (22.2, 3.68), (22.2, .3)], brace=None,
         bands=((4.2, .4, B.RED), (8.2, .4, (52, 104, 60))), seams=(11,), text=(4.7, '20 LB', 'KERBACH ENGINEERING', B.BLACK), nose='vane',
         source='Air Ministry leaflet H.63 no. 10, 1918 (bulletpicker.com): 24.4 in long, 5.12 in wide, fins in a square of 5.2 in; 24 lb with 4 lb of Amatol 80/20, counted as TNT. Its colour is a guess, the red and green rings are from the drawing.', tags='cooper 20 lb pound british britain raf rfc sopwith camel se5a dh4',

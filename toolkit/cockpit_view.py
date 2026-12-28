@@ -1,6 +1,7 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
-Views: front, rear, side (true side view, to lay over a drawing), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes).
+aft:NAME:Y:UP:HIDE+HIDE does the same for an engine behind the cockpit (the y of its upper node, and the height of the cockpit's rear attach point in the cockpit's own measures).
+Views: front, rear, side (true side view, to lay over a drawing), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes), seat2:left,up (the gunner's, who looks aft).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,9 +35,12 @@ views = sys.argv[4:]
 box = lambda o: [f(v.co[i] for v in o.data.vertices) for i in range(3) for f in (min, max)]
 for n in ('Office', 'Canopy'): a, b = box(found['out'+n+'_mesh']), box(found['in'+n+'_mesh']); assert max(abs(p-q) for p, q in zip(a, b)) < .002, ('the interior is not where the outside shows it', n, a, b)
 seat, eyes = found['inSeat'], found['inEyes']; head, look = seat.to_3x3()@V((0, 0, 1)), seat.to_3x3()@V((0, 1, 0)); assert head.y < -.99 and look.z > .99, 'the seat is turned wrongly'; print('interior and seat are in place')
+if 'inSeat2' in found: q = found['inSeat2'].to_3x3(); assert (q@V((0, 0, 1))).y < -.99 and (q@V((0, 1, 0))).z < -.99, 'the gunner is turned wrongly'
 sk = box(found['outSkin_mesh']); L = sk[5]-sk[4]
 if views[0].startswith('engine:'):
     _, n, back, z, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(z), L/2-float(back)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
+if views[0].startswith('aft:'):
+    _, n, front, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), -L/2-float(front)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 at = lambda x, y, z: V((y, -z, L/2-x))
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.clip_start = .02
 def aim(p, t, up=V((0, -1, 0))): f = (t-p).normalized(); r = f.cross(up).normalized(); cam.matrix_world = Matrix.Translation(p)@Matrix((r, r.cross(f), -f)).transposed().to_4x4()
@@ -45,7 +49,7 @@ sun(3.0, (-.7, -1.2, .5)); sun(.8, (1, -.4, -.6), .5)
 p = bpy.data.objects.new('p', bpy.data.lights.new('p', 'POINT')); p.data.energy = 6; p.data.shadow_soft_size = .1; p.location = eyes.translation+V((0, -.02, .2)); S.collection.objects.link(p)
 S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; bg = S.world.node_tree.nodes['Background'].inputs[0]; S.render.engine = 'CYCLES'; S.cycles.samples = 14; S.cycles.use_denoising = True; S.cycles.transparent_max_bounces = 16; S.view_settings.view_transform = 'Standard'; S.render.image_settings.file_format = 'JPEG'; S.render.image_settings.quality = 92; S.render.resolution_x, S.render.resolution_y = 900, 640
 for i, v in enumerate(views):
-    n, _, a = v.partition(':'); a = [float(q) for q in a.split(',')] if a else []; inside = n == 'seat'; cam.data.type = 'ORTHO' if n in ('side', 'top') else 'PERSP'; bg.default_value = (.42, .56, .74, 1) if inside else (.30, .34, .40, 1); p.hide_render = not inside
+    n, _, a = v.partition(':'); a = [float(q) for q in a.split(',')] if a else []; inside = n in ('seat', 'seat2'); cam.data.type = 'ORTHO' if n in ('side', 'top') else 'PERSP'; bg.default_value = (.42, .56, .74, 1) if inside else (.30, .34, .40, 1); p.hide_render = not inside
     for o in groups['out']: o.hide_render = inside
     for o in groups['in']: o.hide_render = not inside
     if n == 'front': cam.data.lens = 50; aim(at(-1.9, -2.9, 1.75), at(L*.5, 0, .12))
@@ -54,5 +58,5 @@ for i, v in enumerate(views):
     elif n == 'top': cam.data.ortho_scale = L*1.12; aim(at(L/2, 0, 5), at(L/2, 0, 0), V((1, 0, 0)))
     elif n == 'photo': cam.data.lens = a[6]; aim(at(*a[:3]), at(*a[3:6]))
     else:
-        cam.data.lens = 18; y, t = map(math.radians, a or (0, 0)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(eyes.translation, eyes.translation+Matrix.Rotation(t, 3, r)@f)
+        cam.data.lens = 18; y, t = map(math.radians, a or (0, 0)); e = found['inEyes2' if n == 'seat2' else 'inEyes'].translation; p.location = e+V((0, -.02, .2)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, -1 if n == 'seat2' else 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(e, e+Matrix.Rotation(t, 3, r)@f)
     S.render.filepath = f'{out}{i}.jpg'; bpy.ops.render.render(write_still=True)
