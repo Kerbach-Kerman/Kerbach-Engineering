@@ -98,9 +98,10 @@ def shape():
 def furnish(s):
     """Furniture; returns the seats: (name, eyes (x, side, up), looks aft?). As many as the real crew of this piece."""
     from big_cockpits import S, office, V
-    b = s.off; low, op, deck, aft = -.78, -.95, .34, -.09; xp = 3.50; py, ex, ez = -.39, 3.95, 1.47
+    b = s.off; low, op, deck, aft = -.77, -.90, .34, -.09; xp = 3.50; py, ex, ez = -.39, 3.95, 1.47
     # floors: the nose, the wireless operator's a step lower, the pilot's above him, and the one over the bomb bay behind
-    s.floor(.98, 2.90, low, n=8); s.wall(.97, -.86, low); s.floor(2.90, 4.58, op, n=5); w = s.wide(2.9, low); b.sheet(S('dark'), [(2.9, -w, op), (2.9, w, op), (2.9, w, low), (2.9, -w, low)], (1, 0, 0)); s.floor(4.58, L-.03, aft, n=4); s.wall(4.57, -1.05, aft)
+    wide = s.wide; s.wide = lambda x, up, m=1: max(0, wide(x, up-.035, m)-.006); s.floor(.98, 2.90, low, n=12); s.floor(2.90, 4.58, op, n=8); s.wide = wide      # near the belly the skin slopes in so fast that a floor's lower edge would come out through it
+    s.wall(.97, -.80, low); w = s.wide(2.9, op-.03)-.02; b.sheet(S('dark'), [(2.9, -w, op), (2.9, w, op), (2.9, w, low), (2.9, -w, low)], (1, 0, 0)); s.floor(4.58, L-.03, aft, n=4); s.wall(4.57, -.98, aft)
     w = s.fit(3.22, 4.46, deck-.04, deck, -1); b.block(S('green'), 3.22, 4.46, -w, .125, deck-.04, deck); [b.tube(S('steel'), [(x, .10, op), (x, .10, deck-.04)], .018, 6) for x in (3.26, 4.42)]
     w = s.fit(4.46, 4.60, .02, .06, -1); b.block(S('green'), 4.46, 4.70, -w+.02, .125, .10, .13)
     # panel off the drawing: its hood, the blind flying panel on the left, four throttles in the middle, the second pilot's side on the right
