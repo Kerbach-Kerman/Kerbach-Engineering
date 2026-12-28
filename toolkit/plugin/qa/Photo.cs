@@ -81,7 +81,7 @@ namespace KerbachQA
                 holder.transform.LookAt(box.center);
                 Light lamp = holder.AddComponent<Light>();
                 lamp.type = LightType.Directional;
-                lamp.intensity = 0.6f;
+                lamp.intensity = 0.25f;
                 camera.targetTexture = target;
                 camera.Render();
                 RenderTexture.active = target;

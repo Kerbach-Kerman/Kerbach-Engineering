@@ -36,6 +36,7 @@ namespace KerbachQA
             {
                 alive();
                 Report.Result result = report.Add(info.name);
+                ScreenMessages.PostScreenMessage("Test run: part " + (parts.IndexOf(info) + 1) + " of " + parts.Count + ". KSP closes itself at the end.", 4f);
                 float began = Time.realtimeSinceStartup;
                 int errors = report.ErrorCount;
 
