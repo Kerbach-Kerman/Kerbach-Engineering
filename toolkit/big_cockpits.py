@@ -89,7 +89,7 @@ class Nose:
     def floor(s, x0, x1, up, mat='dark', n=5):
         X = [x0+(x1-x0)*i/n for i in range(n+1)]
         for a, b in zip(X, X[1:]):
-            p, q, p_, q_ = s.wide(a, up), s.wide(b, up), s.wide(a, up, -1), s.wide(b, up, -1); s.off.sheet(S(mat), [(a, -p_, up), (b, -q_, up), (b, q, up), (a, p, up)], (0, 0, 1)); s.off.sheet(S(mat), [(a, -p_, up-.03), (b, -q_, up-.03), (b, q, up-.03), (a, p, up-.03)], (0, 0, -1))
+            p, q, p_, q_ = s.wide(a, up), s.wide(b, up), s.wide(a, up, -1), s.wide(b, up, -1); lo = lambda x, w, m=1: min(w, s.wide(x, up-.045, m)); dn = [up-.03 if min(lo(x, 9), lo(x, 9, -1)) > .03 else up-.002 for x in (a, b)]; s.off.sheet(S(mat), [(a, -p_, up), (b, -q_, up), (b, q, up), (a, p, up)], (0, 0, 1)); s.off.sheet(S(mat), [(a, -lo(a, p_, -1), dn[0]), (b, -lo(b, q_, -1), dn[1]), (b, lo(b, q), dn[1]), (a, lo(a, p), dn[0])], (0, 0, -1))
     def wall(s, x, lo, hi, both=True, top=None):
         """A bulkhead from one height to another, cut to the fuselage; top = its upper edge instead: (side, up) from the skin to the middle."""
         Z = np.linspace(lo, hi, 12); p = [(s.wide(x, z)+.012, z) for z in Z]; p = p+list(top or ()); p += [(-y, z) for y, z in p[::-1] if y > 1e-6]
@@ -180,9 +180,10 @@ def build(out, id, iva):
     for y, z in rear: 
         if y < sill[0] and z > 0: break
         low.append((y, z))
-    rim = low+q['rear']; rim = rim+[(-y, z) for y, z in rim[::-1] if y > 1e-6]; c = q['node']; wide = 2.05*max(max(abs(y), abs(z-c)) for y, z in rim); s.skin.face([b.at(L, y, z) for y, z in rim], [s.uv('back', .5-(z-c)/wide, .5+y/wide) for y, z in rim], V((0, 0, -1)))
+    # the end walls stand .2 mm inside: with shared points KSP would shade the skin's edge in waves (B-26)
+    rim = low+q['rear']; rim = rim+[(-y, z) for y, z in rim[::-1] if y > 1e-6]; c = q['node']; wide = 2.05*max(max(abs(y), abs(z-c)) for y, z in rim); s.skin.face([b.at(L-.0002, y, z) for y, z in rim], [s.uv('back', .5-(z-c)/wide, .5+y/wide) for y, z in rim], V((0, 0, -1)))
     if q.get('front') is not None:                       # an engine in the nose: the body starts with a whole section, closed by a flat firewall
-        f = [tuple(s.body.at(0, v)[1:]) for v in np.linspace(0, s.body.W, 81)]; f = f+[(-y, z) for y, z in f[::-1] if y > 1e-6]; c = q['front']; wide = 2.05*max(max(abs(y), abs(z-c)) for y, z in f); s.skin.face([b.at(0, y, z) for y, z in f], [s.uv('back', .5-(z-c)/wide, .5+y/wide) for y, z in f], V((0, 0, 1)))
+        f = [tuple(s.body.at(0, v)[1:]) for v in np.linspace(0, s.body.W, 81)]; f = f+[(-y, z) for y, z in f[::-1] if y > 1e-6]; c = q['front']; wide = 2.05*max(max(abs(y), abs(z-c)) for y, z in f); s.skin.face([b.at(.0002, y, z) for y, z in f], [s.uv('back', .5-(z-c)/wide, .5+y/wide) for y, z in f], V((0, 0, 1)))
     if q['dome']:                                        # the navigator's astrodome on its collar
         x0, r, z0, z1 = q['dome']; n = 24; A = [2*math.pi*i/n for i in range(n)]; skin = lambda x, y: float(s.body.at(*s.body.find('top', (x, abs(y))))[2]); ring = lambda R, z: [(x0+R*math.cos(a), R*math.sin(a), z if z is not None else skin(x0+R*math.cos(a), R*math.sin(a))) for a in A]
         for a_, c_, d, m in ((ring(r+.085, None), ring(r+.035, z0-.008), 1, 'plain'), (ring(r+.035, z0-.008), ring(r+.012, z0), 1, 'plain'), (ring(r+.012, z0), ring(r-.004, z0), 1, 'plain'), (ring(r-.004, z0), ring(r-.004, None), -1, 'plain')):

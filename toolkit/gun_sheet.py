@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from gun_bands import SIZE, RECT, VIEW, SKIN, FINE
 import ww2_guns as guns
-GUNS4 = ['kerbach_'+n for n in 'mg17 shkas vickers_s aden m39 nr30 mg15_turret shkas_turret b36_turret'.split()]      # parts on the fourth picture (guns4.py): plain names, so the recolor files list them
+GUNS4 = ['kerbach_'+n for n in 'mg17 shkas vickers_s aden m39 nr30 mg15_turret mg15_ball shkas_turret b36_turret'.split()]      # parts on the fourth picture (guns4.py): plain names, so the recolor files list them
 K = 2; S = SIZE*K; rng = np.random.default_rng(7)       # painted at double size
 COLOR = dict(steel=(149, 150, 151), iron=(104, 106, 108), black=(41, 41, 43), cast=(104, 107, 110), dark=(34, 34, 37), paint=(222, 223, 225), brass=(168, 142, 84), red=(140, 46, 38), hole=(13, 13, 14), copper=(150, 96, 62), olive=(84, 86, 56))      # olive = the ammunition boxes' color; not recolorable
 SHINE = dict(steel=110, iron=100, black=50, cast=56, dark=66, paint=50, brass=120, red=60, hole=0, copper=110, olive=50); METAL = dict(steel=190, iron=150, cast=90, brass=200, copper=200)
