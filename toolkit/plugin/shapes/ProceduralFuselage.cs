@@ -198,12 +198,30 @@ namespace KerbachEngineering
             Part other = node == null ? null : node.attachedPart;
             if (other == null) return "Nothing is attached to this end.";
             float plane = atFront ? length / 2 : -length / 2, side = atFront ? 1 : -1;
-            Matrix4x4 toMe = part.transform.worldToLocalMatrix;
             Outline found = null; float width = 0, height = 0;
-            // the other part's skin within a slice beyond the joint; a thicker slice if the first holds too little
-            for (float slice = .12f; found == null && slice < 1.1f; slice *= 2)
+
+            // another of these parts, in line with this one: its own outline, exactly
+            var same = other.Modules.GetModule<KerbachProceduralFuselage>();
+            AttachNode theirs = other.FindAttachNodeByPart(part);
+            float along = Vector3.Dot(other.transform.up, part.transform.up), across = Vector3.Dot(other.transform.right, part.transform.right);
+            if (same != null && theirs != null && (theirs.id == "top" || theirs.id == "bottom") && Mathf.Abs(along) > .999f && Mathf.Abs(across) > .999f)
             {
-                var cloud = new List<Vector2>();
+                Station end = same.GetStation(theirs.id == "top" ? same.StationCount - 1 : 0);
+                found = end.outline; width = end.width; height = end.height;
+                if (along * across < 0)                         // turned belly up against this one: the outline upside down
+                {
+                    found = new Outline();
+                    for (int i = end.outline.points.Count - 1; i >= 0; i--) found.Add(end.outline.points[i].x, -end.outline.points[i].y, end.outline.rounding[i]);
+                }
+            }
+
+            // any other part: where its skin is cut by a plane just beyond the joint. Only just beyond, so that a canopy, an intake or a fin
+            // further along stays out of it. Many parts have a narrow rim at the very end: if the cut is larger a little deeper and then stays
+            // the same, that is the part's real size; if it keeps growing, the part is a cone and the first cut is right
+            if (found == null)
+            {
+                var triangles = new List<Vector3>();
+                Matrix4x4 toMe = part.transform.worldToLocalMatrix;
                 foreach (MeshFilter filter in other.GetComponentsInChildren<MeshFilter>(false))
                 {
                     Mesh mesh = filter.sharedMesh;
@@ -211,18 +229,44 @@ namespace KerbachEngineering
                     if (mesh == null || !mesh.isReadable || renderer == null || !renderer.enabled) continue;
                     if (filter.GetComponentInParent<Part>() != other) continue;                 // a part attached to it in turn
                     Matrix4x4 m = toMe * filter.transform.localToWorldMatrix;
-                    foreach (Vector3 vertex in mesh.vertices)
-                    {
-                        Vector3 p = m.MultiplyPoint3x4(vertex);
-                        float beyond = (p.y - plane) * side;
-                        if (beyond > -.03f && beyond < slice) cloud.Add(new Vector2(p.x, p.z));
-                    }
+                    Vector3[] vertices = mesh.vertices;
+                    foreach (int index in mesh.triangles) triangles.Add(m.MultiplyPoint3x4(vertices[index]));
                 }
-                if (cloud.Count >= 6) found = Outline.Fit(cloud, out width, out height);
+                var depths = new[] { .01f, .03f, .05f, .1f, .2f, .4f };
+                var outlines = new Outline[depths.Length]; var widths = new float[depths.Length]; var heights = new float[depths.Length];
+                int first = -1;
+                for (int d = 0; d < depths.Length && (first < 0 || d < 3); d++)
+                {
+                    List<Vector2> cloud = Slice(triangles, plane + side * depths[d]);
+                    if (cloud.Count >= 6) outlines[d] = Outline.Fit(cloud, out widths[d], out heights[d]);
+                    if (outlines[d] != null && first < 0) first = d;
+                }
+                if (first >= 0)
+                {
+                    int use = first;
+                    if (first == 0 && outlines[1] != null && outlines[2] != null && widths[1] * heights[1] > widths[0] * heights[0] * 1.01f
+                        && Mathf.Abs(widths[2] - widths[1]) < .01f * widths[1] && Mathf.Abs(heights[2] - heights[1]) < .01f * heights[1]) use = 1;
+                    found = outlines[use]; width = widths[use]; height = heights[use];
+                }
             }
             if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
             SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, width = width, height = height, outline = found });
             return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
+        }
+
+        // where the triangles (three corners each, in this part's space) cross the plane at this distance along the part: x and z of the crossings
+        static List<Vector2> Slice(List<Vector3> triangles, float y)
+        {
+            var cloud = new List<Vector2>();
+            for (int i = 0; i + 2 < triangles.Count; i += 3)
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 a = triangles[i + k], b = triangles[i + (k + 1) % 3];
+                    if (a.y < y == b.y < y) continue;
+                    float t = (y - a.y) / (b.y - a.y);
+                    cloud.Add(new Vector2(Mathf.Lerp(a.x, b.x, t), Mathf.Lerp(a.z, b.z, t)));
+                }
+            return cloud;
         }
 
         void Rebuild()

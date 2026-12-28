@@ -106,8 +106,9 @@ namespace KerbachEngineering
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, GUILayout.Width(62));
             float now = value;
-            float slid = Mathf.Round(GUILayout.HorizontalSlider(Mathf.Clamp(now, least, most), least, most, GUILayout.Width(120)) * 40) / 40;        // steps of 2.5 cm
-            if (Mathf.Abs(slid - Mathf.Clamp(now, least, most)) > .001f) { now = slid; typing.Remove(label); }
+            float held = Mathf.Clamp(now, least, most), slid = GUILayout.HorizontalSlider(held, least, most, GUILayout.Width(120));
+            // only when the slider itself was moved: then in steps of 2.5 cm. A typed or matched number in between stays as it is
+            if (slid != held) { now = Mathf.Clamp(Mathf.Round(slid * 40) / 40, least, most); typing.Remove(label); }
             string shown, plain = now.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             float typedValue;
             // what is being typed stays as typed ("1." or "1.50") for as long as it still means the number shown
