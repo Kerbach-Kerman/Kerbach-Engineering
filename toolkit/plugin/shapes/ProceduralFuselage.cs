@@ -215,40 +215,11 @@ namespace KerbachEngineering
                 }
             }
 
-            // any other part: the skin that a plane just beyond the joint cuts, followed back to the joint itself, so that a canopy fairing
-            // that starts to rise right at the joint, an intake or a fin further along stays out of it. Some parts have a narrow rim at the very
-            // end: if the cut is larger all round a little deeper and then stays the same, that is the part's real size; if it grows on one
-            // side only, or keeps growing, the first cut is right
+            // any other part: read from its skin
             if (found == null)
             {
-                var triangles = new List<Vector3>();
-                Matrix4x4 toMe = part.transform.worldToLocalMatrix;
-                foreach (MeshFilter filter in other.GetComponentsInChildren<MeshFilter>(false))
-                {
-                    Mesh mesh = filter.sharedMesh;
-                    Renderer renderer = filter.GetComponent<Renderer>();
-                    if (mesh == null || !mesh.isReadable || renderer == null || !renderer.enabled) continue;
-                    if (filter.GetComponentInParent<Part>() != other) continue;                 // a part attached to it in turn
-                    Matrix4x4 m = toMe * filter.transform.localToWorldMatrix;
-                    Vector3[] vertices = mesh.vertices;
-                    foreach (int index in mesh.triangles) triangles.Add(m.MultiplyPoint3x4(vertices[index]));
-                }
-                var depths = new[] { .01f, .03f, .05f, .1f, .2f, .4f };
-                var outlines = new Outline[depths.Length]; var widths = new float[depths.Length]; var heights = new float[depths.Length];
-                int first = -1;
-                for (int d = 0; d < depths.Length && (first < 0 || d < 3); d++)
-                {
-                    List<Vector2> cloud = Outline.Cut(triangles, plane + side * depths[d], plane);
-                    if (cloud.Count >= 6) outlines[d] = Outline.Fit(cloud, out widths[d], out heights[d]);
-                    if (outlines[d] != null && first < 0) first = d;
-                }
-                if (first >= 0)
-                {
-                    int use = first;
-                    if (first == 0 && outlines[1] != null && outlines[2] != null && widths[1] > widths[0] * 1.005f && heights[1] > heights[0] * 1.005f
-                        && Mathf.Abs(widths[2] - widths[1]) < .01f * widths[1] && Mathf.Abs(heights[2] - heights[1]) < .01f * heights[1]) use = 1;
-                    found = outlines[use]; width = widths[use]; height = heights[use];
-                }
+                List<Vector2> cloud = Outline.AtJoint(Neighbour.Triangles(part, other, part.transform.worldToLocalMatrix), plane, side);
+                if (cloud != null) found = Outline.Fit(cloud, out width, out height);
             }
             if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
             SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, width = width, height = height, outline = found });

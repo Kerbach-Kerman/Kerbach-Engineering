@@ -1,18 +1,17 @@
-"""Cockpits, one builder for all of them: a stretch of the real aircraft's fuselage, round at the front for the engines, with a framed canopy of clear glass and a furnished cockpit under it.
+"""Cockpits, one builder for all of them: a stretch of the real aircraft's fuselage, with a framed canopy of clear glass and a furnished cockpit under it.
 Usage: python cockpits.py OUTDIR [id]   writes cockpit_<id>.mu, cockpit_iva_<id>.mu (the same cockpit seen from the seat), cockpit_<id>.cfg and ../Spaces/cockpit_iva_<id>.cfg. OUTDIR is GameData/KerbachEngineering/Parts.
 Pictures come from cockpit_sheet.py: kerbach_cockpits<n>.png (skins, four a picture), kerbach_office.png (dials, leather, walls: shared by every cockpit) and kerbach_cockpit_glass.png.
 New cockpit = one COCKPITS line at the END (its place on the pictures follows from its position), and a line in strategy_tags.py.
 Measurements are metres: x = distance behind the front end, side = to the pilot's right, up = above the centre of the round front end.
-KSP takes a part's -Z for the roof of an aircraft (the navball rolls by it), so the roof is Unity -Z here. The engines were built the other way up.
+KSP takes a part's -Z for the roof of an aircraft (the navball rolls by it), so the roof is Unity -Z here. The engines were built the other way up, and bend their cowling to the front end (plugin/shapes/CowlFit.cs).
 Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
-R = .625                                                # the front end is a 1.25 m circle, like the engines' flat ends
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
-#   The first must be END (the round front); the last is the real fuselage's section and the rear attach point sits at its middle.
+#   The first is the real firewall's section, x = 0 and the front attach point at height 0 (an engine's flat end is centred there); the last is the rear section and the rear attach point sits at its middle.
 # sill = (x, half width, up or None) edge of the opening, front to back; None = on the body's own skin. The windscreen's side panes and the hood stand on it.
 # foot, brow = (x, half width, up) of the flat front pane's lower and upper edge; arch = the windscreen's rear hoop from sill to crown [(x, side, up)], its third point is where the side pane ends
 # hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); a short one, (x, how far outside), follows the spine's outline like the glazing behind it
@@ -21,11 +20,10 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # bits = ('mirror',) on the windscreen, ('mast', x, height) on the spine, ('rail', x, x) under the hood
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
 Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall')
-END = (0, R, 0, R, -R, 2, 2)
 COCKPITS = dict(
  # Spitfire: sections and panel lines measured off Jumpei Temma's drawings, checked against the Duet table (width .86, .83, .80; height 1.26, 1.10, 1.39). The Merlin's flat end sits .12 below its thrust line, and so does the zero here.
  spitfire=Cockpit('Supermarine Spitfire Mk IX Cockpit', 'ww2early', 'uk', 2.67,
-  (END, (.12, .612, 0, .617, -.635, 2.1, 2.1), (.30, .553, -.03, .592, -.668, 2.4, 2.2), (.50, .485, -.08, .568, -.695, 2.8, 2.3), (.66, .447, -.12, .555, -.708, 3.1, 2.4), (.83, .430, -.14, .55, -.715, 3.3, 2.5),
+  ((0, .430, -.13, .55, -.712, 3.2, 2.5), (.83, .430, -.14, .55, -.715, 3.3, 2.5),
    (1.41, .422, -.15, .55, -.710, 3.3, 2.5), (1.885, .408, -.05, .774, -.690, 3.0, 1.55), (2.31, .396, -.02, .762, -.632, 2.5, 1.55), (2.67, .380, .03, .748, -.580, 2.2, 1.6)),
   ((.83, .165, None), (1.10, .228, .476), (1.41, .300, .412), (1.885, .300, .400), (2.31, .285, None)),
   (.835, .165, None), (1.235, .105, .762), ((1.41, .300, .412), (1.355, .216, .575), (1.285, .112, .752), (1.272, .065, .783), (1.265, 0, .792)),
@@ -40,7 +38,7 @@ COCKPITS = dict(
   tuple((.18+.225*i, .112) for i in range(4))+tuple((x, u-.022) for x, u in ((.10, -.255), (.26, -.226), (.40, -.211), (.54, -.197), (.68, -.182), (1.00, -.160), (1.14, -.154), (1.28, -.149), (1.42, -.147), (1.72, -.143), (1.88, -.143), (2.04, -.147), (2.20, -.151), (2.45, -.168), (2.58, -.180))),
   ((.36, .60),), (('mirror',), ('mast', 2.50, .60), ('rail', 1.42, 2.44)), 1.14, (1.665, .700), 290, 278, 260,
   'spitfire supermarine merlin fighter british raf cockpit canopy pilot command',
-  "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing that runs into the spine. The fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons. The front fits a 1.25 m engine; the back is the Spitfire's own narrow, deep fuselage.",
+  "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing that runs into the spine. The fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons. Both ends are the Spitfire's own narrow, deep fuselage: attach a Merlin and press its Match button, and the cowl runs straight into it.",
   'green'))
 PARTS = list(COCKPITS)
 
@@ -254,7 +252,7 @@ def shader(name, kind, tex, nrm=True, shine=.35):
     return mat
 
 def build(out, id):
-    k = COCKPITS[id]; L = k.L; root, mat = start('cockpit_'+id); n, _ = rects(id); mat = shader(f'kerbach_cockpits{n}', 'KSP/Bumped Specular', f'kerbach_cockpits{n}'); assert k.body[0] == END, 'the front must be the 1.25 m circle'
+    k = COCKPITS[id]; L = k.L; root, mat = start('cockpit_'+id); n, _ = rects(id); mat = shader(f'kerbach_cockpits{n}', 'KSP/Bumped Specular', f'kerbach_cockpits{n}')
     b = B(L); s = scale(k); g = girth(k); xs = stations(k); O = [outline(k, x) for x in xs]; D_ = [lengths(o) for o in O]; op = [opened(k, (a+c)/2) for a, c in zip(xs, xs[1:])]
     for i in range(len(xs)-1):
         for j in range(NS if op[i] else NS+NT):
@@ -262,7 +260,7 @@ def build(out, id):
                 c = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]; f = [b.at(xs[p], m*O[p][q][0], O[p][q][1]) for p, q in c]; ctr = sum(f, V((0, 0, 0)))/4
                 b.face(f, [uv(id, 'skin', D_[p][q]/g, xs[p]/L) for p, q in c], V((ctr.x, ctr.y, 0)))
     for x, o, nm in ((0, 1, 'end'), (L, -1, 'back')):
-        p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, nm, .5+y/1.36, .5-(z-(0 if x == 0 else (k.body[-1][3]+k.body[-1][4])/2))/1.36) for y, z in p], V((0, 0, o)))
+        p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, nm, .5+y/1.36, .5-(z-sum(k.body[0 if x == 0 else -1][3:5])/2)/1.36) for y, z in p], V((0, 0, o)))
     fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); inner(k, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
     for bit in k.bits:
         if bit[0] == 'mirror':

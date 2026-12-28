@@ -82,7 +82,7 @@ def front(w):
     x, a, z = I[0]; cap(w, x, [(a, -.56), (a, -(z-.05)), (a-.045, -z), (-a+.045, -z), (-a, -(z-.05)), (-a, -.56)][::-1], (.4, .6, Mesh.bv('dark', .3), Mesh.bv('dark', .7)))
 w = Mesh(L); front(w)
 def flare(x):
-    t = max(0, (x-2.02)/(L-2.02)); t = .55*t**1.6+.45*ease(t); W, T_, B_, m, k = shape(x); return oval(lerp(W, RE, t), lerp(T_, ZE+RE, t), lerp(B_, RE-ZE, t), lerp(m, ZE, t), lerp(k, 2, t), 48)
+    t = max(0, (x-2.10)/(L-2.10)); t = .55*t**1.6+.45*ease(t); W, T_, B_, m, k = shape(x); return oval(lerp(W, RE, t), lerp(T_, ZE+RE, t), lerp(B_, RE-ZE, t), lerp(m, ZE, t), lerp(k, 2, t), 48)
 X = [2.10, 2.25, 2.40, 2.55, 2.70, 2.83, L]; paintskin(w, X, flare, [(x-.775)/(L-.775) for x in X]); cap(w, L, flare(L), (.2, .5, w.bv('steel', .1), w.bv('steel', .9)), False)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing

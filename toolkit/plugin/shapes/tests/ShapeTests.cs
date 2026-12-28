@@ -117,8 +117,49 @@ static class ShapeTests
         return Outline.Parse(o.Add(0, 1, 0).ToString());
     }
 
+    // a cowling: slim oval widening to a 1.25 m circle at y = -1, whose middle is below the part's axis; matched to a narrow, deep, off-centre outline
+    static void Cowling()
+    {
+        const int n = 48; var rows = new List<Vector3[]>();
+        for (int i = 0; i <= 12; i++)
+        {
+            float d = i * .18f, f = Mathf.Clamp01(1 - d / .9f); f = f * f * (3 - 2 * f);
+            var row = new Vector3[n];
+            for (int j = 0; j < n; j++) { float a = 2 * Mathf.PI * j / n; row[j] = new Vector3(Mathf.Lerp(.42f, .625f, f) * Mathf.Cos(a), d - 1, Mathf.Lerp(-.05f, -.12f, f) + Mathf.Lerp(.45f, .625f, f) * Mathf.Sin(a)); }
+            rows.Add(row);
+        }
+        var faces = new List<Vector3>();
+        for (int i = 0; i + 1 < rows.Count; i++)
+            for (int j = 0; j < n; j++) { int k = (j + 1) % n; faces.AddRange(new[] { rows[i][j], rows[i + 1][j], rows[i + 1][k], rows[i][j], rows[i + 1][k], rows[i][k] }); }
+        faces.AddRange(new[] { new Vector3(.1f, -.5f, -.9f), new Vector3(-.1f, -.5f, -.9f), new Vector3(0, -.2f, -.9f) });         // an intake under it: not part of the skin
+        var wanted = new List<Vector2>();
+        for (int j = 0; j < 200; j++) { float a = 2 * Mathf.PI * j / 200; wanted.Add(new Vector2(.43f * Mathf.Cos(a), -.08f + .63f * Mathf.Sin(a))); }
+        var fit = new CowlFit { joint = new Vector3(0, -1, -.12f), sides = .85f, under = 1.6f };
+        fit.Read(faces);
+        Check(fit.Ready, "cowling: the skin was not found");
+        foreach (Vector3[] row in rows) foreach (Vector3 p in row) Check(fit.Move(p) == p, "cowling: moves without a target");
+        fit.target = Radii.Parse(Radii.Of(wanted).ToString());
+        Check(fit.target != null && Radii.Parse("1,2") == null && Radii.Parse("") == null, "cowling: outline does not survive saving");
+        foreach (Vector3 p in rows[0])
+        {
+            Vector3 q = fit.Move(p); float x = q.x / .43f, z = (q.z + .12f + .08f) / .63f;
+            Near(Mathf.Sqrt(x * x + z * z), 1, .006, "cowling: the edge misses the outline"); Check(q.y == p.y, "cowling: the edge leaves the joint");
+        }
+        foreach (Vector3 p in rows[12]) Check((fit.Move(p) - p).magnitude < 1e-5f, "cowling: the front moves");
+        for (int j = 0; j < n; j++)                                  // no bulge: on the sides the half width stays between that of the front and of the outline
+            foreach (Vector3[] row in rows) if (j == 0 || j == n / 2) { float w = Mathf.Abs(fit.Move(row[j]).x); Check(w > .40f && w < .45f, "cowling: bulges to " + w); }
+        foreach (Vector3[] row in rows)
+            foreach (Vector3 p in row)
+            {
+                Vector3 normal = new Vector3(p.x, 0, p.z + .1f).normalized, tangent = Vector3.up; fit.Turn(p, ref normal, ref tangent);
+                Check(Math.Abs(normal.magnitude - 1) < 1e-3 && Math.Abs(tangent.magnitude - 1) < 1e-3 && normal.x * p.x + normal.z * (p.z + .1f) > 0, "cowling: bad normal");
+            }
+        Check(Radii.Of(new List<Vector2> { new Vector2(1, 1), new Vector2(2, 1), new Vector2(1, 2) }) == null, "cowling: an outline beside the joint is accepted");
+    }
+
     static int Main(string[] args)
     {
+        Cowling();
         Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
         Near(b.volume, Math.PI * .625 * .625 * 2, .01, "volume of a cylinder"); Near(b.skinArea, Math.PI * 1.25 * 2, .01, "skin of a cylinder");
         Check(b.skinCentre.magnitude < 1e-4, "centre of a cylinder");
