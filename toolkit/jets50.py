@@ -75,9 +75,17 @@ class Skin(Mesh):
                 (xa, aa), (xb, ab) = ((x0+(x1-x0)*t, a0+(a1-a0)*t) for t in (i/n, (i+1)/n)); d = V((xb-xa, rad(ab-aa)*.6)); d = d.normalized()*w/2; e = math.degrees(d.x/.6)
                 q = [s.on(tail, xa-d.y, aa+e, h), s.on(tail, xb-d.y, ab+e, h), s.on(tail, xb+d.y, ab-e, h), s.on(tail, xa+d.y, aa-e, h)]
                 o = s.on(tail, xa, aa, 1)-s.on(tail, xa, aa); f = (q[1]-q[0]).cross(q[2]-q[0]).dot(o) > 0; s.quad(q if f else q[::-1], uv)
-    def hatch(s, tail, x0, x1, a0, a1): s.line(tail, [(x0, a0), (x1, a0), (x1, a1), (x0, a1), (x0, a0)])
-    def port(s, tail, x, a, r):
-        k = math.degrees(r/.6); s.line(tail, [(x+r*cos(rad(t)), a+k*sin(rad(t))) for t in range(0, 361, 30)], .005)
+    def door(s, tail, pts, h=.004):
+        """A door (closed line of (x, angle)) as a sheet of plain paint a little above the skin, so that the painted hatches don't run through it, with its edge drawn round it."""
+        x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts); X = sorted({p[0] for p in pts}|{x0+(x1-x0)*i/6 for i in range(7)}); C = []
+        for x in X:
+            q = [a0+(a1-a0)*(x-xa)/(xb-xa) for (xa, a0), (xb, a1) in zip(pts, pts[1:]) if abs(xb-xa) > 1e-9 and min(xa, xb)-1e-9 <= x <= max(xa, xb)+1e-9]; C.append([(x, min(q)+(max(q)-min(q))*j/8) for j in range(9)])
+        for i, (p, q) in enumerate(zip(C, C[1:])):
+            for j in range(8):
+                Q = [p[j], q[j], q[j+1], p[j+1]]; P = [s.on(tail, x, a, h) for x, a in Q]
+                if (P[2]-P[0]).cross(P[3]-P[1]).length < 1e-8: continue
+                U = [(.03+.19*(x-x0)/(x1-x0), s.bv('paint', .04+.24*e/8)) for (x, _), e in zip(Q, (j, j, j+1, j+1))]; o = s.on(tail, p[j][0], p[j][1], 1)-s.on(tail, *p[j]); f = (P[2]-P[0]).cross(P[3]-P[1]).dot(o) > 0; s.quad(P if f else P[::-1], U if f else U[::-1])
+        s.line(tail, pts, .008, h=h+.001)
 def grown(q, d):
     if not d: return q
     n = len(q); o = []
@@ -212,9 +220,8 @@ def nene(name, L, kz, kr, tail, burner):
     def doors(m):
         for s in (0, 180):
             f = lambda a: a if s == 0 else 180-a
-            for x, a, r in ((-.35, 30, .06), (.55, 33, .055), (.60, -34, .055), (1.35, 26, .075), (2.05, 20, .055)): m.port(tail, x, f(a), r)
-            m.hatch(tail, .05, .48, f(38), f(58)); x = TAILS[tail]['rows'][-1][0]-4.12-.78
-            m.line(tail, [(x-.98, f(-9)), (x-.92, f(0)), (x-.40, f(8)), (x-.36, f(4)), (x-.36, f(-34)), (x-.88, f(-42)), (x-.95, f(-36)), (x-.98, f(-9))], .008)      # airbrake
+            x = TAILS[tail]['rows'][-1][0]-4.12-.78
+            m.door(tail, [(x-.98, f(-9)), (x-.92, f(0)), (x-.40, f(8)), (x-.36, f(4)), (x-.36, f(-34)), (x-.88, f(-42)), (x-.95, f(-36)), (x-.98, f(-9))])      # airbrake
             m.box('white', 1.02, (m.on(tail, 1.02, f(-20))).xy.length, f(-20), (.10, .008, .13), .003)
         for x, a in ((1.06, 270), (1.9, 268)): m.cyl('iron', x, m.on(tail, x, a).xy.length, a, .018, .03, 'out', 10, bev=.004)
     w, FX, EX, mid = tail_cowl(L, tail, (r1+.03 if burner else .27,), doors)
@@ -283,9 +290,7 @@ def j47():
         t = 'f86d'
         for s in (0, 180):
             f = lambda a: a if s == 0 else 180-a
-            m.hatch(t, .20, .62, f(22), f(42)); m.hatch(t, .95, 1.72, f(26), f(38)); m.line(t, [(1.0, f(28)), (1.68, f(31)), (1.68, f(33.5)), (1.0, f(36)), (1.0, f(28))], .005)
-            m.line(t, [(.70, f(-1)), (.86, f(-10)), (1.22, f(-10)), (1.22, f(8)), (.98, f(8)), (.86, f(0)), (.70, f(-1))]); m.hatch(t, 2.12, 2.35, f(12), f(34)); m.port(t, 1.85, f(26), .07); m.port(t, 1.88, f(12), .045); m.hatch(t, 3.0, 3.11, f(10), f(20)); m.hatch(t, 3.36, 3.45, f(-24), f(-15))
-            m.line(t, [(2.62, f(-6)), (2.62, f(-52)), (3.50, f(-52)), (3.50, f(-6)), (2.62, f(-6))], .008)                     # airbrake
+            m.door(t, [(2.62, f(-6)), (2.62, f(-52)), (3.50, f(-52)), (3.50, f(-6)), (2.62, f(-6))])                     # airbrake
             for i in range(5): m.line(t, [(4.62+.055*i, f(44-6*i)), (4.68+.055*i, f(39-6*i))], .022)                            # slots over the afterburner
         for x in (.9, 2.4): m.cyl('iron', x, m.on(t, x, 270).xy.length, 270, .018, .03, 'out', 10, bev=.004)
     root, mat, *r = axial('j47', L, R, st, (S, 'steel', 8, 22.5), extra, 'f86d', doors, .455, (4.90, .425, .46, (.360, .300), (.300, .358)), .62, (.60, 1.47, 2.50))
@@ -311,10 +316,8 @@ def avon():
         t = 'hunter'
         for s in (0, 180):
             f = lambda a: a if s == 0 else 180-a
-            for x0, x1, a0, a1 in ((.12, .24, 40, 52), (.65, .80, 14, 21), (2.17, 2.32, 10, 24), (2.62, 2.87, -6, 10), (3.42, 3.66, 62, 68)): m.hatch(t, x0, x1, f(a0), f(a1))
-            for x, a, r in ((1.82, 6, .035), (5.02, 6, .05), (.85, -22, .04)): m.port(t, x, f(a), r)
             m.line(t, [(1.75, f(-19)), (5.55, f(-22))], .005); m.box('iron', 5.63, m.on(t, 5.63, f(26)).xy.length, f(26), (.02, .02, .14), .005); m.box('iron', 5.63, m.on(t, 5.63, f(-26)).xy.length, f(-26), (.02, .02, .14), .005)
-        x0, x1 = 2.72, 3.80; m.line(t, [(x0, 236), (x1, 236), (x1, 304), (x0, 304), (x0, 236)], .008)                          # airbrake under the belly
+        x0, x1 = 2.72, 3.80; m.door(t, [(x0, 236), (x1, 236), (x1, 304), (x0, 304), (x0, 236)])                          # airbrake under the belly
         for x in (.8, 1.55): m.cyl('iron', x, m.on(t, x, 270).xy.length, 270, .018, .03, 'out', 10, bev=.004)
     root, mat, *r = axial('avon', L, R, st, (S, 'steel', 8, 22.5), extra, 'hunter', doors, .275, None, .69, (.60, 1.47, 2.26))
     c, b, w, hulls, N, top, xm, FX, EX, mid = r; hulls += [(b, 'BareHull4', [(2.22, .513), (2.42, .490), (3.0, .37), (L, .38)])]
