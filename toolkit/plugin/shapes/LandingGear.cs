@@ -363,6 +363,7 @@ namespace KerbachEngineering
                 Transform piece;
                 if (pieces.TryGetValue(place.name, out piece)) Put(piece, place);
                 if (place.name == "Leg" && legHull != null) Put(legHull, place);
+                if (place.name == "Ground") Mark(place.at, now > .5f);
             }
             if (!foldChanged) return;
             // the empties: where the wheel would be with nothing on it
@@ -376,6 +377,25 @@ namespace KerbachEngineering
             }
             if (now != 0) wheelPlaced = false;
             if (HighLogic.LoadedSceneIsEditor && preview < 0) Later(false);         // folded from the part's menu: Ferram measures it anew
+        }
+
+        // When a craft is loaded, KSP measures how low its collision shapes reach and moves it so that the lowest just meets the ground. A gear of ours has none
+        // at its tires, so KSP pushed the craft into the runway up to the leg's end, and the springs threw it out again. This ball, as big as the tire, is only
+        // there to be measured: it stays switched off, and KSP switches the ones on this layer on while it measures. It is no part of the model, so nothing else sees it.
+        SphereCollider mark;
+
+        void Mark(Vector3 middle, bool isIn)
+        {
+            if (!HighLogic.LoadedSceneIsFlight) return;
+            if (mark == null)
+            {
+                var ball = new GameObject("KerbachTireBottom") { layer = 26 };
+                ball.transform.SetParent(part.transform, false);
+                mark = ball.AddComponent<SphereCollider>();
+                mark.enabled = false;
+            }
+            mark.radius = isIn ? .03f : shape.size.tire / 2;                    // folded in, only the surface it lies in
+            mark.transform.localPosition = isIn ? Vector3.zero : rig != null ? part.transform.InverseTransformPoint(rig.parent.TransformPoint(middle)) : middle;
         }
 
         static void Put(Transform t, GearShape.Place place)
