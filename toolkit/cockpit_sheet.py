@@ -28,6 +28,10 @@ def paint(n):
             q = path(pts); seam(*q, c=(118, 120, 124)); [rivets(q, d) for d in ((), (4,), (4, -4))[sides]]
         def stud(x, y, r_=4.2): D['col'].ellipse([(x-r_)*K, (y-r_)*K, (x+r_)*K, (y+r_)*K], fill=(200, 202, 205), outline=(120, 122, 126), width=K); D['hi'].ellipse([(x-r_)*K, (y-r_)*K, (x+r_)*K, (y+r_)*K], outline=70, width=2*K); D['col'].line([(x-r_*.55)*K, y*K, (x+r_*.55)*K, y*K], fill=(96, 98, 102), width=K)
         for q in k.studs: stud(*P(*q), 3.0)
+        for q in k.bits:                                                                                 # gun ports and small windows painted on
+            if q[0] == 'dark': tone(list(q[1]), 'dark'); seam(*path([*q[1], q[1][0]]), c=(118, 120, 124))
+            if q[0] == 'topport': ring = lambda f: [(x, ck.upat(k, x, q[2]+q[4]*f*np.sin(t))) for t in np.linspace(0, 2*np.pi, 28, False) for x in [q[1]+q[3]*f*np.cos(t)]]; tone(ring(1), 'metal'); tone(ring(.72), 'dark')
+            if q[0] == 'port': ring = lambda f: [(q[1]+q[3]*f*np.cos(t), q[2]+q[4]*f*np.sin(t)) for t in np.linspace(0, 2*np.pi, 28, False)]; tone(ring(1), 'metal'); tone(ring(.72), 'dark')
         for q in k.caps: x, y = P(*q); fill('ellipse', (x-17, y-17, x+17, y+17), 'metal', 165); fill('ellipse', (x-10, y-10, x+10, y+10), 'red', 190); [bolt(x+13.5*np.cos(t), y+13.5*np.sin(t), 1.6, 'iron') for t in np.linspace(0, 2*np.pi, 8, False)]
         for e_, dark in (('end', 1), ('back', 0)):                                                       # bulkheads: ribs pressed into sheet metal
             x0, y0, w, h = r[e_]; fill('rectangle', (x0-4, y0-4, x0+w+4, y0+h+4), 'metal', 140); cx, cy = x0+w/2, y0+h/2
