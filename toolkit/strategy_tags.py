@@ -70,6 +70,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachCockpit_bf109g ww2early de;   kerbachCockpit_cr42 interwar it; kerbachCockpit_la5fn ww2late ussr
         kerbachCockpit_camel ww1 uk; kerbachCockpit_spad13 ww1 fr; kerbachCockpit_dr1 ww1 de
         kerbachCockpit_bulldog interwar uk; kerbachCockpit_p12e interwar us; kerbachCockpit_hs123 ww2early de; kerbachCockpit_i16 ww2early ussr; kerbachCockpit_gladiator ww2early uk
+        kerbachCockpit_albatros ww1 de; kerbachCockpit_dh4 ww1 us; kerbachCockpit_bristolf2b ww1 uk
         kerbachCockpit_me262 ww2late de; kerbachCockpit_p80 ww2late us; kerbachCockpit_meteor postwar uk; kerbachCockpit_p59 ww2late us; kerbachCockpit_me163 ww2late de''',
     radar='''
         kerbachRadar_freya ww2early de;  kerbachRadar_redut ww2early ussr; kerbachRadar_scr270 ww2early us; kerbachRadar_chl ww2early uk

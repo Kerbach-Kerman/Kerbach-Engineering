@@ -31,6 +31,12 @@ for f in sorted(glob.glob(D+'/*.cfg')):
     for c in re.findall(r'radar\w+Curve\s*\{(.*?)\}', body, re.S):
         k = [tuple(map(float, x.split())) for x in re.findall(r'key = (.*)', c)]
         if any(a[0] >= b[0] or a[1] > b[1] for a, b in zip(k, k[1:])): say(f'curve {k}')
+    if get('omnidirectional') == 'true':                                    # a ground radar has to work, and stand, on its own
+        for k in ('ModuleCommand', 'ModuleDataTransmitter', 'ModuleGenerator', 'MissileFire'):
+            if f'name = {k}\n' not in body: say('no '+k)
+        rate = [float(x) for x in re.findall(r'rate = (\S+)', body)]; use = float(get('resourceDrain'))+rate[0]
+        if rate[1] <= use: say(f'generator makes {rate[1]}, needs {use}')
+        if sum(k.startswith('Foot') for k in T) != 4 or not get('CoMOffset'): say('feet or balance point')
     if get('canLock') == 'true' and 'radarLockTrackCurve' not in body: say('locks without a curve')
     print(f'{n:24}{tris:6} triangles', ' '.join(re.findall(r'ke_\w+', get('tags'))), 'PROBLEM: '+'; '.join(bugs) if bugs else 'ok'); bad += len(bugs)
 sys.exit(bool(bad))
