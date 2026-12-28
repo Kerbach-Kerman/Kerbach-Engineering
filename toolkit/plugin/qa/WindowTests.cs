@@ -15,6 +15,7 @@ namespace KerbachQA
     public static class WindowTests
     {
         // screen = own: at the size of the player's own screen instead of the small test window
+        // sizes = 0.5, 3: also at these sizes, as if dragged by the corner
         // open = part, class with a static Open that takes the part or one of its modules
         // open = part, class, path of a craft: the same on the first such part of that craft (only read)
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
@@ -59,6 +60,7 @@ namespace KerbachQA
                 if (with == null) { result.Fail("the part has no " + wants.Name); continue; }
                 open.Invoke(null, new[] { with });
                 yield return Shoot(report, result, words[1] + "_" + words[0], errors);
+                if (node.HasValue("sizes")) yield return Sizes(window, node.GetValue("sizes"), words[1] + "_" + words[0], report, result);
                 Invoke(window, "Close");
             }
             if (node.GetValue("filter") == "true")
@@ -84,6 +86,23 @@ namespace KerbachQA
                 Screen.SetResolution(1280, 720, false);
                 yield return new WaitForSecondsRealtime(2);
             }
+        }
+
+        // The window at each size, then at its normal size again. Every plugin has a Resize of its own.
+        static IEnumerator Sizes(Type window, string sizes, string name, Report report, Report.Result result)
+        {
+            const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+            Type resize = window.Assembly.GetTypes().FirstOrDefault(t => t.Name == "Resize");
+            MethodInfo set = resize == null ? null : resize.GetMethod("Set", any, null, new[] { typeof(int), typeof(float) }, null);
+            FieldInfo id = window.GetField("Id", any);
+            if (set == null || id == null) { result.Fail("the window can't be resized"); yield break; }
+            foreach (string size in sizes.Split(',').Select(s => s.Trim()))
+            {
+                int errors = report.ErrorCount;
+                set.Invoke(null, new object[] { (int)id.GetValue(null), float.Parse(size) });
+                yield return Shoot(report, result, name + "_size " + size, errors);
+            }
+            set.Invoke(null, new object[] { (int)id.GetValue(null), 1f });
         }
 
         public static IEnumerator Shoot(Report report, Report.Result result, string name, int errors)
