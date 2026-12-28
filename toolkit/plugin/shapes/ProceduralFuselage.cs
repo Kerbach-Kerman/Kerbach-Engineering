@@ -50,6 +50,10 @@ namespace KerbachEngineering
         [KSPField(isPersistant = true)] public string cuts = "";
         [KSPField(isPersistant = true)] public bool smooth;      // a curve through the cuts instead of straight stretches
 
+        // which ends the player shaped: 1 = rear, 2 = front, 3 = both. Those are left alone when the part is attached to another. -1 = a new part, or one
+        // saved before this was kept
+        [KSPField(isPersistant = true)] public int shaped = -1;
+
         [KSPField(guiActiveEditor = true, guiName = "Weight", groupName = Group, groupDisplayName = GroupTitle)]
         public string weightText = "";
 
@@ -66,13 +70,14 @@ namespace KerbachEngineering
         List<Vector2[]> side = new List<Vector2[]>();
         float skinArea;                                     // 0 until measured
         float settleTime;
-        bool settling;
+        bool settling, leads;
 
         List<Station> Stations
         {
             get
             {
                 if (stations != null) return stations;
+                if (shaped < 0) shaped = string.IsNullOrEmpty(frontProfile) && string.IsNullOrEmpty(rearProfile) && string.IsNullOrEmpty(cuts) ? 0 : 3;
                 stations = new List<Station> { new Station { at = 0, width = rearWidth, height = rearHeight, rake = rearRake, side = rearSide, up = rearUp, outline = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100) } };
                 foreach (string text in cuts.Split('|'))
                 {
@@ -141,12 +146,13 @@ namespace KerbachEngineering
             foreach (Mesh mesh in hullMeshes) Destroy(mesh);
         }
 
-        void Changed()
+        void Changed(bool lead)
         {
             SectionSize old = built, now = Wanted;
             MoveAttached(old, now);
             Rebuild();
             settleTime = .3f;                               // wait until the slider rests: measuring the shape for the drag is slow
+            leads |= lead;
             if (!settling) StartCoroutine(Settle());
         }
 
@@ -163,8 +169,13 @@ namespace KerbachEngineering
         public List<Vector2[]> Side { get { return side; } }
 
         /// <summary>A changed end or cut, from the shape window. Its rake stops where it would touch the outline before or after it.</summary>
-        public void SetStation(int index, Station station)
+        public void SetStation(int index, Station station, bool byHand = true)
         {
+            if (index == 0 || index == Stations.Count - 1)
+            {
+                int end = index == 0 ? 1 : 2;
+                shaped = byHand ? shaped | end : shaped & ~end;
+            }
             station = station.Clone();
             float room = float.MaxValue;
             foreach (int n in new[] { index - 1, index + 1 })
@@ -202,14 +213,14 @@ namespace KerbachEngineering
             List<Station> all = Stations;           // read from the fields first, if they were not yet
             Tidy();
             Store();
-            if (isBuilt) Changed();
+            if (isBuilt) Changed(copies);
             if (!copies) return;
             foreach (Part twin in part.symmetryCounterparts)
             {
                 var module = twin.Modules.GetModule<KerbachProceduralFuselage>();
                 if (module == null) continue;
                 module.length = length; module.frontRake = frontRake; module.rearRake = rearRake; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
-                module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.stations = null;
+                module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.shaped = shaped; module.stations = null;
                 module.frontUp = frontUp; module.rearUp = rearUp;
                 float hand = part.symMethod == SymmetryMethod.Mirror ? -1 : 1;             // on the other side of the craft, sideways is the other way
                 module.frontSide = hand * frontSide; module.rearSide = hand * rearSide;
@@ -220,6 +231,31 @@ namespace KerbachEngineering
                 }
                 module.Edited(false);
             }
+        }
+
+        /// <summary>Not lying about unbuilt or on its way out: there is something to put handles on.</summary>
+        public bool IsShown { get { return isBuilt && part != null; } }
+
+        /// <summary>A new length, with one end staying where it is: the rear if the front is pulled. If the part hangs on another, that one stays.</summary>
+        public void Stretch(float to, bool front)
+        {
+            float was = length;
+            length = to;
+            Edited();
+            if (part.parent == null) part.transform.position += part.transform.TransformVector(new Vector3(0, (front ? 1 : -1) * (length - was) / 2, 0));
+        }
+
+        /// <summary>Matches every end that something is attached to and that the player has not shaped. Returns what to tell the player, or "".</summary>
+        public string AutoMatch()
+        {
+            string said = "";
+            int kept = Stations == null ? 0 : shaped;
+            foreach (bool front in new[] { false, true })
+            {
+                AttachNode node = part.FindAttachNode(front ? "top" : "bottom");
+                if (node != null && node.attachedPart != null && (kept & (front ? 2 : 1)) == 0) said = Match(front);
+            }
+            return said;
         }
 
         /// <summary>Gives one end the outline and size of the part attached there, read from that part's skin where the two meet.
@@ -260,7 +296,7 @@ namespace KerbachEngineering
             }
             if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
             Station was = GetStation(atFront ? Stations.Count - 1 : 0);
-            SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, side = was.side, up = was.up, width = width, height = height, rake = rake, outline = found });
+            SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, side = was.side, up = was.up, width = width, height = height, rake = rake, outline = found }, false);
             return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
         }
 
@@ -372,7 +408,7 @@ namespace KerbachEngineering
         IEnumerator Settle()
         {
             settling = true;
-            while (settleTime > 0)
+            while (settleTime > 0 || leads && Input.GetMouseButton(0))         // one drag, however long, is one step to undo
             {
                 settleTime -= Time.unscaledDeltaTime;
                 yield return null;
@@ -380,7 +416,12 @@ namespace KerbachEngineering
             settling = false;
             if (EditorLogic.RootPart != null)
                 part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver);
-            if (EditorLogic.fetch != null) GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
+            bool lead = leads;
+            leads = false;
+            if (!lead || EditorLogic.fetch == null) yield break;                // the part that was changed speaks for its symmetry copies
+            // KSP keeps the craft as it is now for Ctrl+Z, and tells everyone that it changed
+            if (EditorLogic.SelectedPart == null && EditorLogic.fetch.ship.parts.Contains(part)) EditorLogic.fetch.SetBackup();
+            else GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
         }
 
         // KSP's own drag and floating work from a "drag cube", made from the model as it was when the game loaded: make it again for this shape.

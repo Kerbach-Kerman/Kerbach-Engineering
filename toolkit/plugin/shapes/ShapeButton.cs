@@ -1,5 +1,6 @@
 // The button on the editor's toolbar (KSP's application launcher, where other mods have theirs) that opens the shape window, and what draws it.
 // While the window is open it follows the player: a procedural part that is placed or picked up is shown in it.
+using System.Collections;
 using KSP.UI.Screens;
 using UnityEngine;
 
@@ -46,16 +47,22 @@ namespace KerbachEngineering
         void Follow(ConstructionEventType what, Part part)
         {
             if (part == null) return;
-            // a new mirrored copy arrives with the same sideways offsets as its original: turn them round
-            if (what == ConstructionEventType.PartAttached && part.symMethod == SymmetryMethod.Mirror && part.symmetryCounterparts.Count > 0)
-            {
-                var placed = part.Modules.GetModule<KerbachProceduralFuselage>();
-                if (placed != null && placed.IsSideways) placed.Edited();
-            }
+            if (what == ConstructionEventType.PartAttached && part.Modules.GetModule<KerbachProceduralFuselage>() != null) StartCoroutine(Attached(part));
             if (!ProfileEditor.IsOpen) return;
             if (what != ConstructionEventType.PartPicked && what != ConstructionEventType.PartAttached && what != ConstructionEventType.PartDropped) return;
             var module = part.Modules.GetModule<KerbachProceduralFuselage>();
             if (module != null) ProfileEditor.Open(module);
+        }
+
+        // a frame later, when KSP is done attaching it
+        IEnumerator Attached(Part part)
+        {
+            yield return null;
+            var module = part == null ? null : part.Modules.GetModule<KerbachProceduralFuselage>();
+            if (module == null) yield break;
+            // a new mirrored copy arrives with the same sideways offsets as its original: turn them round
+            if (part.symMethod == SymmetryMethod.Mirror && part.symmetryCounterparts.Count > 0 && module.IsSideways) module.Edited();
+            ProfileEditor.Attached(module);
         }
 
         // the window can also be opened from a part's menu and closed by its own X: the button shows which it is

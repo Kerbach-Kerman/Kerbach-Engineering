@@ -1,7 +1,7 @@
 // The shape window of the procedural parts. From top to bottom: which part, its length; the part from the side, where an end or a cut is picked, slid
 // along and leaned; and the picked one's size and outline, which the player draws: drag corners, click the line for a new one, right-click one to
 // remove it, and give each a rounding. An end can take the shape of the part attached to it. Outlines can be saved under a name for other parts and
-// craft. Opened from a part's right-click menu or the button on the editor's toolbar (ShapeButton.cs), which also draws it.
+// craft. The small version shows the numbers only. The handles on the part itself are in ShapeHandles.cs. Opened from a part's right-click menu or the button on the editor's toolbar (ShapeButton.cs), which also draws it.
 using System.Collections.Generic;
 using System.IO;
 using KerbachEngineering.Shapes;
@@ -9,10 +9,10 @@ using UnityEngine;
 
 namespace KerbachEngineering
 {
-    public static class ProfileEditor
+    public static partial class ProfileEditor
     {
         const string Lock = "KerbachProfileEditor";
-        const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad;
+        const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad, SmallHigh = 392;
         static readonly System.Globalization.CultureInfo Plain = System.Globalization.CultureInfo.InvariantCulture;
 
         // name, outline: ready-made shapes to start from
@@ -44,6 +44,8 @@ namespace KerbachEngineering
         static Vector2 scroll;
         static string saveName = "";
         static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own
+        static bool small;                                  // the window with the numbers only
+        static bool autoMatch = true;                       // an end that was never shaped by hand takes the shape of what it is attached to
         static float sideScale;                             // pixels per metre in the side view, held still while something is dragged there
         static Vector2 dragFrom;                            // where the drag began
         static int dragWay;                                 // 0 = not clear yet, 1 = up and down, 2 = along the part
@@ -63,7 +65,7 @@ namespace KerbachEngineering
         public static void Open(KerbachProceduralFuselage module)
         {
             open = true;
-            if (saved == null) Load();
+            Load();
             if (module == null || module == target) return;
             target = module; craftId = module.part.craftID; dragging = false;
             Show(station);
@@ -73,13 +75,14 @@ namespace KerbachEngineering
         public static void OpenAny()
         {
             open = true;
-            if (saved == null) Load();
+            Load();
             if (target == null) { Find(); if (target == null && all.Count > 0) Open(all[0]); }
         }
 
         public static void Close()
         {
             open = false; dragging = false;
+            LetGo();
             Light(null);
             InputLockManager.RemoveControlLock(Lock);
         }
@@ -88,15 +91,17 @@ namespace KerbachEngineering
         public static void Lost(KerbachProceduralFuselage module)
         {
             if (lit == module.part) lit = null;
-            if (target == module) { target = null; dragging = false; }
+            if (target == module) { target = null; dragging = false; LetGo(); }
             listed = -1;
         }
 
         static void Load()
         {
+            if (saved != null) return;
             saved = new List<KeyValuePair<string, string>>();
             ConfigNode file = File.Exists(SavedFile) ? ConfigNode.Load(SavedFile) : null;
             if (file == null) return;
+            autoMatch = file.GetValue("autoMatch") != "False"; handles = file.GetValue("handles") != "False"; small = file.GetValue("small") == "True";
             foreach (ConfigNode node in file.GetNodes("PROFILE"))
                 if (node.HasValue("name") && Outline.Parse(node.GetValue("outline")) != null)
                     saved.Add(new KeyValuePair<string, string>(node.GetValue("name"), node.GetValue("outline")));
@@ -105,6 +110,7 @@ namespace KerbachEngineering
         static void Save()
         {
             var file = new ConfigNode();
+            file.AddValue("autoMatch", autoMatch); file.AddValue("handles", handles); file.AddValue("small", small);
             foreach (KeyValuePair<string, string> profile in saved)
             {
                 ConfigNode node = file.AddNode("PROFILE");
@@ -112,6 +118,15 @@ namespace KerbachEngineering
             }
             Directory.CreateDirectory(Path.GetDirectoryName(SavedFile));
             file.Save(SavedFile);
+        }
+
+        /// <summary>A procedural part was just attached: its ends take the shapes of what they touch, unless the player shaped them or wants none of it.</summary>
+        public static void Attached(KerbachProceduralFuselage module)
+        {
+            Load();
+            if (!autoMatch) return;
+            string said = module.AutoMatch();
+            if (said != "" && target == module) { Show(station); message = said; }
         }
 
         // lists the craft's procedural parts, and finds the target again after an undo
@@ -141,14 +156,17 @@ namespace KerbachEngineering
         public static void Draw()
         {
             if (!open) return;
-            if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && !dragging) Find();
+            if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && !dragging && !Pulling) Find();
             GUI.skin = HighLogic.Skin;
-            window.width = Wide; window.height = target == null ? 104 : High;
-            window.x = Mathf.Clamp(window.x, 60 - Wide, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
+            window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh : High;
+            window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
+            bool overWindow = window.Contains(Event.current.mousePosition);
+            DrawHandles(overWindow || dragging);
             window = GUI.Window(0x4B455348, window, Window, "Fuselage Shape");
-            // while the pointer is over the window, clicks must not reach the craft behind it
-            if (window.Contains(Event.current.mousePosition) || dragging) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, Lock);
-            else { InputLockManager.RemoveControlLock(Lock); if (Event.current.type == EventType.Repaint) Light(null); }
+            // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
+            if (overWindow || dragging || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
+            else InputLockManager.RemoveControlLock(Lock);
+            if (!overWindow && Event.current.type == EventType.Repaint) Light(null);
         }
 
         static void Show(int index)
@@ -204,7 +222,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
-            if (GUI.Button(new Rect(Wide - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
+            if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
             {
                 GUI.Label(new Rect(Pad, 34, Wide - 2 * Pad, 25), "Place a Procedural Fuselage, or click one on your craft, to change its shape.");
@@ -212,49 +230,29 @@ namespace KerbachEngineering
                 GUI.DragWindow();
                 return;
             }
+            if (GUI.Button(new Rect(8, 5, 62, 22), new GUIContent(small ? "Full" : "Small", small ? "Shows the outline and the ready-made shapes too" : "Shows only the numbers"))) { small = !small; Save(); return; }
 
-            // the whole part
-            float y = 34;
-            int which = all.FindIndex(m => m == target || target.part.symmetryCounterparts.Contains(m.part));
-            var chooser = new Rect(Pad, y, 196, 25);
-            if (all.Count > 1)
+            if (small)
             {
-                int turn = 0;
-                if (Button(Pad, y, 28, "<", "The fuselage before this one on the craft")) turn = -1;
-                GUI.Label(new Rect(Pad + 34, y, 128, 25), which < 0 ? "Not attached yet" : "Fuselage " + (which + 1) + " of " + all.Count);
-                if (Button(Pad + 166, y, 28, ">", "The next fuselage on the craft")) turn = 1;
-                if (turn != 0) { Open(all[(Mathf.Max(which, 0) + turn + all.Count) % all.Count]); return; }
+                if (!DrawChooser(34)) return;
+                GUI.Label(new Rect(window.width - 130, 34, 120, 25), "Weight " + target.WeightText);
+                DrawLength(Pad, 62, RightWide);
+                DrawStations(92, 156, 236, Pad, 120);
+                DrawNumbers(Pad, 150);
+                handles = Switch(Pad, 322, RightWide, handles, "Handles on the part", "Rings and colored handles on the part itself");
+                Help(348, "Click a ring on the part to pick it, and drag the colored handles.");
+                GUI.DragWindow();
+                return;
             }
-            if (Event.current.type == EventType.Repaint) Light(all.Count > 1 && chooser.Contains(Event.current.mousePosition) ? target.part : null);
-            if (Number(226, y, 300, "Length", "Length of the whole part", ref target.length, .1f, 15, .05f, .025f, "m")) target.Edited();
-            GUI.Label(new Rect(552, y, 140, 25), "Weight " + target.WeightText);
 
-            y = 64;
-            DrawSide(new Rect(Pad, y, Wide - 2 * Pad, 130));
-
-            // which end or cut
-            y = 200;
-            int count = target.StationCount;
-            if (Button(Pad, y, 28, "<", "Go one towards the rear") && station > 0) Show(station - 1);
-            GUI.Label(new Rect(Pad + 38, y, 74, 25), Name(station));
-            if (Button(Pad + 114, y, 28, ">", "Go one towards the front") && station < count - 1) Show(station + 1);
-            if (count - 2 < KerbachProceduralFuselage.MaxCuts && Button(170, y, 84, "Add cut", "A new cut halfway to the next one, shaped as the skin is there"))
-            {
-                int added = target.AddCut(station == count - 1 ? station - 1 : station);
-                if (added > 0) Show(added);
-            }
-            count = target.StationCount;
-            if (station > 0 && station < count - 1 && Button(260, y, 106, "Remove cut")) { target.RemoveCut(station); Show(station); }
-            count = target.StationCount;
-            if (count > 2)
-            {
-                bool smooth = GUI.Toggle(new Rect(392, y, 290, 25), target.smooth, new GUIContent("Smooth curve through the cuts", "A curve along the part instead of straight stretches"));
-                if (smooth != target.smooth) { target.smooth = smooth; target.Edited(); }
-            }
-            bool isCut = station > 0 && station < count - 1;
+            if (!DrawChooser(34)) return;
+            DrawLength(226, 34, 300);
+            GUI.Label(new Rect(552, 34, 140, 25), "Weight " + target.WeightText);
+            DrawSide(new Rect(Pad, 64, Wide - 2 * Pad, 130));
+            DrawStations(200, 170, 260, 392, 200);
 
             // its outline
-            y = 234;
+            float y = 234;
             DrawCanvas(new Rect(Pad, y, 332, 388));
             if (selected >= 0 && selected < outline.points.Count)
             {
@@ -265,29 +263,10 @@ namespace KerbachEngineering
             }
             else GUI.Label(new Rect(Pad, 628, 332, 25), "Click a corner to round it.");
 
-            // its place, size and lean
-            if (isCut)
-            {
-                float from = current.at * target.length;
-                if (Number(Right, y, RightWide, "Position", "Distance of this cut from the rear end", ref from, target.GetStation(station - 1).at * target.length + .05f, target.GetStation(station + 1).at * target.length - .05f, .05f, .025f, "m"))
-                { current.at = from / target.length; Apply(); }
-            }
-            else if (Button(Right, y, RightWide, "Match attached part", "Takes the outline and size of the part attached to this end")) { string said = target.Match(station > 0); Show(station); message = said; }
-            y += Row;
-            if (Number(Right, y, RightWide, "Width", "", ref current.width, .1f, 10, .05f, .025f, "m")) Apply();
-            y += Row;
-            if (Number(Right, y, RightWide, "Height", "", ref current.height, .1f, 10, .05f, .025f, "m")) Apply();
-            y += Row;
-            float rake = current.rake;
-            if (Number(Right, y, RightWide, "Rake", "Leans it: above 0 the top goes forward, below 0 it goes back", ref rake, -SectionSize.MaxRake, SectionSize.MaxRake, -SectionSize.MaxRake, 1, "\u00b0")) Lean(rake);
-            y += Row;
-            if (Number(Right, y, RightWide, "Up", "Moves its middle up, or down below 0. Something attached to an end goes along", ref current.up, -5, 5, -KerbachProceduralFuselage.MaxOffset, .025f, "m")) Apply();
-            y += Row;
-            if (Number(Right, y, RightWide, "Sideways", "Moves its middle to one side, or below 0 to the other", ref current.side, -5, 5, -KerbachProceduralFuselage.MaxOffset, .025f, "m")) Apply();
-            y += Row + 2;
+            y = DrawNumbers(Right, y) + 2;
             float half = (RightWide - 6) / 2;
             if (station > 0 && Button(Right, y, half, "Copy " + Name(station - 1), "Takes the outline and size of the one behind this")) Copy(station - 1);
-            if (station < count - 1 && Button(Right + half + 6, y, half, "Copy " + Name(station + 1), "Takes the outline and size of the one in front of this")) Copy(station + 1);
+            if (station < target.StationCount - 1 && Button(Right + half + 6, y, half, "Copy " + Name(station + 1), "Takes the outline and size of the one in front of this")) Copy(station + 1);
 
             // outlines to start from
             y += Row + 6;
@@ -296,16 +275,103 @@ namespace KerbachEngineering
             y += Row + 2;
             if (shelf == 0) DrawPresets(y); else DrawSaved(y);
 
-            // one line of help
-            snap = GUI.Toggle(new Rect(Right, 632, RightWide, 25), snap, new GUIContent("Snap corners to the grid", "Dragged corners jump in steps of 5 %"));
+            snap = GUI.Toggle(new Rect(Right, 632, 150, 25), snap, new GUIContent("Snap corners", "Dragged corners jump in steps of 5 %"));
+            handles = Switch(Right + 156, 632, RightWide - 156, handles, "Handles on the part", "Rings and colored handles on the part itself");
+            Help(660, "Drag a corner to move it, click the line to add one, right-click one to remove it.");
+            GUI.DragWindow();
+        }
+
+        // a setting that is kept for the next time
+        static bool Switch(float x, float y, float width, bool on, string text, string hint)
+        {
+            bool now = GUI.Toggle(new Rect(x, y, width, 25), on, new GUIContent(text, hint));
+            if (now != on) { if (text.StartsWith("Handles")) handles = now; else autoMatch = now; Save(); }
+            return now;
+        }
+
+        // one line of help
+        static void Help(float y, string usual)
+        {
             bool crosses = outline.Crosses(current.width, current.height);
-            string help = crosses ? "The outline crosses itself. Move a corner until it doesn't." : GUI.tooltip != "" ? GUI.tooltip : message != "" ? message
-                : "Drag a corner to move it, click the line to add one, right-click one to remove it.";
+            string help = crosses ? "The outline crosses itself. Move a corner until it doesn't." : GUI.tooltip != "" ? GUI.tooltip : message != "" ? message : usual;
             Color old = GUI.contentColor;
             if (crosses) GUI.contentColor = new Color(1, .4f, .3f);
-            GUI.Label(new Rect(Pad, 660, Wide - 2 * Pad, 24), help);
+            GUI.Label(new Rect(Pad, y, window.width - 2 * Pad, window.height - y - 4), help);
             GUI.contentColor = old;
-            GUI.DragWindow();
+        }
+
+        // steps through the fuselages on the craft; false if it turned to another one
+        static bool DrawChooser(float y)
+        {
+            int which = all.FindIndex(m => m == target || target.part.symmetryCounterparts.Contains(m.part));
+            var chooser = new Rect(Pad, y, 196, 25);
+            if (all.Count > 1)
+            {
+                int turn = 0;
+                if (Button(Pad, y, 28, "<", "The fuselage before this one on the craft")) turn = -1;
+                GUI.Label(new Rect(Pad + 34, y, 128, 25), which < 0 ? "Not attached yet" : "Fuselage " + (which + 1) + " of " + all.Count);
+                if (Button(Pad + 166, y, 28, ">", "The next fuselage on the craft")) turn = 1;
+                if (turn != 0) { Open(all[(Mathf.Max(which, 0) + turn + all.Count) % all.Count]); return false; }
+            }
+            if (Event.current.type == EventType.Repaint) Light(all.Count > 1 && chooser.Contains(Event.current.mousePosition) ? target.part : null);
+            return true;
+        }
+
+        static void DrawLength(float x, float y, float width)
+        {
+            if (Number(x, y, width, "Length", "Length of the whole part", ref target.length, .1f, 15, .05f, .025f, "m")) target.Edited();
+        }
+
+        // which end or cut, adding and removing cuts, and how the skin runs through them
+        static void DrawStations(float y, float add, float remove, float smoothX, float smoothY)
+        {
+            int count = target.StationCount;
+            if (Button(Pad, y, 28, "<", "Go one towards the rear") && station > 0) Show(station - 1);
+            GUI.Label(new Rect(Pad + 36, y, 74, 25), Name(station));
+            if (Button(Pad + 110, y, 28, ">", "Go one towards the front") && station < count - 1) Show(station + 1);
+            if (count - 2 < KerbachProceduralFuselage.MaxCuts && Button(add, y, 76, "Add cut", "A new cut halfway to the next one, shaped as the skin is there"))
+                AddCut(station == count - 1 ? station - 1 : station);
+            count = target.StationCount;
+            if (station > 0 && station < count - 1 && Button(remove, y, 106, "Remove cut")) { target.RemoveCut(station); Show(station); }
+            count = target.StationCount;
+            if (count <= 2) return;
+            bool smooth = GUI.Toggle(new Rect(smoothX, smoothY, 290, 25), target.smooth, new GUIContent("Smooth curve through the cuts", "A curve along the part instead of straight stretches"));
+            if (smooth != target.smooth) { target.smooth = smooth; target.Edited(); }
+        }
+
+        static void AddCut(int after)
+        {
+            int added = target.AddCut(after);
+            if (added > 0) Show(added);
+        }
+
+        // the place, size, lean and offset of the end or cut; returns where the next row goes
+        static float DrawNumbers(float x, float y)
+        {
+            const float most = KerbachProceduralFuselage.MaxOffset;
+            if (station > 0 && station < target.StationCount - 1)
+            {
+                float from = current.at * target.length;
+                if (Number(x, y, RightWide, "Position", "Distance of this cut from the rear end", ref from, target.GetStation(station - 1).at * target.length + .05f, target.GetStation(station + 1).at * target.length - .05f, .05f, .025f, "m"))
+                { current.at = from / target.length; Apply(); }
+            }
+            else
+            {
+                if (Button(x, y, 164, "Match attached part", "Takes the outline and size of the part attached to this end")) { string said = target.Match(station > 0); Show(station); message = said; }
+                autoMatch = Switch(x + 172, y, RightWide - 172, autoMatch, "Match by itself", "A fuselage you attach takes the shape of the part there, if you haven't shaped that end yet");
+            }
+            y += Row;
+            if (Number(x, y, RightWide, "Width", "", ref current.width, .1f, 10, .05f, .025f, "m")) Apply();
+            y += Row;
+            if (Number(x, y, RightWide, "Height", "", ref current.height, .1f, 10, .05f, .025f, "m")) Apply();
+            y += Row;
+            float rake = current.rake;
+            if (Number(x, y, RightWide, "Rake", "Leans it: above 0 the top goes forward, below 0 it goes back", ref rake, -SectionSize.MaxRake, SectionSize.MaxRake, -SectionSize.MaxRake, 1, "\u00b0")) Lean(rake);
+            y += Row;
+            if (Number(x, y, RightWide, "Up", "Moves its middle up, or down below 0. Something attached to an end goes along", ref current.up, -5, 5, -most, .025f, "m")) Apply();
+            y += Row;
+            if (Number(x, y, RightWide, "Sideways", "Moves its middle to one side, or below 0 to the other", ref current.side, -5, 5, -most, .025f, "m")) Apply();
+            return y + Row;
         }
 
         static void Copy(int from)
