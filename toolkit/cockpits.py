@@ -727,7 +727,7 @@ def spine(k, id, fr, off):
     """The solid spine's front: a wall across it just behind the sill's end, which the pilot sees behind the head rest."""
     x1 = k.sill[-1][0]; up = outline(k, x1)[NS:]; H = [(h.x, -h.y) for h in hoop(fr, k, k.hood[-1])]; T = lengths(H); S_ = lengths(up)
     def skin_at(p): d = min(range(len(H)), key=lambda i: math.dist(H[i], (p.x, -p.y))); t = T[d]/T[-1]*S_[-1]; i = min((j for j in range(NT) if S_[j+1] >= t-1e-9), default=NT-1); f = (t-S_[i])/max(1e-9, S_[i+1]-S_[i]); return fr.at(x1+.004, up[i][0]+(up[i+1][0]-up[i][0])*f, up[i][1]+(up[i+1][1]-up[i][1])*f-.004)
-    collar(k, id, fr, off, skin_at, .003); w = lambda u, v: office(k.wall, u, v); off.sheet(w, [(x1+.003, y, z-.005) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))
+    collar(k, id, fr, off, skin_at, .003); w = lambda u, v: office(k.wall, u, v); off.sheet(w, [(x1+.003, y, z-.001) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))
 def keel(k, id, fr, I):
     """Closed fairing under the belly: a trough with rounded lower corners, blunt in front, running out into the belly behind."""
     def ring(x, a, c, z):
@@ -848,39 +848,50 @@ def inner(k, b):
     b.block(col, q, q+.022, -w, w, zs-.05, zs+.50, lean=.075); b.block(S('leather'), q-.028, q, -w+.03, w-.03, zs+.05, zs+.47, lean=.070, skip='k')
     for m in (1, -1): b.block(S('belt'), q-.034, q-.028, m*.085-.021, m*.085+.021, zs+.12, zs+.505, lean=.064, skip='k')
     # armour and head rest in front of the rear glazing
+    side_ = [(v.x, -v.y) for v in rb[-1]]; mirror = lambda P: [(-y, z) for y, z in P[::-1]]          # the wall behind the seat follows the side walls: a body that bulges below the sill would leave gaps beside a straight one (check_holes.py)
     q = next((q for q in k.bits if q[0] == 'gunner'), None)
-    if q: aft_gunner(k, b, q, wall, col, xk, fl)
+    if q: aft_gunner(k, b, q, wall, col, xk, fl, side_, [(v.x, -v.y) for v in rib(q[3])])
     elif ('brace',) in k.bits:                                                                                                            # no plate: a bulkhead up to the sill and a narrow turnover brace with a small pad
-        y, z = edge(k, xk); pl = [(y-.012, fl), (y-.012, z-.01), (-y+.012, z-.01), (-y+.012, fl)]; [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
+        y, z = edge(k, xk); pl = side_+mirror(side_); [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
         for m in (1, -1): b.tube(S('steel'), [(xk-.012, m*.150, z-.02), (xk-.012, m*.090, ez+.02), (xk-.012, m*.045, ez+.10), (xk-.012, 0, ez+.115)], .014, 6); b.tube(S('steel'), [(xk+.30, m*.11, z-.02), (xk, m*.060, ez+.08)], .010, 6)
         b.block(S('leather'), xk-.060, xk-.022, -.075, .075, ez-.06, ez+.03); b.block(S('steel'), xk+.10, xk+.34, -.13, .13, z-.02, z+.09)
     else:
-        y, z = edge(k, xk); ht = next((q[1] for q in k.bits if q[0] == 'headplate'), None) or (ez+.05 if ar else min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05)); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
-        if k.pit: o = [(y-.014, z) for y, z in outline(k, xk)[:NS+1] if z > fl]; o += [(o[-1][0]*(1-i/4), upat(k, k.sill[-1][0], o[-1][0]*(1-i/4))-.006) for i in range(1, 5)]; pl = o+[(-y, z) for y, z in o[-2::-1]]       # a wall across the fuselage
+        y, z = edge(k, xk); ht = next((q[1] for q in k.bits if q[0] == 'headplate'), None) or (ez+.05 if ar else min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05)); top = [(.165, z+(ht-z)*.55), (.125, ht)]; pl = side_+top+mirror(side_+top)
+        if k.pit: o = list(side_); o += [(o[-1][0]*(1-i/4), upat(k, k.sill[-1][0], o[-1][0]*(1-i/4))-.006) for i in range(1, 5)]; pl = o+[(-y, z) for y, z in o[-2::-1]]       # a wall across the fuselage
+        if k.pit:                                                                                                                      # lid over the slot between that wall and the rear edge of the opening
+            for (y0, z0), (y1, z1) in zip(o[-5:], o[-4:]): [b.sheet(wall, [(xk, m*y0, z0-.004), (xk+.06, m*y0, z0-.004), (xk+.06, m*y1, z1-.004), (xk, m*y1, z1-.004)], (0, 0, 1)) for m in (1, -1)]
         for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
         if not k.pit and ('spine',) in k.bits and k.mouth is not None: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez-.01)
         elif not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
+    x1 = k.sill[-1][0]
+    if q and not k.tail and x1 > xk+.004: up = outline(k, x1)[NS:]; up = [(up[0][0], up[0][1]-.02)]+up; b.sheet(wall, [(x1+.003, y, z-.001) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))      # the spine's front, behind a gunner
+    if not (ar or k.tail or k.pit) and x1 > xk+.004:                                                                                 # closes the slot between that wall and the spine's front
+        X = [xk]+[q_[0] for q_ in k.sill if xk+.004 < q_[0] < x1-.004 and q and q[0]]+[x1]; E = [(x+(.004 if x == x1 else 0), edge(k, x)[0], edge(k, x)[1]+(.003 if x == x1 else -.002)) for x in X]
+        for e, f in zip(E, E[1:]): b.sheet(wall, [e, f, (f[0], -f[1], f[2]), (e[0], -e[1], e[2])], (0, 0, 1))
     if ar:                                                                                                                              # deck under the hood's tail, behind the armour
         X = [xk]+[q[0] for q in k.sill if q[0] > xk+.01]
-        for p, q in zip(X, X[1:]): (y0, z0), (y1, z1) = edge(k, p), edge(k, q); b.sheet(wall, [(p, y0, z0-.012), (q, y1, z1-.012), (q, -y1, z1-.012), (p, -y0, z0-.012)], (0, 0, 1))
+        for p, q in zip(X, X[1:]): (y0, z0), (y1, z1) = edge(k, p), edge(k, q); low = .012 if q < X[-1] else -.003; [b.sheet(wall, [(p, m*(y0-.004), z0-.013), (q, m*(y1-.004), z1-.013), (q, m*(y1-.004), z1+.006), (p, m*(y0-.004), z0+.006)], (0, -m, 0)) for m in (1, -1)]; b.sheet(wall, [(p, y0, z0-.012), (q, y1, z1-low), (q, -y1, z1-low), (p, -y0, z0-.012)], (0, 0, 1))
     for q_ in k.bits:                                                                                                                   # rear ends of the machine guns, either side of the sight
         if q_[0] == 'breeches':
             for m in (1, -1): y, z = m*q_[1], q_[2]; b.block(S('black'), xp-.16, xp+.075, y-.030, y+.030, z-.040, z+.045); b.block(S('steel'), xp+.075, xp+.105, y-.016, y+.016, z-.012, z+.020); b.tube(S('steel'), [(xp+.02, y+m*.030, z+.01), (xp+.02, y+m*.062, z+.012)], .008, 6)
     if k.window:                                                                                                                       # the spine's front, scooped on both sides
         x1 = k.window[0][0][0]; s = hollow(k, x1+.002); s += [p for p in outline(k, x1+.002)[NS+NT-1:]]; b.sheet(wall, [(x1+.002, y, z_-.003) for y, z_ in s+[(-y, z_) for y, z_ in s[-2::-1]]], (-1, 0, 0))
     if k.tail:                                                                                                                         # shelf under the rear glazing
-        x1 = k.sill[-1][0]
+        x1 = k.sill[-1][0]; along = lambda e, n: (lambda X: [x for i, x in enumerate(X) if i == 0 or x-X[i-1] > .004])(sorted({xk+(e-xk)*i/n for i in range(n+1)}|{q[0] for q in k.sill if xk < q[0] < e}))       # with the sill's own corners
         if k.panes:                                                                                                                    # level shelf, and the skin's inside from there up to the slanted frame
-            z = edge(k, xk)[1]-.012; n_, d_ = next((q[1:] for q in k.bits if q[0] == 'shelf'), (6, .15 if ('brace',) in k.bits else .02)); x2_ = x1-d_; X = [xk+(x2_-xk)*i/n_ for i in range(n_+1)]; c = [[b.at(x, y, u) for y, u in (lambda p: [on_cut(p, find(p, z+(max(z, edge(k, x)[1])-z)*j/4, 1)) for j in range(5)])([(q[0]-t*.6, q[1]) for q in cut_at(k, x)])] for x in X]
+            z = edge(k, xk)[1]-.012; n_, d_ = next((q[1:] for q in k.bits if q[0] == 'shelf'), (6, .15 if ('brace',) in k.bits else .02)); x2_ = x1-d_; X = along(x2_, n_); c = [[b.at(x, y-t*.6*(1-j/4), u) for j, (y, u) in enumerate((lambda p: [on_cut(p, find(p, z+(max(z, edge(k, x)[1])-z)*j/4, 1)) for j in range(5)])(cut_at(k, x)))] for x in X]
+            for p, x in zip(c, X): y, u = edge(k, x); p.append(b.at(x, y-.004, max(z, u)+.006))
             for p, r_, x_, x2 in zip(c, c[1:], X, X[1:]):
                 b.sheet(wall, [(x_, -p[0].x, z), (x2, -r_[0].x, z), (x2, r_[0].x, z), (x_, p[0].x, z)], (0, 0, 1))
-                for j in range(4):
+                for j in range(5):
                     for m in (1, -1): b.face([V((m*v.x, v.y, v.z)) for v in (p[j], r_[j], r_[j+1], p[j+1])], [office(k.wall, .1+.2*e, .1+.2*d) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((-m, 0, 0)))
-            q = [(v.x, -v.y) for v in c[-1]]; b.sheet(wall, [(x2_, y, u) for y, u in q+[(-y, u) for y, u in q[::-1]]], (-1, 0, 0))
+            q = [(v.x, -v.y) for v in c[-1][:5]]; q += [(y, u-.003) for y, u in tail_curve(k, x2_)[4::4]]; b.sheet(wall, [(x2_, y, u) for y, u in q+[(-y, u) for y, u in q[::-1]]], (-1, 0, 0))      # up to the crown, or the rounded end of the glazing looks over it
         else:
-            c = [(x, *edge(k, x)) for x in [xk+(x1-xk)*i/3 for i in range(4)]]
+            c = [(x, *edge(k, x)) for x in along(x1, 3)]
+            for p, r_ in zip(c, c[1:]):                                                                                                     # upright strips close the slit between shelf and frame
+                for m in (1, -1): b.sheet(wall, [(p[0], m*(p[1]-.004), p[2]-.013), (r_[0], m*(r_[1]-.004), r_[2]-.013), (r_[0], m*(r_[1]-.004), r_[2]+.006), (p[0], m*(p[1]-.004), p[2]+.006)], (0, -m, 0))
             for p, r_ in zip(c, c[1:]): b.sheet(wall, [(p[0], -p[1], p[2]-.012), (r_[0], -r_[1], r_[2]-.012), (r_[0], r_[1], r_[2]-.012), (p[0], p[1], p[2]-.012)], (0, 0, 1))
-            s = tail_curve(k, x1-.004); b.sheet(wall, [(x1-.002, y, z_-.004) for y, z_ in s+[(-y, z_) for y, z_ in s[-2::-1]]], (-1, 0, 0))
+            s = tail_curve(k, x1-.004); s = [(s[0][0], s[0][1]-.02)]+s; b.sheet(wall, [(x1-.002, y, z_-.004) for y, z_ in s+[(-y, z_) for y, z_ in s[-2::-1]]], (-1, 0, 0))
     # left: throttle box with its levers; right: undercarriage lever and a bottle
     ys = lambda x, z: min(o_[0] for o_ in outline(k, x)[:NS+1] if z-.05 < o_[1] < (z+.18 if k.pit else 9))-t; xq = xp+.17; zq = edge(k, xq)[1]-(.36 if k.pit else .23); y = -ys(xq+.1, zq)+.012
     b.block(S('black'), xq, xq+.20, y, y+.055, zq-.05, zq+.055)
@@ -912,13 +923,13 @@ def gunner(k, fr, b):
         y = m*(min(c[0] for c in outline(k, x)[:NS+1] if up-.10 < c[1] < up+.10)-.030); b.tube(S('black'), [(x, y, up), (x, y-m*.045, up)], .105, 18); b.tube(S('steel'), [(x, y-m*.045, up), (x, y-m*.058, up)], .034, 10)
 def uv_of(k, name, u, v): return uv(next(i for i, c in COCKPITS.items() if c is k), name, u, v)
 
-def aft_gunner(k, b, q, wall, col, xk, fl):
-    """Second seat, facing backwards. q = (name, x and height of the gunner's eyes, x of the bulkhead behind the pilot, x of the gun's mount)."""
+def aft_gunner(k, b, q, wall, col, xk, fl, back, front):
+    """Second seat, facing backwards. q = (name, x and height of the gunner's eyes, x of the bulkhead behind the pilot, x of the gun's mount), back and front = the side walls' outlines at the two bulkheads."""
     S = lambda n: (lambda u, v: office(n, u, v)); _, gx, gz, xp, xm = q; w = .20
-    y, z = edge(k, xp); pl = [(y-.014, fl), (y-.014, z), (.17, k.eye[1]-.06), (.13, k.eye[1]+.06), (-.13, k.eye[1]+.06), (-.17, k.eye[1]-.06), (-y+.014, z), (-y+.014, fl)]      # armour between the two
+    y, z = edge(k, xp); pl = front+[(.17, k.eye[1]-.06), (.13, k.eye[1]+.06)]; pl += [(-y, z) for y, z in pl[::-1]]      # armour between the two
     for x, o_ in ((xp, -1), (xp+.012, 1)): b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0))
     b.block(S('leather'), xp-.055, xp, -.085, .085, k.eye[1]-.095, k.eye[1]+.045)
-    y, z = edge(k, xk); pl = [(y-.012, fl), (y-.012, z-.02), (-y+.012, z-.02), (-y+.012, fl)]; [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
+    y, z = edge(k, xk); pl = back+[(-y, z) for y, z in back[::-1]]; [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
     e = gx-.115; zs = gz-.80; b.block(col, e-.02, e+.40, -w, w, zs-.07, zs); b.block(S('leather'), e+.02, e+.38, -w+.025, w-.025, zs, zs+.045); b.block(col, e-.022, e, -w, w, zs-.05, zs+.42, lean=-.05); b.block(S('leather'), e, e+.028, -w+.03, w-.03, zs+.05, zs+.39, lean=-.045, skip='f')
     for m in (1, -1): b.block(S('belt'), e+.028, e+.034, m*.085-.021, m*.085+.021, zs+.12, zs+.42, lean=-.04, skip='f')
     zg = edge(k, xm-.12)[1]+.085; b.tube(S('steel'), [(xm-.12, -edge(k, xm-.12)[0]+.03, zg-.085), (xm-.10, -.12, zg-.045), (xm-.10, .12, zg-.045), (xm-.12, edge(k, xm-.12)[0]-.03, zg-.085)], .012, 6); b.tube(S('steel'), [(xm-.10, 0, zg-.045), (xm-.10, 0, zg)], .012, 6)
@@ -982,7 +993,7 @@ def build(out, id):
             for m in (1, -1): fr.tube(P('plain'), [(x, m*(edge(k, min(x, k.sill[-1][0]))[0]+.012), edge(k, min(x, k.sill[-1][0]))[1]-.010) for x in X], .011, 6)
     glass, of = shader('kerbach_cockpit_glass', 'KSP/Alpha/Translucent Specular', 'kerbach_cockpit_glass', False, .9), shader('kerbach_office', 'KSP/Bumped Specular', 'kerbach_office', True, .25)
     # a seat's view shows the same frames and furniture, so the interior is written from the same meshes
-    skin, frames, panes_, inside = b.obj('Skin', mat, root, 40), fr.obj('Canopy', mat, root, 40), gl.obj('Glass', glass, root, 30), off.obj('Office', of, root, 40); tri = [len(o.data.polygons) for o in (skin, frames, panes_, inside)]; print(id, 'skin, frames, glass, inside', tri, sum(tri), 'triangles'); assert sum(tri) <= 9000
+    skin, frames, panes_, inside = b.obj('Skin', mat, root, 40), fr.obj('Canopy', mat, root, 40), gl.obj('Glass', glass, root, 30), off.obj('Office', of, root, 40); tri = [len(o.data.polygons) for o in (skin, frames, panes_, inside)]; print(id, 'skin, frames, glass, inside', tri, sum(tri), 'triangles'); assert sum(tri) <= 9400
     if IVA: [bpy.data.objects.remove(o) for o in (skin, panes_)]; return interior(out, id, root, (frames, inside))
     solid = lambda name, S_: hull(skin, name, [b.at(s_[0], m*y, z) for s_ in S_ for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
     if k.mouth is not None:                                                # a long nose gets two hulls that share the section in the middle
