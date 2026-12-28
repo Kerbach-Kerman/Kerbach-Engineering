@@ -18,6 +18,7 @@ namespace KerbachQA
                 case "parts": return Parts(node, result, report, alive);
                 case "stand": return FlightTests.Stand(node, result, report, alive);
                 case "engines": return FlightTests.Engines(node, result, report, alive);
+                case "windows": return WindowTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }
@@ -39,13 +40,9 @@ namespace KerbachQA
                 float began = Time.realtimeSinceStartup;
                 int errors = report.ErrorCount;
 
-                string craft = Path.Combine(report.Folder, "test.craft");
-                OnePartCraft(info).Save(craft);
-                EditorLogic.LoadShipFromFile(craft);
-                for (int i = 0; i < 300 && !Loaded(info); i++) yield return null;
-                if (!Loaded(info)) { result.Fail("did not load in the SPH"); continue; }
+                yield return LoadAlone(info, report, result);
+                if (result.Problems.Count > 0) continue;
                 Part part = EditorLogic.fetch.ship.parts[0];
-                for (int i = 0; i < 30; i++) yield return null;
 
                 List<string> looks = part.variants == null || !allLooks
                     ? new List<string> { null } : part.variants.variantList.Select(v => v.Name).ToList();
@@ -96,6 +93,17 @@ namespace KerbachQA
         {
             foreach (string e in report.ErrorsSince(since).Distinct().Take(10))
                 if (e.Contains(", ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
+        }
+
+        // Puts one part into the hangar and gives it time to settle.
+        public static IEnumerator LoadAlone(AvailablePart info, Report report, Report.Result result)
+        {
+            string craft = Path.Combine(report.Folder, "test.craft");
+            OnePartCraft(info).Save(craft);
+            EditorLogic.LoadShipFromFile(craft);
+            for (int i = 0; i < 300 && !Loaded(info); i++) yield return null;
+            if (!Loaded(info)) { result.Fail("did not load in the SPH"); yield break; }
+            for (int i = 0; i < 30; i++) yield return null;
         }
 
         static bool Loaded(AvailablePart info)
