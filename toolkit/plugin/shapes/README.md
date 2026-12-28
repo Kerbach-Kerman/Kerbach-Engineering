@@ -8,13 +8,14 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 |---|---|
 | ShapeBuilder.cs | The fuselage's mathematics: outlines to skin, end plates, collision shapes, hollow, area, volume. No calls into the running game, so it can be tested without KSP |
 | ProceduralFuselage.cs, FuselageTank.cs | The part's module `KerbachProceduralFuselage` (one class in two files): saved fields, rebuild, attached parts, match, weight, cost; hollow settings and fuel |
+| BayBuilder.cs, BayDoors.cs | Cargo and bomb bays: BayBuilder is the mathematics (the opening, the doors and their hinges, a second part of `ShapeBuilder`), BayDoors the module `KerbachBayDoors` (settings, movement), on the same part as the fuselage's module |
 | ProfileEditor.cs, ShapeHandles.cs | The Shape window (one class in two files): the window, and the arrows, rings and balls on the part |
 | SolidHandles.cs | SHARED: draws KSP-like arrows, double arrows and balls. Knows nothing about fuselages |
 | ShapeTools.cs, ShapeButton.cs | SHARED: list of windows (a new kind of part adds its ShapeTool here), toolbar button |
 | Airfoil, WingBuilder, ProceduralWing, WingEditor, WingHandles, ControlBuilder, ProceduralControl, ControlEditor | Wing and control surface: see "Procedural wing" and "Control surface" in ../../README.md |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
-| tests/ | ShapeTests (fuselage and cowls), WingTests, GearTests; window/ draws the fuselage's window without KSP |
+| tests/ | ShapeTests (fuselage and cowls), BayTests, WingTests, GearTests; window/ draws the fuselage's window without KSP |
 
 The wing, gear and cowls also use `Outline`, `MeshData` and `Body` from ShapeBuilder.cs and the drawing helpers `Button`, `Number`, `Line`, `Distance` of ProfileEditor.cs: changing those changes their parts too, and `build.sh` tests all of them.
 
@@ -32,6 +33,7 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 | Skin between outlines | `Outline.Matched` (which point goes to which), `ShapeBuilder.Section`; `SectionSize.LimitRake` keeps leaning ends apart |
 | Collision and surface attach | `ShapeBuilder.Hulls`, `Pieces`, `Sinks`, `Depth`; how fine: `Fine` |
 | Hollow | `ShapeBuilder.Inset` (inner outline), `Hollow`, `Rim`, `Walls`, `Lid`; window `DrawInside` |
+| Bays | BayBuilder.cs: `Open` (cuts skin, lining and collision walls), `MakeDoor` (thickness, frame, ribs, hinge), constants Gap, Post, Rib; window `DrawBay`; module `KerbachBayDoors` |
 | Fuel | FuselageTank.cs: table `Fuels`, `FillTank`, `FillForEngines`; `tankUse`, `tankMass`, `tankCost` in fuselage.cfg |
 | Weight, cost, drag, undo | `Mass`, `GetModuleCost`, `DragCube`, `Settle` (runs once a change has come to rest) |
 
@@ -45,6 +47,14 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 - A hollow part weighs what its outer skin does. The tank uses the real fuel's kg per litre, not KSP's 5 litres per unit. `GetModuleCost` includes the price of a full tank, because KSP subtracts it.
 - Match reads the neighbour's skin 1 cm beyond the joint and follows those edges back to it (a plain cut was 1 cm too high on the Mk1 Inline Cockpit), or 3 cm in if there is a narrow rim. Two procedural fuselages hand over the outline exactly.
 - An input lock holds the click back from the craft while the pointer is on a handle. Saved shapes are in PluginData/profiles.cfg.
+
+## How a bay works
+
+- A bay is a fuselage part with the module `KerbachBayDoors` as well: `Wanted` then hands a `Bay` to the shape builder and the part is always hollow. Places on the skin are two shares, round (0 belly, .5 top) and along, so the opening and doors follow outline, cuts, rake and offsets. `Open` adds lines to the grid of skin points at the opening's edges and leaves out what is between. A door is the same grid again, 4 mm smaller all round, as thick as 3/4 of the wall, thin between frame and ribs.
+- A door turns about one straight line, moved out to the outermost point of its edge, so that it never cuts into the skin. On a part that curves along its length several short doors (`rows`) fit better than one.
+- KSP's ModuleAnimateGeneric opens and closes. Its animation (`kerbachBay`, made by the plugin, moves nothing) is only a clock; `KerbachBayDoors` turns the doors by it. Stay with that module and the words Open and Close: BDArmory opens a bay only through it, by those words, waits 2 seconds and then fires, so doors should take less. It knows a bay by ModuleCargoBay, whose DeployModuleIndex must stay the animation module's place in the .cfg.
+- ModuleCargoBay shields what is inside from the wind. An end that is open counts as closed only with something attached to it (`nodeOuterForeID`, set at start). When the doors stop, the part is measured again for Ferram and for KSP's drag.
+- Doors wear the skin's material (`Paint`), so the recolor file doesn't list them. They weigh and cost 1.5 times plain skin (`doorWeight`).
 
 ## Fixed rules
 

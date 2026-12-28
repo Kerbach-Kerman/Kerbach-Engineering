@@ -133,6 +133,17 @@ static class BayTests
             Write(Path.Combine(args[0], "cargo_bay.json"), Tube(3.75f, 1.5f, 1.5f, 1, new Bay { place = .5f, width = .5f, from = .06f, to = .94f, thick = .045f, rows = 1 }));
             Write(Path.Combine(args[0], "bomb_bay.json"), Tube(3.75f, 1.25f, 1.6f, .9f, new Bay { place = 0, width = .26f, from = .06f, to = .94f, thick = .045f, rows = 1 }));
         }
+        if (args.Length > 1 && failed == 0)                     // harder ones, for bay_preview.py
+        {
+            string bomber = "0,-1,0.5 0.8,-1,0.8 1,0.2,0.6 0.75,1,0.6 0,1,0";
+            var s = SectionSize.Simple(6, new Station { width = 1.0f, height = 1.4f, up = .35f, outline = Outline.Parse(bomber) }, new Station { width = 1.3f, height = 1.7f, rake = 12, outline = Outline.Parse(bomber) });
+            s.stations.Insert(1, new Station { at = .55f, width = 1.7f, height = 2.2f, outline = Outline.Parse(bomber) });
+            s.smooth = true; s.wall = .07f;
+            s.bay = new Bay { place = 0, width = .24f, from = .08f, to = .92f, rows = 3, thick = .052f };
+            Write(Path.Combine(args[1], "bay_curved.json"), s);
+            s.bay = new Bay { place = 0, width = .3f, from = .05f, to = .5f, kind = Bay.RampFront, thick = .052f };
+            Write(Path.Combine(args[1], "bay_ramp.json"), s);
+        }
         return failed == 0 ? 0 : 1;
     }
 
@@ -141,7 +152,7 @@ static class BayTests
     {
         Body body = size.Build();
         var text = new System.Text.StringBuilder("{" + Mesh("Skin", body.skin) + "," + Mesh("Ends", body.ends) + "," + Mesh("Hull", body.hulls[0]) + ",\"hulls\":[" + string.Join(",", body.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"doors\":[");
-        text.Append(string.Join(",", body.doors.Select(d => "{" + Mesh("Door", d.mesh) + "," + Mesh("Hull", d.hulls[0]) + ",\"pivot\":" + Text(new[] { d.pivot.x, d.pivot.y, d.pivot.z }) + ",\"axis\":" + Text(new[] { d.axis.x, d.axis.y, d.axis.z }) + "}").ToArray()));
+        text.Append(string.Join(",", body.doors.Select(d => "{" + Mesh("Door", d.mesh) + "," + "\"hulls\":[" + string.Join(",", d.hulls.Select(h => "{" + Mesh("Hull", h) + "}").ToArray()) + "],\"pivot\":" + Text(new[] { d.pivot.x, d.pivot.y, d.pivot.z }) + ",\"axis\":" + Text(new[] { d.axis.x, d.axis.y, d.axis.z }) + "}").ToArray()));
         text.Append("],\"area\":" + (body.skinArea + 1.5f * body.doors.Sum(d => d.area)).ToString(CultureInfo.InvariantCulture) + "}");
         File.WriteAllText(file, text.ToString());
     }
