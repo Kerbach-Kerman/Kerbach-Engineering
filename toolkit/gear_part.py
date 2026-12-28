@@ -42,6 +42,7 @@ part('gear_folding', True); part('gear_fixed', False)
 # the same paints as the other procedural parts, on the gear's doors, fairings and struts
 t = open(f'{mod}/KerbachEngineering_Recolor_Shapes.cfg').read()
 t = t.replace('kerbachShape_*', 'kerbachGear_*').replace('Kerbach_Skin_', 'Kerbach_Gear_').replace('Recolor support for the procedural parts', 'Recolor support for the procedural landing gear').replace('Written by shape_sheet.py', 'Written by gear_part.py')
+t = t[:t.index('KSP_COLOR_PRESET')]             # the color presets are there already, once is enough
 t = re.sub(r'(\t+)mesh = Skin\n\t+mesh = Ends\n', r'\1mesh = LegSkin\n\1mesh = LowerSkin\n', t)
-assert 'mesh = Ends' not in t and t.count('mesh = LegSkin') == 8 and t.count('Kerbach_Gear_Wood_Paint') == 2
+assert 'mesh = Ends' not in t and t.count('mesh = LegSkin') == t.count('KSP_TEXTURE_SET') == t.count('\ttextureSet = ') and t.count('Kerbach_Gear_Wood_Paint') == 2
 open(f'{mod}/KerbachEngineering_Recolor_Gear.cfg', 'w').write(t)

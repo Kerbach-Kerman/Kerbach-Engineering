@@ -19,7 +19,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 
 The wing, gear and cowls also use `Outline`, `MeshData` and `Body` from ShapeBuilder.cs and the drawing helpers `Button`, `Number`, `Line`, `Distance` of ProfileEditor.cs: changing those changes their parts too, and `build.sh` tests all of them.
 
-Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins come from `shape_part.py default.json Shapes/fuselage.mu` (objects Skin, Ends, Hull, which the plugin refills; default.json from build.sh) and `shape_sheet.py Shapes` (table SKINS; also writes the recolor file). No Blender.
+Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins come from `shape_part.py default.json Shapes/fuselage.mu` (objects Skin, Ends, Hull, which the plugin refills; default.json from build.sh) and `shape_sheet.py Shapes` (table SKINS; also writes the recolor file). No Blender. New skins go at the end of SKINS, so the older pictures stay the same; then run the last part of `gear_part.py` too, which copies the recolor file for the landing gear. Every part named `kerbachShape_*` gets all skins by itself. The test grid shows stretching and direction: arrows point to the front, numbers read right from outside.
 
 ## Where to change what in the fuselage
 
