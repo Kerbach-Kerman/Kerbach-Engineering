@@ -34,6 +34,9 @@ DOMES = dict(
 # Second looks: same axis and guns as the first (looks share them), another dome in the same .mu file. The view from inside stays the first look's.
 DOMES['fn20_look'] = DOMES['defiant_turret']._replace(prof=((.66, .24), (.61, .38), (.48, .47), (.28, .50), (.02, .50)), roof=.69, look=None,
   panes=((-27, -10, .05, .40), (-7, 7, .05, .40), (10, 27, .05, .40), (-27, 27, .45, .74)), both=tuple((a, b, c, d) for a, b in ((47, 76), (80, 108), (112, 140), (144, 175)) for c, d in ((.05, .25), (.29, .49), (.53, .74))))
+DOMES['edl131_turret'] = Dome('EDL 131 Turret', 'EDL 131', 'mg131', ((.46, .16), (.42, .28), (.32, .38), (.18, .435), (.02, .44)), .48, .18, .86, ((-.15, 0),), .050,
+  ((-6, 46, .05, .78), (-62, -38, .05, .78)), ((62, 112, .05, .78), (118, 175, .05, .78)), 'glass', ((.36, .034), (.42, .050), (.62, .052)), (-.10, .12), (-5, 80), 150, 500, 480, 'edl131 mauser rheinmetall mg131 13mm machinegun german do217 ju188 he177 he111',
+  "The electric dorsal turret of the Do 217 and the Ju 188, with one fast 13 mm MG 131 beside the gunner. Small and light, and quicker to turn than the turrets that gunners had to push around by hand.", (60, 70))
 PARTS = [q for q in DOMES if q.endswith('_turret')]
 ROWS = 6
 def spot(id):
@@ -146,7 +149,7 @@ LOOKS = '''	MODULE
 	}}
 '''
 def dome_config(id, here):
-    k = DOMES[id]; n = len(k.guns); real = next((g for g in GUNS if g.title and g.sound == k.gun and g.id.startswith(k.gun)), None); a = 'ammunition boxes'; kind = {'303': '.303', '50C': '.50 cal', '20m': '20 mm'}[real.ammo[:3]]
+    k = DOMES[id]; n = len(k.guns); real = next((g for g in GUNS if g.title and k.gun in (g.sound, g.id) and g.id.startswith(k.gun)), None); a = 'ammunition boxes'; kind = {'303': '.303', '50C': '.50 cal', '20m': '20 mm'}[real.ammo[:3]]
     text = f"{k.text} There is room for one kerbal, who climbs in at the back; the {'guns also fire' if n > 1 else 'gun also fires'} without one. It holds {k.rounds:,} rounds and also draws from other {kind} {a}."
     g = real._replace(id=id+('303' if kind == '.303' else ''), title=k.title, short=k.short, port=None, kg=k.kg, rpm=real.rpm*n, heat=round(real.heat/n, 1), cost=k.cost, tags=k.tags+' turret bomber', text=text); t = config(g, here).replace(id+'303', id)
     for u, v in (('yawSpeedDPS = 90', f'yawSpeedDPS = {k.speed[1]}'), ('pitchSpeedDPS = 70', f'pitchSpeedDPS = {k.speed[0]}'), ('minPitch = -22', f'minPitch = {k.pitch[0]}'), ('maxPitch = 50', f'maxPitch = {k.pitch[1]}'), ('\tdragModelType', '\tCrewCapacity = 1\n\tdragModelType')): assert t.count(u) == 1, (id, u); t = t.replace(u, v)

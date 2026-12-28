@@ -14,6 +14,8 @@ namespace KerbachEngineering.Shapes
         public float from, to;                                  // shares of the length
         public int kind, rows;                                  // one of the above; how many doors one behind the other
         public float thick;                                     // metres; never more than the wall
+        public bool atEnd;                                      // the opening is the rear end itself, see EndDoorBuilder.cs: kind is an EndKind then, width the share
+        public float split = .6f;                               // of the end's height that opens, from the bottom, and split what a ramp with a door above it takes of that
 
         /// <summary>Within bounds: some skin stays all round the opening.</summary>
         public Bay Tidied(float length, float around)
@@ -37,6 +39,7 @@ namespace KerbachEngineering.Shapes
         public List<MeshData> hulls = new List<MeshData>();
         public Vector3 pivot, axis;
         public float area;                                      // m2 of its outside
+        public bool second;                                     // the door above a ramp, which has an angle of its own
 
         public Vector3 Turned(Vector3 point, float degrees)
         {
