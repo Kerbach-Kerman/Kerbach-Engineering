@@ -13,6 +13,23 @@ static class ShapeTests
     static void Check(bool ok, string what) { if (!ok) { failed++; if (failed < 20) Console.WriteLine("FAILED: " + what); } }
     static void Near(double value, double wanted, double share, string what) { Check(Math.Abs(value - wanted) <= share * Math.Abs(wanted), what + ": " + value + " instead of " + wanted); }
 
+    // one corner moved in metres: it gets there, and no other corner moves, also when the outline has to grow
+    static void Corners()
+    {
+        var from = new Station { width = 2, height = 1, outline = Outline.Box(.5f) };
+        foreach (Vector2 to in new[] { new Vector2(.4f, -.3f), new Vector2(1.7f, -.3f), new Vector2(.4f, -1.2f), new Vector2(3, 2) })
+            for (int k = 0; k < 4; k++)
+            {
+                Station s = from.WithCorner(k, to);
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector2 q = s.outline.points[i], old = from.outline.points[i], want = i == k ? new Vector2(k == 0 || k == 3 ? 0 : to.x, to.y) : new Vector2(old.x, old.y / 2);
+                    Check((new Vector2(q.x * s.width / 2, q.y * s.height / 2) - want).magnitude < 1e-4f && q.x <= 1.0001f && Mathf.Abs(q.y) <= 1.0001f, "corner " + i + " when corner " + k + " moves");
+                }
+            }
+        Check(from.ToString() == new Station { width = 2, height = 1, outline = Outline.Box(.5f) }.ToString(), "moving a corner leaves the first station as it was");
+    }
+
     static SectionSize Size(float l, float fw, float fh, float fr, float rw, float rh, float rr)
     {
         return SectionSize.Simple(l, new Station { width = rw, height = rh, outline = Outline.Box(rr) }, new Station { width = fw, height = fh, outline = Outline.Box(fr) });
@@ -171,6 +188,7 @@ static class ShapeTests
         int part; int.TryParse(Environment.GetEnvironmentVariable("SHAPE_PART"), out part);
         Func<int, bool> mine = i => part == 0 || i % 4 == part - 1;
         Cowling();
+        Corners();
         Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
         Near(b.volume, Math.PI * .625 * .625 * 2, .01, "volume of a cylinder"); Near(b.skinArea, Math.PI * 1.25 * 2, .01, "skin of a cylinder");
         Check(b.skinCentre.magnitude < 1e-4, "centre of a cylinder");

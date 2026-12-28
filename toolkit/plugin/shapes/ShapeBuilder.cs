@@ -747,6 +747,20 @@ namespace KerbachEngineering.Shapes
 
         public Station Clone() { return new Station { at = at, width = width, height = height, rake = rake, side = side, up = up, outline = outline.Clone() }; }
 
+        /// <summary>The same with one corner of the outline at another place, in metres from the middle (x out, y towards the belly). The other corners stay
+        /// where they are: a corner that goes beyond the width or height makes those grow.</summary>
+        public Station WithCorner(int index, Vector2 to)
+        {
+            const float most = 7.5f;
+            Station s = Clone();
+            bool middle = index == 0 || index == outline.points.Count - 1;
+            to = new Vector2(middle ? 0 : Mathf.Clamp(to.x, 0, most), Mathf.Clamp(to.y, -most, most));
+            s.width = Mathf.Max(width, 2 * to.x); s.height = Mathf.Max(height, 2 * Mathf.Abs(to.y));
+            for (int i = 0; i < outline.points.Count; i++) s.outline.points[i] = new Vector2(outline.points[i].x * width / s.width, outline.points[i].y * height / s.height);
+            s.outline.points[index] = new Vector2(to.x * 2 / s.width, to.y * 2 / s.height);
+            return s;
+        }
+
         /// <summary>As text for the craft file: where, width, height, outline, with colons between; then rake if it leans, and rake, side and up if it is offset.</summary>
         public override string ToString()
         {

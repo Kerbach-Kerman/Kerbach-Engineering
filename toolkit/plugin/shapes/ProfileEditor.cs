@@ -101,7 +101,7 @@ namespace KerbachEngineering
             saved = new List<KeyValuePair<string, string>>();
             ConfigNode file = File.Exists(SavedFile) ? ConfigNode.Load(SavedFile) : null;
             if (file == null) return;
-            autoMatch = file.GetValue("autoMatch") != "False"; handles = file.GetValue("handles") != "False"; small = file.GetValue("small") == "True";
+            autoMatch = file.GetValue("autoMatch") != "False"; handles = file.GetValue("handles") != "False"; small = file.GetValue("small") == "True"; only = file.GetValue("only") == "True";
             foreach (ConfigNode node in file.GetNodes("PROFILE"))
                 if (node.HasValue("name") && Outline.Parse(node.GetValue("outline")) != null)
                     saved.Add(new KeyValuePair<string, string>(node.GetValue("name"), node.GetValue("outline")));
@@ -110,7 +110,7 @@ namespace KerbachEngineering
         static void Save()
         {
             var file = new ConfigNode();
-            file.AddValue("autoMatch", autoMatch); file.AddValue("handles", handles); file.AddValue("small", small);
+            file.AddValue("autoMatch", autoMatch); file.AddValue("handles", handles); file.AddValue("small", small); file.AddValue("only", only);
             foreach (KeyValuePair<string, string> profile in saved)
             {
                 ConfigNode node = file.AddNode("PROFILE");
@@ -239,8 +239,8 @@ namespace KerbachEngineering
                 DrawLength(Pad, 62, RightWide);
                 DrawStations(92, 156, 236, Pad, 120);
                 DrawNumbers(Pad, 150);
-                handles = Switch(Pad, 322, RightWide, handles, "Handles on the part", "Rings and colored handles on the part itself");
-                Help(348, "Click a ring on the part to pick it, and drag the colored handles.");
+                DrawSwitches(Pad, 322);
+                Help(348, "Drag the arrows and corners on the part. Click a ring to pick it.");
                 GUI.DragWindow();
                 return;
             }
@@ -275,18 +275,24 @@ namespace KerbachEngineering
             y += Row + 2;
             if (shelf == 0) DrawPresets(y); else DrawSaved(y);
 
-            snap = GUI.Toggle(new Rect(Right, 632, 150, 25), snap, new GUIContent("Snap corners", "Dragged corners jump in steps of 5 %"));
-            handles = Switch(Right + 156, 632, RightWide - 156, handles, "Handles on the part", "Rings and colored handles on the part itself");
+            snap = GUI.Toggle(new Rect(Right + 216, 632, 116, 25), snap, new GUIContent("Snap to grid", "Corners dragged in this window jump in steps of 5 %"));
+            DrawSwitches(Right, 632);
             Help(660, "Drag a corner to move it, click the line to add one, right-click one to remove it.");
             GUI.DragWindow();
         }
 
         // a setting that is kept for the next time
-        static bool Switch(float x, float y, float width, bool on, string text, string hint)
+        static void Switch(float x, float y, float width, ref bool on, string text, string hint)
         {
             bool now = GUI.Toggle(new Rect(x, y, width, 25), on, new GUIContent(text, hint));
-            if (now != on) { if (text.StartsWith("Handles")) handles = now; else autoMatch = now; Save(); }
-            return now;
+            if (now != on) { on = now; Save(); }
+        }
+
+        // what is drawn on the part itself
+        static void DrawSwitches(float x, float y)
+        {
+            Switch(x, y, 90, ref handles, "Handles", "Rings, arrows and corners on the part itself");
+            Switch(x + 92, y, 122, ref only, "Selected only", "Hides the other rings, and the other corners once you pick one. Click the ring to see all its corners again");
         }
 
         // one line of help
@@ -358,7 +364,7 @@ namespace KerbachEngineering
             else
             {
                 if (Button(x, y, 164, "Match attached part", "Takes the outline and size of the part attached to this end")) { string said = target.Match(station > 0); Show(station); message = said; }
-                autoMatch = Switch(x + 172, y, RightWide - 172, autoMatch, "Match by itself", "A fuselage you attach takes the shape of the part there, if you haven't shaped that end yet");
+                Switch(x + 172, y, RightWide - 172, ref autoMatch, "Match by itself", "A fuselage you attach takes the shape of the part there, if you haven't shaped that end yet");
             }
             y += Row;
             if (Number(x, y, RightWide, "Width", "", ref current.width, .1f, 10, .05f, .025f, "m")) Apply();
