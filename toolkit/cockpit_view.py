@@ -1,5 +1,6 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
+aft:NAME:Y:UP:HIDE+HIDE does the same for an engine behind the cockpit (the y of its upper node, and the height of the cockpit's rear attach point in the cockpit's own measures).
 Views: front, rear, side (true side view, to lay over a drawing), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes), seat2:left,up (the gunner's, who looks aft).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
@@ -38,6 +39,8 @@ if 'inSeat2' in found: q = found['inSeat2'].to_3x3(); assert (q@V((0, 0, 1))).y 
 sk = box(found['outSkin_mesh']); L = sk[5]-sk[4]
 if views[0].startswith('engine:'):
     _, n, back, z, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(z), L/2-float(back)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
+if views[0].startswith('aft:'):
+    _, n, front, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), -L/2-float(front)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 at = lambda x, y, z: V((y, -z, L/2-x))
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.clip_start = .02
 def aim(p, t, up=V((0, -1, 0))): f = (t-p).normalized(); r = f.cross(up).normalized(); cam.matrix_world = Matrix.Translation(p)@Matrix((r, r.cross(f), -f)).transposed().to_4x4()

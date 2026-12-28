@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from gun_bands import SIZE, RECT, VIEW, SKIN, FINE
 import ww2_guns as guns
+GUNS4 = ['kerbach_'+n for n in 'mg17 shkas vickers_s aden m39 nr30 mg15_turret shkas_turret b36_turret'.split()]      # parts on the fourth picture (guns4.py): plain names, so the recolor files list them
 K = 2; S = SIZE*K; rng = np.random.default_rng(7)       # painted at double size
 COLOR = dict(steel=(149, 150, 151), iron=(104, 106, 108), black=(41, 41, 43), cast=(104, 107, 110), dark=(34, 34, 37), paint=(222, 223, 225), brass=(168, 142, 84), red=(140, 46, 38), hole=(13, 13, 14), copper=(150, 96, 62), olive=(84, 86, 56))      # olive = the ammunition boxes' color; not recolorable
 SHINE = dict(steel=110, iron=100, black=50, cast=56, dark=66, paint=50, brass=120, red=60, hole=0, copper=110, olive=50); METAL = dict(steel=190, iron=150, cast=90, brass=200, copper=200)
@@ -124,8 +125,9 @@ def save(out, name='kerbach_guns', recolor=True):
     # the engines' recolor file, turned towards the guns: same colors to pick from, own picture
     own = {'kerbach_guns2': 'big', 'kerbach_guns3': 'ww1'}.get(name); tag = 'Gun'+name[12:]      # the big cannons (kerbach_big_...) and the First World War's guns (kerbach_ww1_...) have pictures and files of their own
     src = open(out+'/../KerbachEngineering_Recolor.cfg').read(); cut = src.index('KSP_COLOR_PRESET'); t = src[src.index('@PART'):cut].replace('Kerbach_Default', f'Kerbach_{tag}_Default').replace('Kerbach_Paint', f'Kerbach_{tag}_Paint').replace('Parts/kerbach', 'Parts/'+name)
-    t = t.replace('\t\tmesh = Keel\n\t\tmesh = AltCowl\n', '').replace('\t\tmesh = StraightCowl\n\t\tmesh = Hub\n', '').replace(':HAS[!MODULE[ModuleWeapon]]', ':HAS[@MODULE[ModuleWeapon],~name[kerbach_big_*],~name[kerbach_ww1_*]]'); assert t.count(name) == 6 and ':HAS[@MODULE[ModuleWeapon],~name' in t, t.count(name)
-    if own: t = t.replace('@PART[kerbach_*]:HAS[@MODULE[ModuleWeapon],~name[kerbach_big_*],~name[kerbach_ww1_*]]', f'@PART[kerbach_{own}_*]:HAS[@MODULE[ModuleWeapon]]'); assert f'@PART[kerbach_{own}_*]' in t
+    NOT4 = ''.join(f',~name[{n}]' for n in GUNS4); t = t.replace('\t\tmesh = Keel\n\t\tmesh = AltCowl\n', '').replace('\t\tmesh = StraightCowl\n\t\tmesh = ExtraCowl\n\t\tmesh = Hub\n', '').replace(':HAS[!MODULE[ModuleWeapon]]', f':HAS[@MODULE[ModuleWeapon],~name[kerbach_big_*],~name[kerbach_ww1_*]{NOT4}]'); assert t.count(name) == 6 and ':HAS[@MODULE[ModuleWeapon],~name' in t, t.count(name)
+    who = '|'.join(GUNS4) if name == 'kerbach_guns4' else own and f'kerbach_{own}_*'
+    if who: t = t.replace(f'@PART[kerbach_*]:HAS[@MODULE[ModuleWeapon],~name[kerbach_big_*],~name[kerbach_ww1_*]{NOT4}]', f'@PART[{who}]:HAS[@MODULE[ModuleWeapon]]'); assert f'@PART[{who}]' in t
     import re
     for k, a in (('_DiffuseNorm', lum), ('_MetalNorm', metal), ('_SmoothnessNorm', shine)): t, c = re.subn(rf'(vector = {k},).*', rf'\g<1>{mean(a)}', t); assert c == 1
     open(out+f"/../KerbachEngineering_Recolor_{'Guns'+name[12:]}.cfg", 'w').write('// Recolor support for the guns, which have a picture of their own. Needs Textures Unlimited and Module Manager; ignored without them.\n// Main = painted skin, Second = bare metal, Detail = castings. The colors to pick from are in KerbachEngineering_Recolor.cfg. Written by gun_sheet.py.\n'+t)
