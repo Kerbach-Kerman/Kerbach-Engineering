@@ -67,7 +67,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachCockpit_camel ww1 uk; kerbachCockpit_spad13 ww1 fr; kerbachCockpit_dr1 ww1 de''',
     # structure has no role word of its own: era only
     none='''
-        kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_bomb_bay interwar
+        kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
