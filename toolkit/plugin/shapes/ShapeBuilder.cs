@@ -483,6 +483,7 @@ namespace KerbachEngineering.Shapes
     public class Body
     {
         public MeshData skin = new MeshData(), ends = new MeshData();
+        public float across;                                    // how many metres of picture go once round the skin: a whole number
         public List<MeshData> hulls = new List<MeshData>();     // the collision shapes: positions and faces. One for each stretch between two outlines, more where that is hollow
                                                                 // only. Each closed and outward facing, because Ferram Aerospace may measure them in
                                                                 // place of the skin. The game wraps each in a shape without hollows, so a waist or a
@@ -501,6 +502,9 @@ namespace KerbachEngineering.Shapes
     {
         const int Rings = 4, SmoothRings = 6;
         const float PanelSize = 1f;                             // metres one picture of the skin covers, before rounding to whole panels
+
+        /// <summary>The scale nearest to the one asked for at which the picture goes a whole number of times, at least once, round a skin of this many metres.</summary>
+        public static float PictureScale(float across, float asked) { return Mathf.Max(1, Mathf.Round(across * asked)) / Mathf.Max(1, across); }
 
         /// <summary>A straight blend between two outlines, the first at y = -length/2 and the second at +length/2.</summary>
         public static Body Section(float length, Profile rear, Profile front) { return Section(length, new[] { 0f, 1f }, new[] { rear, front }, false); }
@@ -531,6 +535,7 @@ namespace KerbachEngineering.Shapes
             }
             float across = Mathf.Max(1, Mathf.Round(around / PanelSize)), lengthwise = Mathf.Max(1, Mathf.Round(length / PanelSize));
 
+            body.across = across;
             if (offset != null)                                 // each about its own middle until here, from here on where it stands
             {
                 profiles = (Profile[])profiles.Clone();

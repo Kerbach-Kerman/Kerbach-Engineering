@@ -302,6 +302,13 @@ static class ShapeTests
         Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
         Near(b.volume, Math.PI * .625 * .625 * 2, .01, "volume of a cylinder"); Near(b.skinArea, Math.PI * 1.25 * 2, .01, "skin of a cylinder");
         Check(b.skinCentre.magnitude < 1e-4, "centre of a cylinder");
+        foreach (float wide in new[] { .2f, .6f, 1.25f, 1.9f, 3.1f, 6 })            // a 4 m picture goes a whole number of times round, seam on seam
+        {
+            Body tube = Size(3, wide, wide, 1, wide, wide, 1).Build(); float most = 0;
+            foreach (Vector2 uv in tube.skin.uv) most = Mathf.Max(most, uv.x);
+            float times = most * ShapeBuilder.PictureScale(tube.across, .25f);
+            Check(Math.Abs(most - tube.across) < 1e-3 && times > .999f && Math.Abs(times - Math.Round(times)) < 1e-3, "picture round a tube of " + wide + " m: " + times);
+        }
         b = Size(3, 2, 1, 0, 2, 1, 0).Build();
         Near(b.volume, 6, 1e-4, "volume of a box"); Near(b.skinArea, 18, 1e-4, "skin of a box");
         b = Size(3, 1, 1, 1, 2, 2, 1).Build();

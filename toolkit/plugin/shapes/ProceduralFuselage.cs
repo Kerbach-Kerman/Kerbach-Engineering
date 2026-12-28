@@ -315,7 +315,7 @@ namespace KerbachEngineering
         {
             Body body = Wanted.Build(coarse);
             Weigh(body);
-            side = body.side;
+            side = body.side; across = body.across;
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
 
@@ -359,6 +359,29 @@ namespace KerbachEngineering
             part.UpdateMass();
             built = now;
             isBuilt = true;
+        }
+
+        // A skin whose picture covers more than a metre (its texture set says so with textureScale, 0.25 for 4 m) must go a whole number of times round
+        // the part, or it breaks off at the seam. The same scale along the part, so nothing is squashed
+        static readonly string[] Pictures = { "_MainTex", "_BumpMap", "_MetallicGlossMap", "_MaskTex" };
+        float across, fittedAcross, asked = 1;
+        Material fitted;
+        Renderer skinRenderer;
+        Vector2 fittedScale;
+
+        void LateUpdate()
+        {
+            if (!isBuilt) return;
+            if (skinRenderer == null) { Transform t = part.FindModelTransform("Skin"); skinRenderer = t == null ? null : t.GetComponent<Renderer>(); }
+            Material paint = skinRenderer == null ? null : skinRenderer.sharedMaterial;
+            if (paint == null) return;
+            Vector2 now = paint.mainTextureScale;
+            if (paint == fitted && now == fittedScale && across == fittedAcross) return;
+            if (paint != fitted || now != fittedScale) asked = now.x;           // another skin was put on
+            fitted = paint; fittedAcross = across;
+            fittedScale = asked < 1 ? Vector2.one * ShapeBuilder.PictureScale(across, asked) : now;
+            if (fittedScale == now) return;
+            foreach (string picture in Pictures) if (paint.HasProperty(picture)) paint.SetTextureScale(picture, fittedScale);
         }
 
         void Show(string name, MeshData data, ref Mesh mesh)
