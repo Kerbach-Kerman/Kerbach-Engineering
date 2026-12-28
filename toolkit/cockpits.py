@@ -14,7 +14,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 #   The first is the real firewall's section, x = 0 and the front attach point at height 0 (an engine's flat end is centred there); the last is the rear section and the rear attach point sits at its middle.
 # sill = (x, half width, up or None) edge of the opening, front to back; None = on the body's own skin. The windscreen's side panes and the hood stand on it.
 # foot, brow = (x, half width, up) of the flat front pane's lower and upper edge; arch = the windscreen's rear hoop from sill to crown [(x, side, up)], its third point is where the side pane ends
-# hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); a short one, (x, how far outside), follows the spine's outline like the glazing behind it
+# hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); the first one, (x, how far behind, how far outside), follows the windscreen's hoop so that no gap opens between them; a short one, (x, how far outside), follows the spine's outline like the glazing behind it
 # tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
 # lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
 # bits = ('mirror',) on the windscreen, ('mast', x, height) on the spine, ('rail', x, x) under the hood
@@ -27,7 +27,7 @@ COCKPITS = dict(
    (1.41, .422, -.15, .55, -.710, 3.3, 2.5), (1.885, .408, -.05, .774, -.690, 3.0, 1.55), (2.31, .396, -.02, .762, -.632, 2.5, 1.55), (2.67, .380, .03, .748, -.580, 2.2, 1.6)),
   ((.83, .165, None), (1.10, .228, .476), (1.41, .300, .412), (1.885, .300, .400), (2.31, .285, None)),
   (.835, .165, None), (1.235, .105, .762), ((1.41, .300, .412), (1.355, .216, .575), (1.285, .112, .752), (1.272, .065, .783), (1.265, 0, .792)),
-  ((1.425, 1.283, .304, .410, .304, .42, .802, 1.75), (1.50, 1.42, .304, .408, .318, .50, .832, 1.95), (1.60, 1.57, .304, .406, .325, .52, .842, 2.0), (1.72, 1.71, .304, .404, .320, .51, .832, 1.95), (1.900, .012)),
+  ((1.41, 0, .006), (1.53, 1.455, .304, .407, .314, .47, .830, 1.65), (1.60, 1.57, .304, .406, .325, .52, .842, 2.0), (1.72, 1.71, .304, .404, .320, .51, .832, 1.95), (1.900, .012)),
   (1.886, 2.30),
   (([(.03, -.70), (.03, .65)], 2), ([(.92, .09), (.92, .56)], 1), ([(1.41, .095), (1.41, .42)], 2), ([(1.874, .095), (1.874, .42)], 2), ([(2.32, .09), (2.32, .78)], 2), ([(.835, .09), (.835, -.165)], 2), ([(2.33, .09), (2.33, -.20)], 2),
    ([(0, .09), (2.67, .09)], 1), ([(1.41, .108), (1.874, .108)], 0), ([(2.32, .615), (2.67, .615)], 1), ([(0, .30), (.03, .30)], 0),
@@ -155,6 +155,10 @@ def pane(fr, gl, inn, curves, margins, centre, sw, steps=6, both=True, thick=.00
 def hoop(b, k, h):
     """Right half of a hood hoop from the sill to the crown, as points."""
     if len(h) == 2: x, g = h; c = tail_curve(k, x); return [b.at(x, y+g*min(1, y/.05), z+g*min(1, i/6)) for i, (y, z) in enumerate(c)]
+    if len(h) == 3:
+        P = [V((y, z)) for _, y, z in k.arch]; o = []
+        for i, p in enumerate(P): d = P[min(i+1, len(P)-1)]-P[max(i-1, 0)]; n = V((d.y, -d.x)).normalized() if 0 < i < len(P)-1 else V((1, 0)) if i == 0 else V((0, 1)); o.append(b.at(k.arch[i][0]+h[1], p.x+n.x*h[2], p.y+n.y*h[2]))
+        return o
     xb, xt, hw, zs, wm, zm, zt, n = h; p = [(hw+(wm-hw)*math.sin(math.pi/2*i/4), zs+(zm-zs)*i/4) for i in range(4)]+[(wm*max(0, math.cos(t))**(2/n), zm+(zt-zm)*math.sin(t)**(2/n)) for t in (math.pi/2*i/24 for i in range(25))]
     return [b.at(xb+(xt-xb)*((z-zs)/(zt-zs))**1.3, y, z) for y, z in p]
 def full(p): return p+[V((-q.x, q.y, q.z)) for q in p[-2::-1]]      # right sill, crown, left sill
@@ -165,7 +169,7 @@ def canopy(k, id, fr, gl, off):
     pane(fr, gl, inn, [[F0, L0], [F1, L1]], (.045, .030, .026, .026), C, sw, 2)                                                            # flat front pane
     for m in (lambda c: c, mir): pane(fr, gl, inn, [m([F0, F1]), m(resample(A[:3], (0, .5, 1)))], (.012, .034, .030, .020), C, sw, 3)         # side panes, from the front pane to the hoop
     pane(fr, None, inn, [[F1, L1], full(A[2:])], (.01, .01, .01, .01), C, sw, 5, solid=True)                                                 # metal brow
-    H = [resample(full(hoop(b, k, h)), [i/48 for i in range(49)]) for h in k.hood]; D = b.at((k.hood[0][0]+k.hood[-1][0])/2, 0, k.hood[0][3]+.1)
+    H = [resample(full(hoop(b, k, h)), [i/48 for i in range(49)]) for h in k.hood]; D = b.at((k.hood[0][0]+k.hood[-1][0])/2, 0, k.arch[0][2]+.1)
     M_ = []
     for p, q in zip(H, H[1:]): M_ += [p, [(u+v)/2 for u, v in zip(p, q)]] if (p[0]-q[0]).length > .2 else [p]
     pane(fr, gl, inn, M_+[H[-1]], (.024, .034, .030, .030), D, sw, 2*NH)
