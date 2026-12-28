@@ -75,6 +75,12 @@ if(a.Length==3&&a[2]=="corner"){ // drags the window's corner, and says how larg
   Func<Vector2> end=()=>{var w=(Rect)get("window");return (w.position+w.size*Resize.Of(Id,w))*Scaled.Whole;};
   Vector2 from=end()-new Vector2(7,7);mouse(from);ev(EventType.MouseDown);for(int i=1;i<=5;i++){mouse(from+by*i/5);ev(EventType.MouseDrag);}Vector2 off=end()-new Vector2(7,7)-(from+by);bool over=Resize.Over(Id,(Rect)get("window"));ev(EventType.MouseUp);
   Console.SetOut(say);var r=(Rect)get("window");Console.WriteLine("corner by "+by+": size "+Resize.Of(Id,r)+", "+r.width+" x "+r.height+" units, corner off pointer by "+off+", busy "+over+", let go "+(GUIUtility.hotControl==0));}
+ // wherever a window was left, however large and on whatever screen, all of it must be on the screen
+ int bad=0,tried=0;foreach(var scr in new[]{new Vector2(5120,2160),new Vector2(1920,1080),new Vector2(1280,720),new Vector2(1024,768),new Vector2(800,600)})foreach(float z in new[]{.5f,1,1.4f,3})foreach(bool little in new[]{true,false})
+ foreach(float x in new[]{-900f,0,300,5000})foreach(float y in new[]{-900f,0,120,5000}){Screen.width=(int)scr.x;Screen.height=(int)scr.y;Resize.Set(Id,z);set("small",little);set("window",new Rect(x,y,700,690));
+  Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);Console.SetOut(say);var w=(Rect)get("window");float f1=Scaled.Whole,s1=f1*Resize.Of(Id,w);tried++;
+  if(w.x*f1<-1||w.y*f1<-1||w.x*f1+w.width*s1>scr.x+1||w.y*f1+w.height*s1>scr.y+1){bad++;Console.WriteLine("off the screen: "+scr+" size "+z+" at "+x+","+y+" -> "+w);}}
+ Console.WriteLine(tried+" places tried, "+bad+" off the screen");
  return;}
 if(a.Length==3){ // drags every handle and says how far it ends up from the pointer
  var real=Console.Out;var ht=typeof(ProfileEditor).GetNestedType("Handle",F);Func<object,string,object> G=(h,n)=>ht.GetField(n).GetValue(h);

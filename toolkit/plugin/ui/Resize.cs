@@ -38,7 +38,7 @@ namespace KerbachEngineering
         /// <summary>How many times its usual size a window has. Never so large that the whole window can't be seen.</summary>
         public static float Of(int window, Rect place)
         {
-            return Mathf.Max(Least, Mathf.Min(Wanted(window), Mathf.Min(Screen.width / place.width, Screen.height / place.height)));
+            return Mathf.Min(Wanted(window), Mathf.Min(Screen.width / place.width, Screen.height / place.height));
         }
 
         public static void Set(int window, float size) { sizes[window] = Mathf.Clamp(Mathf.Round(size * 100) / 100, Least, Most); }
@@ -50,11 +50,12 @@ namespace KerbachEngineering
             return held == window || new Rect(place.x, place.y, place.width * size, place.height * size).Contains(Event.current.mousePosition);
         }
 
-        /// <summary>Keeps a piece of the title bar on the screen.</summary>
+        /// <summary>Before each drawing: the whole window stays on the screen, so that its corner can always be reached.</summary>
         public static void Keep(int window, ref Rect place)
         {
-            place.x = Mathf.Clamp(place.x, 60 - place.width * Of(window, place), Screen.width - 60);
-            place.y = Mathf.Clamp(place.y, 0, Mathf.Max(0, Screen.height - 60));
+            float size = Of(window, place);
+            place.x = Mathf.Clamp(place.x, 0, Mathf.Max(0, Screen.width - place.width * size));
+            place.y = Mathf.Clamp(place.y, 0, Mathf.Max(0, Screen.height - place.height * size));
         }
 
         // around the drawing of a window; for GUI.Window
@@ -79,8 +80,9 @@ namespace KerbachEngineering
                     break;
                 case EventType.MouseDrag:
                     if (held != id || GUIUtility.hotControl != control) break;
-                    // the size that brings the corner nearest to the pointer
-                    Set(id, Mathf.Min(Vector2.Dot(e.mousePosition - grab, usual) / usual.sqrMagnitude / Scaled.Whole, Mathf.Min(Screen.width / usual.x, Screen.height / usual.y)));
+                    // the size that brings the corner nearest to the pointer, but it stops at the edge of the screen
+                    float room = Mathf.Min((Screen.width - frame.x) / usual.x, (Screen.height - frame.y) / usual.y);
+                    Set(id, Mathf.Min(Vector2.Dot(e.mousePosition - grab, usual) / usual.sqrMagnitude / Scaled.Whole, Mathf.Floor(room * 100) / 100));
                     e.Use();
                     break;
                 case EventType.MouseUp:
