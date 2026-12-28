@@ -1,6 +1,6 @@
-"""Cockpits, one builder for all of them: a stretch of fuselage, round at the front for the engines and the real aircraft's section at the back, the canopy of a real aircraft on top, a hatch and a seat.
-Usage: python cockpits.py OUTDIR [id]   writes cockpit_<id>.mu and cockpit_<id>.cfg (OUTDIR is GameData/KerbachEngineering/Parts).
-Pictures: kerbach_cockpits<n>.png from cockpit_sheet.py, nine cockpits each; the view from inside comes from cockpit_iva.py. All three read the COCKPITS table.
+"""Cockpits, one builder for all of them: a stretch of the real aircraft's fuselage, round at the front for the engines, with a framed canopy of clear glass and a furnished cockpit under it.
+Usage: python cockpits.py OUTDIR [id]   writes cockpit_<id>.mu, cockpit_iva_<id>.mu (the same cockpit seen from the seat), cockpit_<id>.cfg and ../Spaces/cockpit_iva_<id>.cfg. OUTDIR is GameData/KerbachEngineering/Parts.
+Pictures come from cockpit_sheet.py: kerbach_cockpits<n>.png (skins, four a picture), kerbach_office.png (dials, leather, walls: shared by every cockpit) and kerbach_cockpit_glass.png.
 New cockpit = one COCKPITS line at the END (its place on the pictures follows from its position), and a line in strategy_tags.py.
 Measurements are metres: x = distance behind the front end, side = to the pilot's right, up = above the centre of the round front end.
 KSP takes a part's -Z for the roof of an aircraft (the navball rolls by it), so the roof is Unity -Z here. The engines were built the other way up.
@@ -8,53 +8,101 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
-SIZE_C, TILE, PER = 2048, 680, 9                       # picture, one cockpit's square on it, cockpits a picture
+SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 R = .625                                                # the front end is a 1.25 m circle, like the engines' flat ends
-NS, NC = 20, 8                                          # faces round half the body, round half the canopy
+NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
-#   The first must be END (the round front); the last is the real fuselage's section and the rear attach point sits at its middle. Under the canopy "top" is where the deck would run on.
-# canopy = (x, half width, height, roundness) per station, standing on the body where the body is that wide; if the last one is tall, the body closes behind it (a spine)
-# bays = glazed stretches of the canopy: (from x, to x, edges of the panes from the sill (0) to the top (1), True if a frame runs along the top)
-# seams = x of the skin's joints; lines = joints along the body (where from belly 0 to roof or sill 1, from x, to x); doors = (x, x, from, to) in the same measure; caps = filler caps (x, where)
-# bits = ('mirror', x) on the windscreen's top, ('mast', x, height) on the spine
-# eye = (x, up from the sill) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
-Cockpit = namedtuple('Cockpit', 'title era country L body canopy bays seams lines doors caps bits eye kg fuel cost tags text wall panel')
+#   The first must be END (the round front); the last is the real fuselage's section and the rear attach point sits at its middle.
+# sill = (x, half width, up or None) edge of the opening, front to back; None = on the body's own skin. The windscreen's side panes and the hood stand on it.
+# foot, brow = (x, half width, up) of the flat front pane's lower and upper edge; arch = the windscreen's rear hoop from sill to crown [(x, side, up)], its third point is where the side pane ends
+# hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); a short one, (x, how far outside), follows the spine's outline like the glazing behind it
+# tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
+# lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
+# bits = ('mirror',) on the windscreen, ('mast', x, height) on the spine, ('rail', x, x) under the hood
+# panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
+Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall')
 END = (0, R, 0, R, -R, 2, 2)
 COCKPITS = dict(
- # Spitfire: sections and stations measured off Jumpei Temma's drawings (frames 5 to 13; heights here are 0.12 m more than above the thrust line, because the Merlin's flat end sits that much lower)
+ # Spitfire: sections and panel lines measured off Jumpei Temma's drawings, checked against the Duet table (width .86, .83, .80; height 1.26, 1.10, 1.39). The Merlin's flat end sits .12 below its thrust line, and so does the zero here.
  spitfire=Cockpit('Supermarine Spitfire Mk IX Cockpit', 'ww2early', 'uk', 2.67,
-  (END, (.16, .50, 0, .585, -.60, 2.5, 2.5), (.36, .41, .01, .555, -.585, 3.0, 2.8), (.55, .385, .02, .55, -.58, 3.3, 2.6), (.83, .375, -.03, .55, -.58, 3.3, 2.4), (1.53, .375, -.02, .57, -.57, 3.2, 2.4),
-   (1.87, .37, -.09, .77, -.51, 3.0, 1.55), (2.27, .345, -.08, .75, -.48, 2.6, 1.6), (2.67, .32, -.03, .74, -.44, 2.2, 1.6)),
-  ((.78, .13, .015, 4), (.90, .185, .16, 4), (1.12, .245, .40, 3.4), (1.15, .255, .405, 2.3), (1.33, .27, .435, 2.1), (1.52, .275, .44, 2.1), (1.70, .27, .43, 2.1), (1.85, .26, .40, 2.1), (1.88, .25, .385, 1.7), (2.08, .235, .33, 1.6), (2.27, .22, .30, 1.6)),
-  ((.78, 1.12, (0, .50, 1), True), (1.15, 1.85, (.06, 1), False), (1.88, 2.25, (.05, 1), False)),
-  (.03, .55, .83, 1.14, 1.87, 2.27, 2.64), ((.50, 0, 2.67), (.80, 0, .83), (.22, .55, 2.67)), ((1.20, 1.80, .60, .975),), ((.33, .955), (.47, .955)), (('mirror', 1.10), ('mast', 2.40, .62)), (1.56, .24), 290, 278, 260,
+  (END, (.12, .612, 0, .617, -.635, 2.1, 2.1), (.30, .553, -.03, .592, -.668, 2.4, 2.2), (.50, .485, -.08, .568, -.695, 2.8, 2.3), (.66, .447, -.12, .555, -.708, 3.1, 2.4), (.83, .430, -.14, .55, -.715, 3.3, 2.5),
+   (1.41, .422, -.15, .55, -.710, 3.3, 2.5), (1.885, .408, -.05, .774, -.690, 3.0, 1.55), (2.31, .396, -.02, .762, -.632, 2.5, 1.55), (2.67, .380, .03, .748, -.580, 2.2, 1.6)),
+  ((.83, .165, None), (1.10, .228, .476), (1.41, .300, .412), (1.885, .300, .400), (2.31, .285, None)),
+  (.835, .165, None), (1.235, .105, .762), ((1.41, .300, .412), (1.355, .216, .575), (1.285, .112, .752), (1.272, .065, .783), (1.265, 0, .792)),
+  ((1.425, 1.283, .304, .410, .304, .42, .802, 1.75), (1.50, 1.42, .304, .408, .318, .50, .832, 1.95), (1.60, 1.57, .304, .406, .325, .52, .842, 2.0), (1.72, 1.71, .304, .404, .320, .51, .832, 1.95), (1.900, .012)),
+  (1.886, 2.30),
+  (([(.03, -.70), (.03, .65)], 2), ([(.92, .09), (.92, .56)], 1), ([(1.41, .095), (1.41, .42)], 2), ([(1.874, .095), (1.874, .42)], 2), ([(2.32, .09), (2.32, .78)], 2), ([(.835, .09), (.835, -.165)], 2), ([(2.33, .09), (2.33, -.20)], 2),
+   ([(0, .09), (2.67, .09)], 1), ([(1.41, .108), (1.874, .108)], 0), ([(2.32, .615), (2.67, .615)], 1), ([(0, .30), (.03, .30)], 0),
+   ([(0, -.275), (.16, -.24), (.45, -.205), (.80, -.170), (1.25, -.150), (1.80, -.143), (2.30, -.155), (2.67, -.19)], 0),                            # upper edge of the wing fillet
+   ([(.16, -.24), (.16, -.70)], 2), ([(.89, -.165), (.89, -.70)], 2), ([(1.585, -.146), (1.585, -.70)], 2), ([(2.30, -.155), (2.30, -.66)], 2), ([(0, -.60), (2.67, -.52)], 1)),
+  ([(1.16, .41), (1.16, .10)], [(1.195, .40), (1.195, .10)], [(1.56, .38), (1.56, .12)], [(1.58, .38), (1.58, .12)], [(1.71, .38), (1.71, .12)], [(1.73, .38), (1.73, .12)], [(1.93, .355), (2.31, .355)], [(1.93, .205), (2.31, .205)], [(2.33, .355), (2.66, .355)], [(2.33, .205), (2.66, .205)], [(2.33, .48), (2.66, .48)],
+   [(.07, .03), (2.66, .03)], [(.24, .02), (.24, -.21)], [(.46, .02), (.46, -.19)], [(1.17, .02), (1.17, -.14)], [(1.55, .02), (1.55, -.13)], [(1.93, .02), (1.93, -.13)], [(.07, -.11), (.82, -.11)], [(1.20, -.115), (1.86, -.115)], [(1.93, -.09), (2.31, -.09)], [(2.50, .02), (2.50, -.16)], [(2.50, .30), (2.50, .60)]),
+  tuple((.18+.225*i, .112) for i in range(4))+tuple((x, u-.022) for x, u in ((.10, -.255), (.26, -.226), (.40, -.211), (.54, -.197), (.68, -.182), (1.00, -.160), (1.14, -.154), (1.28, -.149), (1.42, -.147), (1.72, -.143), (1.88, -.143), (2.04, -.147), (2.20, -.151), (2.45, -.168), (2.58, -.180))),
+  ((.36, .60),), (('mirror',), ('mast', 2.50, .60), ('rail', 1.42, 2.44)), 1.14, (1.665, .700), 290, 278, 260,
   'spitfire supermarine merlin fighter british raf cockpit canopy pilot command',
-  "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, bulged sliding hood and the fixed glazing that runs into the spine. The fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons. The front fits a 1.25 m engine; the back is the Spitfire's own narrow, deep fuselage.",
-  (112, 132, 108), (30, 31, 33)))
+  "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing that runs into the spine. The fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons. The front fits a 1.25 m engine; the back is the Spitfire's own narrow, deep fuselage.",
+  'green'))
 PARTS = list(COCKPITS)
-def tile(id): i = PARTS.index(id); return i//PER+1, 8+(i % PER) % 3*TILE, 8+(i % PER)//3*TILE
-def scale(k): c = k.canopy; return min(440/(math.pi*max(s[1] for s in k.body)), 640/k.L, 420/(c[-1][0]-c[0][0]))      # picture points per metre
-def rects(id):
-    """Where the pieces of one cockpit lie on its picture: half the skin (belly to roof), half the canopy (sill to top), the ends and small plain patches."""
-    k = COCKPITS[id]; n, x, y = tile(id); s = scale(k); c = k.canopy
-    return n, dict(skin=(x, y, 440, k.L*s), can=(x+456, y, 200, (c[-1][0]-c[0][0])*s), plain=(x+456, y+450, 56, 56), end=(x+456, y+536, 128, 128), dark=(x+600, y+536, 56, 56), metal=(x+600, y+608, 56, 56))
-def uv(id, name, u, v): n, r = rects(id); x, y, w, h = r[name]; return (x+u*w)/SIZE_C, 1-(y+v*h)/SIZE_C
 
+# ---- pictures
+def tile(id): i = PARTS.index(id); return i//PER+1, 4+(i % 2)*(TILE+8), 4+(i % PER)//2*(TILE+8)
+def rects(id):
+    """Where the pieces of one cockpit lie on its picture: half the skin (belly to crown, true to scale), the two ends and plain paint for the frames."""
+    k = COCKPITS[id]; n, x, y = tile(id); s = scale(k)
+    return n, dict(skin=(x+8, y+8, round(girth(k)*s), round(k.L*s)), end=(x+744, y+8, 264, 264), back=(x+744, y+290, 264, 264), plain=(x+744, y+572, 120, 120), metal=(x+880, y+572, 120, 120), dark=(x+744, y+710, 120, 120))
+def scale(k): return min(720/girth(k), 1000/k.L)        # picture points per metre
+def uv(id, name, u, v): n, r = rects(id); x, y, w, h = r[name]; return (x+u*w)/SIZE_C, 1-(y+v*h)/SIZE_C
+SIZE_O = 2048                                           # the shared office picture: 16 dials, then plain materials
+DIALS = 'airspeed horizon climb altimeter compass turn rpm boost oilpress temp fuel clock oxygen volts switches card'.split()
+SWATCH_O = 'crackle dark leather steel black red yellow belt green zinc grey blue wood canvas brass white'.split()
+def office(name, u, v):
+    if name in DIALS: i = DIALS.index(name); x, y, w = 8+i % 8*255, 8+i//8*255, 239
+    else: i = SWATCH_O.index(name); x, y, w = 8+i % 8*255, 526+i//8*255, 239
+    return (x+u*w)/SIZE_O, 1-(y+v*w)/SIZE_O
+
+# ---- shapes
 def lerp(table, x):
     for a, b in zip(table, table[1:]):
         if x <= b[0]+1e-9: t = max(0, (x-a[0])/(b[0]-a[0])); return tuple(p+(q-p)*t for p, q in zip(a[1:], b[1:]))
     return table[-1][1:]
-def top(k, x, side):
-    """Height of the body's skin (or of the deck that would run under the canopy) at this distance from the middle."""
-    hw, zc, t, b, lo, hi = lerp(k.body, x); return zc+(t-zc)*(1-(min(abs(side), hw*.999)/hw)**hi)**(1/hi)
-def ring(st, j, gap=0):
-    """Point j of NS round half a section, from the belly over the right side to the roof: (side, up). gap = half width of the opening under the canopy, where the ring stops short."""
-    hw, zc, t, b, lo, hi = st; up, dn = t-zc, zc-b
-    end = math.atan2(up*(1-(gap/hw)**hi)**(1/hi), gap) if gap else math.pi/2; a = -math.pi/2+(end+math.pi/2)*j/NS; c, s = math.cos(a), math.sin(a); h, n = (up, hi) if s >= 0 else (dn, lo); r = ((abs(c)/hw)**n+(abs(s)/h)**n)**(-1/n); return r*c, zc+r*s
-def arch(k, st, j, grow=1.):
-    """Point j of NC round half a canopy section, from the sill to the top: (side, up)."""
-    x, hw, h, n = st; t = math.pi/2*j/NC; base = top(k, x, hw)-.012; return hw*grow*max(0, math.cos(t))**(2/n), base+h*grow*math.sin(t)**(2/n)
-def sill(k, x): return top(k, x, lerp(k.canopy, x)[0])-.012
+def height(st, side):
+    hw, zc, t, b, lo, hi = st; return zc+(t-zc)*(1-(min(abs(side), hw*.999)/hw)**hi)**(1/hi)
+def edge(k, x):
+    """(half width, up) of the opening's edge; before and behind the opening the point of the skin that carries on from it."""
+    s = k.sill; pts = [(a, y, height(lerp(k.body, a), y) if z is None else z) for a, y, z in s]
+    if x <= s[0][0]+1e-9 or x >= s[-1][0]-1e-9: y = pts[0 if x <= s[0][0]+1e-9 else -1][1]; return y, height(lerp(k.body, x), y)
+    return lerp(pts, x)
+def opened(k, x): return k.sill[0][0]+1e-6 < x < k.sill[-1][0]-1e-6
+def outline(k, x, grow=0.):
+    """The section at x as (side, up): from the belly over the right side to the sill, then on to the crown (as if there were no opening). grow moves it outwards."""
+    hw, zc, t, b, lo, hi = lerp(k.body, x); sy, sz = edge(k, x); up = (sz-zc)/(1-(sy/hw)**hi)**(1/hi) if opened(k, x) else t-zc; out = []
+    end = math.atan2(sz-zc, sy)
+    for i in range(NS+NT+1):
+        a = -math.pi/2+(end+math.pi/2)*i/NS if i <= NS else end+(math.pi/2-end)*(i-NS)/NT; c, s = math.cos(a), math.sin(a); h, n, w = (up+grow, hi, hw+grow) if s >= 0 else (zc-b+grow, lo, hw+grow)
+        r = ((abs(c)/w)**n+(abs(s)/h)**n)**(-1/n); out.append((max(0, r*c) if i < NS+NT else 0, zc+r*s))
+    return out
+def lengths(p):
+    d = [0]
+    for a, b in zip(p, p[1:]): d.append(d[-1]+math.dist(a, b))
+    return d
+def girth(k): return max(lengths(outline(k, s[0]))[-1] for s in k.body)
+def place(k, x, up):
+    """Where a point of the skin lies round the section, in metres from the belly; used by the painter."""
+    p = outline(k, x); d = lengths(p)
+    for (y0, z0), (y1, z1), a, b in zip(p, p[1:], d, d[1:]):
+        if z0 <= up <= z1: return a+(b-a)*(up-z0)/max(1e-9, z1-z0)
+    return 0 if up < 0 else d[-1]
+def stations(k):
+    xs = {s[0] for s in k.body}|{s[0] for s in k.sill}|{.06, .21, .40, .58, .74}; o = [x for x in k.sill if 1]; xs |= {(a[0]+b[0])/2 for a, b in zip(o, o[1:])}
+    xs = sorted(xs); return [x for i, x in enumerate(xs) if i == 0 or x-xs[i-1] > .012 or x in {s[0] for s in k.sill}|{k.L}]
+def resample(p, ts):
+    """Points of a polyline of vectors at fractions ts of its length."""
+    d = [0]
+    for a, b in zip(p, p[1:]): d.append(d[-1]+(a-b).length)
+    out = []
+    for t in ts:
+        t *= d[-1]; i = min((j for j in range(len(p)-1) if d[j+1] >= t-1e-9), default=len(p)-2); out.append(p[i].lerp(p[i+1], min(1, max(0, (t-d[i])/max(1e-9, d[i+1]-d[i])))))
+    return out
 
 class B(Mesh):
     def __init__(s, L): super().__init__(L)
@@ -62,62 +110,200 @@ class B(Mesh):
     def face(s, pts, uvs, out):
         n = V((0, 0, 0))
         for p, q in zip(pts, pts[1:]+pts[:1]): n += p.cross(q)
+        if n.length < 1e-9: return
         s.quad(pts if n.dot(out) > 0 else pts[::-1], uvs if n.dot(out) > 0 else uvs[::-1])
-    def box(s, place, x0, x1, y0, y1, z0, z1, skip=''):
-        """Plain box; place(u, v) gives the picture's point. skip: f k (front, back) l r (left, right) t b (top, bottom)."""
-        q = ((0, 0), (1, 0), (1, 1), (0, 1)); sw = [place(.1+.8*a, .1+.8*c) for a, c in q]
-        for n, f, o in (('f', [(x0, y, z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], (0, 0, 1)), ('k', [(x1, y, z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], (0, 0, -1)),
-                        ('l', [(x, y0, z) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))], (-1, 0, 0)), ('r', [(x, y1, z) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))], (1, 0, 0)),
-                        ('t', [(x, y, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], (0, -1, 0)), ('b', [(x, y, z0) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], (0, 1, 0))):
-            if n not in skip: s.face([s.at(*p) for p in f], sw, V(o))
+    def sheet(s, sw, pts, out, flip=False):
+        """Flat face of (x, side, up) with a whole swatch on it; out is (x, side, up) too."""
+        q = [s.at(*p) for p in pts]; o = V((out[1], -out[2], -out[0])); e = (q[1]-q[0]).normalized(); f = o.cross(e).normalized(); a, b = [(p-q[0]).dot(e) for p in q], [(p-q[0]).dot(f) for p in q]; w = max(max(a)-min(a), max(b)-min(b), .22)
+        s.face(q, [sw(.04+.92*(u-min(a))/w, .04+.92*(v-min(b))/w) for u, v in zip(a, b)], o)
+    def block(s, sw, x0, x1, y0, y1, z0, z1, lean=0, skip=''):
+        """Box; lean moves its top backwards. skip: f k (front, back) l r t b."""
+        P = lambda x, y, z: (x+(lean if z == z1 else 0), y, z)
+        for n, c, o in (('f', ((x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)), (-1, 0, 0)), ('k', ((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)), (1, 0, 0)), ('l', ((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)), (0, -1, 0)),
+                        ('r', ((x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)), (0, 1, 0)), ('t', ((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)), (0, 0, 1)), ('b', ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)), (0, 0, -1))):
+            if n not in skip: s.sheet(sw, [P(*p) for p in c], o)
+    def tube(s, sw, pts, r, n=6, loop=False):
+        """Round bar through (x, side, up) points."""
+        P = [s.at(*p) for p in pts]; m = len(P); R_ = []; nrm = None
+        for i, p in enumerate(P):
+            t = (P[(i+1) % m if loop else min(i+1, m-1)]-P[(i-1) % m if loop else max(i-1, 0)]).normalized(); nrm = (t.orthogonal() if nrm is None else nrm-t*nrm.dot(t)).normalized(); b = t.cross(nrm); R_.append([p+(nrm*math.cos(a)+b*math.sin(a))*r for a in (2*math.pi*j/n for j in range(n))])
+        for i in range(m if loop else m-1):
+            for j in range(n):
+                q = [R_[i][j], R_[(i+1) % m][j], R_[(i+1) % m][(j+1) % n], R_[i][(j+1) % n]]; s.face(q, [sw(.1+.8*j/n, .1), sw(.1+.8*j/n, .9), sw(.1+.8*(j+1)/n, .9), sw(.1+.8*(j+1)/n, .1)], sum(q, V((0, 0, 0)))/4-(P[i]+P[(i+1) % m])/2)
+        if not loop:
+            for i, e in ((0, P[0]-P[1]), (m-1, P[-1]-P[-2])): s.face(R_[i], [sw(.5+.3*math.cos(2*math.pi*j/n), .5+.3*math.sin(2*math.pi*j/n)) for j in range(n)], e)
 
-def canopy(b, k, id, inside=False, grow=1., place=uv):
-    """The canopy's skin; turned inwards and a little smaller it is the view from inside."""
-    c = k.canopy; x0, x1 = c[0][0], c[-1][0]
-    for a, d in zip(c, c[1:]):
-        for j in range(NC):
-            q = [(a, j), (d, j), (d, j+1), (a, j+1)]
+# ---- canopy
+def pane(fr, gl, inn, curves, margins, centre, sw, steps=6, both=True, thick=.009, solid=False):
+    """One framed piece of glazing through curves of points (vectors, all in the same direction). margins = frame widths at the first curve, the last curve, the curves' beginnings and their ends, metres.
+    fr takes the frame (raised, with edges, seen from both sides), gl the glass."""
+    a, b, lo, hi = margins; n = len(curves); W = lambda c: max(1e-6, sum((p-q).length for p, q in zip(c, c[1:])))
+    rows = [resample(c, [0]+[lo/W(c)*(1-t)+(1-hi/W(c))*t for t in (i/steps for i in range(steps+1))]+[1]) for c in curves]
+    def between(c, d, w): return [p.lerp(q, min(.42, w/max(1e-6, (p-q).length))) for p, q in zip(c, d)]
+    G = [rows[0], between(rows[0], rows[1], a)]+rows[1:-1]+[between(rows[-1], rows[-2], b), rows[-1]]; I, J = len(G), len(G[0]); N = []
+    for i in range(I):
+        N.append([])
+        for j in range(J):
+            u = G[min(i+1, I-1)][j]-G[max(i-1, 0)][j]; v = G[i][min(j+1, J-1)]-G[i][max(j-1, 0)]; m = u.cross(v); m = m.normalized() if m.length > 1e-9 else V((0, -1, 0)); N[i].append(m if m.dot(G[i][j]-centre) > 0 else -m)
+    isfr = lambda i, j: solid or i in (0, I-2) or j in (0, J-2); mid = lambda q: sum(q, V((0, 0, 0)))/len(q); U = ((.1, .1), (.9, .1), (.9, .9), (.1, .9))
+    for i in range(I-1):
+        for j in range(J-1):
+            c = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]; f = [G[p][q] for p, q in c]; o = sum((N[p][q] for p, q in c), V((0, 0, 0)))
+            if isfr(i, j):
+                up = [G[p][q]+N[p][q]*thick for p, q in c]; dn = [G[p][q]-N[p][q]*.004 for p, q in c]; fr.face(up, [sw(*z) for z in U], o); inn[0].face(dn, [office(inn[1], .10+.15*z[0], .10+.14*z[1]) for z in U], -o)
+                for (p, q), (d, e) in zip(((0, 1), (1, 2), (2, 3), (3, 0)), ((0, -1), (1, 0), (0, 1), (-1, 0))):      # edges, where the glass or nothing follows
+                    if not (0 <= i+d < I-1 and 0 <= j+e < J-1) or not isfr(i+d, j+e): fr.face([dn[p], dn[q], up[q], up[p]], [sw(*z) for z in U], (f[p]+f[q])/2-mid(f))
+            elif gl: gl.face(f, [(.1+.8*(j+d)/J, .1+.8*(i+e)/I) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], o)
+def hoop(b, k, h):
+    """Right half of a hood hoop from the sill to the crown, as points."""
+    if len(h) == 2: x, g = h; c = tail_curve(k, x); return [b.at(x, y+g*min(1, y/.05), z+g*min(1, i/6)) for i, (y, z) in enumerate(c)]
+    xb, xt, hw, zs, wm, zm, zt, n = h; p = [(hw+(wm-hw)*math.sin(math.pi/2*i/4), zs+(zm-zs)*i/4) for i in range(4)]+[(wm*max(0, math.cos(t))**(2/n), zm+(zt-zm)*math.sin(t)**(2/n)) for t in (math.pi/2*i/24 for i in range(25))]
+    return [b.at(xb+(xt-xb)*((z-zs)/(zt-zs))**1.3, y, z) for y, z in p]
+def full(p): return p+[V((-q.x, q.y, q.z)) for q in p[-2::-1]]      # right sill, crown, left sill
+def canopy(k, id, fr, gl, off):
+    sw = lambda u, v: uv(id, 'plain', u, v); b = fr; mir = lambda c: [V((-p.x, p.y, p.z)) for p in c]
+    fx, fy, fz = k.foot; fz = edge(k, fx)[1] if fz is None else fz; bx, by, bz = k.brow; A = [b.at(*p) for p in k.arch]; C = b.at(k.arch[0][0], 0, .30)
+    inn = (off, k.wall); F0, F1 = b.at(fx, fy, fz+.004), b.at(bx, by, bz); L0, L1 = mir([F0])[0], mir([F1])[0]
+    pane(fr, gl, inn, [[F0, L0], [F1, L1]], (.045, .030, .026, .026), C, sw, 2)                                                            # flat front pane
+    for m in (lambda c: c, mir): pane(fr, gl, inn, [m([F0, F1]), m(resample(A[:3], (0, .5, 1)))], (.012, .034, .030, .020), C, sw, 3)         # side panes, from the front pane to the hoop
+    pane(fr, None, inn, [[F1, L1], full(A[2:])], (.01, .01, .01, .01), C, sw, 5, solid=True)                                                 # metal brow
+    H = [resample(full(hoop(b, k, h)), [i/48 for i in range(49)]) for h in k.hood]; D = b.at((k.hood[0][0]+k.hood[-1][0])/2, 0, k.hood[0][3]+.1)
+    M_ = []
+    for p, q in zip(H, H[1:]): M_ += [p, [(u+v)/2 for u, v in zip(p, q)]] if (p[0]-q[0]).length > .2 else [p]
+    pane(fr, gl, inn, M_+[H[-1]], (.024, .034, .030, .030), D, sw, 2*NH)
+    if k.tail:
+        x0, x1 = k.tail; T = []
+        for x in (x0, (x0+x1)/2, x1): p = outline(k, x)[NS:]; s = max(0, p[0][1]); T.append(full([b.at(x, y, z) for y, z in tail_curve(k, x)]))
+        pane(fr, gl, inn, T, (.022, .030, .030, .030), b.at((x0+x1)/2, 0, .3), sw, 2*NH, thick=.006)
+def tail_curve(k, x):
+    """The spine's own outline from sill to crown, for glazing that follows it."""
+    st = lerp(k.body, x); y0, z0 = edge(k, x); n = 24; p = [(y0*math.cos(math.pi/2*i/n), 0) for i in range(n+1)]; h0 = height(st, y0); t = st[2]; return [(y, z0+(height(st, y)-h0)*(t-z0)/(t-h0)) for y, _ in p]
+
+# ---- inside
+def inner(k, b):
+    """Everything round the pilot, on the shared office picture: used for the view through the glass and for the view from the seat."""
+    S = lambda n: (lambda u, v: office(n, u, v)); wall = S(k.wall); ex, ez = k.eye; xp = k.panel; xk = k.hood[-1][0]-.025; fl = ez-.98; t = .022
+    xs = [xp-.30, xp-.14]+[xp+(xk-xp)*i/6 for i in range(7)]
+    def rib(x): p = [(y-t*.8, z) for y, z in outline(k, x)[:NS+1]]; i = next(j for j, q in enumerate(p) if q[1] > fl); (y0, z0), (y1, z1) = p[i-1], p[i]; f = (fl-z0)/(z1-z0); return resample([b.at(x, y, z) for y, z in [(y0+(y1-y0)*f, fl)]+p[i:]], [j/7 for j in range(8)])
+    rb = [rib(x) for x in xs]
+    for i, (p, q) in enumerate(zip(rb, rb[1:])):
+        for j in range(7):
             for m in (1, -1):
-                f = [b.at(st[0], m*arch(k, st, i, grow)[0], arch(k, st, i, grow)[1]) for st, i in q]; ctr = sum(f, V((0, 0, 0)))/4; xc = b.L/2-ctr.z; o = ctr-b.at(xc, 0, top(k, xc, 0)-.45)
-                if (f[0]-f[2]).length < 1e-6 or (f[1]-f[3]).length < 1e-6: continue
-                b.face(f, [place(id, 'can', i/NC, (st[0]-x0)/(x1-x0)) for st, i in q], -o if inside else o)
+                f = [V((m*v.x, v.y, v.z)) for v in (p[j], q[j], q[j+1], p[j+1])]; b.face(f, [office(k.wall, .02+.96*((i+e)/7), .98-.96*(j+d)/7) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((-m, 0, 0)))
+        b.sheet(S('dark'), [(x, y, fl) for x, y in ((xs[i], -p[0].x), (xs[i+1], -q[0].x), (xs[i+1], q[0].x), (xs[i], p[0].x))], (0, 0, 1))
+    f = [(p.x, -p.y) for p in rb[0]]; b.sheet(S('dark'), [(xs[0], y, z) for y, z in f+[(-y, z) for y, z in f[::-1]]], (1, 0, 0))
+    sx = sorted({s[0] for s in k.sill if s[0] < xk}|set(xs[2:])|{xk}); sx = [x for x in sx if x <= xk]                                 # padded edge of the opening, over the gap between skin and wall
+    for x0, x1 in zip(sx, sx[1:]):
+        if x0 < xp-.14: continue
+        for m in (1, -1): (y0, z0), (y1, z1) = edge(k, x0), edge(k, x1); b.sheet(S('leather'), [(x0, m*(y0+.004), z0+.004), (x1, m*(y1+.004), z1+.004), (x1, m*(y1-.034), z1-.004), (x0, m*(y0-.034), z0-.004)], (0, 0, 1)); b.sheet(S('leather'), [(x0, m*(y0-.034), z0-.004), (x1, m*(y1-.034), z1-.004), (x1, m*(y1-.030), z1-.035), (x0, m*(y0-.030), z0-.035)], (0, -m, 0))
+    # instrument panel: a board that fits the fuselage, with a hood over it that runs forward to the windscreen
+    bot = edge(k, xp)[1]-.40; o = [(y-t, z) for y, z in outline(k, xp)[:NS+1] if z > bot]; sy, sz = edge(k, xp); top_ = [(sy*.93*math.cos(a), sz-.012+.050*math.sin(a)) for a in (math.pi/2*i/5 for i in range(1, 6))]; half = [(o[0][0], bot)]+o+top_
+    lo = [q for q in half]; ring_ = lo+[(-y, z) for y, z in lo[::-1] if y > 1e-6]; b.sheet(S('crackle'), [(xp, y, z) for y, z in ring_], (1, 0, 0))
+    bw = .27; b.block(S('black'), xp+.001, xp+.012, -bw/1.75, bw/1.75, sz-.215, sz-.012, skip='f')                                     # the blind flying panel stands out a little
+    def dial(name, y, z, r, x=xp+.012):
+        n = 14; c = [(r*math.cos(2*math.pi*i/n), r*math.sin(2*math.pi*i/n)) for i in range(n)]; d = .010
+        for (p, q), (u, v) in zip(c, c[1:]+c[:1]):
+            o_ = (0, p+u, q+v); b.sheet(S('black'), [(x, y+p, z+q), (x+d, y+p, z+q), (x+d, y+u, z+v), (x, y+u, z+v)], o_); g = .86; b.sheet(S('steel'), [(x+d, y+p, z+q), (x+d, y+u, z+v), (x+d, y+u*g, z+v*g), (x+d, y+p*g, z+q*g)], (1, 0, 0))
+        b.face([b.at(x+d*.4, y+p*.9, z+q*.9) for p, q in c], [office(name, .5+.49*p/r, .5-.49*q/r) for p, q in c], V((0, 0, -1)))
+    for i, n in enumerate(('airspeed', 'horizon', 'climb', 'altimeter', 'compass', 'turn')): dial(n, (i % 3-1)*.098, sz-.062-(i//3)*.100, .044)
+    X = xp+.002
+    for n, y, z, r in (('clock', -.190, -.066, .030), ('oxygen', -.250, -.130, .026), ('volts', -.188, -.150, .026), ('rpm', .196, -.066, .036), ('boost', .272, -.138, .033), ('oilpress', .196, -.150, .028), ('temp', .238, -.212, .027), ('fuel', .305, -.212, .026)): dial(n, y, sz+z, r, X)
+    for n, y0, y1, z0, z1 in (('switches', -.32, -.17, -.270, -.190), ('switches', .17, .33, -.345, -.255), ('card', -.13, -.05, -.32, -.24)): b.face([b.at(xp+.006, y, sz+z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], [office(n, u, v) for u, v in ((.03, .8), (.97, .8), (.97, .2), (.03, .2))], V((0, 0, -1)))
+    fx = k.foot[0]; r = [(xp+.025, y, z) for y, z in [(sy*.985, sz-.004)]+top_]; r = r+[(x, -y, z) for x, y, z in r[-2::-1]]; b.tube(S('leather'), r, .013, 6); rows = []
+    for i in range(5):                                                                                                                 # top of the panel's hood, from the windscreen's foot to the padded edge
+        u = i/4; x = fx+(xp+.025-fx)*u; y, z = edge(k, x); rows.append([(x, y*.985*(q[1]/r[0][1]), z-.004+(q[2]-r[0][2])*u) for q in r])
+    for p, q in zip(rows, rows[1:]):
+        for i in range(len(p)-1): b.sheet(S('crackle'), [p[i], q[i], q[i+1], p[i+1]], (0, 0, 1))
+    # reflector sight on the panel's middle
+    z = sz+.036; b.block(S('black'), xp-.03, xp+.035, -.032, .032, z-.01, z+.055); b.tube(S('black'), [(xp, 0, z+.05), (xp, 0, z+.082)], .026, 10)
+    for m in (1, -1): b.block(S('black'), xp-.045, xp-.030, m*.036-.003, m*.036+.003, z+.03, z+.160, lean=.055)
+    b.block(S('steel'), xp-.0455, xp-.0425, -.034, .034, z+.075, z+.078, lean=.0, skip='')
+    b.tube(S('leather'), [(xp+.045, -.06, z+.022), (xp+.045, .06, z+.022)], .018, 8)                                                   # crash pad
+    # spade grip stick
+    gx, gz = ex-.33, ez-.42; b.tube(S('green' if k.wall == 'green' else 'steel'), [(gx+.02, 0, fl), (gx+.01, 0, gz-.30), (gx, 0, gz-.06)], .021, 8)
+    ring = [(gx+.012*math.sin(a), .074*math.sin(a), gz+.012+.074*math.cos(a)) for a in (2*math.pi*i/16 for i in range(16))]; b.tube(S('black'), ring, .0125, 7, True); b.block(S('brass'), gx+.006, gx+.030, -.075, -.045, gz+.030, gz+.065); b.block(S('steel'), gx-.018, gx+.018, -.018, .018, gz-.085, gz-.055)
+    # seat: pan with sides, back, cushion and straps
+    q = ex+.115; zs = ez-.80; w = .200; col = S('green' if k.wall == 'green' else 'steel')
+    b.block(col, q-.42, q+.02, -w, w, zs-.07, zs); b.block(S('leather'), q-.40, q-.02, -w+.025, w-.025, zs, zs+.045)
+    for m in (1, -1): b.block(col, q-.36, q+.03, m*w-.008, m*w+.008, zs-.02, zs+.17)
+    b.block(col, q, q+.022, -w, w, zs-.05, zs+.50, lean=.075); b.block(S('leather'), q-.028, q, -w+.03, w-.03, zs+.05, zs+.47, lean=.070, skip='k')
+    for m in (1, -1): b.block(S('belt'), q-.034, q-.028, m*.085-.021, m*.085+.021, zs+.12, zs+.505, lean=.064, skip='k')
+    # armour and head rest in front of the rear glazing
+    y, z = edge(k, xk); ht = min(k.body[-2][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
+    for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
+    b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
+    if k.tail:                                                                                                                         # shelf under the rear glazing
+        x1 = k.sill[-1][0]; c = [(x, *edge(k, x)) for x in [xk+(x1-xk)*i/3 for i in range(4)]]
+        for p, r_ in zip(c, c[1:]): b.sheet(wall, [(p[0], -p[1], p[2]-.012), (r_[0], -r_[1], r_[2]-.012), (r_[0], r_[1], r_[2]-.012), (p[0], p[1], p[2]-.012)], (0, 0, 1))
+        s = tail_curve(k, x1-.004); b.sheet(wall, [(x1-.002, y, z_-.004) for y, z_ in s+[(-y, z_) for y, z_ in s[-2::-1]]], (-1, 0, 0))
+    # left: throttle box with its levers; right: undercarriage lever and a bottle
+    ys = lambda x, z: min(o_[0] for o_ in outline(k, x)[:NS+1] if o_[1] > z-.05)-t; xq = xp+.17; zq = edge(k, xq)[1]-.23; y = -ys(xq+.1, zq)+.012
+    b.block(S('black'), xq, xq+.20, y, y+.055, zq-.05, zq+.055)
+    for d, h, c in ((.05, .15, 'black'), (.10, .125, 'red')): b.tube(S('steel'), [(xq+d, y+.03, zq+.03), (xq+d-.02, y+.045, zq+h)], .006, 6); b.tube(S(c), [(xq+d-.022, y+.028, zq+h), (xq+d-.022, y+.062, zq+h)], .013, 8)
+    y = -y; b.block(S('black'), xq+.02, xq+.17, y-.065, y, zq-.09, zq+.03); b.tube(S('steel'), [(xq+.09, y-.06, zq-.02), (xq+.07, y-.085, zq+.09)], .008, 6); b.tube(S('red'), [(xq+.07, y-.105, zq+.10), (xq+.07, y-.070, zq+.10)], .014, 8)
+    b.tube(S('brass'), [(ex-.02, y-.045, zq-.30), (ex-.02, y-.045, zq-.05)], .035, 10)
 
-def stations(k):
-    """Every section of the skin with the opening under the canopy: (x, section, half width of the opening)."""
-    c = k.canopy; c0, c1 = c[0][0], c[-1][0]; shut = c[-1][2] > .05; xs = {s[0] for s in k.body}|{s[0] for s in c}|({c1+.004} if shut else set())
-    return [(x, lerp(k.body, x), .9*lerp(c, x)[0] if c0-1e-9 <= x <= c1+1e-9 else 0) for x in sorted(xs)], shut
+# ---- parts
+def shader(name, kind, tex, nrm=True, shine=.35):
+    mat = bpy.data.materials.new(name); p = mat.mumatprop; p.shaderName = kind
+    for g in (p.texture, p.color, p.float2, p.float3, p.vector): g.properties.clear()
+    for n, t, q in (('_MainTex', tex, 0),)+((('_BumpMap', tex+'_NRM', 1),) if nrm else ()): i = p.texture.properties.add(); i.name, i.tex, i.type = n, t, q
+    for n, c in (('_Color', (1, 1, 1, 1)), ('_SpecColor', (.5, .5, .5, 1))): i = p.color.properties.add(); i.name, i.value = n, c
+    i = p.float3.properties.add(); i.name, i.value = '_Shininess', shine
+    if 'Translucent' in kind: i = p.float3.properties.add(); i.name, i.value = '_Fresnel', 0
+    return mat
 
 def build(out, id):
-    k = COCKPITS[id]; L = k.L; root, mat = start('cockpit_'+id); n, _ = rects(id); mat.name = f'kerbach_cockpits{n}'
-    for i in mat.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach', f'kerbach_cockpits{n}')
-    assert k.body[0] == END, 'the front must be the 1.25 m circle'
-    b = B(L); c0, c1 = k.canopy[0][0], k.canopy[-1][0]; st_, shut = stations(k)                         # no skin under the canopy: it would stand in the pilot's view
-    for a, d in zip(st_, st_[1:]):
-        for j in range(NS):
-            q = [(a, j), (d, j), (d, j+1), (a, j+1)]
+    k = COCKPITS[id]; L = k.L; root, mat = start('cockpit_'+id); n, _ = rects(id); mat = shader(f'kerbach_cockpits{n}', 'KSP/Bumped Specular', f'kerbach_cockpits{n}'); assert k.body[0] == END, 'the front must be the 1.25 m circle'
+    b = B(L); s = scale(k); g = girth(k); xs = stations(k); O = [outline(k, x) for x in xs]; D_ = [lengths(o) for o in O]; op = [opened(k, (a+c)/2) for a, c in zip(xs, xs[1:])]
+    for i in range(len(xs)-1):
+        for j in range(NS if op[i] else NS+NT):
             for m in (1, -1):
-                f = [b.at(s[0], m*ring(s[1], i, s[2])[0], ring(s[1], i, s[2])[1]) for s, i in q]; c = sum(f, V((0, 0, 0)))/4
-                if (f[0]-f[2]).length < 1e-6 or (f[1]-f[3]).length < 1e-6: continue
-                b.face(f, [uv(id, 'skin', i/NS, s[0]/L) for s, i in q], V((c.x, c.y+(.3 if abs(d[0]-a[0]) > .01 else 0), 0)) if abs(d[0]-a[0]) > .01 else V((0, 0, 1)))
-        for p, q in ((a, d), (d, a)):                                                                    # where the opening begins and ends
-            if q[2] and not p[2]: y, z = ring(q[1], NS, q[2]); b.face([b.at(p[0], 0, p[1][2]), b.at(q[0], y, z), b.at(q[0], -y, z)], [uv(id, 'skin', 1, s[0]/L) for s in (p, q, q)], V((0, -1, 0)) if abs(p[0]-q[0]) > .01 else V((0, 0, 1)))
-    for x, o, st in ((0, 1, k.body[0][1:]), (L, -1, k.body[-1][1:])):                                  # flat ends
-        p = [ring(st, j) for j in range(NS+1)]; p += [(-y, z) for y, z in p[-2:0:-1]]
-        b.face([b.at(x, y, z) for y, z in p], [uv(id, 'end', .5+y/1.7, .5-z/1.7) for y, z in p], V((0, 0, o)))
-    c = B(L); canopy(c, k, id); pl = lambda n: (lambda u, v: uv(id, n, u, v))
+                c = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]; f = [b.at(xs[p], m*O[p][q][0], O[p][q][1]) for p, q in c]; ctr = sum(f, V((0, 0, 0)))/4
+                b.face(f, [uv(id, 'skin', D_[p][q]/g, xs[p]/L) for p, q in c], V((ctr.x, ctr.y, 0)))
+    for x, o, nm in ((0, 1, 'end'), (L, -1, 'back')):
+        p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, nm, .5+y/1.36, .5-(z-(0 if x == 0 else (k.body[-1][3]+k.body[-1][4])/2))/1.36) for y, z in p], V((0, 0, o)))
+    fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); inner(k, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
     for bit in k.bits:
-        x = bit[1]
-        if bit[0] == 'mirror': z = arch(k, (x, *lerp(k.canopy, x)), NC)[1]; c.box(pl('metal'), x-.008, x+.008, -.008, .008, z-.01, z+.075); c.box(pl('dark'), x-.03, x+.012, -.055, .055, z+.07, z+.125)
-        if bit[0] == 'mast': z = top(k, x, 0); c.box(pl('plain'), x-.035, x+.035, -.011, .011, z-.02, z+bit[2]*.5, 'b'); c.box(pl('plain'), x-.012, x+.028, -.008, .008, z+bit[2]*.5, z+bit[2], 'b')
-    skin, glass = b.obj('Skin', mat, root), c.obj('Canopy', mat, root, sharp=30); total = sum(len(o.data.polygons) for o in (skin, glass)); print(id, total, 'triangles'); assert total <= 3000
-    hull(skin, 'SkinHull', [b.at(s[0], m*ring(s[1:], j)[0], ring(s[1:], j)[1]) for s in k.body for j in range(0, NS+1, 2) for m in (1, -1)], 0)
-    hull(glass, 'CanopyHull', [c.at(s[0], m*arch(k, s, j)[0], arch(k, s, j)[1]) for s in k.canopy for j in range(0, NC+1, 2) for m in (1, -1)], 0)
+        if bit[0] == 'mirror':
+            x, _, z = k.arch[-1]; x -= .03; z -= .012; fr.tube(P('metal'), [(x, 0, z), (x-.005, 0, z+.075)], .007, 6); c = [(x-.030, 0, z+.075), (x-.012, 0, z+.105)]
+            q = [(.052*math.cos(2*math.pi*i/14), .052*math.sin(2*math.pi*i/14)) for i in range(14)]; f = lambda dx, r: [(x+dx, y*r, z+.115+h*r) for y, h in q]
+            for A_, C_ in ((f(-.035, .35), f(-.022, .85)), (f(-.022, .85), f(0, 1))):
+                for i in range(14): i2 = (i+1) % 14; fr.sheet(P('plain'), [A_[i], C_[i], C_[i2], A_[i2]], (-.3, q[i][0]+q[i2][0], q[i][1]+q[i2][1]))
+            fr.sheet(P('plain'), f(-.035, .35), (-1, 0, 0)); fr.sheet(P('metal'), f(0, 1), (1, 0, 0))
+        if bit[0] == 'mast':
+            x, h = bit[1:]; z = height(lerp(k.body, x), 0)-.01
+            for (z0, w0, t0), (z1, w1, t1) in zip(((z, .055, .014), (z+h*.95, .024, .007)), ((z+h*.95, .024, .007), (z+h, .006, .003))):
+                for m in (1, -1):
+                    for a, c in ((-1, 0), (0, 1)): e = lambda w, t, u: (u*w, m*t*(1-abs(u))); (p0, q0), (p1, q1), (p2, q2), (p3, q3) = e(w0, t0, a), e(w0, t0, c), e(w1, t1, c), e(w1, t1, a); fr.sheet(P('plain'), [(x+p0, q0, z0), (x+p1, q1, z0), (x+p2, q2, z1), (x+p3, q3, z1)], (a+c, m*3, 0))
+        if bit[0] == 'rail':
+            x0, x1 = bit[1:]; X = [x0+(x1-x0)*i/6 for i in range(7)]
+            for m in (1, -1): fr.tube(P('plain'), [(x, m*(edge(k, min(x, k.sill[-1][0]))[0]+.012), edge(k, min(x, k.sill[-1][0]))[1]-.010) for x in X], .011, 6)
+    glass, of = shader('kerbach_cockpit_glass', 'KSP/Alpha/Translucent Specular', 'kerbach_cockpit_glass', False, .9), shader('kerbach_office', 'KSP/Bumped Specular', 'kerbach_office', True, .25)
+    # a seat's view shows the same frames and furniture, so the interior is written from the same meshes
+    skin, frames, panes_, inside = b.obj('Skin', mat, root, 40), fr.obj('Canopy', mat, root, 40), gl.obj('Glass', glass, root, 30), off.obj('Office', of, root, 40); tri = [len(o.data.polygons) for o in (skin, frames, panes_, inside)]; print(id, 'skin, frames, glass, inside', tri, sum(tri), 'triangles'); assert sum(tri) <= 9000
+    if IVA: [bpy.data.objects.remove(o) for o in (skin, panes_)]; return interior(out, id, root, (frames, inside))
+    hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in k.body for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
+    hull(frames, 'CanopyHull', [p*1.0 for h in k.hood[::2] for p in full(hoop(b, k, h))[::6]]+[b.at(k.foot[0], m*k.foot[1], edge(k, k.foot[0])[1]) for m in (1, -1)]+[b.at(k.sill[-1][0], y, z) for y, z in ((0, k.body[-2][3]), (.2, .55), (-.2, .55))], 0)
     # way in and out on the left, beside the seat: KSP looks for trigger boxes with these tags on layer 21. Local Z (Blender Y) points into the part, local Y (Blender Z) to the roof
-    ex = k.eye[0]; s = sill(k, ex); side = lerp(k.body, ex)[0]
-    d, u = V((1, 0, 0)), V((0, -1, 0))
+    ex = k.eye[0]; z = edge(k, ex)[1]; side = lerp(k.body, ex)[0]; d, u = V((1, 0, 0)), V((0, -1, 0))
     for t in ('Airlock', 'Ladder'):
-        e = empty(t.lower(), b.at(ex, -side-.20, s-.05), 0, root); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = t, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.60, .45, .50)
+        e = empty(t.lower(), b.at(ex, -side-.20, z-.05), 0, root); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = t, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.60, .45, .50)
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/cockpit_{id}.mu'))
+
+def interior(out, id, root, objs):
+    k = COCKPITS[id]; b = B(k.L); root.name = 'cockpit_iva_'+id
+    # KSP hangs an interior in its part turned half round the line between the part's Y and -Z; undo that, so that everything below is in the part's own measures
+    pivot = empty('Pivot', (0, 0, 0), 0, root); pivot.rotation_euler = M(((-1, 0, 0), (0, 0, -1), (0, -1, 0))).to_euler()
+    for o in objs: o.parent = pivot
+    ex, ez = k.eye
+    for n, p in (('Eyes', b.at(ex, 0, ez)), ('Seat', b.at(ex, 0, ez-.42))): empty(n, p, 90, pivot)                          # a kerbal sits with his head to local Unity Y and looks along local Z: roof and nose
+    l = bpy.data.lights.new('Lamp', 'POINT'); l.color = (1, .95, .86); l.energy = 450; l.use_custom_distance = True; l.cutoff_distance = 1.6
+    for i in range(32): l.mulightprop.cullingMask[i] = i in (16, 20)                                                        # kerbals and interiors only
+    lamp = bpy.data.objects.new('Lamp', l); bpy.context.collection.objects.link(lamp); lamp.parent = pivot; lamp.location = b.at(ex-.20, 0, ez+.03)
+    for q in bpy.data.objects: q.muproperties.layer = 20
+    bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/cockpit_iva_{id}.mu')); os.makedirs(out+'/../Spaces', exist_ok=True)
+    open(f'{out}/../Spaces/cockpit_iva_{id}.cfg', 'w').write(f'// Interior of a cockpit. Written by toolkit/cockpits.py.\nINTERNAL\n{{\n\tname = kerbachCockpit_{id}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/cockpit_iva_{id}\n\t}}\n\tMODULE\n\t{{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat\n\t\tallowCrewHelmet = false\n\t}}\n}}\n')
 
 CFG = '''// A cockpit of Kerbach Engineering. Written by toolkit/cockpits.py; change the COCKPITS table there, not this file.
 PART
@@ -206,7 +392,10 @@ def config(id):
     k = COCKPITS[id]; units = round(k.fuel/5)          # a unit of liquid fuel weighs 5 kg
     e = k.body[-1]; return tagged(CFG.format(id=id, k=k, h=k.L/2, back=-(e[3]+e[4])/2, mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units) if units else ''))
 
+IVA = 'iva' in sys.argv[3:]
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
-    if len(sys.argv) > 2: build(*sys.argv[1:3]); open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2]))
+    if len(sys.argv) > 2:
+        build(*sys.argv[1:3])
+        if not IVA: open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2])); subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True)
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], q], check=True) for q in PARTS]
