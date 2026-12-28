@@ -74,6 +74,7 @@ def main():
                 if name[1] not in q['parts']: q['parts'].append(name[1])
                 q['uvs'].append((uv, tri))
                 if mesh not in KEEP and mesh not in q['meshes']: q['meshes'].append(mesh)
+    # colors in a PROPERTY need a decimal point: Textures Unlimited reads 1,1,1,1 as 1 of 255, which is black
     N = ':NEEDS[TexturesUnlimited]'; t = '// Paint choices for bombs, rockets, torpedoes, guided weapons, radars and ammo boxes. Needs Textures Unlimited and Module Manager; ignored without them. Written by weapon_skins.py.\n'
     for tex, q in pics.items():
         key = tex.split('/')[-1]; net = pics.get(tex+'_cut')
@@ -83,7 +84,7 @@ def main():
         cut = lambda n: '' if not net else f'\tMATERIAL\n\t{{\n\t\tmode = create\n\t\tshader = {net["mat"].shaderName}\n'+''.join(f'\t\tmesh = {x}\n' for x in net['meshes'])+f'\t\ttexture = _MainTex,{tex}_cut{n}\n\t\tPROPERTY\n\t\t{{\n\t\t\tname = _Cutoff\n\t\t\tfloat = 0.3\n\t\t}}\n\t}}\n'
         S = 'Kerbach_'+''.join(w.capitalize() for w in key.split('_')[1:]); m = q['mat']; meshes = ''.join(f'\t\tmesh = {x}\n' for x in q['meshes']); bump = f'\t\ttexture = _BumpMap,{tex}_NRM\n' if '_BumpMap' in m.textureProperties else ''
         t += f'@PART[{"|".join(q["parts"])}]:FOR[KerbachEngineering]{N}\n{{\n\tMODULE\n\t{{\n\t\tname = KSPTextureSwitch\n\t\tsectionName = Appearance\n\t\tcurrentTextureSet = {S}_Default\n'+''.join(f'\t\ttextureSet = {S}_{x}\n' for x in ['Default']+[s[0] for s in SKINS])+'\t}\n\t%MODULE[SSTURecolorGUI]\n\t{\n\t\t%name = SSTURecolorGUI\n\t}\n}\n'
-        props = ''.join(f'\t\tPROPERTY\n\t\t{{\n\t\t\tname = {n}\n\t\t\tfloat = {v:.3g}\n\t\t}}\n' for n, v in [*m.floatProperties2.items(), *m.floatProperties3.items()])+''.join(f'\t\tPROPERTY\n\t\t{{\n\t\t\tname = {n}\n\t\t\tcolor = {",".join(f"{x:.3g}" for x in v)}\n\t\t}}\n' for n, v in m.colorProperties.items() if n in ('_Color', '_SpecColor'))
+        props = ''.join(f'\t\tPROPERTY\n\t\t{{\n\t\t\tname = {n}\n\t\t\tfloat = {v:.3g}\n\t\t}}\n' for n, v in [*m.floatProperties2.items(), *m.floatProperties3.items()])+''.join(f'\t\tPROPERTY\n\t\t{{\n\t\t\tname = {n}\n\t\t\tcolor = {",".join(f"{x:.2f}" for x in v)}\n\t\t}}\n' for n, v in m.colorProperties.items() if n in ('_Color', '_SpecColor'))
         t += f'KSP_TEXTURE_SET{N}\n{{\n\tname = {S}_Default\n\ttitle = Original\n\trecolorable = false\n\tMATERIAL\n\t{{\n\t\tmode = create\n\t\tshader = {m.shaderName}\n{meshes}\t\ttexture = _MainTex,{tex}\n{bump}{props}\t}}\n{cut("")}}}\n'
         for s, title, color in SKINS:
             t += f'KSP_TEXTURE_SET{N}\n{{\n\tname = {S}_{s}\n\ttitle = {title}\n\trecolorable = true\n\tMATERIAL\n\t{{\n\t\tmode = create\n\t\tshader = TU/Metallic\n\t\tkeyword = TU_RECOLOR\n{meshes}'+''.join(f'\t\tvector = {w},{v:.3f},{v:.3f},{v:.3f}\n' for w, v in zip(('_DiffuseNorm', '_MetalNorm', '_SmoothnessNorm'), means[key]))
