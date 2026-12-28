@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**214 parts** so far. Click a heading to open its list.
+**218 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -114,7 +114,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Cockpits</b> (43)</summary>
+<summary><b>Cockpits</b> (47)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -129,6 +129,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Fiat CR.42 Falco Cockpit | Italy | Interwar | The pilot's office of the CR.42 Falco, last of the great biplane fighters: no hood, just a good windscreen, a leather-padded rim and the wind. |
 | Hawker Fury Cockpit | UK | Interwar | The open cockpit of the Hawker Fury, the RAF's first fighter to pass 200 miles an hour in level flight. |
 | Heinkel He 51 Cockpit | Germany | Interwar | The open cockpit of the He 51, the Luftwaffe's first fighter: a small windscreen, a padded rim, a headrest and plenty of fresh air. |
+| Tupolev TB-3 Cockpit | USSR | Interwar | The nose of the TB-3, the big corrugated bomber of the 1930s. |
 | Curtiss P-40E Warhawk Cockpit | USA | WWII, to 1942 | The pilot's office of the P-40E: a wide, framed sliding hood, a flat windscreen, and windows let into the spine, so that the pilot can look back over both shoulders. |
 | Douglas SBD Dauntless Cockpit | USA | WWII, to 1942 | The long glasshouse of the SBD Dauntless, the dive bomber that turned the war in the Pacific in about five minutes. |
 | Gloster Gladiator Cockpit | UK | WWII, to 1942 | The pilot's office of the Gladiator, the last British biplane fighter and the first with a roof over the pilot: a framed windscreen, a sliding hood and doors in both sides. |
@@ -140,14 +141,17 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Martin B-26 Marauder Cockpit | USA | WWII, to 1942 | The round nose of the B-26B, from its clear tip to the bulkhead behind the pilots: two pilots side by side under glazed hatches, and ahead of them, down in the nose, the bombardier behind his sight. |
 | Messerschmitt Bf 109 G Cockpit | Germany | WWII, to 1942 | The pilot's office of the Bf 109 G-6: narrow and deep, under a heavy framed hood of flat panes that swings open to the side. |
 | Mitsubishi A6M2 Zero Cockpit | Japan | WWII, to 1942 | The pilot's office of the A6M2 Zero: a long hood of many small panes with a clear view all round, and the breeches of two machine guns beside the instrument panel. |
+| Petlyakov Pe-2 Cockpit | USSR | WWII, to 1942 | The front of the first production Pe-2: a nose glazed below and on the sides, through which the dive bomber's crew kept the target in sight, and a framed canopy that runs out in a fairing on the spine. |
 | Polikarpov I-16 Cockpit | USSR | WWII, to 1942 | The pilot's office of the I-16, first of the fast monoplanes and one of the shortest: a glazed windscreen, half-doors that fold down at the pilot's elbows, and a smooth wooden body round everything. |
 | Supermarine Spitfire Mk IX Cockpit | UK | WWII, to 1942 | The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing that runs into the spine. |
 | Tupolev Tu-2S Cockpit | USSR | WWII, to 1942 | The nose of the Tu-2S: a framed canopy that grows out of the fuselage sides, and the glazed chin through which the bombs were aimed. |
 | Yakovlev Yak-9 Cockpit | USSR | WWII, to 1942 | The pilot's office of the Yak-9: a framed windscreen, a sliding hood and a long glazed tail that lets the pilot see behind. |
 | de Havilland Mosquito B.IV Cockpit | UK | WWII, to 1942 | The nose of the Mosquito B.IV, the wooden bomber that outran the fighters: a clear tip with an oval aiming pane, and a low canopy with a blister on each side to look back and down. |
+| Avro Lancaster Cockpit | UK | WWII, from 1943 | The nose of the Avro Lancaster, from the bomb aimer's clear blister with its flat aiming pane to the joint behind the astrodome. |
 | Bell P-59A Airacomet Cockpit | USA | WWII, from 1943 | The whole nose of the P-59A Airacomet, America's first jet fighter: a tall egg of a fuselage with a framed hood and a small window behind it on each side. |
 | Boeing B-17G Flying Fortress Cockpit | USA | WWII, from 1943 | The nose of the B-17G, from its clear tip to the bulkhead behind the pilots: flight deck for two, and below it the bombardier behind his flat aiming pane and the navigator's table under the astrodome. |
 | Bristol Beaufighter Cockpit | UK | WWII, from 1943 | The whole nose of the Beaufighter, blunt and closed, with the pilot high up behind a flat armoured windscreen and a roomy glazed cabin. |
+| Consolidated B-24J Liberator Cockpit | USA | WWII, from 1943 | The deep nose of the B-24J, from the slanted aiming pane to the bulkhead behind the pilots. |
 | Focke-Wulf Fw 190 A-8 Cockpit | Germany | WWII, from 1943 | The pilot's office of the Fw 190 A-8: a thick sloping armoured pane, a sliding hood that runs far back over the fuselage and more switches than any other fighter of its day. |
 | Hawker Sea Fury Cockpit | UK | WWII, from 1943 | The pilot's office of the Sea Fury: a flat armoured windscreen and a blown bubble hood, set high on a hump so that the pilot can look down over the big engine onto a carrier's deck. |
 | Hawker Typhoon IB Cockpit | UK | WWII, from 1943 | The pilot's office of a late Typhoon IB: a thick flat windscreen and the one-piece bubble hood that replaced the early car doors. |
