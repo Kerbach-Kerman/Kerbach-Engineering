@@ -52,7 +52,7 @@ BOMBS = dict(
         cone=(68, YELLOW), pocket=((-8, 0),), strap=(0,), text=(44.8, 'SC 1000', 'KERBACH ENGINEERING', BLACK), nose=None,
         source='OP 1666, SC 1000 L2: 109.5 in long, 25.6 in wide, tail 24 in; 1,002 kg with 600 kg of explosive.', tags='sc1000 1000 kg hermann german germany luftwaffe stuka ju87 ju88 he111 do217',
         text_='Nicknamed Hermann, after a certain stout Reichsmarschall. The ring around the nose keeps it from digging in too deep or skipping off water.'),
-    hc4000=dict(title='HC 4000 lb Bomb "Cookie"', short='4000 lb HC', kg=1783, tnt=1343, cd=.6, seg=20, colour=GREEN, body=83, cg=43, lug=(2.8, 2.0), lugs=(0,), end='flat',
+    hc4000=dict(title='HC 4000 lb Bomb "Cookie"', blast='KerbachEngineering/Explosions/blast_cookie', short='4000 lb HC', kg=1783, tnt=1343, cd=.6, seg=20, colour=GREEN, body=83, cg=43, lug=(2.8, 2.0), lugs=(0,), end='flat',
         case=[(0, 5), (1.6, 9), (4, 12.6), (7, 14.6), (9, 15), (82.6, 15), (83, 14.5), (110, 14.5)], fin=None, brace=None,
         bands=((3, 2, LIME), (8.3, .7, RED)), seams=(46,), text=(12, 'H.C. 4000 LB', 'MK IV', WHITE), text2=('AMATOL 60/40', 'KERBACH ENGINEERING'), nose='pistols',
         source='OP 1665, Mark IV: 110 in long, 30 in wide; 3,930 lb with 2,960 lb of Amatol, counted as TNT.', tags='hc4000 4000 lb pound hc cookie blockbuster british britain raf lancaster mosquito halifax wellington high capacity',
@@ -236,7 +236,7 @@ PART:NEEDS[BDArmory]
 		simpleStableTorque = {4*length:.1f}
 		rndAngVel = 0.5
 		liftArea = 0
-		explModelPath = BDArmory/Models/explosion/explosionLarge
+		explModelPath = {b.get('blast', 'BDArmory/Models/explosion/explosionLarge')}
 		explSoundPath = BDArmory/Sounds/explode1
 		engageAir = false
 		engageMissile = false
