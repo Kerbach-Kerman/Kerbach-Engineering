@@ -1,7 +1,7 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
 aft:NAME:Y:UP:HIDE+HIDE does the same for an engine behind the cockpit (the y of its upper node, and the height of the cockpit's rear attach point in the cockpit's own measures).
-Views: front, rear, side (true side view, to lay over a drawing; side:x,width for another middle and width in metres), top, wide:x0,x1 (a true side view from x0 to x1, for a cockpit with its engine), photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes), seat2:left,up (the gunner's, who looks aft).
+Views: front, rear, side (true side view, to lay over a drawing; side:x,width for another middle and width in metres), top, wide:x0,x1 (a true side view from x0 to x1, for a cockpit with its engine), photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes; a third number = another seat, as 3), seat2:left,up (the second seat's; a gunner looks aft).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -35,8 +35,9 @@ views = sys.argv[4:]
 box = lambda o: [f(v.co[i] for v in o.data.vertices) for i in range(3) for f in (min, max)]
 for n in ('Office', 'Canopy'): a, b = box(found['out'+n+'_mesh']), box(found['in'+n+'_mesh']); assert max(abs(p-q) for p, q in zip(a, b)) < .002, ('the interior is not where the outside shows it', n, a, b)
 seat, eyes = found['inSeat'], found['inEyes']; head, look = seat.to_3x3()@V((0, 0, 1)), seat.to_3x3()@V((0, 1, 0)); assert head.y < -.99 and look.z > .99, 'the seat is turned wrongly'; print('interior and seat are in place')
-if 'inSeat2' in found: q = found['inSeat2'].to_3x3(); assert (q@V((0, 0, 1))).y < -.99 and (q@V((0, 1, 0))).z < -.99, 'the gunner is turned wrongly'
-sk = box(found['outSkin_mesh']); L = sk[5]-sk[4]
+for k in ('2', '3', '4'):
+    if 'inSeat'+k in found: q = found['inSeat'+k].to_3x3(); assert (q@V((0, 0, 1))).y < -.99 and abs((q@V((0, 1, 0))).z) > .99, ('a seat is turned wrongly', k)      # a co-pilot looks ahead, a gunner or navigator aft
+sk = box(found['outSkin_mesh']); L = -2*sk[4]      # the rear end; a glazed nose reaches further forward than its skin
 if views[0].startswith('engine:'):
     _, n, back, z, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(z), L/2-float(back)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 if views[0].startswith('aft:'):
@@ -59,5 +60,5 @@ for i, v in enumerate(views):
     elif n == 'wide': cam.data.type = 'ORTHO'; cam.data.ortho_scale = a[1]-a[0]; S.render.resolution_x, S.render.resolution_y = 1800, 600; m = (a[0]+a[1])/2; aim(at(m, -5, .1), at(m, 0, .1))
     elif n == 'photo': cam.data.lens = a[6]; aim(at(*a[:3]), at(*a[3:6]))
     else:
-        cam.data.lens = 18; y, t = map(math.radians, a or (0, 0)); e = found['inEyes2' if n == 'seat2' else 'inEyes'].translation; p.location = e+V((0, -.02, .2)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, -1 if n == 'seat2' else 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(e, e+Matrix.Rotation(t, 3, r)@f)
+        cam.data.lens = 18; k = str(int(a[2])) if len(a) > 2 else '2' if n == 'seat2' else ''; eyes = found['inEyes'+k]; aft = found['inSeat'+k].to_3x3()@V((0, 1, 0)); y, t = map(math.radians, a[:2] or (0, 0)); y += math.pi*(aft.z < 0); p.location = eyes.translation+V((0, -.02, .2 if aft.z > 0 else -.2)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(eyes.translation, eyes.translation+Matrix.Rotation(t, 3, r)@f)
     S.render.filepath = f'{out}{i}.jpg'; bpy.ops.render.render(write_still=True)
