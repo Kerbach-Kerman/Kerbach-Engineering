@@ -11,7 +11,7 @@ Country = where it was designed or, for a licensed type, whose version it is; ''
 import glob, os, re, sys
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
-ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile'.split()
 
 # role: part name, era, country
 PARTS = {name: (era, country, role) for role, table in dict(
@@ -42,12 +42,17 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachBomb_cooper ww1 uk;      kerbachBomb_puw12 ww1 de
         kerbachBomb_sc50 interwar de;   kerbachBomb_sc250 interwar de; kerbachBomb_fab100 interwar ussr; kerbachBomb_type97 interwar jp
         kerbachBomb_anm64 ww2early us;  kerbachBomb_anm65 ww2early us; kerbachBomb_sc1000 ww2early de; kerbachBomb_sc2500 ww2early de
-        kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr''',
+        kerbachBomb_hc4000 ww2early uk; kerbachBomb_type99 ww2early jp; kerbachBomb_fab5000 ww2late ussr
+        kerbachBomb_gp250 interwar uk;  kerbachBomb_anm30 interwar us; kerbachBomb_gp500 ww2early uk
+        kerbachBomb_fab250 ww2early ussr; kerbachBomb_fab1000 ww2early ussr; kerbachBomb_anm56 ww2late us''',
     rocket='''
         kerbachRocket_rs132 interwar ussr; kerbachRocket_rp3 ww2late uk; kerbachRocket_hvar ww2late us
-        kerbachRocket_r4m ww2late de;   kerbachRocket_wgr21 ww2late de''',
+        kerbachRocket_r4m ww2late de;   kerbachRocket_wgr21 ww2late de
+        kerbachRocket_m8 ww2late us;    kerbachRocket_s5 postwar ussr''',
     torpedo='''
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
+    missile='''
+        kerbachMissile_fritzx ww2late de''',
     ammo='''
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late de
@@ -58,7 +63,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachCockpit_camel ww1 uk; kerbachCockpit_spad13 ww1 fr; kerbachCockpit_dr1 ww1 de''',
     # structure has no role word of its own: era only
     none='''
-        kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_bomb_bay interwar
+        kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
