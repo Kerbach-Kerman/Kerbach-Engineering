@@ -302,6 +302,23 @@ namespace KerbachEngineering.Shapes
             places.Add(new Place { name = name + "B", at = joint, turn = Turn.Look(to - joint, flat) });
         }
 
+        // ---- on the ground
+
+        /// <summary>What KSP's wheel is told the wheel weighs, in tonnes. It only uses that for the wheel's spin, but below 0.01 it switches the wheel off,
+        /// and the bare wheel left behind has a spring thousands of times too hard: a light tail wheel threw the whole craft into the air.</summary>
+        public float SpinMass { get { return Mathf.Max(.012f, wheelMass); } }
+
+        /// <summary>The spring (kN per metre) and damper (kN per metre a second) of all wheels together. The rated weight presses it in by Sag of its way, and
+        /// it comes to rest without much bouncing. KSP works it out once in every step of the game, so a gear rated for far more than the craft weighs
+        /// would push it off the ground harder than it came down: it is made no harder than a fifth of the craft (what a wheel far from the middle has
+        /// to push up) can follow.</summary>
+        public void Spring(float softness, float craft, float step, out float rate, out float damper)
+        {
+            float held = .2f * Mathf.Max(.05f, craft);
+            rate = Mathf.Min(size.rating * 9.81f / (Sag * travel) / Mathf.Clamp(softness, .3f, 3), .25f * held / (step * step));
+            damper = Mathf.Min(.8f * Mathf.Sqrt(rate * size.rating), .45f * held / step);
+        }
+
         // ---- weight
 
         void Weigh()
@@ -432,11 +449,11 @@ namespace KerbachEngineering.Shapes
                 if (wheel == null) Tire(wheel = new MeshData());
                 pieces.Add(new Piece { name = "Wheel" + i, mesh = wheel });
             }
-            // collision: a plate at the surface and a box round the leg down to the axle
+            // collision: a plate at the surface and a box round the leg down to where the axle comes up to
             float plate = Mathf.Max(.05f, 2 * k);
             Box(baseHull, new Vector3(-plate, -.02f, -plate), new Vector3(plate, .02f, plate), Turn.None);
             Turn stand = Turn.Look(forward - way * Vector3.Dot(forward, way), -way);
-            Box(legHull, new Vector3(-1.3f * k, -leg, -1.3f * k), new Vector3(1.3f * k, 0, 1.3f * k), stand);
+            Box(legHull, new Vector3(-1.3f * k, -Mathf.Max(.3f * leg, leg - slide), -1.3f * k), new Vector3(1.3f * k, 0, 1.3f * k), stand);
         }
 
         // the outline of what lies in the surface when folded, or the part of it that a door covers: for places along the folded leg, the edges to either side

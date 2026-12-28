@@ -40,6 +40,23 @@ static class GearTests
             for (int i = 0; i < h.triangles.Count; i += 3) v += Vector3.Dot(h.vertices[h.triangles[i]], Vector3.Cross(h.vertices[h.triangles[i + 1]], h.vertices[h.triangles[i + 2]])) / 6;
             Check(h.triangles.Count == 36 && v > 0, name + " collision shape closed and outward");
         }
+        Check(g.SpinMass > .0101f, name + ": KSP switches a wheel of " + g.SpinMass + " t off");
+        // set down at 3 m/s in the game's own steps, on a craft from a tenth to three times what the gear is rated for, and as much of it as the wheel has to
+        // push up: it never leaves faster than it came, and comes to rest
+        foreach (float craft in new[] { .1f, .5f, 1f, 3f })
+            foreach (float share in new[] { .2f, .5f, 1f })
+                foreach (float soft in new[] { .3f, 1f, 3f })
+                {
+                    float rate, damper, m = share * Mathf.Max(.05f, craft * s.rating), x = 0, v = 3, fastest = 0;
+                    g.Spring(soft, Mathf.Max(.05f, craft * s.rating), .02f, out rate, out damper);
+                    for (int i = 0; i < 1500; i++)
+                    {
+                        float force = x > 0 ? Mathf.Max(0, rate * x + damper * v) : 0;
+                        v += (9.81f - force / m) * .02f; x += v * .02f;
+                        if (i < 1400) fastest = Mathf.Max(fastest, -v);
+                    }
+                    Check(fastest < 3 && Mathf.Abs(v) < .05f, name + " on the ground: craft " + craft + " share " + share + " softness " + soft + " leaves at " + fastest + " m/s, ends at " + v);
+                }
         // folded out: the bottom of the tire where it was asked, upright, pointing ahead
         var pose = g.Pose(0, 0, 0, 0).ToDictionary(p => p.name);
         Check(Mathf.Abs(Vector3.Dot(pose["Wheel0"].at, s.up) - s.tire / 2 + s.height) < 2e-3f, name + " height " + (s.tire / 2 - Vector3.Dot(pose["Wheel0"].at, s.up)) + " instead of " + s.height);

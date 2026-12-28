@@ -280,7 +280,7 @@ namespace KerbachEngineering
             // KSP's wheel modules read these when the flight starts
             GearSize size = shape.size;
             var wheelModule = part.Modules.GetModule<ModuleWheelBase>();
-            wheelModule.radius = size.tire / 2; wheelModule.center = Vector3.zero; wheelModule.mass = Mathf.Max(.004f, shape.wheelMass); wheelModule.groundHeightOffset = shape.peak;
+            wheelModule.radius = size.tire / 2; wheelModule.center = Vector3.zero; wheelModule.mass = shape.SpinMass; wheelModule.groundHeightOffset = shape.peak;
             if (Brakes != null) Brakes.maxBrakeTorque = size.rating * 9.81f * .8f * size.tire / 2;        // at 100 %, it slows the rated weight by 0.8 g
             var damage = part.Modules.GetModule<ModuleWheelDamage>();
             if (damage != null) { damage.stressTolerance = 2.4f * size.rating; damage.impactTolerance = 40 * 9.81f * size.rating; }
@@ -397,19 +397,19 @@ namespace KerbachEngineering
             Spring();
         }
 
-        // the spring: under the rated weight it is pressed in by GearShape.Sag of its way, and it comes to rest without much bouncing
         void Spring()
         {
             KSPWheelController wheel = wheelBase == null ? null : wheelBase.Wheel;
             if (wheel == null || wheel.wheelCollider == null) return;
             GearSize size = shape.size;
-            float rate = size.rating * 9.81f / (GearShape.Sag * shape.travel) / Mathf.Clamp(softness, .3f, 3);
+            float rate, damper;
+            shape.Spring(softness, vessel == null ? size.rating : (float)vessel.totalMass, Time.fixedDeltaTime, out rate, out damper);
             var spring = wheel.wheelCollider;
             spring.suspensionTransform = suspension; spring.updateSuspension = true;
             spring.suspensionDistance = shape.travel; spring.suspensionAnchor = 0; spring.suspensionOffset = 0;
             spring.groundPenetration = Mathf.Min(.02f, .03f * size.tire);
             spring.springRate = rate;
-            spring.damperRate = .8f * Mathf.Sqrt(rate * size.rating);
+            spring.damperRate = damper;
             if (posedFold == 0 && !wheelPlaced && target != null)
             {
                 wheel.SetWheelTransform(target.position, target.rotation);          // exactly folded out: KSP stops a hundredth before
