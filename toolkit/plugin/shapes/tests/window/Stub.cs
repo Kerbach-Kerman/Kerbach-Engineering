@@ -1,6 +1,6 @@
 // Stand-ins for the parts of Unity and KSP that the fuselage's Shape window uses, so preview.sh can draw the window and its handles outside the game.
 // The window calls a member that is missing here: add it to the class KerbachProceduralFuselage near the end.
-using System;using System.Collections.Generic;using System.Linq;using UnityEngine;using KerbachEngineering;using KerbachEngineering.Shapes;
+using System;using System.Collections.Generic;using System.Linq;using UnityEngine;using KerbachEngineering;using KerbachEngineering.Shapes;using Event=UnityEngine.Event;using GUI=UnityEngine.GUI;using Screen=UnityEngine.Screen;
 namespace UnityEngine{
 public enum EventType{Layout,Repaint,MouseDown,MouseDrag,MouseUp} public enum FocusType{Passive}
 public class Event{public static Event current=new Event();public EventType type=EventType.Repaint;public Vector2 mousePosition;public int button;public EventType GetTypeForControl(int c){return type;}public void Use(){}}
@@ -33,8 +33,8 @@ public static class GUIUtility{public static int keyboardControl;public static i
 public enum TextureFormat{RGBA32} public enum FilterMode{Point} public enum TextureWrapMode{Clamp}
 public class Texture2D{public string file;int w,h;Color32[] all;public HideFlags hideFlags;public FilterMode filterMode;public TextureWrapMode wrapMode;public Texture2D(int a,int b){}public Texture2D(int a,int b,TextureFormat f,bool m){w=a;h=b;}public void SetPixels32(Color32[] c){all=c;}
 public string Text(){return w+","+h+","+string.Join("",all.Select(c=>c.r.ToString("x2")+c.g.ToString("x2")+c.b.ToString("x2")+c.a.ToString("x2")));}public void SetPixel(int a,int b,Color c){}public void Apply(){}}
-public static class Time{public static float realtimeSinceStartup=5;} public static class Screen{public static int width=2560,height=1500;}
-public static class GUI{public static GUISkin skin=new GUISkin();public static string tooltip="";public static Color color=Color.white,contentColor=Color.white;public static float angle;static Matrix4x4 m;public static Matrix4x4 matrix{get{return m;}set{angle=0;}}
+public static class Time{public static float realtimeSinceStartup=5;} public static class Screen{public static int width=int.Parse(Environment.GetEnvironmentVariable("WIDE")??"2560"),height=int.Parse(Environment.GetEnvironmentVariable("HIGH")??"1500");}
+public static class GUI{public static bool enabled=true;public static GUISkin skin=new GUISkin();public static string tooltip="";public static Color color=Color.white,contentColor=Color.white;public static float angle;static Matrix4x4 m;public static Matrix4x4 matrix{get{return m;}set{angle=0;}}
 static Vector2 off;static void O(string k,Rect r,string t,Color c,float v=0){Console.WriteLine(string.Join("\t",new[]{k,(r.x+off.x).ToString("R"),(r.y+off.y).ToString("R"),r.width.ToString("R"),r.height.ToString("R"),angle.ToString("R"),c.r+","+c.g+","+c.b+","+c.a,v.ToString("R"),t}));}
 public static bool Button(Rect r,string t){O("button",r,t,contentColor);return false;}public static bool Button(Rect r,GUIContent t){return Button(r,t.text);}public static bool Button(Rect r,GUIContent t,GUIStyle s){O("picture",r,t.text,contentColor);return false;}
 public static void Label(Rect r,string t){O("label",r,t,contentColor);}public static void Label(Rect r,GUIContent t){Label(r,t.text);}
@@ -74,13 +74,13 @@ if(a.Length==3){ // drags every handle and says how far it ends up from the poin
  int nn=0;var kinds=new List<string>();Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);foreach(object h in (System.Collections.IEnumerable)get("shown"))nn++;
  var s0=f.s;float len0=f.length;
  for(int q=0;q<nn;q++){f.s=new SectionSize();f.s.stations=s0.stations.Select(z=>z.Clone()).ToList();f.length=len0;f.part.transform.position=Vector3.zero;typeof(ProfileEditor).GetMethod("Show",F).Invoke(null,new object[]{int.Parse(a[0])});Input.down=false;mouse(new Vector2(5,5));ev(EventType.Layout);
-  object h=((System.Collections.IList)get("shown"))[q];string w=G(h,"what").ToString();Vector2 at=(Vector2)G(h,"at");Vector2[] ring=(Vector2[])G(h,"ring");
-  if(w=="Corner"){if(!(bool)G(h,"faces"))continue;}if(w=="Ring"){bool[] near=(bool[])G(h,"near");int k=Array.IndexOf(near,true);if(k<0)continue;at=ring[k];}
+  object h=((System.Collections.IList)get("shown"))[q];string w=G(h,"what").ToString();float fac=Scaled.Factor;Vector2 at=(Vector2)G(h,"at")*fac;Vector2[] ring=(Vector2[])G(h,"ring");
+  if(w=="Corner"){if(!(bool)G(h,"faces"))continue;}if(w=="Ring"){bool[] near=(bool[])G(h,"near");int k=Array.IndexOf(near,true);if(k<0)continue;at=ring[k]*fac;}
   mouse(at);ev(EventType.Layout);object hv=get("hover");string got=hv==null?"nothing":G(hv,"what").ToString()+G(hv,"station");
   ev(EventType.MouseDown);Input.down=true;Vector3 wo=(Vector3)G(h,"origin"),wy=(Vector3)G(h,"way");Vector3 p=cam.WorldToScreenPoint(wo+wy*1.0f);Vector3 p0=cam.WorldToScreenPoint(wo);Vector2 mv=new Vector2(p.x-p0.x,-(p.y-p0.y));
   int st=(int)get("station");var c0=((Station)get("current")).Clone();
   if(w=="Corner"){mv=new Vector2(37,-22);}mouse(at+mv);ev(EventType.Layout);ev(EventType.Layout);var c1=(Station)get("current");object pl=get("pulled");string lab=pl==null?"-":(string)typeof(ProfileEditor).GetMethod("Label",F).Invoke(null,new[]{pl});
-  Vector2 best=new Vector2(9999,0);foreach(object z in (System.Collections.IEnumerable)get("shown"))if(G(z,"what").ToString()==w&&w!="Ring"){Vector2 dd=(Vector2)G(z,"at")-(at+mv);if(dd.magnitude<best.magnitude)best=dd;}
+  Vector2 best=new Vector2(9999,0);foreach(object z in (System.Collections.IEnumerable)get("shown"))if(G(z,"what").ToString()==w&&w!="Ring"){Vector2 dd=(Vector2)G(z,"at")*fac-(at+mv);if(dd.magnitude<best.magnitude)best=dd;}
   real.WriteLine(w+G(h,"station")+" hovered="+got+" now station "+st+" "+lab+" | "+(w.StartsWith("Corner")?c0.outline.points[(int)G(h,"corner")]+">"+c1.outline.points[(int)G(h,"corner")]:"")+" w "+c0.width+">"+c1.width+" h "+c0.height+">"+c1.height+" at "+c0.at+">"+c1.at+" len "+f.length+" | handle off pointer by "+best.magnitude.ToString("0.0")+" px of "+mv.magnitude.ToString("0"));}
  return;}
 var tw=Console.Out;Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);Console.SetOut(tw);GUI.skin=WindowStyle.Skin;WindowStyle.Skin.Write();ev(EventType.Repaint);}}

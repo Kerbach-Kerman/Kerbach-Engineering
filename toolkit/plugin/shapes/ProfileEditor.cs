@@ -779,12 +779,9 @@ namespace KerbachEngineering
 
         internal static void Line(Vector2 a, Vector2 b, Color color, float width)
         {
-            Matrix4x4 matrix = GUI.matrix;
             Color old = GUI.color;
             GUI.color = color;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg, a);
-            GUI.DrawTexture(new Rect(a.x, a.y - width / 2, (b - a).magnitude, width), White);
-            GUI.matrix = matrix;
+            GUI.Line(a, b, width, White);
             GUI.color = old;
         }
     }

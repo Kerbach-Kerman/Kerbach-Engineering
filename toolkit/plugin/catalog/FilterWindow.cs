@@ -46,7 +46,7 @@ namespace KerbachEngineering
             var corners = new Vector3[4];
             list.GetWorldCorners(corners);
             Vector3 corner = RectTransformUtility.WorldToScreenPoint(UIMasterController.Instance.uiCamera, corners[2]);
-            window.x = corner.x + 30; window.y = Screen.height - corner.y;
+            window.x = corner.x / Scaled.Factor + 30; window.y = Screen.height - corner.y / Scaled.Factor;
         }
 
         /// <summary>From OnGUI.</summary>
@@ -58,7 +58,7 @@ namespace KerbachEngineering
             window.x = Mathf.Clamp(window.x, 60 - Wide, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             Rect before = window;
             window = GUI.Window(0x4B455054, window, Window, "");
-            if (window.position != before.position) moved = true;
+            if ((window.position - before.position).magnitude > 1) moved = true;
             // while the pointer is over the window, clicks must not reach the craft behind it
             if (window.Contains(Event.current.mousePosition)) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
