@@ -8,7 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
-import a6m2_shape as zero, camel_shape as sop
+import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
@@ -18,7 +18,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); the first one, (x, how far behind, how far outside), follows the windscreen's hoop so that no gap opens between them; a short one, (x, how far outside), follows the spine's outline like the glazing behind it
 # tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
 # lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
-# bits = ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height, how far its top leans forward or nothing) on the spine, ('brace',) a narrow turnover brace in place of the back armour, ('breeches', side, up) two machine guns reaching into the cockpit, ('rail', x, x) under the hood, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
+# bits = ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height, how far its top leans forward or nothing) on the spine, ('brace',) a narrow turnover brace in place of the back armour, ('breeches', side, up) two machine guns reaching into the cockpit, ('rail', x, x) under the hood, ('step', (x, side, up) ...) a stirrup on one side, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
 # cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
 # panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not, faces along a curve or nothing). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
 # ('blister', x, x, side, half width, height): a teardrop bump on both sides of the upper skin, blunt in front; keep its start 10 mm behind the joint
@@ -31,7 +31,8 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # curve = x of the bends of windscreen side panes that are not flat
 # pit = open cockpit, no hood: hood is then ((x of the opening's rear edge, ()),), brow, arch and tail None, sill the rim right round to the rear edge, and panes only the windscreen's (or None). A dictionary, any entry may be left out:
 #   roll = radius of the leather padding on the rim, start = x where it begins; arch = padded hoop behind the windscreen, (x, side, up) from its foot to the crown; sight = how far the gun sight stands (behind, above) its usual place; stick = how far the stick stands ahead of the eyes, if not .33;
-#   cover = True if the deck runs on over the instrument panel, which then fills the fuselage up to it; board = its material, dials = its dials (name, side, up from its top, radius), plates = (name, side, side, up, up) of its flat pieces;
+#   shield = thickness of a plate that closes the arch, keep = points of the measured sections (of 25) that are corners and must stay, dials = the few instruments of an early aircraft in place of the usual panel: (name, side, up from the panel's edge, radius) or (name, side, side, up, up);
+#   cover = True if the deck runs on over the instrument panel, which then fills the fuselage up to it (dials are then measured from its top); board = its material;
 #   rest = headrest fairing on the spine, (x, half width, top) from its face to its end; its leather pad sits on the face
 # A hood hoop may also be measured: (((x, side, up), ...), ) from sill to crown.
 Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall real window crest curve cuts panes pit', defaults=(None,)*7)
@@ -231,6 +232,17 @@ COCKPITS = dict(
   'a6m a6m2 zero reisen zeke mitsubishi nakajima sakae fighter japanese navy cockpit canopy pilot command',
   "The pilot's office of the A6M2 Zero: a long hood of many small panes with a clear view all round, and the breeches of two machine guns beside the instrument panel. There is no armour anywhere; the designers were proud of the weight they saved. The fuel tank between engine and panel holds 145 litres. Both ends are the Zero's own slim fuselage: attach a Sakae 12, press its Match button, and the cowl runs straight into it.",
   'green', None, None, None, None, zero.CUTS, zero.panes()),
+ # Fokker Dr.I: measured in dr1_shape.py. Height 0 is the propeller line; x = 0 is .33 m behind the real firewall, where the Oberursel's part ends.
+ dr1=Cockpit('Fokker Dr.I Dreidecker Cockpit', 'ww1', 'de', 1.97, tri.BODY, tri.SILL,
+  (tri.SILL[0][0], tri.SILL[0][1], None), None, None, ((tri.SILL[-1][0], ()),), None,
+  (([(0, .387), (1.97, .372)], 1), ([(0, .318), (1.57, .012)], 1), ([(0, -.300), (1.57, -.012)], 1), ([(.62, .387), (.62, .522)], 2), ([(1.15, .418), (1.15, .378)], 0), ([(1.425, .53), (1.425, .378)], 0),
+   ([(.11, -.31), (.11, -.42)], 0), ([(0, -.345), (.75, -.345), (1.455, -.400)], 0), ([(1.02, -.352), (1.02, -.45)], 0), ([(1.455, .372), (1.455, .05)], 0), ([(1.455, -.05), (1.455, -.40)], 0)),
+  ([(1.47, .40), (1.95, .40)],), (), ((.045, .002),), (('step', ((1.335, -.17, -.40), (1.345, -.17, -.495), (1.475, -.17, -.487), (1.480, -.17, -.40))),), .965, (1.215, .775), 95, 54, 130,
+  'fokker dr.i dr1 triplane dreidecker red baron richthofen oberursel fighter german luftstreitkraefte wwi great war open cockpit pilot command',
+  "The pilot's office of the Dr.I: a leather-padded hole behind two gun butts, and as much fresh air as three wings can spare. There is no windscreen. A low fairing runs back from the rim. The fuel tank ahead of the pilot's knees holds 72 litres, good for an hour and a half. Both ends are the triplane's own fuselage: attach an Oberursel UR.II and press its Match button, and the round cowl runs into the flat sides. The guns and the wings are up to you.",
+  'canvas', None, None, None, None, tri.CUTS, None,
+  dict(roll=.019, start=.925, arch=((.925, .212, .492), (.912, .226, .532), (.898, .200, .582), (.888, .145, .612), (.884, .075, .626), (.883, 0, .630)), shield=.006, keep=(10, 16),
+   dials=(('rpm', 0, -.075, .047), ('compass', -.118, -.085, .040), ('altimeter', .115, -.085, .036), ('fuel', -.060, -.185, .028), ('oilpress', .058, -.185, .028), ('switches', .13, .25, -.235, -.165)))),
  # F4F-4: sections, panel lines, wheel wells and canopy off Jumpei Temma's sheets (1/48, 246 points a metre), checked against the Duet table (width 1.39, 1.39; height 1.72). Height 0 is the propeller line.
  # The R-1830 ends 1.387 m behind its cowl's lip, .52 m ahead of the real firewall, so this part starts there and brings the bay over the wheels with it.
  f4f=Cockpit('Grumman F4F Wildcat Cockpit', 'ww2early', 'us', 2.271,
@@ -264,8 +276,7 @@ COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, so
   'sopwith camel f.1 clerget rotary biplane fighter british rfc rnas first world war great war wwi open cockpit windscreen pilot command',
   "The pilot's office of the Sopwith Camel: a hole in a wooden box with a leather rim, a knee-high windscreen and a wooden board with a handful of dials. The hump in front of it once covered two machine guns and gave the aircraft its name. The petrol tanks sit right behind the seat, which nobody liked to think about. Both ends are the Camel's own fuselage: attach a Clerget 9B and press its Match button, and the round cowl runs straight into the square box.",
   'wood', cuts=sop.CUTS, panes=((((.198, .175, .626), (.198, .09, .629), (.198, 0, .629)), ((.243, .150, .705), (.243, .08, .712), (.243, 0, .714)), (.010, .012, .012, 0), True, 'across'),),
-  pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.150, -.115, .058), ('compass', 0, -.085, .050), ('airspeed', .150, -.115, .058), ('altimeter', .020, -.205, .050), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034)),
-           plates=(('switches', -.140, -.050, -.235, -.190), ('card', -.055, .0, -.315, -.265))))
+  pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.15, -.115, .058), ('compass', 0, -.085, .05), ('airspeed', .15, -.115, .058), ('altimeter', .02, -.205, .05), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034), ('switches', -.14, -.05, -.235, -.19), ('card', -.055, .0, -.315, -.265))))
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95'.split()
@@ -333,7 +344,9 @@ def opened(k, x): return k.sill[0][0]+1e-6 < x < k.sill[-1][0]-1e-6
 def outline(k, x, grow=0.):
     """The section at x as (side, up): from the belly over the right side to the sill, then on to the crown (as if there were no opening). grow moves it outwards."""
     if k.cuts:                                                                             # the lower corner stays a corner; above it the points are spread evenly up to the sill
-        p = cut_at(k, x); e = edge(k, x); u = find(p, e[1], 1); q = [on_cut(p, i if i <= 4 else 4+(u-4)*(i-4)/(NS-4)) for i in range(NS)]+[e]+[on_cut(p, u+(len(p)-1-u)*i/NT) for i in range(1, NT+1)]; o = []
+        p = cut_at(k, x); e = edge(k, x); u = find(p, e[1], 1); T_ = [i if i <= 4 else 4+(u-4)*(i-4)/(NS-4) for i in range(NS)]
+        for c in (k.pit or {}).get('keep', ()): T_[min(range(5, NS), key=lambda i: abs(T_[i]-c))] = c
+        q = [on_cut(p, i) for i in T_]+[e]+[on_cut(p, u+(len(p)-1-u)*i/NT) for i in range(1, NT+1)]; o = []
         for i, (y, z) in enumerate(q):
             (a, b), (c, d) = q[max(0, i-1)], q[min(len(q)-1, i+1)]; r = max(1e-9, math.hypot(c-a, d-b)); o.append((max(0, y+(d-b)/r*grow) if 0 < i < len(q)-1 else 0, z-(c-a)/r*grow))
         return o
@@ -507,6 +520,8 @@ def pit(k, id, fr, off):
         x0 = p.get('start', k.sill[0][0]); rim = [(x, *edge(k, x)) for x in sorted({x0, *(q[0] for q in k.sill if q[0] > x0), *(x0+(x1-x0)*i/10 for i in range(11))})]; y = rim[-1][1]
         rim = rim+[(x1, y*(1-i/4), upat(k, x1, y*(1-i/4))) for i in range(1, 5)]; r = p['roll']; off.tube(S('leather'), [(x, y, z+r*.35) for x, y, z in both(rim)], r, 8, loop=x0 == k.sill[0][0] and edge(k, x0)[0] < .02)
     if 'arch' in p: off.tube(S('leather'), both(bent(p['arch'])), .017, 8)
+    if 'shield' in p:                                    # a plate closes the arch
+        A = both(list(p['arch'])); fr.sheet(sw, A, (-1, 0, .2)); off.sheet(S('leather'), [(x+p['shield'], y, z) for x, y, z in A], (1, 0, 0))
     if 'rest' in p:
         N = 14; R = [[(w*abs(math.cos(a))**(2/2.4)*math.copysign(1, math.cos(a))*(1+.35*(1-math.sin(a))**3), min(upat(k, x, w*1.3)-.012, t-.004)+(t-min(upat(k, x, w*1.3)-.012, t-.004))*math.sin(a)**(2/2.4)) for a in (math.pi*i/N for i in range(N+1))] for x, w, t in p['rest']]; X = [q[0] for q in p['rest']]
         for i in range(len(R)-1):
@@ -576,17 +591,16 @@ def inner(k, b):
     bot = edge(k, xp)[1]-.40; o = [(y-t, z) for y, z in outline(k, xp)[:NS+1] if z > bot]; sy, sz = edge(k, xp); top_ = [(sy*.93*math.cos(a), sz-.012+.050*math.sin(a)) for a in (math.pi/2*i/5 for i in range(1, 6))]; half = [(o[0][0], bot)]+o+top_
     if cover: half = [q for q in outline(k, xp, -t) if q[1] > bot]; half = [(half[0][0], bot)]+half; sz = upat(k, xp, 0)-.03
     lo = [q for q in half]; ring_ = lo+[(-y, z) for y, z in lo[::-1] if y > 1e-6]; b.sheet(S(k.pit['board'] if cover else 'crackle'), [(xp, y, z) for y, z in ring_], (1, 0, 0))
-    bw = .27; cover or b.block(S('black'), xp+.001, xp+.012, -bw/1.75, bw/1.75, sz-.215, sz-.012, skip='f')                                     # the blind flying panel stands out a little
+    few = (k.pit or {}).get('dials'); bw = .27; few or b.block(S('black'), xp+.001, xp+.012, -bw/1.75, bw/1.75, sz-.215, sz-.012, skip='f')                                     # the blind flying panel stands out a little
     def dial(name, y, z, r, x=xp+.012):
         n = 14; c = [(r*math.cos(2*math.pi*i/n), r*math.sin(2*math.pi*i/n)) for i in range(n)]; d = .010
         for (p, q), (u, v) in zip(c, c[1:]+c[:1]):
             o_ = (0, p+u, q+v); b.sheet(S('black'), [(x, y+p, z+q), (x+d, y+p, z+q), (x+d, y+u, z+v), (x, y+u, z+v)], o_); g = .86; b.sheet(S('steel'), [(x+d, y+p, z+q), (x+d, y+u, z+v), (x+d, y+u*g, z+v*g), (x+d, y+p*g, z+q*g)], (1, 0, 0))
         b.face([b.at(x+d*.4, y+p*.9, z+q*.9) for p, q in c], [office(name, .5+.49*p/r, .5-.49*q/r) for p, q in c], V((0, 0, -1)))
-    for n, y, z, r_ in cover and k.pit['dials'] or (): dial(n, y, sz+z, r_, xp+.002)
-    for i, n in enumerate(() if cover else ('airspeed', 'horizon', 'climb', 'altimeter', 'compass', 'turn')): dial(n, (i % 3-1)*.098, sz-.062-(i//3)*.100, .044)
+    for i, n in enumerate(('airspeed', 'horizon', 'climb', 'altimeter', 'compass', 'turn')): few or dial(n, (i % 3-1)*.098, sz-.062-(i//3)*.100, .044)
     X = xp+.002
-    for n, y, z, r in () if cover else (('clock', -.190, -.066, .030), ('oxygen', -.250, -.130, .026), ('volts', -.188, -.150, .026), ('rpm', .196, -.066, .036), ('boost', .272, -.138, .033), ('oilpress', .196, -.150, .028), ('temp', .238, -.212, .027), ('fuel', .305, -.212, .026)): dial(n, y, sz+z, r, X)
-    for n, y0, y1, z0, z1 in k.pit['plates'] if cover else (('switches', -.32, -.17, -.270, -.190), ('switches', .17, .33, -.345, -.255), ('card', -.13, -.05, -.32, -.24)): b.face([b.at(xp+.006, y, sz+z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], [office(n, u, v) for u, v in ((.03, .8), (.97, .8), (.97, .2), (.03, .2))], V((0, 0, -1)))
+    for n, y, z, r in [q for q in few if len(q) == 4] if few else (('clock', -.190, -.066, .030), ('oxygen', -.250, -.130, .026), ('volts', -.188, -.150, .026), ('rpm', .196, -.066, .036), ('boost', .272, -.138, .033), ('oilpress', .196, -.150, .028), ('temp', .238, -.212, .027), ('fuel', .305, -.212, .026)): dial(n, y, sz+z, r, X)
+    for n, y0, y1, z0, z1 in [q for q in few if len(q) == 5] if few else (('switches', -.32, -.17, -.270, -.190), ('switches', .17, .33, -.345, -.255), ('card', -.13, -.05, -.32, -.24)): b.face([b.at(xp+.006, y, sz+z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], [office(n, u, v) for u, v in ((.03, .8), (.97, .8), (.97, .2), (.03, .2))], V((0, 0, -1)))
     fx = k.foot[0]; r = [(xp+.025, y, z) for y, z in [(sy*.985, sz-.004)]+top_]; r = r+[(x, -y, z) for x, y, z in r[-2::-1]]; cover or b.tube(S('leather'), r, .013, 6); rows = []
     X = [fx+(xp+.025-fx)*i/4 for i in range(5)] if not k.curve else sorted({fx, xp+.025, *(x for x in k.curve if x < xp)}); w_ = 1.004 if k.panes else 1. if k.curve else .985
     for x in () if cover else X:                                                                                                                        # top of the panel's hood, from the windscreen's foot to the padded edge
@@ -686,6 +700,7 @@ def build(out, id):
         if bit[0] == 'post': x, h = bit[1:]; z = upat(k, x, 0); fr.tube(P('metal'), [(x, 0, z-.01), (x, 0, z+h)], .0035, 5)
         if bit[0] == 'bar':                                                                                # frame bar along the hood, or round it, on the measured hoops
             for m in (1, -1): fr.tube(P('plain'), [(x, m*y, z) for x, y, z in bit[1]], .010, 6)
+        if bit[0] == 'step': fr.tube(P('metal'), bit[1], .011, 6)                                             # a stirrup, on one side only
         if bit[0] == 'mast':
             x, h, *lean = bit[1:]; z = upat(k, x, 0)-.01; tilt = lambda u: (u-z)/h*(lean[0] if lean else 0)
             for (z0, w0, t0), (z1, w1, t1) in zip(((z, .055, .014), (z+h*.95, .024, .007)), ((z+h*.95, .024, .007), (z+h, .006, .003))):
