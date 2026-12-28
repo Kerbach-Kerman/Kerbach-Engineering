@@ -24,6 +24,9 @@ namespace KerbachQA
                 GameParameters.GetDefaultParameters(Game.Modes.SANDBOX, GameParameters.Preset.Normal),
                 "Squad/Flags/default", GameScenes.SPACECENTER, EditorFacility.SPH);
             HighLogic.CurrentGame = game;
+            // no welcome windows in the pictures; must be off before the scene opens
+            GameSettings.TUTORIALS_EDITOR_ENABLE = false;
+            GameSettings.TUTORIALS_FLIGHT_ENABLE = false;
             HighLogic.SaveFolder = Save;
             GamePersistence.UpdateScenarioModules(game);
             GamePersistence.SaveGame("persistent", Save, SaveMode.OVERWRITE);
@@ -34,11 +37,9 @@ namespace KerbachQA
             ClearPopups();
         }
 
-        // Welcome windows that would stand in the pictures: KSP's own and Toolbar Controller's. Nothing of this is saved.
+        // Toolbar Controller's welcome window would stand in the pictures too.
         static void ClearPopups()
         {
-            GameSettings.TUTORIALS_EDITOR_ENABLE = false;
-            GameSettings.TUTORIALS_FLIGHT_ENABLE = false;
             foreach (MonoBehaviour b in UnityEngine.Object.FindObjectsOfType<MonoBehaviour>())
                 if (b.GetType().Name == "IntroWindowClass") UnityEngine.Object.Destroy(b);
         }

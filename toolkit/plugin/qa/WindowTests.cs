@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using KSP.UI;
+using KSP.UI.Screens;
 using UnityEngine;
 
 namespace KerbachQA
@@ -43,15 +45,18 @@ namespace KerbachQA
             {
                 Report.Result result = report.Add("window: parts filter");
                 int errors = report.ErrorCount;
-                Type window = Find("FilterWindow"), catalog = Find("Catalog");
-                MethodInfo show = window == null ? null : window.GetMethod("Show", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                if (show == null) result.Fail("no FilterWindow.Show");
+                // the window follows the open tab, so open our last one, the tab with every era
+                Type tab = Find("KerbachPartsTab"), window = Find("FilterWindow");
+                UnityEngine.Object live = tab == null ? null : UnityEngine.Object.FindObjectOfType(tab);
+                FieldInfo list = tab == null ? null : tab.GetField("buttons", BindingFlags.NonPublic | BindingFlags.Instance);
+                var buttons = live == null || list == null ? null : list.GetValue(live) as List<PartCategorizer.Category>;
+                if (window == null || buttons == null || buttons.Count == 0) result.Fail("our tab in the parts list was not found");
                 else
                 {
-                    FieldInfo all = catalog == null ? null : catalog.GetField("All", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                    show.Invoke(null, new object[] { all == null ? -1 : all.GetValue(null), true });
+                    buttons[buttons.Count - 1].button.activeButton.SetState(UIRadioButton.State.True, UIRadioButton.CallType.APPLICATION, null);
                     yield return Shoot(report, result, "FilterWindow", errors);
-                    Invoke(window, "Hide");
+                    FieldInfo shown = window.GetField("shown", BindingFlags.NonPublic | BindingFlags.Static);
+                    if (shown != null && !(bool)shown.GetValue(null)) result.Fail("the window did not open with our tab");
                 }
             }
         }
