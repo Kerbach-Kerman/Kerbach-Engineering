@@ -92,9 +92,10 @@ namespace KerbachQA
             float[] after = Outline(new List<MeshFilter> { cowl.GetComponent<MeshFilter>() }, toEngine, joint.position, y + 0.004f);
             result.Notes.Add(name + "step between cowl and skin, round cowl: " + Step(before, behind));
             result.Notes.Add(name + "step between cowl and skin, matched: " + Step(after, behind));
-            float worst = 0;
-            for (int i = 0; i < behind.Length; i++) worst = Mathf.Max(worst, Mathf.Abs(after[i] - behind[i]));
-            if (worst > 0.03f) result.Fail(name + "the matched cowl is up to " + (worst * 1000).ToString("0") + " mm off the skin behind it");
+            // a pipe or a scoop that crosses the joint stands out in a few directions; a cowl that does not fit is off in many
+            int off = behind.Where((r, i) => Mathf.Abs(after[i] - r) > 0.03f).Count();
+            result.Notes.Add(name + "matched cowl more than 30 mm off in " + off + " of " + behind.Length + " directions");
+            if (off > behind.Length / 8) result.Fail(name + "the matched cowl does not meet the skin behind it");
         }
 
         static string Step(float[] a, float[] b)

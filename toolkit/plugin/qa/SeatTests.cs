@@ -28,6 +28,8 @@ namespace KerbachQA
                 Vessel vessel = FlightGlobals.ActiveVessel;
                 Part part = vessel.rootPart;
                 foreach (Part p in vessel.parts) p.rb.constraints = RigidbodyConstraints.FreezeAll;
+                part.highlightType = Part.HighlightType.Disabled;       // the mouse may lie on it, and then KSP paints it green
+                part.SetHighlight(false, false);
                 yield return new WaitForSecondsRealtime(3);      // KSP's own interior and the mod's figures appear
 
                 List<ProtoCrewMember> crew = part.protoModuleCrew.OrderBy(c => c.seatIdx).ToList();

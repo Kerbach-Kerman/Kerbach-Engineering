@@ -20,6 +20,7 @@ namespace KerbachQA
                 case "engines": return FlightTests.Engines(node, result, report, alive);
                 case "mount": return MountTests.Run(node, result, report, alive);
                 case "seats": return SeatTests.Run(node, result, report, alive);
+                case "flaps": return FlapTests.Run(node, result, report, alive);
                 case "windows": return WindowTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
@@ -93,7 +94,8 @@ namespace KerbachQA
         // Log lines since a test began: our errors and every exception fail it; warnings and other mods' errors are noted.
         public static void LogProblems(Report report, int since, Report.Result result)
         {
-            foreach (string e in report.ErrorsSince(since).Distinct().Take(10))
+            // KSP says this of the crew of the craft before, whenever the test save is made anew
+            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]")).Distinct().Take(10))
                 if (e.StartsWith("[Error, ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
         }
 

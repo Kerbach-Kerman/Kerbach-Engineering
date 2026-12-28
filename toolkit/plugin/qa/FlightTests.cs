@@ -220,7 +220,7 @@ namespace KerbachQA
                 result.Fail(name + string.Format("gives {0:0.00} kN instead of {1:0.00}", engine.finalThrust, promised));
         }
 
-        static IEnumerator Screen(Report report, Report.Result result, string name)
+        public static IEnumerator Screen(Report report, Report.Result result, string name)
         {
             Vessel vessel = FlightGlobals.ActiveVessel;
             if (vessel != null && FlightCamera.fetch != null)
