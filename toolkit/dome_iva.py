@@ -5,7 +5,7 @@ YawPivot (dome, tub) follows the part's yawTransform and TurretPivot (gun, gunne
 from dome_turrets import *
 from turret_iva import material
 from PIL import Image, ImageDraw
-LABEL = dict(browning303='KAL .303', ubt='KAL .50', breda='KAL .50', mg151='KAL 20MM', hispano='KAL 20MM', shvak='KAL 20MM', type99='KAL 20MM')
+LABEL = dict(mg131='KAL .50', browning303='KAL .303', ubt='KAL .50', breda='KAL .50', mg151='KAL 20MM', hispano='KAL 20MM', shvak='KAL 20MM', type99='KAL 20MM')
 RECT_V = {k: v for k, v in RECT_D.items() if k.endswith(('_wall', '_roof'))}      # the domes lie where they lie on the outside picture
 RECT_V.update(tub=(12, 1600, 600, 170), pad=(632, 1600, 128, 128), belt=(780, 1600, 180, 100), reticle=(980, 1600, 256, 256), green=(1256, 1600, 64, 64), dark=(1340, 1600, 64, 64), frame=(1424, 1600, 64, 64))
 for i_, q_ in enumerate(('KAL .303', 'KAL .50', 'KAL 20MM')): RECT_V[q_] = (12+i_*276, 1790, 256, 128)

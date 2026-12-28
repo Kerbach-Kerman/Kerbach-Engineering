@@ -32,6 +32,10 @@ GUNS = [
   '50CalAmmo', '12.7x81APBullet; 12.7x81HEBullet', .38, 103, 'breda', 160, 'breda safat 12.7mm machinegun italian macchi fiat', "The heavy machine gun of the Italian Macchi and Fiat fighters. Reliable, but heavy for the punch it packs."),
  Gun('m4', '37 mm Automatic Gun M4', 'M4 37 mm', 2.273, .40, [(.40, .062, .062, .062), (.88, .062, .062, .062), (1.00, .068, .068, .122), (1.40, .070, .070, .124), (1.50, .082, .092, .132), (2.24, .082, .092, .132), (2.30, .055, .060, .090)], -.160, 1.80, 100, 9, 150, .22, 1400, 3000,
   '37x145Ammo', '37x145APBullet; 37x145HEBullet', .80, 480, 'm4', 550, 'm4 37mm autocannon american p39 airacobra p63', "The big gun that fires through the propeller hub of the P-39 Airacobra. One hit is often enough, but it fires slowly and its shells drop quickly."),
+ Gun('mg131', 'MG 131 Machine Gun', 'MG 131', 1.185, .16, [(.16, .040, .040, .040), (.42, .042, .042, .042), (.62, .052, .066, .072), (1.10, .052, .066, .072), (1.20, .034, .044, .050)], -.092, .80, 20, 3, 900, .20, 1800, 4000,
+  '50CalAmmo', '13x64APBullet; 13x64HEBullet', .33, 81, 'ho103', 170, 'rheinmetall borsig mg131 13mm machinegun german bf109 fw190', "The 13 mm gun in the cowling of the later Bf 109 and Fw 190. Hardly heavier than a rifle caliber gun, with small explosive shells."),
+ Gun('ubs', 'Berezin UBS Machine Gun', 'Berezin UBS', 1.397, .15, [(.15, .040, .062, .036), (.58, .042, .066, .038), (.70, .060, .082, .072), (1.28, .060, .086, .072), (1.41, .038, .058, .044)], -.095, .95, 25, 4, 1000, .20, 2300, 4000,
+  '50CalAmmo', '12.7x108APIBullet', .50, 73, 'ubt', 190, 'berezin ub ubs 12.7mm machinegun soviet russian yak9 lagg3 mig3 synchronized', "The gun that fires through the propeller of the Yak-9, the LaGG-3 and the MiG-3. It hits as hard as the American .50 cal and fires faster."),
  Gun('browning303_turret', 'Browning .303 Flexible Mount', '.303 Flexible', 1.135, 0, None, 0, 0, 35, 0, 1150, .28, 1500, 4000,
   '303BritishAmmo', '303APBullet; 303IncBullet', .26, 62, 'browning303', 240, 'browning 303 7.7mm machinegun british turret flexible', "A single .303 on a swivelling post for a gunner's window or a rear seat. The can beside the gun holds 200 rounds, and it also draws from other .303 ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
  Gun('mg131_turret', 'MG 131 Flexible Mount', 'MG 131 Flexible', 1.185, 0, None, 0, 0, 52, 0, 900, .25, 1900, 4000,
@@ -43,6 +47,7 @@ GUNS = [
  Gun('breda_turret', 'Breda-SAFAT 12.7 Flexible Mount', 'Breda Flexible', 1.385, 0, None, 0, 0, 64, 0, 700, .25, 1900, 4000,
   '50CalAmmo', '12.7x81APBullet; 12.7x81HEBullet', .38, 103, 'breda', 290, 'breda safat 12.7mm machinegun italian turret flexible sm79', "The gun on the hump of the Italian SM.79 bomber. Reliable, but slow and heavy for the punch it packs. The can beside the gun holds 100 rounds, and it also draws from other .50 cal ammunition boxes. Limit how far it swings in the editor so that it can not hit your own tail."),
 ]
+SHARES = dict(ubs='ubt')                                # guns drawn like another one
 GUNS += [Gun(i, None, None, l, p, s, f, a, *[None]*14) for i, l, p, s, f, a in FIFTY]
 
 class S(G):
@@ -248,7 +253,9 @@ def body37(m):
         for x, z in ((1.720, 1), (1.995, -1)): m.face([p(x, w, i) for w, i in ((q, j), (r, j), (r, j+1), (q, j+1))], [m.at('drum', .5+.5*w/r*a[i][0], .5-.5*w/r*a[i][1]) for w, i in ((q, j), (r, j), (r, j+1), (q, j+1))], V((0, 0, z)))
 
 def muzzle131(m, x1):
-    m.barrel('t_dark', [(0, .0170), (.044, .0115), (.046, .0190), (.106, .0190), (.110, .0155), (.164, .0155)], .0080, 8); m.tube('jacket131', [(.165, .0175), (.347, .0175)], 8)
+    m.barrel('t_dark', [(0, .0170), (.044, .0115), (.046, .0190), (.106, .0190), (.110, .0155), (.164, .0155)], .0080, 8)
+    if x1 < .2: return                                  # gun port: the rest is inside
+    m.tube('jacket131', [(.165, .0175), (.347, .0175)], 8)
     m.tube('t_dark', [(.347, .0178), (.404, .0182), (.408, .0320)], 8); m.tube('jacket131b', [(.408, .0320), (.491, .0320)], 8); m.tube('t_steel', [(.491, .0300), (.534, .0300)], 8); m.tube('t_dark', [(.534, .0330), (.616, .0330), (.618, .0345), (x1, .0345)], 8)
 def body131(m):
     m.blk('black', .663, 1.110, -.057, -.012, .024, end='plate', skip='f'); m.slab('black', [(.660, -.050), (.955, -.050), (.955, .030), (.940, .040), (.660, .040)], .034, end='plate')      # rail with the grip, receiver
@@ -285,7 +292,7 @@ Look = namedtuple('Look', 'muzzle body front under feet wide r_port eject')
 DRAW = dict(browning303=Look(muzzle303, body303, .53, -.070, (.86,), .023, .018, None), mg151=Look(muzzle151, body151, .74, -.060, (1.02, 1.36), .045, .0200, None), mk108=Look(muzzle108, body108, .42, -.080, (.62, .97), .070, .0235, None),
             vya23=Look(muzzle23, body23, .83, -.040, (1.50, 1.98), .036, .0200, None), hispano=Look(muzzle20, body20, .785, -.050, (1.84, 2.34), .036, .0325, None), shvak=Look(muzzleS, bodyS, .50, -.070, (1.24, 1.53), .034, .0168, None), type99=Look(muzzle99, body99, .32, -.040, (.79, 1.07), .036, .0175, None),
             ho103=Look(muzzle103, body103, .66, -.066, (.77, 1.17), .028, .0212, None), breda=Look(muzzleB, bodyB, .58, -.066, (.72, 1.22), .030, .0247, None), m4=Look(muzzle37, body37, 1.36, -.095, (1.54, 2.16), .044, .0290, None),
-            mg131=Look(muzzle131, body131, .663, None, None, None, None, None), ubt=Look(muzzleUB, bodyUB, .700, None, None, None, None, None),      # flexible mounts only
+            mg131=Look(muzzle131, body131, .663, -.055, (.76, 1.03), .026, .0182, None), ubt=Look(muzzleUB, bodyUB, .700, -.038, (.80, 1.20), .034, .0130, None),
             anm2=Look(muzzle50, body50, .634, -.060, (.800, 1.290), .042, .0240, (1.02, -.075)))
 
 def begin(name):
@@ -294,7 +301,7 @@ def begin(name):
     return root, mat
 
 def fixed(g, out):
-    k = DRAW[g.id]; L = g.length; root, mat = begin(g.id); b, c = S(L, g.id), S(L)
+    q_ = SHARES.get(g.id, g.id); k = DRAW[q_]; L = g.length; root, mat = begin(g.id); b, c = S(L, q_), S(L)
     k.muzzle(b, k.front); k.body(b); feet(b, k.feet, k.wide, k.under, g.foot); k.muzzle(c, g.plate); c.nose(g.port[0], k.r_port); c.skin(g.port)
     O = b.make('Bare', mat, root, GUN), c.make('Cowl', mat, root, GUN)
     T = lambda pts: [GUN@q for q in pts]
@@ -345,7 +352,7 @@ def turret(g, out):
             for z in (1, -1): m.face([m.p(x-z*.001, r*math.cos(a), .140+r*math.sin(a)) for r, a in c], [m.at('iron', *q) for q in ((.2, .2), (.8, .2), (.8, .8), (.2, .8))], V((0, 0, z)))
     for dx, dy in ((.036, .0012), (.0012, .036)):
         for z in (1, -1): m.face([m.p(x-z*.0005, a, .140+b) for a, b in ((-dx, -dy), (dx, -dy), (dx, dy), (-dx, dy))], [m.at('iron', *q) for q in ((.2, .2), (.8, .2), (.8, .8), (.2, .8))], V((0, 0, z)))
-    x0, x1, y0, y1, a, s_ = k.can; tin = 'can303' if k.gun == 'browning303' else 'can50'; m.blk('olive', x0, x1, y0, y1, a, s_, skip='tlr')
+    x0, x1, y0, y1, a, s_ = k.can; tin = 'can303' if k.gun in ('browning303', 'shkas') else 'can50'; m.blk('olive', x0, x1, y0, y1, a, s_, skip='tlr')
     for q in (1, -1): m.face([m.p(x, s_+q*a, y) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], [m.at(tin, 1-u if q < 0 else u, v) for u, v in ((0, 1), (1, 1), (1, 0), (0, 0))], V((q, 0, 0)))       # stencil reads right on both sides
     m.blk('olive', x0-.005, x1+.005, y1, y1+.008, a+.004, s_, skip='b')
     m.blk('steel', (x0+x1)/2-.05, (x0+x1)/2+.05, F-.002, F+.010, (abs(s_)-a)/2, -(abs(s_)-a)/2, skip='lr')                                                   # can on the left, held by a bracket

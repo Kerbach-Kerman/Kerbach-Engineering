@@ -23,6 +23,10 @@ namespace KerbachEngineering
         [KSPField(isPersistant = true)] public float opens = 95;        // degrees
         [KSPField(isPersistant = true)] public float seconds = 1.8f;    // to open. BDArmory gives a bay 2 seconds before it lets go
 
+        [KSPField(isPersistant = true)] public float split = .6f;       // doors at the end, a ramp with a door above it: how much of the opening's height the ramp is
+        [KSPField(isPersistant = true)] public float opensTop = 95;     // degrees, for that upper door
+
+        [KSPField] public bool atEnd;                                   // the doors close the rear end (EndDoorBuilder.cs): kind is an EndKind, width the share of its height that opens
         [KSPField] public float doorWeight = 1.5f;                      // how much heavier and dearer than plain skin: two skins, ribs, hinges, jacks
 
         KerbachProceduralFuselage fuselage;
@@ -33,16 +37,18 @@ namespace KerbachEngineering
         MeshRenderer skin;
         float shown = -1;                                               // how far open the doors stand now, 0 to 1
 
-        public Bay Wanted(float wall) { return new Bay { place = place, width = width, from = rear, to = 1 - front, kind = kind, rows = rows, thick = wall * .75f }; }
+        public Bay Wanted(float wall) { return new Bay { place = place, width = width, from = rear, to = 1 - front, kind = kind, rows = rows, thick = wall * .75f, atEnd = atEnd, split = split }; }
 
         /// <summary>Whether its mirror image is another bay than itself.</summary>
-        public bool IsSideways { get { return kind == Bay.HingeLeft || kind == Bay.HingeRight || Mathf.Abs(Mathf.Repeat(place * 2 + .5f, 1) - .5f) > .001f; } }
+        public bool IsSideways { get { return atEnd ? kind == EndKind.HingeLeft || kind == EndKind.HingeRight : kind == Bay.HingeLeft || kind == Bay.HingeRight || Mathf.Abs(Mathf.Repeat(place * 2 + .5f, 1) - .5f) > .001f; } }
 
         /// <summary>Takes over another bay's settings, mirrored if that one is on the other side of the craft.</summary>
         public void Copy(KerbachBayDoors from, bool mirrored)
         {
             place = mirrored ? Mathf.Repeat(1 - from.place, 1) : from.place;
-            kind = mirrored && from.kind == Bay.HingeLeft ? Bay.HingeRight : mirrored && from.kind == Bay.HingeRight ? Bay.HingeLeft : from.kind;
+            int left = atEnd ? EndKind.HingeLeft : Bay.HingeLeft, right = atEnd ? EndKind.HingeRight : Bay.HingeRight;
+            kind = mirrored && from.kind == left ? right : mirrored && from.kind == right ? left : from.kind;
+            split = from.split; opensTop = from.opensTop;
             width = from.width; rear = from.rear; front = from.front; rows = from.rows; opens = from.opens;
             if (seconds != from.seconds) { seconds = from.seconds; MakeClip(); }
             shown = -1;
@@ -56,7 +62,7 @@ namespace KerbachEngineering
             if (mover != null) mover.OnStop.Add(Stopped);
             // an end that is open must have something on it, or the bay is not closed
             var cargo = part.Modules.GetModule<ModuleCargoBay>();
-            if (cargo != null && fuselage != null) { cargo.nodeOuterForeID = fuselage.IsOpen(true) ? "top" : ""; cargo.nodeOuterAftID = fuselage.IsOpen(false) ? "bottom" : ""; }
+            if (cargo != null && fuselage != null) { cargo.nodeOuterForeID = fuselage.IsOpen(true) ? "top" : ""; cargo.nodeOuterAftID = fuselage.IsOpen(false) && !atEnd ? "bottom" : ""; }
         }
 
         void OnDestroy()
@@ -181,11 +187,10 @@ namespace KerbachEngineering
         void Pose(float open)
         {
             shown = open;
-            float angle = Mathf.SmoothStep(0, opens, open);
             for (int i = 0; i < panels.Count && i < doors.Count; i++)
             {
                 panels[i].localPosition = doors[i].pivot;
-                panels[i].localRotation = Quaternion.AngleAxis(angle, doors[i].axis);
+                panels[i].localRotation = Quaternion.AngleAxis(Mathf.SmoothStep(0, doors[i].second ? opensTop : opens, open), doors[i].axis);
                 panels[i].localScale = Vector3.one;
             }
         }
