@@ -129,6 +129,22 @@ def build(g, out, empty_mount=None):
         y.bar('iron', 0, q*(w_in+2*cw+.012*k), H, .042*k, .014*k, 8, 'r' if q > 0 else 'l')
     wx, wy, ws = c*.45, H-.16*k-.03, -(w_in+2*cw+.045); y.cap('castplate', wx, .075+.02*k, 8, wy, ws, False, .46); y.cap('castplate', wx-.012, .075+.02*k, 8, wy, ws, True, .46); y.tube('t_steel', [(wx-.012, .075+.02*k), (wx, .075+.02*k)], 8, wy, ws)      # handwheel
     y.bar('iron', wx-.03, ws+.022, wy, .016, .024, 6, '')
+    # where the mantlet sits: as close as it can be without touching the shield at any elevation
+    M_, v_ = mantlet(SH, Z); X = lambda up: -D_+SH.lean(up)
+    def chord(u):
+        """How far the shield leans back at this height from the bore, straight between the mantlet's rows as its plates are."""
+        p, q = next((p, q) for p, q in zip(M_, M_[1:]) if u <= q[0]+1e-6); l0, l1 = SH.lean(p[0]+g.lift), SH.lean(q[0]+g.lift); return l0+(l1-l0)*(u-p[0])/(q[0]-p[0])
+    def gap(F):
+        """How far in front of the shield a mantlet that leans F times as much has to sit, and the widest gap that leaves."""
+        n_ = -1.
+        for a in span(math.radians(g.low), math.radians(g.high), 25):
+            for u in span(Z.bot, Z.top, 61):
+                x_, u_ = -D_+F*chord(u), u+g.lift; X_, U_ = x_*math.cos(a)+u_*math.sin(a), u_*math.cos(a)-x_*math.sin(a)
+                if SH.sb < U_ < SH.st: n_ = max(n_, X_-X(U_))
+        return n_+max((1-F)*chord(u) for u in span(Z.bot, Z.top, 13)), n_, F
+    _, near, F_ = min(gap(q/10) for q in range(11)); lean = lambda u: F_*chord(u)
+    mx = P_-D_-near-.016
+    def behind(x0, u0, u1): return max([x0]+[mx+lean(u)+.010 for u in span(max(u0, Z.bot), min(u1, Z.top), 9)])        # cylinders and cradle end behind the mantlet
     # the gun
     m = S4(2*P); pts = g.barrel; b = g.brake
     if b:
@@ -136,14 +152,17 @@ def build(g, out, empty_mount=None):
     else: m.cap('disc', 0, pts[0][1], n, k=min(.5, .21*pts[0][1]/g.bore)); m.tube('barrel', pts, n)
     if g.swell: a, e, r = g.swell; r0 = next(q0[1] for q0, q1 in zip(pts, pts[1:]) if q0[0] <= a <= q1[0]); m.tube('cylinder', [(a-.05, r0*.98), (a, r), (e, r), (e+.05, r0*1.08)], n)
     m.crate('breech', 'breechtop', 'breechback', BX0, BX1, BB, BT, BW)
-    if g.cradle: x0, x1, t, d, w = g.cradle; m.crate('cradle', 'castplate', 'castplate', x0, x1, d, t, w)
-    for x0, x1, r, u, s_ in g.cyl: m.cap('steel', x0, r, 8, u, s_, k=.44); m.tube('cylinder', [(x0, r), (x1, r)], 8, u, s_); x1 < BX0-.01 and m.cap('steel', x1, r, 8, u, s_, False, .44)
+    if g.cradle: x0, x1, t, d, w = g.cradle; x0 = behind(x0, d, t); m.crate('cradle', 'castplate', 'castplate', x0, x1, d, t, w)
+    for x0, x1, r, u, s_ in g.cyl:
+        if x0 > .1: x0 = behind(x0, u-r, u+r)
+        else: m.tube('cylinder', [(mx-.055, r*1.03), (mx-.02, r*1.35)], 8, u, s_)                                                                                                      # one that runs to the muzzle goes through, with a collar like the barrel's
+        m.cap('steel', x0, r, 8, u, s_, k=.44); m.tube('cylinder', [(x0, r), (x1, r)], 8, u, s_); x1 < BX0-.01 and m.cap('steel', x1, r, 8, u, s_, False, .44)
     m.bar('steel', P, 0, -g.lift, .034*k, w_in, 8, '')                                                                                                                              # trunnions
     ring = .5*(BT-BB); gx = BX1+min(.30, .8*ring+.12)                                                                                                                                 # guard that keeps the crew clear of the recoil, breech lever, sight
     for q in (1, -1): m.blk('iron', BX1-.02, gx, -.018*k, .018*k, .006, q*(BW+.004), own=True)
     m.blk('iron', gx-.012, gx, -.018*k, .018*k, BW+.010, own=True); m.blk('black', BX1-.10*k, BX1-.07*k, BT-.01, BT+.075*k, .010, BW*.72, own=True, skip='b')
-    sx = -(w_in+2*cw+.055); x0 = P-D_+.06+SH.bend(Z.half, sx)+max(0, SH.lean(.11+.02*k)); m.tube('barrel', [(x0, .020), (P+.10, .020), (P+.102, .028), (P+.26, .028)], 8, .11+.02*k-g.lift, sx); m.cap('steel', x0, .020, 8, .11+.02*k-g.lift, sx, k=.44); m.cap('black', P+.26, .028, 8, .11+.02*k-g.lift, sx, False, .44)
-    m.blk('iron', P-.05, P-.02, .10+.02*k-g.lift, .12+.02*k-g.lift, (abs(sx)-BW*.5)/2, -(abs(sx)+BW*.5)/2, own=True)                                                                 # sight and its bracket
+    sx = -(w_in+2*cw+.055); x0 = P-D_+.10+SH.bend(Z.half, sx)+max(0, SH.lean(.11+.02*k)); m.tube('barrel', [(x0, .020), (P+.10, .020), (P+.102, .028), (P+.26, .028)], 8, .11+.02*k-g.lift, sx); m.cap('steel', x0, .020, 8, .11+.02*k-g.lift, sx, k=.44); m.cap('black', P+.26, .028, 8, .11+.02*k-g.lift, sx, False, .44)
+    m.blk('iron', P-.05, P-.02, .110+.02*k-g.lift, .125+.02*k-g.lift, (abs(sx)-BW*.5)/2, -(abs(sx)+BW*.5)/2, own=True)                                                                 # sight and its bracket
     # shield: fixed plates with an opening for the gun, and a mantlet that covers it at every elevation. The shapes are in tank_shields.py
     h = S5(0); X = lambda up: -D_+SH.lean(up); e_ = .006+.004*k; F, U = SH.pts(Z.half), SH.flat(Z.half); vt, um = max(q[1] for r in U for q in r), max(q[0] for r in U for q in r)
     uvs = lambda a, u: h.at(g.id, .5+.5*a/um, (vt-u)/(vt-min(q[1] for r in U for q in r))); inside = lambda q, u: h.at('inside', .5+.48*q/SH.w, .02+.96*(SH.st-u)/(SH.st-SH.sb)); edge = [h.at('edge', *q) for q in ((.02, .1), (.02, .9), (.5, .9), (.5, .1))]
@@ -164,17 +183,8 @@ def build(g, out, empty_mount=None):
         for u, o_ in ((lo, -1), (hi, 1)): rim((-hf, u, SH.lean(u)), (hf, u, SH.lean(u)), V((0, o_, 0)))
     for q in (1, -1): h.blk('edge', X(0)+SH.bend(hf, w_in+cw)+2*e_, -c*.4, H-.02*k, H+.02*k, .012*k, q*(w_in+cw), own=True, skip='fk')                                              # stays to the cheeks
     low_ = [(p_, D_-p_[2]) for r in F for p_ in r if H+p_[1] < top+.01]; assert all(math.hypot(p_[0], y_) > r_t+.005 or p_[0] > r_t for p_, y_ in low_), (g.id, 'the shield cuts into the table', low_, r_t)
-    t = S5(2*P_); M_, v_ = mantlet(SH, Z);                                                                                                      # as close as it can be without touching the shield at any elevation
-    def gap(F):
-        """How far in front of the shield a mantlet that leans F times as much has to sit, and the widest gap that leaves."""
-        n_ = -1.
-        for a in span(math.radians(g.low), math.radians(g.high), 9):
-            for u in span(Z.bot, Z.top, 13):
-                x_, u_ = -D_+F*SH.lean(u+g.lift), u+g.lift; X_, U_ = x_*math.cos(a)+u_*math.sin(a), u_*math.cos(a)-x_*math.sin(a)
-                if SH.sb < U_ < SH.st: n_ = max(n_, X_-X(U_))
-        return n_+max((1-F)*SH.lean(u+g.lift) for u in span(Z.bot, Z.top, 13)), n_, F
-    _, near, F_ = min(gap(q/10) for q in range(11)); lean = lambda u: F_*SH.lean(u+g.lift)
-    mx = P_-D_-near-.012; bv, inn = SH.m['bevel'], SH.m['inner']; uvm = lambda q, v: t.at(g.id+'_m', .5+.5*q/Z.ho, (v_[-1]-v)/(v_[-1]-v_[0])); cs = ((-1, bv), (-inn, 0), (inn, 0), (1, bv)) if bv else ((-1, 0), (1, 0)); e4 = [t.at('edge', *q) for q in ((.02, .1), (.5, .1), (.5, .9), (.02, .9))]
+    t = S5(2*P_);                                                                                                      # as close as it can be without touching the shield at any elevation
+    bv, inn = SH.m['bevel'], SH.m['inner']; uvm = lambda q, v: t.at(g.id+'_m', .5+.5*q/Z.ho, (v_[-1]-v)/(v_[-1]-v_[0])); cs = ((-1, bv), (-inn, 0), (inn, 0), (1, bv)) if bv else ((-1, 0), (1, 0)); e4 = [t.at('edge', *q) for q in ((.02, .1), (.5, .1), (.5, .9), (.02, .9))]
     fr = lambda i, c_: t.p(mx+lean(M_[i][0])-M_[i][1]+min(c_[1], M_[i][1]-.015), c_[0]*M_[i][2], M_[i][0]); bk = lambda i, q: t.p(mx+lean(M_[i][0]), q*M_[i][2], M_[i][0])
     for i in range(len(M_)-1):
         for c0, c1 in zip(cs, cs[1:]): t.face([fr(i, c0), fr(i, c1), fr(i+1, c1), fr(i+1, c0)], [uvm(c_[0]*M_[a_][2], v_[a_]) for a_, c_ in ((i, c0), (i, c1), (i+1, c1), (i+1, c0))], front)

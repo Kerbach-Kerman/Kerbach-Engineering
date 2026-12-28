@@ -1,7 +1,7 @@
 """Wright R-1820-97 Cyclone with the B-17G Flying Fortress's three-blade propeller and turbosupercharger. Usage: python r1820.py OUTDIR
 Uses kerbach_radial.png (radial_sheet.py) as it is. x = 0 is the tip of the propeller hub.
 One row of nine cylinders, 1.40 m across, propeller 3.53 m (11 ft 7 in). x = 2.00 is the firewall, where it bolts to the aircraft.
-Looks are the same as the R-1830's. The turbo hangs underneath in all of them, as on the B-17's outer engines."""
+Looks are the same as the R-1830's, with the turbo underneath as on the B-17's outer engines, and the SBD Dauntless's cowl without it (us_cowls.py)."""
 import sys
 from propkit import *
 L, XP, RP = 2.00, .43, 1.765
@@ -109,9 +109,13 @@ p = Mesh(L); pitch = lambda r: math.degrees(math.atan(.75*RP*math.tan(math.radia
 blades(p, XP, RP, 3, [(r, ch, t, min(62, pitch(r))) for r, ch, t in ((.23, .112, .112), (.35, .132, .098), (.52, .205, .070), (.75, .272, .048), (1.05, .298, .034), (1.35, .286, .024), (1.58, .235, .017), (1.71, .150, .011), (RP, .055, .007))])
 q = Mesh(L); disc(q, XP, RP)
 
+# ---- the SBD Dauntless's cowl, a fifth look without the turbo (us_cowls.py)
+import us_cowls
+us, u = us_cowls.dauntless(); usmat = us_cowls.own_mat('kerbach_dauntless_cowl', 'KSP/Bumped Specular', 'kerbach_dauntless_cowl', True)
+
 O = {}
 for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat, root)
-O['Cylinders'] = y.obj('Cylinders', cylmat, root)
+O['ExtraCowl'] = u.obj('ExtraCowl', usmat, root); O['Cylinders'] = y.obj('Cylinders', cylmat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', cylmat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
@@ -123,6 +127,7 @@ hull(O['Cowl'], 'CowlHull1', FH, L); hull(O['Cowl'], 'CowlHull2', [(1.58, .718),
 for o, k, g in (('AltCowl', 'AltHull', ring), ('StraightCowl', 'StraightHull', ring0)):
     hull(O[o], k+'1', FH, L)
     hull(O[o], k+'2', [v for x in (1.58, 1.951, 2.45, 3.00) for v in g(x, 18)], L); hull(O[o], k+'3', [v for x in (3.00, 3.52, 3.88, 4.12, TAIL) for v in g(x, 18)], L)
+hull(O['ExtraCowl'], 'ExtraHull1', [(x+2.13, r) for x, r in us_cowls.NOSE[1::2]+[(-.60, .772)]], L); hull(O['ExtraCowl'], 'ExtraHull2', [v+V((0, 0, us_cowls.SHIFT['dauntless'])) for x in (us.X0, -.40, us.L) for v in (us_cowls.pt(u, x, *p) for p in us.ring(x)[::3])], L)
 empty('exhaustTransform', (0, -.80, L/2-XT), 180, root)
 f = sys.argv[1]+'/r1820.mu'; finish(root, L, f, XP)
 animate(f, 'r1820')

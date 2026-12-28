@@ -32,8 +32,8 @@ def entry(Cockpit, id, **k):
     cuts = tuple((X(x), tuple((round(s, 5), round(u-Z, 5)) for s, u in h[::-1])) for x, h in b.rooms); body = tuple((x, max(p[0] for p in c), max(c)[1], c[-1][1], c[0][1], 3, 2.3) for x, c in cuts)
     sill = tuple((X(x), s, U(u)) for x, s, u in k['sill']); line = lambda P: [(X(x), U(u)) for x, u in P]; pit = k.get('pit')
     if pit: pit = {**pit, **{n: tuple(P3(p) for p in pit[n]) for n in ('arch', 'rest') if n in pit}, 'start': X(pit['start'])}
-    bits = tuple(('scoop', *[P3(p) for p in q[1:]]) if q[0] == 'scoop' else ('mast', X(q[1]), *q[2:]) if q[0] == 'mast' else ('step', [P3(p) for p in q[1]]) if q[0] == 'step' else ('gunner', X(q[1]), U(q[2]), X(q[3]), X(q[4])) if q[0] == 'gunner' else ('rail', X(q[1]), X(q[2])) if q[0] == 'rail' else q for q in k['bits'])+(('ribs',),)
-    hood = tuple((X(x), tuple((q[-2], U(q[-1])) for q in P)) for x, P in k['hood']); panes = tuple((*[tuple(P3(q) for q in c) for c in p[:-3]], *p[-3:]) for p in k['panes'])
+    bits = tuple(('scoop', *[P3(p) for p in q[1:]]) if q[0] == 'scoop' else ('mast', X(q[1]), *q[2:]) if q[0] == 'mast' else ('step', [P3(p) for p in q[1]]) if q[0] == 'step' else ('gunner', X(q[1]), U(q[2]), X(q[3]), X(q[4])) if q[0] == 'gunner' else ('rail', X(q[1]), X(q[2])) if q[0] == 'rail' else ('headplate', U(q[1])) if q[0] == 'headplate' else q for q in k['bits'])+(('ribs',),)
+    hood = tuple((X(x), tuple((q[-2], U(q[-1])) for q in P)) for x, P in k['hood']); panes = tuple(tuple(tuple(P3(q) for q in c) if isinstance(c, tuple) and isinstance(c[0], tuple) else c for c in p) for p in k['panes'])
     return Cockpit(k['title'], k['era'], k['country'], X(end), body, sill, P3(k['foot']), P3(k['brow']) if k.get('brow') else None, tuple(P3(p) for p in k['arch']) if k.get('arch') else None, hood, tuple(X(x) for x in k['tail']) if k.get('tail') else None,
         tuple((line(P), n) for P, n in k['lines']), [line(P) for P in k['rivets']], tuple(line(k['studs'])), tuple(line(k.get('caps', ()))), bits, X(k['panel']), (X(k['eye'][0]), U(k['eye'][1])), k['kg'], k['fuel'], k['cost'], k['tags'], k['text'], k['wall'], None, None, None, None, cuts, panes, pit)
 
