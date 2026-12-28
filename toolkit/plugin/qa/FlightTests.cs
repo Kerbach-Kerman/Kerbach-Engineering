@@ -240,7 +240,7 @@ namespace KerbachQA
             if (m != null) m.Invoke(module, null);
         }
 
-        static float Number(ConfigNode node, string name, float otherwise)
+        public static float Number(ConfigNode node, string name, float otherwise)
         {
             float value;
             return float.TryParse(node.GetValue(name), out value) ? value : otherwise;

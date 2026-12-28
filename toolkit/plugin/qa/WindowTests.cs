@@ -74,7 +74,7 @@ namespace KerbachQA
             }
         }
 
-        static IEnumerator Shoot(Report report, Report.Result result, string name, int errors)
+        public static IEnumerator Shoot(Report report, Report.Result result, string name, int errors)
         {
             yield return new WaitForSecondsRealtime(1);
             yield return new WaitForEndOfFrame();
@@ -90,7 +90,7 @@ namespace KerbachQA
             if (m != null) m.Invoke(null, null);
         }
 
-        static Type Find(string name)
+        public static Type Find(string name)
         {
             foreach (AssemblyLoader.LoadedAssembly a in AssemblyLoader.loadedAssemblies)
                 if (a.name.StartsWith("Kerbach") && a.assembly != typeof(WindowTests).Assembly)
