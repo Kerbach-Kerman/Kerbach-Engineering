@@ -50,11 +50,11 @@ namespace KerbachEngineering.Shapes
                 body.hulls.Add(WingShape.Tube(new List<Vector3[]> { some[0], some[parts] }));
             }
 
-            float half = (from + to) / 2;
             body.origin = (a + b) / 2; body.length = (b - a).magnitude; body.x = (b - a) / body.length;
-            Vector3 back = wing.Point(half, 1, 0) - body.origin;
-            back -= body.x * Vector3.Dot(back, body.x);
-            body.y = -back / back.magnitude; body.z = Vector3.Cross(body.x, body.y);
+            // KSP takes the lift from the part's own z. It has to be the wing's, not that of the line from hinge to tail: on a cambered
+            // airfoil that line points down by some degrees, and the rudder of a cambered fin pushed the craft sideways without being turned
+            body.z = Vector3.forward - body.x * body.x.z;
+            body.z /= body.z.magnitude; body.y = Vector3.Cross(body.z, body.x);
 
             // measured where it sits, then moved to its own frame
             const int steps = 40;
