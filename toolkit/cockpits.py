@@ -18,8 +18,11 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
 # lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
 # bits = ('mirror',) on the windscreen, ('mast', x, height) on the spine, ('rail', x, x) under the hood
+# cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
+# panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
+# bits for these: ('bulge', reach) the rear halves of the bumps over the gun breeches, whose front halves are on the engine's cowl (BULGE)
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
-Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall')
+Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall cuts panes', defaults=(None, None))
 COCKPITS = dict(
  # Spitfire: sections and panel lines measured off Jumpei Temma's drawings, checked against the Duet table (width .86, .83, .80; height 1.26, 1.10, 1.39). The Merlin's flat end sits .12 below its thrust line, and so does the zero here.
  spitfire=Cockpit('Supermarine Spitfire Mk IX Cockpit', 'ww2early', 'uk', 2.67,
@@ -39,7 +42,38 @@ COCKPITS = dict(
   ((.36, .60),), (('mirror',), ('mast', 2.50, .60), ('rail', 1.42, 2.44)), 1.14, (1.665, .700), 290, 278, 260,
   'spitfire supermarine merlin fighter british raf cockpit canopy pilot command',
   "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing that runs into the spine. The fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons. Both ends are the Spitfire's own narrow, deep fuselage: attach a Merlin and press its Match button, and the cowl runs straight into it.",
-  'green'))
+  'green'),
+ # Bf 109 G-6: sections G to K, 1 and 2, sill, panes and panel lines off Jumpei Temma's sheets, whose sizes are printed on them. Height 0 is the DB 605's thrust line at the firewall, .1165 below the fuselage's reference line. The rear end is frame 2.
+ bf109g=Cockpit('Messerschmitt Bf 109 G Cockpit', 'ww2early', 'de', 2.011,
+  ((0, .443, -.30, .667, -.516, 3, 2.2), (.55, .434, -.30, .687, -.517, 3, 2.2), (.821, .425, -.30, .876, -.517, 3, 2.2), (1.558, .403, -.10, .876, -.468, 3, 2.2), (2.011, .395, -.03, .865, -.425, 3, 2.2)),
+  ((.55, .196, .611), (.808, .310, .486), (.835, .313, .4515), (1.10, .311, .4515), (1.545, .306, .4515), (1.556, None, .504), (1.66, None, .600), (1.76, None, .690), (1.85, None, .770), (1.91, None, .822), (1.955, None, .853)),
+  (.56, .170, .640), (.645, .140, .835), ((.808, .310, .486), (.808, .1845, .8765), (.808, 0, .8765)),
+  ((.8085, ((.313, .4515), (.1845, .8765), (0, .8765))), (1.18, ((.311, .4515), (.1845, .8765), (0, .8765))), (1.540, ((.306, .4515), (.1845, .8765), (0, .8765)))),
+  (1.5415, 1.955),
+  (([(.017, -.03), (.017, .665)], 1), ([(.459, .4515), (.459, .682)], 1), ([(.575, .4515), (.575, -.033)], 2), ([(.23, .436), (.459, .4515), (1.545, .4515), (1.575, .43), (2.011, .43)], 1),
+   ([(0, -.062), (.575, -.033), (1.706, -.252), (1.815, -.266), (1.87, -.32), (1.90, -.394), (1.90, -.43)], 0), ([(.575, -.033), (.575, -.51)], 0), ([(1.695, -.25), (1.68, -.42)], 0),
+   ([(.924, .198), (.984, .198), (.984, .286), (.924, .286), (.924, .198)], 0), ([(1.828, .693), (1.955, .733), (1.965, .690), (1.90, .640), (1.85, .642), (1.828, .693)], 0), ([(.206, .438), (.231, .438), (.231, .56), (.206, .56), (.206, .438)], 0)),
+  ([(.51, .43), (.51, -.02)], [(.893, .425), (.893, .125)], [(.915, .425), (.915, .125)], [(.60, .123), (1.26, .123)], [(.765, .11), (.765, -.05)], [(1.38, .44), (1.164, -.12)], [(1.535, .43), (1.535, -.18)], [(1.755, .41), (1.755, -.24)], [(1.37, -.184), (2.0, -.160)], [(.50, .420), (1.52, .420)], [(1.58, .115), (1.99, .13)], [(1.995, .85), (1.995, -.41)], [(.24, .57), (.44, .58)], [(.24, -.07), (.24, -.40)], [(1.0, -.13), (1.0, -.46)], [(1.38, -.20), (1.38, -.44)], [(.60, -.06), (1.68, -.265)]),
+  ((1.065, .053), (1.126, .053), (1.065, 0), (1.126, 0), (.954, .242)),
+  (), (('bulge', .205), ('mast', 1.915, .52)), .755, (1.26, .745), 280, 296, 260,
+  'bf109 bf 109 me109 messerschmitt gustav db605 fighter german luftwaffe cockpit canopy pilot command',
+  "The pilot's office of the Bf 109 G-6: narrow and deep, under a heavy framed hood of flat panes that swings open to the side. The bumps in front of the windscreen cover the breeches of the two heavy machine guns. The fuel tank is under and behind the seat and holds 400 litres. Both ends are the 109's own narrow fuselage: attach a DB 605 and press its Match button, and the cowl runs straight into it.",
+  'grey',
+  ((0, ((0, -.516), (.111, -.513), (.222, -.504), (.334, -.494), (.445, -.484), (.436, -.417), (.436, -.349), (.433, -.281), (.431, -.213), (.428, -.145), (.425, -.077), (.42, -.009), (.411, .058), (.402, .126), (.389, .192), (.374, .259), (.356, .324), (.336, .39), (.311, .453), (.281, .514), (.244, .571), (.195, .617), (.134, .647), (.068, .662), (0, .667))),
+   (.458, ((0, -.517), (.109, -.518), (.217, -.512), (.325, -.505), (.433, -.493), (.438, -.425), (.436, -.357), (.431, -.289), (.429, -.22), (.424, -.152), (.422, -.084), (.418, -.015), (.409, .052), (.4, .12), (.389, .187), (.374, .254), (.356, .32), (.335, .385), (.31, .449), (.269, .503), (.227, .557), (.188, .613), (.133, .652), (.068, .674), (0, .681))),
+   (.55, ((0, -.517), (.109, -.518), (.216, -.512), (.324, -.504), (.431, -.492), (.436, -.421), (.433, -.351), (.428, -.28), (.427, -.209), (.422, -.138), (.419, -.067), (.414, .004), (.405, .074), (.394, .144), (.382, .213), (.365, .283), (.346, .351), (.324, .418), (.31, .449), (.269, .509), (.227, .563), (.188, .619), (.133, .658), (.068, .68), (0, .687))),
+   (.821, ((0, -.517), (.107, -.518), (.213, -.512), (.319, -.501), (.425, -.489), (.428, -.41), (.424, -.331), (.42, -.252), (.419, -.173), (.414, -.094), (.41, -.015), (.403, .064), (.393, .142), (.377, .219), (.358, .296), (.337, .373), (.313, .448), (.289, .524), (.27, .6), (.246, .676), (.225, .752), (.205, .829), (.158, .876), (.079, .876), (0, .876))),
+   (1.187, ((0, -.505), (.104, -.506), (.207, -.501), (.31, -.493), (.413, -.481), (.418, -.403), (.416, -.324), (.414, -.245), (.411, -.167), (.409, -.088), (.404, -.01), (.397, .068), (.386, .145), (.371, .223), (.353, .299), (.334, .375), (.311, .451), (.29, .526), (.268, .602), (.247, .677), (.226, .753), (.204, .829), (.157, .876), (.079, .876), (0, .876))),
+   (1.558, ((0, -.468), (.098, -.465), (.195, -.461), (.293, -.453), (.39, -.445), (.399, -.369), (.4, -.292), (.404, -.216), (.402, -.139), (.403, -.062), (.398, .015), (.391, .091), (.378, .166), (.364, .242), (.348, .317), (.328, .391), (.308, .465), (.285, .538), (.264, .612), (.244, .687), (.222, .76), (.203, .835), (.154, .876), (.077, .876), (0, .876))),
+   (2.011, ((0, -.425), (.088, -.421), (.175, -.414), (.262, -.401), (.345, -.377), (.379, -.316), (.386, -.245), (.389, -.174), (.393, -.103), (.395, -.032), (.394, .039), (.39, .11), (.38, .18), (.367, .25), (.35, .319), (.331, .387), (.309, .454), (.288, .522), (.267, .59), (.243, .657), (.223, .725), (.189, .787), (.137, .834), (.071, .859), (0, .865)))),
+  # flat armoured front pane; metal roof behind it; side pane, from its front corner; hood: side and top, two panes each; fixed glazing back to the slanted frame
+  ((((.480, .170, .640), (.507, .100, .672), (.520, 0, .688)), ((.645, .140, .835), (.645, .070, .835), (.645, 0, .835)), (.030, .028, .030, 0), True, 'across'),
+   (((.645, .140, .835), (.645, 0, .835)), ((.672, .144, .858), (.672, 0, .858)), ((.715, .153, .872), (.715, 0, .872)), ((.808, .1845, .8765), (.808, 0, .8765)), (.01, .01, .01, 0), False, 'across'),
+   (((.480, .170, .640), (.4801, .170, .6401)), ((.539, .195, .613), (.554, .1565, .728)), (0, 0, 0, 0), False, 'both'),
+   (((.539, .195, .613), (.554, .1565, .728)), ((.600, .221, .585), (.645, .140, .835)), ((.690, .259, .543), (.690, .148, .865)), ((.808, .310, .486), (.808, .1845, .8765)), (.004, .024, .020, .040), True, 'both'),
+   (((.8085, .313, .4515), (.8085, .1845, .8765)), ((1.176, .311, .4515), (1.176, .1845, .8765)), (.037, .008, .078, .046), True, 'both'), (((1.176, .311, .4515), (1.176, .1845, .8765)), ((1.540, .306, .4515), (1.540, .1845, .8765)), (.008, .037, .078, .046), True, 'both'),
+   (((.8085, .1845, .8765), (.8085, 0, .8765)), ((1.176, .1845, .8765), (1.176, 0, .8765)), (.037, .008, .045, 0), True, 'across'), (((1.176, .1845, .8765), (1.176, 0, .8765)), ((1.540, .1845, .8765), (1.540, 0, .8765)), (.008, .037, .045, 0), True, 'across'),
+   'rear')))
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95'.split()
@@ -67,14 +101,36 @@ def lerp(table, x):
     return table[-1][1:]
 def height(st, side):
     hw, zc, t, b, lo, hi = st; return zc+(t-zc)*(1-(min(abs(side), hw*.999)/hw)**hi)**(1/hi)
+def cut_at(k, x):
+    """The measured section at x: 25 points from the belly to the crown."""
+    for a, b in zip(k.cuts, k.cuts[1:]):
+        if x <= b[0]+1e-9: t = max(0, (x-a[0])/(b[0]-a[0])); return [(p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t) for p, q in zip(a[1], b[1])]
+    return list(k.cuts[-1][1])
+def on_cut(p, i): j = min(len(p)-2, int(i)); return tuple(a+(b-a)*(i-j) for a, b in zip(p[j], p[j+1]))
+def find(p, v, n):
+    """Where the upper part of a measured section reaches a height (n = 1) or, from the crown down, a half width (n = 0), as a place in its list."""
+    r = range(4, len(p)-1) if n else range(len(p)-2, 3, -1)
+    for j in r:
+        a, b = p[j][n], p[j+1][n]
+        if min(a, b)-1e-9 <= v <= max(a, b)+1e-9: return j+(v-a)/(b-a) if abs(b-a) > 1e-9 else j
+    return len(p)-1
+def top_at(k, x, side):
+    """Height of the skin at a distance from the middle."""
+    if k.cuts: p = cut_at(k, x); return on_cut(p, find(p, abs(side), 0))[1]
+    return height(lerp(k.body, x), side)
 def edge(k, x):
     """(half width, up) of the opening's edge; before and behind the opening the point of the skin that carries on from it."""
-    s = k.sill; pts = [(a, y, height(lerp(k.body, a), y) if z is None else z) for a, y, z in s]
-    if x <= s[0][0]+1e-9 or x >= s[-1][0]-1e-9: y = pts[0 if x <= s[0][0]+1e-9 else -1][1]; return y, height(lerp(k.body, x), y)
+    s = k.sill; pts = [(a, on_cut(cut_at(k, a), find(cut_at(k, a), z, 1))[0] if y is None else y, top_at(k, a, y) if z is None else z) for a, y, z in s]
+    if x <= s[0][0]+1e-9 or x >= s[-1][0]-1e-9: y = pts[0 if x <= s[0][0]+1e-9 else -1][1]; return y, top_at(k, x, y)
     return lerp(pts, x)
 def opened(k, x): return k.sill[0][0]+1e-6 < x < k.sill[-1][0]-1e-6
 def outline(k, x, grow=0.):
     """The section at x as (side, up): from the belly over the right side to the sill, then on to the crown (as if there were no opening). grow moves it outwards."""
+    if k.cuts:                                                                             # the lower corner stays a corner; above it the points are spread evenly up to the sill
+        p = cut_at(k, x); e = edge(k, x); u = find(p, e[1], 1); q = [on_cut(p, i if i <= 4 else 4+(u-4)*(i-4)/(NS-4)) for i in range(NS)]+[e]+[on_cut(p, u+(len(p)-1-u)*i/NT) for i in range(1, NT+1)]; o = []
+        for i, (y, z) in enumerate(q):
+            (a, b), (c, d) = q[max(0, i-1)], q[min(len(q)-1, i+1)]; r = max(1e-9, math.hypot(c-a, d-b)); o.append((max(0, y+(d-b)/r*grow) if 0 < i < len(q)-1 else 0, z-(c-a)/r*grow))
+        return o
     hw, zc, t, b, lo, hi = lerp(k.body, x); sy, sz = edge(k, x); up = (sz-zc)/(1-(sy/hw)**hi)**(1/hi) if opened(k, x) else t-zc; out = []
     end = math.atan2(sz-zc, sy)
     for i in range(NS+NT+1):
@@ -93,7 +149,7 @@ def place(k, x, up):
         if z0 <= up <= z1: return a+(b-a)*(up-z0)/max(1e-9, z1-z0)
     return 0 if up < 0 else d[-1]
 def stations(k):
-    xs = {s[0] for s in k.body}|{s[0] for s in k.sill}|{.06, .21, .40, .58, .74}; o = [x for x in k.sill if 1]; xs |= {(a[0]+b[0])/2 for a, b in zip(o, o[1:])}
+    xs = {s[0] for s in k.body}|{s[0] for s in k.cuts or ()}|{s[0] for s in k.sill}|{.06, .21, .40, .58, .74}; o = [x for x in k.sill if 1]; xs |= {(a[0]+b[0])/2 for a, b in zip(o, o[1:])}
     xs = sorted(xs); return [x for i, x in enumerate(xs) if i == 0 or x-xs[i-1] > .012 or x in {s[0] for s in k.sill}|{k.L}]
 def resample(p, ts):
     """Points of a polyline of vectors at fractions ts of its length."""
@@ -156,6 +212,7 @@ def pane(fr, gl, inn, curves, margins, centre, sw, steps=6, both=True, thick=.00
             elif gl: gl.face(f, [(.1+.8*(j+d)/J, .1+.8*(i+e)/I) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], o)
 def hoop(b, k, h):
     """Right half of a hood hoop from the sill to the crown, as points."""
+    if len(h) == 2 and k.panes: return [b.at(h[0], y, z) for y, z in h[1]]
     if len(h) == 2: x, g = h; c = tail_curve(k, x); return [b.at(x, y+g*min(1, y/.05), z+g*min(1, i/6)) for i, (y, z) in enumerate(c)]
     if len(h) == 3:
         P = [V((y, z)) for _, y, z in k.arch]; o = []
@@ -164,7 +221,36 @@ def hoop(b, k, h):
     xb, xt, hw, zs, wm, zm, zt, n = h; p = [(hw+(wm-hw)*math.sin(math.pi/2*i/4), zs+(zm-zs)*i/4) for i in range(4)]+[(wm*max(0, math.cos(t))**(2/n), zm+(zt-zm)*math.sin(t)**(2/n)) for t in (math.pi/2*i/24 for i in range(25))]
     return [b.at(xb+(xt-xb)*((z-zs)/(zt-zs))**1.3, y, z) for y, z in p]
 def full(p): return p+[V((-q.x, q.y, q.z)) for q in p[-2::-1]]      # right sill, crown, left sill
+def flat_panes(k, id, fr, gl, off):
+    sw = lambda u, v: uv(id, 'plain', u, v); b = fr; inn = (off, k.wall)
+    for p in k.panes:
+        if p == 'rear':                                  # from the hood's last hoop to the slanted frame, which follows the edge of the skin
+            x0, x1 = k.tail; h = full([b.at(x0, y, z) for y, z in k.hood[-1][1]]); X = [s[0] for s in k.sill if s[0] > x0+.001]; r = full([b.at(x0, *k.hood[-1][1][0])]+[b.at(x, *edge(k, x)) for x in X]+[b.at(x1+.004, 0, top_at(k, x1+.004, 0)+.002)])
+            at = [0, .16]+[.16+.68*i/14 for i in range(1, 14)]+[.84, 1]; A, B_ = resample(h, at), resample(r, at); pane(fr, gl, inn, [A, [(u+v)/2 for u, v in zip(A, B_)], B_], (.022, .062, .02, .02), b.at((x0+x1)/2, 0, .3), sw, 16); continue
+        *C, m, glass, how = p; c = [[b.at(*q) for q in w] for w in C]; mid = b.at((C[0][0][0]+C[-1][0][0])/2, 0, .25)
+        if how == 'across': pane(fr, gl if glass else None, inn, [full(w) for w in c], (m[0], m[1], m[2], m[2]), mid, sw, 6, solid=not glass)
+        else: [pane(fr, gl if glass else None, inn, [[V((e*q.x, q.y, q.z)) for q in w] for w in c], m, mid, sw, 2, solid=not glass) for e in (1, -1)]
+
+# The bumps over the breeches of the Bf 109 G's two heavy machine guns: distance from the thrust line to their crest at the firewall, every 5 degrees from 27.5 to 87.5 up from the horizontal, and to the skin under it.
+BULGE = ((.436, .437), (.480, .451), (.533, .468), (.570, .488), (.601, .512), (.629, .539), (.658, .569), (.684, .602), (.700, .631), (.701, .651), (.683, .662), (.669, .667), (.667, .667))
+def bulge(t, s):
+    """t = 0 to 1 over the bump from its lower outer edge to its inner one, s = 0 at the firewall to 1 at its end: (angle in degrees, height above the skin)."""
+    i = min(11, int(t*12)); u = t*12-i; h = [a-b for a, b in BULGE]; h[0] = h[-1] = 0; return 27.5+60*t, max(0, h[i]+(h[i+1]-h[i])*u)*max(0, 1-s**3.2)**.5
+def bulge_end(t): return max(0, 1-abs(2*t-1)**2.6)**.42       # how far the bump reaches, as a share of its full length
+def bulges(k, id, b, reach):
+    nt, ns = 16, 7; x0 = .0104                            # not at the joint itself: the engine reads the skin's section there, without the bumps
+    def P(i, j, m):
+        t = (i/nt); s = math.sin(math.pi/2*j/ns); a, h = bulge(t, s); x = x0+(reach-x0)*s*bulge_end(t); p = cut_at(k, x); a = math.radians(a); c, d = math.cos(a), math.sin(a)
+        r = next(((q[0]*(e[1]-q[1])-q[1]*(e[0]-q[0]))/(c*(e[1]-q[1])-d*(e[0]-q[0])) for q, e in zip(p[4:], p[5:]) if math.atan2(q[1], q[0]) <= a+1e-9 <= math.atan2(e[1], e[0])+2e-9), p[-1][1]); r += h-(.004 if i in (0, nt) or j == ns else 0); return b.at(x, m*r*c, r*d)
+    for m in (1, -1):
+        G = [[P(i, j, m) for j in range(ns+1)] for i in range(nt+1)]; o = b.at(.1, m*.20, .30)
+        for i in range(nt):
+            for j in range(ns): q = [G[i][j], G[i+1][j], G[i+1][j+1], G[i][j+1]]; b.face(q, [uv(id, 'plain', .1+.8*(i+e)/nt, .1+.8*(j+d)/ns) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], sum(q, V((0, 0, 0)))/4-o)
+        e = [G[i][0] for i in range(nt+1)]; f = [v-(v-o)*.16 for v in e]; f = [V((v.x, v.y, b.L/2-x0)) for v in f]
+        for i in range(nt): b.face([e[i], e[i+1], f[i+1], f[i]], [uv(id, 'dark', *z) for z in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 0, 1)))
+
 def canopy(k, id, fr, gl, off):
+    if k.panes: return flat_panes(k, id, fr, gl, off)
     sw = lambda u, v: uv(id, 'plain', u, v); b = fr; mir = lambda c: [V((-p.x, p.y, p.z)) for p in c]
     fx, fy, fz = k.foot; fz = edge(k, fx)[1] if fz is None else fz; bx, by, bz = k.brow; A = [b.at(*p) for p in k.arch]; C = b.at(k.arch[0][0], 0, .30)
     inn = (off, k.wall); F0, F1 = b.at(fx, fy, fz+.004), b.at(bx, by, bz); L0, L1 = mir([F0])[0], mir([F1])[0]
@@ -215,9 +301,12 @@ def inner(k, b):
     for n, y0, y1, z0, z1 in (('switches', -.32, -.17, -.270, -.190), ('switches', .17, .33, -.345, -.255), ('card', -.13, -.05, -.32, -.24)): b.face([b.at(xp+.006, y, sz+z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], [office(n, u, v) for u, v in ((.03, .8), (.97, .8), (.97, .2), (.03, .2))], V((0, 0, -1)))
     fx = k.foot[0]; r = [(xp+.025, y, z) for y, z in [(sy*.985, sz-.004)]+top_]; r = r+[(x, -y, z) for x, y, z in r[-2::-1]]; b.tube(S('leather'), r, .013, 6); rows = []
     for i in range(5):                                                                                                                 # top of the panel's hood, from the windscreen's foot to the padded edge
-        u = i/4; x = fx+(xp+.025-fx)*u; y, z = edge(k, x); rows.append([(x, y*.985*(q[1]/r[0][1]), z-.004+(q[2]-r[0][2])*u) for q in r])
+        u = i/4; x = fx+(xp+.025-fx)*u; y, z = edge(k, x); rows.append([(x, y*(.985 if not k.panes else 1.004)*(q[1]/r[0][1]), z-.004+(q[2]-r[0][2])*u) for q in r])
     for p, q in zip(rows, rows[1:]):
         for i in range(len(p)-1): b.sheet(S('crackle'), [p[i], q[i], q[i+1], p[i+1]], (0, 0, 1))
+    if k.panes:                                                                                                                         # closes the space between the front pane's foot and the panel's hood
+        A = [(x, y, z+.003) for x, y, z in k.panes[0][0]]; A += [(x, -y, z) for x, y, z in A[-2::-1]]; B0 = [(fx+.002, y*rows[0][0][1]/A[0][1], rows[0][0][2]) for _, y, _ in A]
+        for p, q, p2, q2 in zip(A, B0, A[1:], B0[1:]): b.sheet(S('crackle'), [p, q, q2, p2], (1, 0, .3))
     # reflector sight on the panel's middle
     z = sz+.036; b.block(S('black'), xp-.03, xp+.035, -.032, .032, z-.01, z+.055); b.tube(S('black'), [(xp, 0, z+.05), (xp, 0, z+.082)], .026, 10)
     for m in (1, -1): b.block(S('black'), xp-.045, xp-.030, m*.036-.003, m*.036+.003, z+.03, z+.160, lean=.055)
@@ -237,9 +326,18 @@ def inner(k, b):
     for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
     b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
     if k.tail:                                                                                                                         # shelf under the rear glazing
-        x1 = k.sill[-1][0]; c = [(x, *edge(k, x)) for x in [xk+(x1-xk)*i/3 for i in range(4)]]
-        for p, r_ in zip(c, c[1:]): b.sheet(wall, [(p[0], -p[1], p[2]-.012), (r_[0], -r_[1], r_[2]-.012), (r_[0], r_[1], r_[2]-.012), (p[0], p[1], p[2]-.012)], (0, 0, 1))
-        s = tail_curve(k, x1-.004); b.sheet(wall, [(x1-.002, y, z_-.004) for y, z_ in s+[(-y, z_) for y, z_ in s[-2::-1]]], (-1, 0, 0))
+        x1 = k.sill[-1][0]
+        if k.panes:                                                                                                                    # level shelf, and the skin's inside from there up to the slanted frame
+            z = edge(k, xk)[1]-.012; X = [xk+(x1-.02-xk)*i/6 for i in range(7)]; c = [[b.at(x, y, u) for y, u in (lambda p: [on_cut(p, find(p, z+(max(z, edge(k, x)[1])-z)*j/4, 1)) for j in range(5)])([(q[0]-t*.6, q[1]) for q in cut_at(k, x)])] for x in X]
+            for p, r_, x_, x2 in zip(c, c[1:], X, X[1:]):
+                b.sheet(wall, [(x_, -p[0].x, z), (x2, -r_[0].x, z), (x2, r_[0].x, z), (x_, p[0].x, z)], (0, 0, 1))
+                for j in range(4):
+                    for m in (1, -1): b.face([V((m*v.x, v.y, v.z)) for v in (p[j], r_[j], r_[j+1], p[j+1])], [office(k.wall, .1+.2*e, .1+.2*d) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((-m, 0, 0)))
+            q = [(v.x, -v.y) for v in c[-1]]; b.sheet(wall, [(x1-.02, y, u) for y, u in q+[(-y, u) for y, u in q[::-1]]], (-1, 0, 0))
+        else:
+            c = [(x, *edge(k, x)) for x in [xk+(x1-xk)*i/3 for i in range(4)]]
+            for p, r_ in zip(c, c[1:]): b.sheet(wall, [(p[0], -p[1], p[2]-.012), (r_[0], -r_[1], r_[2]-.012), (r_[0], r_[1], r_[2]-.012), (p[0], p[1], p[2]-.012)], (0, 0, 1))
+            s = tail_curve(k, x1-.004); b.sheet(wall, [(x1-.002, y, z_-.004) for y, z_ in s+[(-y, z_) for y, z_ in s[-2::-1]]], (-1, 0, 0))
     # left: throttle box with its levers; right: undercarriage lever and a bottle
     ys = lambda x, z: min(o_[0] for o_ in outline(k, x)[:NS+1] if o_[1] > z-.05)-t; xq = xp+.17; zq = edge(k, xq)[1]-.23; y = -ys(xq+.1, zq)+.012
     b.block(S('black'), xq, xq+.20, y, y+.055, zq-.05, zq+.055)
@@ -269,6 +367,7 @@ def build(out, id):
         p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, nm, .5+y/1.36, .5-(z-sum(k.body[0 if x == 0 else -1][3:5])/2)/1.36) for y, z in p], V((0, 0, o)))
     fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); inner(k, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
     for bit in k.bits:
+        if bit[0] == 'bulge': bulges(k, id, fr, bit[1])
         if bit[0] == 'mirror':
             x, _, z = k.arch[-1]; x -= .03; z -= .012; fr.tube(P('metal'), [(x, 0, z), (x-.005, 0, z+.075)], .007, 6); c = [(x-.030, 0, z+.075), (x-.012, 0, z+.105)]
             q = [(.052*math.cos(2*math.pi*i/14), .052*math.sin(2*math.pi*i/14)) for i in range(14)]; f = lambda dx, r: [(x+dx, y*r, z+.115+h*r) for y, h in q]
@@ -276,7 +375,7 @@ def build(out, id):
                 for i in range(14): i2 = (i+1) % 14; fr.sheet(P('plain'), [A_[i], C_[i], C_[i2], A_[i2]], (-.3, q[i][0]+q[i2][0], q[i][1]+q[i2][1]))
             fr.sheet(P('plain'), f(-.035, .35), (-1, 0, 0)); fr.sheet(P('metal'), f(0, 1), (1, 0, 0))
         if bit[0] == 'mast':
-            x, h = bit[1:]; z = height(lerp(k.body, x), 0)-.01
+            x, h = bit[1:]; z = top_at(k, x, 0)-.01
             for (z0, w0, t0), (z1, w1, t1) in zip(((z, .055, .014), (z+h*.95, .024, .007)), ((z+h*.95, .024, .007), (z+h, .006, .003))):
                 for m in (1, -1):
                     for a, c in ((-1, 0), (0, 1)): e = lambda w, t, u: (u*w, m*t*(1-abs(u))); (p0, q0), (p1, q1), (p2, q2), (p3, q3) = e(w0, t0, a), e(w0, t0, c), e(w1, t1, c), e(w1, t1, a); fr.sheet(P('plain'), [(x+p0, q0, z0), (x+p1, q1, z0), (x+p2, q2, z1), (x+p3, q3, z1)], (a+c, m*3, 0))
