@@ -31,7 +31,7 @@ namespace KerbachEngineering.Shapes
     /// half the width, y from -1 (top) to 1 (belly) the share of half the height. A box with full rounding is an exact ellipse.</summary>
     public class Outline
     {
-        public const int MaxPoints = 14, FilletSteps = 16;
+        public const int MaxPoints = 24, FilletSteps = 16;
         public List<Vector2> points = new List<Vector2>();
         public List<float> rounding = new List<float>();
 
@@ -197,9 +197,9 @@ namespace KerbachEngineering.Shapes
         }
 
         /// <summary>The outline that wraps a cloud of points, such as the corners of another part's skin near where it joins: x sideways, y towards the
-        /// belly, in metres from the axis. The cloud is taken as the same left and right, and hollows are bridged. Gives a rounded box where one
-        /// fits, otherwise up to MaxPoints corners. Null if there are too few points. width and height are what the end must be set to.</summary>
-        public static Outline Fit(List<Vector2> cloud, out float width, out float height)
+        /// belly, in metres from the axis. The cloud is taken as the same left and right, and hollows are bridged. pairs: the cloud
+        /// is a section from Cut or AtJoint, every two points a piece of its line; then hollows are followed too. Gives a rounded box where one fits, otherwise up to MaxPoints corners. Null if there are too few points. width and height are what the end must be set to.</summary>
+        public static Outline Fit(List<Vector2> cloud, out float width, out float height, bool pairs = false)
         {
             width = height = 0;
             var all = new List<Vector2>();
@@ -216,6 +216,7 @@ namespace KerbachEngineering.Shapes
             half.Sort((p, q) => Mathf.Atan2(Mathf.Abs(p.x), middle - p.y).CompareTo(Mathf.Atan2(Mathf.Abs(q.x), middle - q.y)));       // Abs: -0 would count as the far side
             if (half[0].x > 0) half.Insert(0, new Vector2(0, half[0].y));
             if (half[half.Count - 1].x > 0) half.Add(new Vector2(0, half[half.Count - 1].y));
+            if (pairs) half = Outside(cloud, top, bottom) ?? half;
             float size = Mathf.Max(width, height);
 
             // a rounded box, if one lies within 1.5 % of the size everywhere
@@ -233,8 +234,9 @@ namespace KerbachEngineering.Shapes
             if (best != null) return best;
 
             // otherwise its corners, leaving out those that stand out least until few enough are left
-            var keep = new List<Vector2>(half);
-            for (float allowed = .003f * size; ; allowed *= 1.5f)
+            var keep = new List<int>();                         // numbers of the corners in half
+            for (int i = 0; i < half.Count; i++) keep.Add(i);
+            for (float allowed = .002f * size; ; allowed *= 1.25f)
             {
                 for (bool removed = true; removed;)
                 {
@@ -242,7 +244,9 @@ namespace KerbachEngineering.Shapes
                     int least = -1; float leastOut = allowed;
                     for (int i = 1; i < keep.Count - 1; i++)
                     {
-                        float stands = Away(keep[i], new List<Vector2> { keep[i - 1], keep[i + 1] });
+                        var chord = new List<Vector2> { half[keep[i - 1]], half[keep[i + 1]] };
+                        float stands = 0;                       // of all the points this would leave out
+                        for (int k = keep[i - 1] + 1; k < keep[i + 1]; k++) stands = Mathf.Max(stands, Away(half[k], chord));
                         if (stands < leastOut) { leastOut = stands; least = i; }
                     }
                     if (least > 0) { keep.RemoveAt(least); removed = true; }
@@ -254,10 +258,60 @@ namespace KerbachEngineering.Shapes
             {
                 // a gentle bend among many is part of a curve: round it; a real corner stays sharp
                 float bend = 0;
-                if (i > 0 && i < keep.Count - 1) bend = Vector2.Angle(keep[i] - keep[i - 1], keep[i + 1] - keep[i]);
-                o.Add(Mathf.Clamp01(keep[i].x / (w / 2)), Mathf.Clamp(keep[i].y / (h / 2), -1, 1), bend > 0 && bend < 40 && keep.Count >= 6 ? .5f : 0);
+                if (i > 0 && i < keep.Count - 1) bend = Vector2.Angle(half[keep[i]] - half[keep[i - 1]], half[keep[i + 1]] - half[keep[i]]);
+                Vector2 p = half[keep[i]];
+                o.Add(Mathf.Clamp01(p.x / (w / 2)), Mathf.Clamp(p.y / (h / 2), -1, 1), bend > 0 && bend < 40 && keep.Count >= 6 ? .5f : 0);
             }
             return o.points.Count >= 3 ? o : null;
+        }
+
+        // the right half of a section's outside, from the top middle to the bottom middle. pieces: every two points a piece of the section's line, in
+        // any order, taken as the same left and right. Looks out from a point on the middle line and keeps the farthest corner in each direction, so
+        // whatever lies inside is left out, hollows are followed, and a gap in the skin is closed with a straight line. Tries several places to look
+        // from and takes the one that sees deepest into the hollows. Null if the section does not go round
+        static List<Vector2> Outside(List<Vector2> pieces, float top, float bottom)
+        {
+            var ends = new List<Vector2>(pieces.Count * 2);
+            foreach (Vector2 p in pieces) ends.Add(p);
+            for (int i = 0; i + 1 < pieces.Count; i += 2) { ends.Add(new Vector2(-pieces[i].x, pieces[i].y)); ends.Add(new Vector2(-pieces[i + 1].x, pieces[i + 1].y)); }
+            List<Vector2> best = null; float least = float.MaxValue;
+            for (int step = 2; step <= 8; step++)
+            {
+                var eye = new Vector2(0, Mathf.Lerp(top, bottom, step / 10f));
+                var seen = new List<Vector2>();
+                var ways = new List<Vector2> { new Vector2(0, -1), new Vector2(0, 1) };
+                foreach (Vector2 p in ends) if (p.x > 1e-4f) ways.Add(p - eye);
+                foreach (Vector2 way in ways)
+                {
+                    float far = Farthest(ends, eye, way.normalized);
+                    if (far <= 0) continue;
+                    bool middle = way.x == 0;
+                    if (middle || far <= way.magnitude + 2e-4f) seen.Add(middle ? eye + way * far : eye + way);
+                }
+                seen.Sort((p, q) => Mathf.Atan2(p.x, eye.y - p.y).CompareTo(Mathf.Atan2(q.x, eye.y - q.y)));
+                for (int i = seen.Count - 1; i > 0; i--) if ((seen[i] - seen[i - 1]).magnitude < 5e-4f) seen.RemoveAt(i == seen.Count - 1 ? i - 1 : i);
+                if (seen.Count < 3) continue;
+                if (seen[0].x > 0) seen.Insert(0, new Vector2(0, seen[0].y));
+                if (seen[seen.Count - 1].x > 0) seen.Add(new Vector2(0, seen[seen.Count - 1].y));
+                float area = 0;
+                for (int i = 0; i + 1 < seen.Count; i++) area += Mathf.Abs(ShapeBuilder.Twice(eye, seen[i], seen[i + 1]));
+                if (area < least * .999f) { least = area; best = seen; }
+            }
+            return best;
+        }
+
+        static float Farthest(List<Vector2> ends, Vector2 eye, Vector2 way)
+        {
+            float far = 0;
+            for (int i = 0; i + 1 < ends.Count; i += 2)
+            {
+                Vector2 a = ends[i] - eye, b = ends[i + 1] - eye;
+                float sa = way.x * a.y - way.y * a.x, sb = way.x * b.y - way.y * b.x;       // which side of the ray each end is on
+                if (sa > 1e-5f && sb > 1e-5f || sa < -1e-5f && sb < -1e-5f) continue;
+                float da = Vector2.Dot(a, way), db = Vector2.Dot(b, way);
+                far = Mathf.Max(far, Mathf.Abs(sa - sb) < 2e-5f ? Mathf.Max(da, db) : Mathf.Lerp(da, db, sa / (sa - sb)));
+            }
+            return far;
         }
 
         // how far a point is from a line of points
@@ -451,8 +505,9 @@ namespace KerbachEngineering.Shapes
         public static Body Section(float length, float[] at, Profile[] profiles, bool smooth) { return Section(length, at, profiles, smooth, null); }
 
         /// <summary>The same with rake: how far each outline leans, as metres forward per metre up (0 = upright). The outline keeps its shape as
-        /// seen from the end; its points only slide along the part, the top forward and the belly back, or the other way round.</summary>
-        public static Body Section(float length, float[] at, Profile[] profiles, bool smooth, float[] rake)
+        /// seen from the end; its points only slide along the part, the top forward and the belly back, or the other way round.
+        /// offset: how far each outline's middle stands from the part's axis (x sideways, y towards the belly).</summary>
+        public static Body Section(float length, float[] at, Profile[] profiles, bool smooth, float[] rake, Vector2[] offset = null)
         {
             var body = new Body();
             int stations = profiles.Length, count = profiles[0].points.Length;
@@ -469,6 +524,17 @@ namespace KerbachEngineering.Shapes
                 for (int i = 0; i < count; i++) u[i] += profiles[k].along[i] / stations;
             }
             float across = Mathf.Max(1, Mathf.Round(around / PanelSize)), lengthwise = Mathf.Max(1, Mathf.Round(length / PanelSize));
+
+            if (offset != null)                                 // each about its own middle until here, from here on where it stands
+            {
+                profiles = (Profile[])profiles.Clone();
+                for (int k = 0; k < stations; k++)
+                {
+                    var moved = new Vector2[count];
+                    for (int i = 0; i < count; i++) moved[i] = profiles[k].points[i] + offset[k];
+                    profiles[k] = new Profile(moved, profiles[k].normals);
+                }
+            }
 
             // smooth: how fast each point moves sideways per metre along, at each outline: the mean of its ways from the outline before and to
             // the one after, but nothing where the point turns back, and never more than three times the straight way to a neighbour. So no
@@ -541,8 +607,8 @@ namespace KerbachEngineering.Shapes
                     }
                 body.hulls.Add(Hull(ringPoints, ringY));
             }
-            End(body.ends, profiles[0], y[0], rake == null ? 0 : rake[0], -1);
-            End(body.ends, profiles[stations - 1], y[stations - 1], rake == null ? 0 : rake[stations - 1], 1);
+            End(body.ends, profiles[0], ys[0], rake == null ? 0 : rake[0], -1);
+            End(body.ends, profiles[stations - 1], ys[stations - 1], rake == null ? 0 : rake[stations - 1], 1);
             Measure(body);
             return body;
         }
@@ -559,7 +625,7 @@ namespace KerbachEngineering.Shapes
         {
             var once = new List<int>();
             for (int i = 0; i < points.Length - 1; i++)
-                if (once.Count == 0 || points[i] != points[once[once.Count - 1]]) once.Add(i);
+                if (once.Count == 0 || !points[i].Equals(points[once[once.Count - 1]])) once.Add(i);          // Equals: exactly, != lets 0.01 mm pass
             return once;
         }
 
@@ -595,7 +661,7 @@ namespace KerbachEngineering.Shapes
         }
 
         // a flat plate; the picture lies flat on it at its real size, a panel line half a metre either side of the middle
-        static void End(MeshData mesh, Profile profile, float y, float rake, int side)
+        static void End(MeshData mesh, Profile profile, float[] y, float rake, int side)
         {
             List<int> once = Once(profile.points);
             int first = mesh.vertices.Count;
@@ -605,7 +671,7 @@ namespace KerbachEngineering.Shapes
             {
                 Vector2 p = profile.points[i];
                 outline.Add(p);
-                mesh.Vertex(new Vector3(p.x, y - rake * p.y, p.y), normal, Vector3.right, new Vector3(0, -rake, 1).normalized, (p + new Vector2(.5f, .5f)) / PanelSize);
+                mesh.Vertex(new Vector3(p.x, y[i], p.y), normal, Vector3.right, new Vector3(0, -rake, 1).normalized, (p + new Vector2(.5f, .5f)) / PanelSize);
             }
             foreach (int[] t in Plate(outline))
                 if (side > 0) mesh.Triangle(first + t[0], first + t[1], first + t[2]); else mesh.Triangle(first + t[0], first + t[2], first + t[1]);
@@ -674,15 +740,19 @@ namespace KerbachEngineering.Shapes
     {
         public float at, width, height;
         public float rake;                                      // degrees the outline leans: its top forward (+) or back (-), 0 = upright
+        public float side, up;                                  // metres its middle stands from the part's axis: towards +x, and towards the top
         public Outline outline;
 
-        public Station Clone() { return new Station { at = at, width = width, height = height, rake = rake, outline = outline.Clone() }; }
+        public Vector2 Offset { get { return new Vector2(side, -up); } }        // as x and z in the part
 
-        /// <summary>As text for the craft file: where, width, height, outline and, if it leans, rake, with colons between.</summary>
+        public Station Clone() { return new Station { at = at, width = width, height = height, rake = rake, side = side, up = up, outline = outline.Clone() }; }
+
+        /// <summary>As text for the craft file: where, width, height, outline, with colons between; then rake if it leans, and rake, side and up if it is offset.</summary>
         public override string ToString()
         {
             var culture = System.Globalization.CultureInfo.InvariantCulture;
-            return at.ToString("0.####", culture) + ":" + width.ToString("0.####", culture) + ":" + height.ToString("0.####", culture) + ":" + outline + (Mathf.Abs(rake) < .005f ? "" : ":" + rake.ToString("0.##", culture));
+            return at.ToString("0.####", culture) + ":" + width.ToString("0.####", culture) + ":" + height.ToString("0.####", culture) + ":" + outline + (Mathf.Abs(rake) < .005f && side == 0 && up == 0 ? "" : ":" + rake.ToString("0.##", culture))
+                + (side == 0 && up == 0 ? "" : ":" + side.ToString("0.####", culture) + ":" + up.ToString("0.####", culture));
         }
 
         /// <summary>Null if the text is no station.</summary>
@@ -691,9 +761,10 @@ namespace KerbachEngineering.Shapes
             string[] f = (text ?? "").Split(':');
             var style = System.Globalization.NumberStyles.Float; var culture = System.Globalization.CultureInfo.InvariantCulture;
             var s = new Station();
-            if (f.Length < 4 || f.Length > 5 || f.Length == 5 && !float.TryParse(f[4], style, culture, out s.rake) || !float.TryParse(f[0], style, culture, out s.at) || !float.TryParse(f[1], style, culture, out s.width) || !float.TryParse(f[2], style, culture, out s.height)) return null;
+            if (f.Length < 4 || f.Length == 6 || f.Length > 7 || f.Length > 4 && !float.TryParse(f[4], style, culture, out s.rake)
+                || f.Length == 7 && (!float.TryParse(f[5], style, culture, out s.side) || !float.TryParse(f[6], style, culture, out s.up)) || !float.TryParse(f[0], style, culture, out s.at) || !float.TryParse(f[1], style, culture, out s.width) || !float.TryParse(f[2], style, culture, out s.height)) return null;
             s.outline = Outline.Parse(f[3]);
-            return s.outline == null || float.IsNaN(s.at + s.width + s.height + s.rake) || s.width <= 0 || s.height <= 0 ? null : s;
+            return s.outline == null || float.IsNaN(s.at + s.width + s.height + s.rake + s.side + s.up) || s.width <= 0 || s.height <= 0 ? null : s;
         }
     }
 
@@ -717,13 +788,14 @@ namespace KerbachEngineering.Shapes
         {
             int n = stations.Count;
             var outlines = new Outline[n]; var widths = new float[n]; var heights = new float[n]; var at = new float[n];
-            var rake = new float[n];
+            var rake = new float[n]; var offset = new Vector2[n]; bool isOffset = false;
             for (int i = 0; i < n; i++)
             {
                 outlines[i] = stations[i].outline; widths[i] = stations[i].width; heights[i] = stations[i].height; at[i] = stations[i].at;
                 rake[i] = Mathf.Tan(stations[i].rake * Mathf.Deg2Rad);
+                offset[i] = stations[i].Offset; isOffset |= offset[i] != Vector2.zero;
             }
-            return ShapeBuilder.Section(length, at, Outline.Matched(outlines, widths, heights), smooth, rake);
+            return ShapeBuilder.Section(length, at, Outline.Matched(outlines, widths, heights), smooth, rake, isOffset ? offset : null);
         }
 
         public const float MaxRake = 75, Apart = .02f;
@@ -737,15 +809,28 @@ namespace KerbachEngineering.Shapes
             {
                 Station a = stations[i], b = stations[i + 1];
                 float room = Mathf.Max(0, (b.at - a.at) * length - Apart);
-                float ta = Mathf.Abs(Mathf.Tan(a.rake * Mathf.Deg2Rad)) * a.height / 2, tb = Mathf.Abs(Mathf.Tan(b.rake * Mathf.Deg2Rad)) * b.height / 2;
+                float la = Mathf.Tan(a.rake * Mathf.Deg2Rad), lb = Mathf.Tan(b.rake * Mathf.Deg2Rad), down = a.up - b.up;
+                // how far each reaches towards the other: at its own top or belly, and, if the other one is offset the way it leans, that much further
+                float ra = a.height / 2 + (la * down < 0 ? Mathf.Abs(down) : 0), rb = b.height / 2 + (lb * down < 0 ? Mathf.Abs(down) : 0);
+                float ta = Mathf.Abs(la) * ra, tb = Mathf.Abs(lb) * rb;
                 if (ta + tb <= room) continue;
-                a.rake = Mathf.Sign(a.rake) * Mathf.Atan(ta * room / (ta + tb) / (a.height / 2)) * Mathf.Rad2Deg;
-                b.rake = Mathf.Sign(b.rake) * Mathf.Atan(tb * room / (ta + tb) / (b.height / 2)) * Mathf.Rad2Deg;
+                a.rake = Mathf.Sign(a.rake) * Mathf.Atan(ta * room / (ta + tb) / ra) * Mathf.Rad2Deg;
+                b.rake = Mathf.Sign(b.rake) * Mathf.Atan(tb * room / (ta + tb) / rb) * Mathf.Rad2Deg;
             }
         }
 
         /// <summary>The middle of the belly halfway along: where the part's own surface attachment sits.</summary>
-        public Vector3 Belly { get { return new Vector3(0, 0, (Front.outline.points[Front.outline.points.Count - 1].y * Front.height + Rear.outline.points[Rear.outline.points.Count - 1].y * Rear.height) / 4); } }
+        public Vector3 Belly
+        {
+            get
+            {
+                Station a = stations[0], b = a;
+                for (int i = 1; i < stations.Count && b.at < .5f; i++) { a = b; b = stations[i]; }
+                Vector2 middle = CentreAt(.5f);
+                float t = Mathf.Clamp01((.5f - a.at) / Mathf.Max(1e-6f, b.at - a.at));
+                return new Vector3(middle.x, 0, middle.y + Mathf.Lerp(a.outline.points[a.outline.points.Count - 1].y * a.height, b.outline.points[b.outline.points.Count - 1].y * b.height, t) / 2);
+            }
+        }
 
         /// <summary>Width (x) and height (y) at a share of the length, straight between the outlines.</summary>
         public Vector2 SizeAt(float t)
@@ -758,6 +843,15 @@ namespace KerbachEngineering.Shapes
                     return new Vector2(Mathf.Lerp(a.width, b.width, s), Mathf.Lerp(a.height, b.height, s));
                 }
             return new Vector2(Rear.width, Rear.height);
+        }
+
+        // the middle of the part's slice at a share of the length, straight between the outlines
+        Vector2 CentreAt(float t)
+        {
+            for (int i = 1; i < stations.Count; i++)
+                if (t <= stations[i].at || i == stations.Count - 1)
+                    return Vector2.Lerp(stations[i - 1].Offset, stations[i].Offset, Mathf.Clamp01((t - stations[i - 1].at) / Mathf.Max(1e-6f, stations[i].at - stations[i - 1].at)));
+            return Vector2.zero;
         }
 
         // how far forward the part leans at a share of the length, in metres per metre up, straight between the outlines
@@ -779,7 +873,7 @@ namespace KerbachEngineering.Shapes
             for (int i = 0; i < 24; i++)
             {
                 float t = (low + high) / 2;
-                if ((t - .5f) * length - LeanAt(t) * point.z < point.y) low = t; else high = t;
+                if ((t - .5f) * length - LeanAt(t) * (point.z - CentreAt(t).y) < point.y) low = t; else high = t;
             }
             return (low + high) / 2;
         }
@@ -788,9 +882,9 @@ namespace KerbachEngineering.Shapes
         public Vector3 Move(Vector3 point, SectionSize to)
         {
             float t = ShareAt(point);
-            Vector2 was = SizeAt(t), now = to.SizeAt(t);
-            float z = point.z * now.y / was.y, beyond = point.y - ((t - .5f) * length - LeanAt(t) * point.z);       // beyond: off either end
-            return new Vector3(point.x * now.x / was.x, (t - .5f) * to.length - to.LeanAt(t) * z + beyond, z);
+            Vector2 was = SizeAt(t), now = to.SizeAt(t), from = CentreAt(t), centre = to.CentreAt(t);
+            float up = point.z - from.y, z = up * now.y / was.y, beyond = point.y - ((t - .5f) * length - LeanAt(t) * up);       // beyond: off either end
+            return new Vector3(centre.x + (point.x - from.x) * now.x / was.x, (t - .5f) * to.length - to.LeanAt(t) * z + beyond, centre.y + z);
         }
     }
 }

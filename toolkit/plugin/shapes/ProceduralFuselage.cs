@@ -42,6 +42,10 @@ namespace KerbachEngineering
         [KSPField(isPersistant = true)] public string rearProfile = "";
         [KSPField(isPersistant = true)] public float frontRake;   // degrees the end leans: its top forward (+) or back (-)
         [KSPField(isPersistant = true)] public float rearRake;
+        [KSPField(isPersistant = true)] public float frontSide;   // metres the end's middle stands off the part's axis, sideways and up
+        [KSPField(isPersistant = true)] public float frontUp;
+        [KSPField(isPersistant = true)] public float rearSide;
+        [KSPField(isPersistant = true)] public float rearUp;
         // the loop cuts between the ends, from the rear: Station.ToString of each, with | between
         [KSPField(isPersistant = true)] public string cuts = "";
         [KSPField(isPersistant = true)] public bool smooth;      // a curve through the cuts instead of straight stretches
@@ -69,19 +73,20 @@ namespace KerbachEngineering
             get
             {
                 if (stations != null) return stations;
-                stations = new List<Station> { new Station { at = 0, width = rearWidth, height = rearHeight, rake = rearRake, outline = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100) } };
+                stations = new List<Station> { new Station { at = 0, width = rearWidth, height = rearHeight, rake = rearRake, side = rearSide, up = rearUp, outline = Outline.Parse(rearProfile) ?? Outline.Box(rearRoundness / 100) } };
                 foreach (string text in cuts.Split('|'))
                 {
                     Station cut = Station.Parse(text);
                     if (cut != null && stations.Count <= MaxCuts) stations.Add(cut);
                 }
-                stations.Add(new Station { at = 1, width = frontWidth, height = frontHeight, rake = frontRake, outline = Outline.Parse(frontProfile) ?? Outline.Box(frontRoundness / 100) });
+                stations.Add(new Station { at = 1, width = frontWidth, height = frontHeight, rake = frontRake, side = frontSide, up = frontUp, outline = Outline.Parse(frontProfile) ?? Outline.Box(frontRoundness / 100) });
                 Tidy();
                 return stations;
             }
         }
 
         public const int MaxCuts = 8;
+        public const float MaxOffset = 10;
 
         // sizes within bounds, and every cut between its neighbours with a little room
         void Tidy()
@@ -93,6 +98,7 @@ namespace KerbachEngineering
             {
                 Station s = stations[i];
                 s.width = Mathf.Clamp(s.width, .05f, 15); s.height = Mathf.Clamp(s.height, .05f, 15);
+                s.side = Mathf.Clamp(s.side, -MaxOffset, MaxOffset); s.up = Mathf.Clamp(s.up, -MaxOffset, MaxOffset);
                 if (i > 0 && i < stations.Count - 1) s.at = Mathf.Clamp(s.at, stations[i - 1].at + room, 1 - room * (stations.Count - 1 - i));
             }
         }
@@ -102,6 +108,7 @@ namespace KerbachEngineering
         {
             Station rear = stations[0], front = stations[stations.Count - 1];
             rearRake = rear.rake; frontRake = front.rake;
+            rearSide = rear.side; rearUp = rear.up; frontSide = front.side; frontUp = front.up;
             rearWidth = rear.width; rearHeight = rear.height; rearProfile = rear.outline.ToString();
             frontWidth = front.width; frontHeight = front.height; frontProfile = front.outline.ToString();
             var text = new List<string>();
@@ -146,6 +153,7 @@ namespace KerbachEngineering
         [KSPEvent(guiActiveEditor = true, guiName = "Shape...", groupName = Group, groupDisplayName = GroupTitle)]
         public void EditShape() { ProfileEditor.Open(this); }
 
+        public bool IsSideways { get { return Stations.Exists(s => s.side != 0); } }
         public string WeightText { get { return weightText; } }
         public int StationCount { get { return Stations.Count; } }
         /// <summary>A copy of an end or cut, with the rake it really has: less than was set if the part has become too short for that.</summary>
@@ -176,7 +184,7 @@ namespace KerbachEngineering
             if (Stations.Count - 2 >= MaxCuts) return -1;
             int before = Mathf.Clamp(index, 0, stations.Count - 2);
             Station a = stations[before], b = stations[before + 1];
-            stations.Insert(before + 1, new Station { at = (a.at + b.at) / 2, width = (a.width + b.width) / 2, height = (a.height + b.height) / 2, rake = (a.rake + b.rake) / 2, outline = a.outline.Clone() });
+            stations.Insert(before + 1, new Station { at = (a.at + b.at) / 2, width = (a.width + b.width) / 2, height = (a.height + b.height) / 2, rake = (a.rake + b.rake) / 2, side = (a.side + b.side) / 2, up = (a.up + b.up) / 2, outline = a.outline.Clone() });
             Edited();
             return before + 1;
         }
@@ -202,6 +210,14 @@ namespace KerbachEngineering
                 if (module == null) continue;
                 module.length = length; module.frontRake = frontRake; module.rearRake = rearRake; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
                 module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.stations = null;
+                module.frontUp = frontUp; module.rearUp = rearUp;
+                float hand = part.symMethod == SymmetryMethod.Mirror ? -1 : 1;             // on the other side of the craft, sideways is the other way
+                module.frontSide = hand * frontSide; module.rearSide = hand * rearSide;
+                if (hand < 0)
+                {
+                    foreach (Station s in module.Stations) if (s.at > 0 && s.at < 1) s.side = -s.side;
+                    module.Store();
+                }
                 module.Edited(false);
             }
         }
@@ -235,10 +251,16 @@ namespace KerbachEngineering
             if (found == null)
             {
                 List<Vector2> cloud = Outline.AtJoint(Neighbour.Triangles(part, other, part.transform.worldToLocalMatrix), plane, side);
-                if (cloud != null) found = Outline.Fit(cloud, out width, out height);
+                if (cloud != null)
+                {
+                    Vector2 middle = GetStation(atFront ? Stations.Count - 1 : 0).Offset;       // where this end's node stands
+                    for (int i = 0; i < cloud.Count; i++) cloud[i] -= middle;
+                    found = Outline.Fit(cloud, out width, out height, true);
+                }
             }
             if (found == null) return "Could not read the shape of " + other.partInfo.title + ".";
-            SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, width = width, height = height, rake = rake, outline = found });
+            Station was = GetStation(atFront ? Stations.Count - 1 : 0);
+            SetStation(atFront ? Stations.Count - 1 : 0, new Station { at = atFront ? 1 : 0, side = was.side, up = was.up, width = width, height = height, rake = rake, outline = found });
             return "Matched " + other.partInfo.title + ": " + width.ToString("0.###") + " m wide, " + height.ToString("0.###") + " m high.";
         }
 
@@ -279,8 +301,8 @@ namespace KerbachEngineering
             }
 
             SectionSize now = Wanted;
-            SetNode(part.FindAttachNode("top"), new Vector3(0, length / 2, 0), Mathf.Min(now.Front.width, now.Front.height));
-            SetNode(part.FindAttachNode("bottom"), new Vector3(0, -length / 2, 0), Mathf.Min(now.Rear.width, now.Rear.height));
+            SetNode(part.FindAttachNode("top"), End(now, true), Mathf.Min(now.Front.width, now.Front.height));
+            SetNode(part.FindAttachNode("bottom"), End(now, false), Mathf.Min(now.Rear.width, now.Rear.height));
             if (part.srfAttachNode != null)
                 part.srfAttachNode.position = part.srfAttachNode.originalPosition = now.Belly;
             part.CoMOffset = body.skinCentre;
@@ -306,6 +328,13 @@ namespace KerbachEngineering
             filter.sharedMesh = mesh;
         }
 
+        // the middle of an end: where its attachment node belongs
+        static Vector3 End(SectionSize size, bool front)
+        {
+            Vector2 middle = (front ? size.Front : size.Rear).Offset;
+            return new Vector3(middle.x, front ? size.length / 2 : -size.length / 2, middle.y);
+        }
+
         static void SetNode(AttachNode node, Vector3 position, float diameter)
         {
             if (node == null) return;
@@ -316,10 +345,9 @@ namespace KerbachEngineering
         // parts on the ends follow the ends, parts on the skin keep their share of the length and their side
         void MoveAttached(SectionSize old, SectionSize now)
         {
-            float half = (now.length - old.length) / 2;
             foreach (AttachNode node in part.attachNodes)
-                if (node.id == "top") Push(node.attachedPart, new Vector3(0, half, 0));
-                else if (node.id == "bottom") Push(node.attachedPart, new Vector3(0, -half, 0));
+                if (node.id == "top") Push(node.attachedPart, End(now, true) - End(old, true));
+                else if (node.id == "bottom") Push(node.attachedPart, End(now, false) - End(old, false));
             if (part.srfAttachNode != null && part.parent != null && part.srfAttachNode.attachedPart == part.parent)
                 Push(part.parent, now.Belly - old.Belly);
             foreach (Part child in part.children)
