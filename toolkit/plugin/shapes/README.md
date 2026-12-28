@@ -12,7 +12,9 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | ProfileEditor.cs, ShapeHandles.cs | The Shape window (one class in two files): the window, and the arrows, rings and balls on the part |
 | SolidHandles.cs | SHARED: draws KSP-like arrows, double arrows and balls. Knows nothing about fuselages |
 | ShapeTools.cs, ShapeButton.cs | SHARED: list of windows (a new kind of part adds its ShapeTool here), toolbar button |
-| Airfoil, WingBuilder, ProceduralWing, WingEditor, WingHandles, ControlBuilder, ProceduralControl, ControlEditor | Wing and control surface: see "Procedural wing" and "Control surface" in ../../README.md |
+| Airfoil.cs, WingBuilder.cs, ControlBuilder.cs | Mathematics of wing and control surface, testable without KSP: airfoils (nodes, NACA four and five digit, .dat files); ribs to skin, tip, collision shapes, area, sweep; the surface that fills a notch in the wing. See "How wings work" |
+| ProceduralWing.cs, ProceduralControl.cs | The modules `KerbachProceduralWing` and `KerbachProceduralControl`: saved fields, rebuild, copies, attached parts, lift, weight, cost, Ferram |
+| WingEditor.cs, WingHandles.cs, ControlEditor.cs | The wing's window and its balls and arrows on the part (one class in two files); the control surface's window and balls |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
 | tests/ | ShapeTests (fuselage and cowls), BayTests, WingTests, GearTests; window/ draws the fuselage's window without KSP |
@@ -55,6 +57,33 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 - KSP's ModuleAnimateGeneric opens and closes. Its animation (`kerbachBay`, made by the plugin, moves nothing) is only a clock; `KerbachBayDoors` turns the doors by it. Stay with that module and the words Open and Close: BDArmory opens a bay only through it, by those words, waits 2 seconds and then fires, so doors should take less. It knows a bay by ModuleCargoBay, whose DeployModuleIndex must stay the animation module's place in the .cfg.
 - ModuleCargoBay shields what is inside from the wind. An end that is open counts as closed only with something attached to it (`nodeOuterForeID`, set at start). When the doors stop, the part is measured again for Ferram and for KSP's drag.
 - Doors wear the skin's material (`Paint`), so the recolor file doesn't list them. They weigh and cost 1.5 times plain skin (`doorWeight`).
+
+## Where to change what in wings and control surfaces
+
+| To change | Look at |
+|---|---|
+| Ready-made airfoils, aircraft, outlines | WingEditor.cs: `Naca`, the aircraft list below it, `Outlines` with `TakeOutline`; number to shape: `Airfoil.Naca`, file: `Airfoil.FromFile` |
+| The wing window | WingEditor.cs: `Window` (sizes Wide, High, SmallHigh), `DrawNumbers`, `DrawPlan` (from above), `DrawFront`, `DrawFoil`, `DrawShelves` (the tabs of airfoils) |
+| Handles on the wing | WingHandles.cs: `Place`, `Pull`, `Under`, `ColorOf`, `Label`, `Paint`; look: SolidHandles.cs |
+| Limits | ProceduralWing.cs: `MostSpan`, `MostChord`, `MostOffset`, `MostTwist` |
+| Shape between ribs, tip, trailing edge | WingBuilder.cs: `Rib` (a rib anywhere), `Point`, `Build`, `Skin`, `Tip`, `Tail`; collision `Tube`; area, sweep, centre of lift `Measure` |
+| Lift, weight, cost | `Rebuild` in both modules; `skinMass`, `skinCost` in wing.cfg and control.cfg; Ferram: `TellFerram` and KerbachEngineering_Ferram.cfg |
+| Where a surface sits and how it follows its wing | ProceduralControl.cs: `Land` (put on), `Follow` (wing resized), `Refit` and `Pose` (shape and place), `Room` and `Limit` (space next to others), `Slide` |
+| Shape of a surface, gap, nose | ControlBuilder.cs: `Build`, `Axis`, `Ring`, constants Gap, Nose |
+| The surface's window | ControlEditor.cs: `Window`, `DrawPlan`, `DrawHandles`; pitch, yaw, roll `Steer`, flap `Flap` in ProceduralControl.cs |
+
+A new saved setting: `[KSPField(isPersistant = true)]`, and copy it to the symmetry twins (`Edited`; for a surface also `Take`).
+
+## How wings work
+
+- Wing axes: root middle at the origin, span +X, forward +Y, top -Z. A `WingStation` is a rib: place (share of span), chord, back, up, twist, thickness, airfoil; saved as the text `ribs`.
+- `mirrorRefAxis = 0, 0, -1` in wing.cfg keeps the camber the right way up on the other side of the craft: KSP then flips the model itself, so leave it in. The control surface must NOT have it, or it would turn the wrong way: on a mirrored wing the plugin builds its mirror image (`flipped`).
+- A control surface's numbers are shares of the wing it sits on (from, to, inner, outer). The wing asks its children for the room they need and leaves it out of its own skin (`WingNotch`, `MakeRoom`). Every frame in the editor the surface checks that it still fits, so symmetry, undo and picking the wing up need no special care.
+- The surface's axes: x along the hinge, z square to the WING, not to the line from hinge to tail. KSP takes lift along the part's z, and its lift marker flies at only 1 degree: when z followed a cambered airfoil's tail, the rudder of a cambered fin at rest tilted the arrow by 4.6 degrees.
+- The hinge is a straight line, so a surface across a bend in height rubs when it turns: one on each side of the bend. Everything that moves is under obj_ctrlSrf.
+- Neither KSP's own lift nor Ferram's uses the airfoil, the twist or bends in height; they are looks only. KSP: `deflectionLiftCoeff` = area / 3.52. Ferram: the .cfg patch swaps the lift module (NEEDS[ferramGraph], because an empty Ferram folder already counts as Ferram), the plugin fills in span, chord, taper and sweep by reflection and starts it again; a surface is a plain rectangle hung from its front edge (nonSideAttach = 1).
+- Models: `shape_part.py wing.json Shapes/wing.mu` and the same for control; the .json files come from build.sh. Saved airfoils: PluginData/airfoils.cfg; coordinate files are read from PluginData/airfoils/*.dat.
+- Tests: tests/WingTests.cs (closed, outward, mirrored, inside the notch, lift direction). The wing window has no drawing test in the repository.
 
 ## Fixed rules
 
