@@ -35,9 +35,11 @@ def coat(path, uvs):
     isl = islands(uvs, *mid.shape[1::-1]); edge |= isl == 0; edge[:, 1:] |= isl[:, 1:] != isl[:, :-1]; edge[1:] |= isl[1:] != isl[:-1]
     lab, n = nd.label(~edge); size = np.bincount(lab.ravel(), minlength=n+1); base = np.stack([nd.mean(mid[..., i], lab, np.arange(n+1)) for i in range(3)], 1); base[0] = 0
     lum = base@(.299, .587, .114); top, low = base.max(1), base.min(1); R, G = base[:, 0], base[:, 1]
-    ok = (size > .0012*lab.size) & ~((R > G*1.03) & ((top-low)/np.maximum(top, .01) > .45)) & ~((lum < .22) & (top-low < .035)); ok[0] = False
+    ok = (size > .0012*lab.size)  & ~((lum < .22) & (top-low < .035)); ok[0] = False
     whole = np.bincount(isl.ravel()); at = nd.maximum(isl, lab, np.arange(n+1)).astype(int); black = np.bincount(isl.ravel(), (mid.max(2) < .24).ravel()); share = size/np.maximum(whole[at], 1)
+    ok &= ~((R > G*1.03) & ((top-low)/np.maximum(top, .01) > .45)) | ((share > .45) & (size > .008*lab.size) & (G > .6*R))        # yellow, red and brown are markings, brass and wood, unless a whole body is yellow
     ok &= (share > .3) | ((top-low)/np.maximum(top, .01) < .40); ok &= black[at] < .35*whole[at]       # not: a band of strong color on something bigger; fuze vanes and nozzles, which are bare metal on black
+    for j in np.flatnonzero(~ok & (share > .5) & (size > 30) & (black[at] < .35*whole[at])): ok[j] = j > 0 and np.abs(base[ok]-base[j]).max(1).min() < .05       # struts and lugs in the color of a coat
     lab = np.where(ok[lab], lab, 0); own = lab > 0; w = nd.gaussian_filter(own.astype('f4'), 6)
     ref = nd.labeled_comprehension(mid@np.array((.299, .587, .114), 'f4'), lab, np.arange(n+1), lambda x: np.percentile(x, 70), float, 1.)      # brightness: against the whole area; hue and lettering: against what is near, so soot stays part of the coat
     far, at = nd.distance_transform_edt(~own, return_indices=True); at = tuple(at); lab = np.where(far < 14, lab[at], 0)
