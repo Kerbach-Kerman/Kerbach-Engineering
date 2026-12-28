@@ -21,7 +21,7 @@ CANNONS = {     # rounds per minute; crack: recording, speed, high pass, low pas
     'hispano': (600, ('rifle', .91, 230, None, .9), (1.45, .058, .95), (.7, .050, .11), 2.0),
     'shvak': (780, ('rifle', 1.0, 280, None, .95), (1.85, .040, .70), (.85, .036, .10), 1.7),
     'aden': (1300, ('rifle', .82, 200, None, .85), (1.35, .036, .95), (.75, .025, .05), 2.0),       # revolver cannons: the shots run together, so short blasts and little bolt
-    'm39': (1500, ('rifle', .98, 270, None, .95), (1.75, .030, .75), (.85, .020, .05), 1.8),
+    'm39': (1500, ('rifle', .88, 140, 3200, .70), (1.20, .040, 1.15), (.70, .020, 0), 1.5),       # User's pick of three: mostly thump, a soft crack; a brighter one was rejected
     'nr30': (900, ('rifle', .78, 170, None, .80), (1.10, .055, 1.10), (.6, .038, .08), 2.2),
     'type99': (480, ('shotgun', .95, 150, 2400, .80), (1.70, .050, .75), (.8, .060, 0), 1.7),        # weak cartridge: more thump than crack
     'm4': (150, ('rifle', .72, 150, None, .7), (1.05, .150, 1.3), (.55, .170, .12), 2.4)}      # slow shells: a thump with little crack

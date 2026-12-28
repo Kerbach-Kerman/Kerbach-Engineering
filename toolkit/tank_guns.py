@@ -5,6 +5,7 @@ New gun = one GUNS4 line, its shells in ammo_data.py and a line in strategy_tags
 Never move P, H, lift or the muzzle of a finished gun: saved craft depend on them. Coordinates as in ww2_guns.py: metres behind the muzzle (or behind the pivot for the mount), sideways, up from the bore."""
 from ww2_guns import *
 import re
+from tank_shields import size, mantlet, layout, SIZE_5
 SIZE_4 = 1024
 COPIED = ('disc', 't_steel', 't_cast')+('steel', 'iron', 'black', 'cast', 'dark', 'paint', 'brass', 'red', 'plate', 'castplate')      # painted for the guns' picture, copied over
 OWN = dict(barrel=(470, 96), brake=(256, 192), breech=(300, 200), breechtop=(300, 160), breechback=(160, 200), cradle=(420, 100), cheek=(200, 260), shield=(300, 400), cylinder=(300, 96))
@@ -86,11 +87,20 @@ GUNS4 = [
   '122mm soviet russian t10 is2 is3 petrov heavy tank', "The gun of the T-10, a close relative of the one that rode to Berlin on the IS-2. It fires slowly, but a 25 kg shell does not need to be right twice."),
 ]
 
+RECT5, PPM5 = layout(GUNS4)
+class S5(S4):                                           # shields and mantlets, on their own picture
+    rects = RECT5
+    @staticmethod
+    def at(name, u, v): x, y, w, h = RECT5[name]; return (x+u*w)/SIZE_5, 1-(y+v*h)/SIZE_5
+
 def build(g, out):
     """turretBase > yawTransform (Bare: cheeks; Shield: the plates) > pitchTransform (Cowl: the gun; Mantlet: the plate that moves with it)."""
-    H, P, n = g.H, g.P, 10; BX0, BX1, BT, BB, BW = g.breech; r_p = max(r for x, r in g.barrel if x <= P); thick = BW+.02; k = BW/.09                 # k = size of the gun's hardware
+    H, P, n = g.H, g.P, 10; P_ = P; BX0, BX1, BT, BB, BW = g.breech; r_p = max(r for x, r in g.barrel if x <= P); thick = BW+.02; k = BW/.09                 # k = size of the gun's hardware
     root, mat = begin(g.id); mat.name = 'kerbach_tankguns'
     for i in mat.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_guns', 'kerbach_tankguns')
+    shields = mat.copy(); shields.name = 'kerbach_tankshields'
+    for i in shields.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_tankguns', 'kerbach_tankshields')
+    SH, D_, Z = size(g)
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
     w_in = max(BW, max([abs(c[4])+c[2] for c in g.cyl]+[g.cradle[4] if g.cradle else 0]))+.012; cw = .010+.012*k; R = max(.17, w_in*1.75)                                              # inside of the cheeks, their half thickness, foot
     sweep = max(math.sin(math.radians(a))*(BX1-P) for a in (g.high,))+max(-BB, .1); floor = H-g.lift*0-min(H*.62, sweep+.02); post = max(.10, floor-.05)
@@ -119,49 +129,56 @@ def build(g, out):
     ring = .5*(BT-BB); gx = BX1+min(.30, .8*ring+.12)                                                                                                                                 # guard that keeps the crew clear of the recoil, breech lever, sight
     for q in (1, -1): m.blk('iron', BX1-.02, gx, -.018*k, .018*k, .006, q*(BW+.004), own=True)
     m.blk('iron', gx-.012, gx, -.018*k, .018*k, BW+.010, own=True); m.blk('black', BX1-.10*k, BX1-.07*k, BT-.01, BT+.075*k, .010, BW*.72, own=True, skip='b')
-    sx = -(w_in+2*cw+.055); x0 = P-c*.75-.10-.05*k+.06; m.tube('barrel', [(x0, .020), (P+.10, .020), (P+.102, .028), (P+.26, .028)], 8, .11+.02*k-g.lift, sx); m.cap('steel', x0, .020, 8, .11+.02*k-g.lift, sx, k=.44); m.cap('black', P+.26, .028, 8, .11+.02*k-g.lift, sx, False, .44)
+    sx = -(w_in+2*cw+.055); x0 = P-D_+.06+SH.bend(Z.half, sx)+max(0, SH.lean(.11+.02*k)); m.tube('barrel', [(x0, .020), (P+.10, .020), (P+.102, .028), (P+.26, .028)], 8, .11+.02*k-g.lift, sx); m.cap('steel', x0, .020, 8, .11+.02*k-g.lift, sx, k=.44); m.cap('black', P+.26, .028, 8, .11+.02*k-g.lift, sx, False, .44)
     m.blk('iron', P-.05, P-.02, .10+.02*k-g.lift, .12+.02*k-g.lift, (abs(sx)-BW*.5)/2, -(abs(sx)+BW*.5)/2, own=True)                                                                 # sight and its bracket
-    # shield: fixed plates with an opening for the gun, and a mantlet that covers it at every elevation
-    sw, st, sb, lean, wing, ch = g.plate; d = c*.75+.10+.05*k; tan = math.tan(math.radians(lean)); half = max([r_p*1.12, g.cradle[4] if g.cradle and g.cradle[0] < P-d+.05 else 0]+[abs(q[4])+q[2] for q in g.cyl if q[0] < P-d+.05])+.015
-    ups = [r_p]+[q[3]+q[2] for q in g.cyl if q[0] < P-d+.05]; downs = [-r_p]+[q[3]-q[2] for q in g.cyl if q[0] < P-d+.05]+([g.cradle[3]] if g.cradle and g.cradle[0] < P-d+.05 else [])
-    ot = (max(ups)+g.lift)/math.cos(math.radians(g.high))+d*math.tan(math.radians(g.high))+.015; ob = (min(downs)+g.lift)-d*math.tan(math.radians(-g.low))-.015; ot, ob = min(ot, st-.04), max(ob, sb+.03)
-    h = S4(0); X = lambda up: -d+tan*(up if up > 0 else 0)                                                                                                                          # upright below the trunnions, leaning back above them
-    e_ = .006+.004*k
-    def plate(P_, uvn='shield'):
-        """Flat plate given by (sideways, up) corners; X() leans it. Front painted, back plain, edges closed."""
-        uv = lambda q, u: h.at(uvn, .5+.48*q/(sw+wing), .02+.96*(st-u)/(st-sb)); F = [h.p(X(u), q, H+u) for q, u in P_]; B = [h.p(X(u)+2*e_, q, H+u) for q, u in P_]; U = [uv(*q) for q in P_]
-        h.face(F, U, V((0, 0, 1))); h.face(B, [uv(-q, u) for q, u in P_], V((0, 0, -1))); cx, cy = (sum(q[i] for q in P_)/len(P_) for i in (0, 1)); l = len(P_)
-        for i in range(l): j = (i+1) % l; (q0, u0), (q1, u1) = P_[i], P_[j]; h.face([F[i], B[i], B[j], F[j]], [h.at('paint', *q) for q in ((.1, .1), (.1, .9), (.9, .9), (.9, .1))], V(((u1-u0)*1., -(q1-q0), 0))*(1 if ((q0+q1)/2-cx)*(u1-u0)-((u0+u1)/2-cy)*(q1-q0) > 0 else -1))
+    # shield: fixed plates with an opening for the gun, and a mantlet that covers it at every elevation. The shapes are in tank_shields.py
+    h = S5(0); X = lambda up: -D_+SH.lean(up); e_ = .006+.004*k; F, U = SH.pts(Z.half), SH.flat(Z.half); vt, um = max(q[1] for r in U for q in r), max(q[0] for r in U for q in r)
+    uvs = lambda a, u: h.at(g.id, .5+.5*a/um, (vt-u)/(vt-min(q[1] for r in U for q in r))); inside = lambda q, u: h.at('inside', .5+.48*q/SH.w, .02+.96*(SH.st-u)/(SH.st-SH.sb)); edge = [h.at('edge', *q) for q in ((.02, .1), (.02, .9), (.5, .9), (.5, .1))]
+    f_ = lambda P: h.p(-D_+P[2], P[0], H+P[1]); b_ = lambda P: h.p(-D_+P[2]+2*e_, P[0], H+P[1]); back = V((0, 0, -1)); front = V((0, 0, 1))
+    def rim(P, Q, out): h.face([f_(P), b_(P), b_(Q), f_(Q)], edge, out)
+    nr, nc = len(F), len(SH.cols); mir = lambda P, q: (q*P[0], P[1], P[2])
     for q in (1, -1):
-        plate([(q*half, sb), (q*sw, sb), (q*sw, 0), (q*half, 0)]); plate([(q*half, 0), (q*sw, 0), (q*sw, st-ch), (q*(sw-ch), st), (q*half, st)])
-    plate([(-half, ot), (half, ot), (half, st), (-half, st)]); plate([(-half, sb), (half, sb), (half, ob), (-half, ob)])
-    if wing:                                            # sides folded back
-        a = math.radians(50); dq, dx = wing*math.cos(a), wing*math.sin(a)
-        for q in (1, -1):
-            for lo, hi, hi2 in ((sb+.05, 0, 0), (0, st-ch, st-ch*1.6)):
-                C = [(sw, lo, 0), (sw+dq, lo+(.05 if lo < 0 else 0), dx), (sw+dq, hi2, dx), (sw, hi, 0)]; uv = [h.at('shield', .5+.48*q*(sw+wing*(o > 0))/(sw+wing), .02+.96*(st-u)/(st-sb)) for _, u, o in C]
-                for z in (0, 1): h.face([h.p(X(u)+o+z*2*e_, q*(s_-z*e_), H+u) for s_, u, o in C], uv if z == 0 else [h.at('shield', .5-.48*q*(sw+wing*(o > 0))/(sw+wing), .02+.96*(st-u)/(st-sb)) for _, u, o in C], V((0, 0, 1-2*z)))
-                for i, o_ in ((1, V((q, 0, 0))), (2, V((0, 1, 0))), (0, V((0, -1, 0)))): D_ = [C[i], C[(i+1) % 4]]; h.face([h.p(X(D_[0][1])+D_[0][2], q*D_[0][0], H+D_[0][1]), h.p(X(D_[1][1])+D_[1][2], q*D_[1][0], H+D_[1][1]), h.p(X(D_[1][1])+D_[1][2]+2*e_, q*(D_[1][0]-e_), H+D_[1][1]), h.p(X(D_[0][1])+D_[0][2]+2*e_, q*(D_[0][0]-e_), H+D_[0][1])], [h.at('paint', *q_) for q_ in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], o_)
-        for q in (1, -1): h.blk('iron', X(0)+2*e_, -c*.4, H-.02*k, H+.02*k, .012*k, q*(w_in+cw), own=True, skip='')                                                           # stays to the cheeks
-    else:
-        for q in (1, -1): h.blk('iron', X(0)+2*e_, -c*.4, H-.02*k, H+.02*k, .012*k, q*(w_in+cw), own=True)
-    t = S4(2*P); lo_, hi_ = min(downs)-.02, max(ups)+.02; ho = half+.03                                                                                                             # mantlet: a box round the barrel in front of the opening
-    top_, bot_ = max(hi_, ot-g.lift+(d+.05)*math.tan(math.radians(-g.low))), min(lo_, ob-g.lift-(d+.05)*math.tan(math.radians(g.high))+.02)      # covers the opening from the lowest to the highest elevation
-    B_ = [(tan*.8*max(0, u), u) for u in span(bot_, top_, 9)]; near = -1.                                                                                                       # leans with the shield, as close as it can be without touching it at any elevation
-    for a in span(math.radians(g.low), math.radians(g.high), 9):
-        for x, u in B_: x_, u_ = -d+x, u+g.lift; X_, U_ = x_*math.cos(a)+u_*math.sin(a), u_*math.cos(a)-x_*math.sin(a); near = max(near, X_-X(U_))
-    mx = P-d-near-.012; to = tan*.8*top_
-    t.slab('paint', [(mx, bot_), (mx, 0), (mx+to, top_), (mx+to-.05*k, top_*.8), (mx-.05*k, 0), (mx-.05*k, bot_*.8)], ho, own=True, skip='lr'); C_ = [[(mx, 0), (mx+to, top_), (mx+to-.05*k, top_*.8), (mx-.05*k, 0)], [(mx, bot_), (mx, 0), (mx-.05*k, 0), (mx-.05*k, bot_*.8)]]
-    for q in (1, -1):
-        for c_ in C_: t.face([t.p(x, q*ho, u) for x, u in c_], [t.at('paint', *z) for z in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((q, 0, 0)))
+        for i in range(nr-1):
+            for j in range(nc-1):
+                c4 = ((i, j), (i, j+1), (i+1, j+1), (i+1, j)); P = [mir(F[a_][b2], q) for a_, b2 in c4]; h.face([f_(p_) for p_ in P], [uvs(q*U[a_][b2][0], U[a_][b2][1]) for a_, b2 in c4], front); h.face([b_(p_) for p_ in P], [inside(p_[0], p_[1]) for p_ in P], back)
+            rim(mir(F[i][-1], q), mir(F[i+1][-1], q), V((q, 0, 0)))
+        for j in range(nc-1): rim(mir(F[-1][j], q), mir(F[-1][j+1], q), V((q*.3, 1, 0))); rim(mir(F[0][j], q), mir(F[0][j+1], q), V((q*.3, -1, 0)))
+    hf = Z.half
+    for lo, hi in ((SH.sb, Z.ob), (Z.ot, SH.st)):     # below and above the opening
+        c5 = [lo]+[r[0] for r in SH.rows if lo < r[0] < hi]+[hi]
+        for u0, u1 in zip(c5, c5[1:]):
+            P = [(-hf, u0, SH.lean(u0)), (hf, u0, SH.lean(u0)), (hf, u1, SH.lean(u1)), (-hf, u1, SH.lean(u1))]; h.face([f_(p_) for p_ in P], [uvs(p_[0], SH.up(p_[1])) for p_ in P], front); h.face([b_(p_) for p_ in P], [inside(p_[0], p_[1]) for p_ in P], back)
+        for u, o_ in ((lo, -1), (hi, 1)): rim((-hf, u, SH.lean(u)), (hf, u, SH.lean(u)), V((0, o_, 0)))
+    for q in (1, -1): h.blk('edge', X(0)+SH.bend(hf, w_in+cw)+2*e_, -c*.4, H-.02*k, H+.02*k, .012*k, q*(w_in+cw), own=True, skip='fk')                                              # stays to the cheeks
+    low_ = [(p_, D_-p_[2]) for r in F for p_ in r if H+p_[1] < top+.01]; assert all(math.hypot(p_[0], y_) > r_t+.005 or p_[0] > r_t for p_, y_ in low_), (g.id, 'the shield cuts into the table', low_, r_t)
+    t = S5(2*P_); M_, v_ = mantlet(SH, Z);                                                                                                      # as close as it can be without touching the shield at any elevation
+    def gap(F):
+        """How far in front of the shield a mantlet that leans F times as much has to sit, and the widest gap that leaves."""
+        n_ = -1.
+        for a in span(math.radians(g.low), math.radians(g.high), 9):
+            for u in span(Z.bot, Z.top, 13):
+                x_, u_ = -D_+F*SH.lean(u+g.lift), u+g.lift; X_, U_ = x_*math.cos(a)+u_*math.sin(a), u_*math.cos(a)-x_*math.sin(a)
+                if SH.sb < U_ < SH.st: n_ = max(n_, X_-X(U_))
+        return n_+max((1-F)*SH.lean(u+g.lift) for u in span(Z.bot, Z.top, 13)), n_, F
+    _, near, F_ = min(gap(q/10) for q in range(11)); lean = lambda u: F_*SH.lean(u+g.lift)
+    mx = P_-D_-near-.012; bv, inn = SH.m['bevel'], SH.m['inner']; uvm = lambda q, v: t.at(g.id+'_m', .5+.5*q/Z.ho, (v_[-1]-v)/(v_[-1]-v_[0])); cs = ((-1, bv), (-inn, 0), (inn, 0), (1, bv)) if bv else ((-1, 0), (1, 0)); e4 = [t.at('edge', *q) for q in ((.02, .1), (.5, .1), (.5, .9), (.02, .9))]
+    fr = lambda i, c_: t.p(mx+lean(M_[i][0])-M_[i][1]+min(c_[1], M_[i][1]-.015), c_[0]*M_[i][2], M_[i][0]); bk = lambda i, q: t.p(mx+lean(M_[i][0]), q*M_[i][2], M_[i][0])
+    for i in range(len(M_)-1):
+        for c0, c1 in zip(cs, cs[1:]): t.face([fr(i, c0), fr(i, c1), fr(i+1, c1), fr(i+1, c0)], [uvm(c_[0]*M_[a_][2], v_[a_]) for a_, c_ in ((i, c0), (i, c1), (i+1, c1), (i+1, c0))], front)
+        t.face([bk(i, -1), bk(i, 1), bk(i+1, 1), bk(i+1, -1)], [t.at('inside', *q) for q in ((.55, .9), (.95, .9), (.95, .1), (.55, .1))], back)
+        for q in (cs[0], cs[-1]): t.face([fr(i, q), bk(i, q[0]), bk(i+1, q[0]), fr(i+1, q)], e4, V((q[0], 0, 0)))
+    for i, o_ in ((0, -1), (len(M_)-1, 1)): t.face([fr(i, c_) for c_ in cs]+[bk(i, 1), bk(i, -1)], [t.at('edge', .05+.4*(c_[0]+1)/2, .1) for c_ in cs]+[t.at('edge', .45, .9), t.at('edge', .05, .9)], V((0, o_, 0)))
+    if SH.m['collar']:                                  # sleeve round the barrel
+        i = next(i for i in range(1, len(M_)) if M_[i][0] >= 0); a = -M_[i-1][0]/(M_[i][0]-M_[i-1][0]); xf = mx+lean(0)-(M_[i-1][1]+(M_[i][1]-M_[i-1][1])*a); rb = next(q0[1]+(q1[1]-q0[1])*(xf-q0[0])/(q1[0]-q0[0]) for q0, q1 in zip(pts, pts[1:]) if q0[0] <= xf <= q1[0]); t.tube('edge', [(xf-.9*rb, rb*1.06), (xf+.01, rb*SH.m['collar'])], 8)
+    P = P_
     O = []
     for s in (m, t): s.v = [q+V((0, g.lift, 0)) for q in s.v]
-    for q, name, par in ((f, 'Core', base), (y, 'Bare', yaw), (m, 'Cowl', pitch), (h, 'Shield', yaw), (t, 'Mantlet', pitch)): O.append(q.make(name, mat, par, AIM))
+    for q, name, par in ((f, 'Core', base), (y, 'Bare', yaw), (m, 'Cowl', pitch), (h, 'Shield', yaw), (t, 'Mantlet', pitch)): O.append(q.make(name, shields if name in ('Shield', 'Mantlet') else mat, par, AIM))
     total = sum(len(o.data.polygons) for o in O); print('TOTAL', g.id, total); assert total <= 700, total
     box = lambda l, x0, x1, a0, a1, y0, y1: [AIM@V((r, q, l/2-x)) for r in (a0, a1) for q in (y0, y1) for x in (x0, x1)]; L = 2*P; l_ = g.lift
     hull(O[0], 'CoreHull1', [AIM@V((r*math.cos(math.pi/6*j), q, r*math.sin(math.pi/6*j))) for q, r in ((0, R), (post, R*.62)) for j in range(12)], 0); hull(O[1], 'BareHull1', box(0, -c, c, -W, W, post, H+.05*k), 0)
     r0 = max(r for x, r in pts[:-1]); hull(O[2], 'CowlHull1', box(L, 0, pts[-1][0]*.55, -r_p*.8, r_p*.8, l_-r_p*.8, l_+r_p*.8), L); hull(O[2], 'CowlHull2', box(L, pts[-1][0]*.55, BX1, -BW, BW, BB+l_, BT+l_), L)
-    hull(O[3], 'ShieldHull1', box(0, -d, -d+.03, -sw, sw, H+sb, H+st*.9), 0)
+    hull(O[3], 'ShieldHull1', box(0, -D_, -D_+.03, -SH.w*.75, SH.w*.75, H+SH.sb, H+SH.st*.8), 0)
     points(pitch, 0, y=l_, turn=0, L=L, eject=(BX1+.05, BB-.02)); export(root, f'{out}/{g.id}.mu')
 
 NAMES = {S37: '37 mm', S57: '40-57 mm', S75: '75-102 mm', S120: '120-122 mm'}

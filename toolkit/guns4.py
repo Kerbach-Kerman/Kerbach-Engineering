@@ -155,7 +155,7 @@ def b36(g, out):
         for n_, x in (('fireTransform', 0), ('muzzleTransform', -.16), ('muzzleTransform', -.30)): empty(n_, (s*q_, P-x, 0), 0, pitch)
     e = empty('shellEject', (0, -.22, -.05), 0, pitch); e.rotation_euler = (math.radians(-90), 0, 0); export(root, f'{out}/{g.id}.mu', 2)
 
-WAITING = dict(shkas='browning303', aden='mg151', m39='shvak', nr30='mk108')      # sounds User has not heard yet (entries in gun_sounds.py) and what plays until then; empty this and rebuild the .cfg after a yes
+WAITING = {}      # gun sound -> stand-in, for sounds User has not approved yet; empty an entry and rebuild the .cfg after a yes
 KIND = {'303BritishAmmo': '.303 / 7.92 mm', '20mmWW2Ammo': '20 mm', '30x90Ammo': '30 mm', '57mmWW2Ammo': '40 to 57 mm'}
 def config4(g, here):
     """ww2_guns.config with this list's ammunition, rounds and tags."""
