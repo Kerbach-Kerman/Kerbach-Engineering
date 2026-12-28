@@ -73,7 +73,7 @@ def furnish(s):
     r = [(max(0, y-.014), z-.014) for y, z in s.q['rear']]; s.wall(s.L-.012, -1.18, .80, False, top=r); b.block(S('green'), s.L-.044, s.L-.014, -.33, .33, fl+.02, 1.30, skip='k'); b.block(S('dark'), s.L-.050, s.L-.043, -.28, .28, fl+.08, 1.24, skip='k'); b.tube(S('steel'), [(s.L-.060, .22, .48), (s.L-.060, .22, .63)], .010, 6)
     # nose: navigator and bomb aimer behind the sight, which looks down through the pane in the belly
     f2 = -.66; s.floor(1.50, wl, f2, 'wood', 6); s.seat(1.86, 0, .28, 'green', w=.20, high=.42, floor=f2)
-    for m in (1, -1): b.tube(S('steel'), [(1.17, m*.27, -.66), (1.17, m*.27, -.42)], .014, 6)
+    for m in (1, -1): b.tube(S('steel'), [(1.17, m*.27, -.64), (1.17, m*.27, -.42)], .014, 6)
     b.tube(S('steel'), [(1.17, -.27, -.42), (1.17, .27, -.42)], .014, 6); b.tube(S('black'), [(1.17, 0, -.60), (1.17, 0, -.08)], .050, 12); b.block(S('crackle'), 1.09, 1.25, -.08, .08, -.40, -.24); b.tube(S('black'), [(1.17, 0, -.09), (1.24, 0, -.02)], .034, 10); b.tube(S('brass'), [(1.17, .08, -.32), (1.17, .13, -.32)], .035, 10)
     w = s.fit(1.45, 1.80, -.58, -.38); b.block(S('crackle'), 1.45, 1.80, -w, -w+.14, -.58, -.38); s.levers(1.60, -w+.09, -.38, ('red', 'black'), tall=.08); [s.dial(n, 1.804, -w+.07, z, .034) for n, z in (('altimeter', -.43), ('airspeed', -.52))]
     w = s.fit(2.10, 2.75, -.28, -.24); b.block(S('wood'), 2.10, 2.75, -w, -w+.42, -.28, -.25); b.tube(S('steel'), [(2.70, -w+.38, -.28), (2.70, -w+.38, f2)], .014, 6); b.face([b.at(x, y, -.246) for x, y in ((2.16, -w+.06), (2.16, -w+.37), (2.70, -w+.37), (2.70, -w+.06))], [office('card', *q) for q in ((.05, .2), (.05, .8), (.95, .8), (.95, .2))], V((0, -1, 0)))

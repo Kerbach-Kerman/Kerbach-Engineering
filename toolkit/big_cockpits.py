@@ -89,7 +89,7 @@ class Nose:
     def floor(s, x0, x1, up, mat='dark', n=5):
         X = [x0+(x1-x0)*i/n for i in range(n+1)]
         for a, b in zip(X, X[1:]):
-            p, q, p_, q_ = s.wide(a, up), s.wide(b, up), s.wide(a, up, -1), s.wide(b, up, -1); s.off.sheet(S(mat), [(a, -p_, up), (b, -q_, up), (b, q, up), (a, p, up)], (0, 0, 1)); s.off.sheet(S(mat), [(a, -p_, up-.03), (b, -q_, up-.03), (b, q, up-.03), (a, p, up-.03)], (0, 0, -1))
+            p, q, p_, q_ = s.wide(a, up), s.wide(b, up), s.wide(a, up, -1), s.wide(b, up, -1); lo = lambda x, w, m=1: min(w, s.wide(x, up-.045, m)); dn = [up-.03 if min(lo(x, 9), lo(x, 9, -1)) > .03 else up-.002 for x in (a, b)]; s.off.sheet(S(mat), [(a, -p_, up), (b, -q_, up), (b, q, up), (a, p, up)], (0, 0, 1)); s.off.sheet(S(mat), [(a, -lo(a, p_, -1), dn[0]), (b, -lo(b, q_, -1), dn[1]), (b, lo(b, q), dn[1]), (a, lo(a, p), dn[0])], (0, 0, -1))
     def wall(s, x, lo, hi, both=True, top=None):
         """A bulkhead from one height to another, cut to the fuselage; top = its upper edge instead: (side, up) from the skin to the middle."""
         Z = np.linspace(lo, hi, 12); p = [(s.wide(x, z)+.012, z) for z in Z]; p = p+list(top or ()); p += [(-y, z) for y, z in p[::-1] if y > 1e-6]
