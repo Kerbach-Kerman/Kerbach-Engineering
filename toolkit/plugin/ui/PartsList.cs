@@ -23,12 +23,12 @@ namespace KerbachEngineering
         }
 
         /// <summary>For opening a window: moves it beside the list, unless the player has dragged it somewhere. put: where this method left it the last time.</summary>
-        public static void Beside(ref Rect window, ref Vector2 put)
+        public static void Beside(int id, ref Rect window, ref Vector2 put)
         {
             Vector2 edge;
             if (put != Vector2.zero && (window.position - put).magnitude > 1 || !Edge(out edge)) return;
             // the list slides away in the editor's other screens, and on a narrow screen the whole window matters more than the list
-            window.x = Mathf.Max(0, Mathf.Min(Mathf.Max(edge.x, 120), Screen.width - window.width));
+            window.x = Mathf.Max(0, Mathf.Min(Mathf.Max(edge.x, 120), Screen.width - window.width * Resize.Of(id, window)));
             put = window.position;
         }
     }

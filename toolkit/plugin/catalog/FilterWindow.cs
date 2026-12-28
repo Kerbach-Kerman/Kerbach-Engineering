@@ -18,6 +18,7 @@ namespace KerbachEngineering
         static bool shown, small, moved, everything, refresh;
         static int section;                                 // the era button that is open, or All
         static List<Entry> parts = new List<Entry>();
+        const int Id = 0x4B455054;
         static Rect window = new Rect(300, 80, Wide, 100);
 
         static int EraNow { get { return everything ? Era : section; } }
@@ -51,12 +52,12 @@ namespace KerbachEngineering
             if (!shown) return;
             GUI.skin = WindowStyle.Skin;
             window.height = Height();
-            window.x = Mathf.Clamp(window.x, 60 - Wide, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
+            Resize.Keep(Id, ref window);
             Rect before = window;
-            window = GUI.Window(0x4B455054, window, Window, "");
+            window = GUI.Window(Id, window, Window, "");
             if ((window.position - before.position).magnitude > 1) moved = true;
             // while the pointer is over the window, clicks must not reach the craft behind it
-            if (window.Contains(Event.current.mousePosition)) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
+            if (Resize.Over(Id, window)) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
         }
 

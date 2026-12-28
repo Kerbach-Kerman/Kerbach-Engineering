@@ -25,6 +25,7 @@ namespace KerbachEngineering
         static uint craftId;                                // the target's, to find it again after an undo, which makes every part anew
         static bool open, handles = true;
         static int shelf;                                   // 0 basic sizes, 1 real aircraft
+        const int Id = 0x4B454752;
         static Rect window = new Rect(140, 80, Wide, 700);
         static Vector2 put;                                 // where PartsList.Beside left it
         static Vector2 scroll;
@@ -40,7 +41,7 @@ namespace KerbachEngineering
         /// <summary>Opens the window for this gear, or turns it to it. Null: the one shown last, or the first on the craft.</summary>
         public static void Open(KerbachLandingGear module)
         {
-            PartsList.Beside(ref window, ref put);
+            PartsList.Beside(Id, ref window, ref put);
             open = true;
             if (module == null && target == null) { Find(); if (target == null && all.Count > 0) module = all[0]; }
             if (module == null || module == target) return;
@@ -118,10 +119,10 @@ namespace KerbachEngineering
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && pulled == null) Find();
             GUI.skin = WindowStyle.Skin;
             window.height = target == null ? 104 : High();
-            window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
-            bool over = window.Contains(Event.current.mousePosition);
+            Resize.Keep(Id, ref window);
+            bool over = Resize.Over(Id, window);
             DrawHandles(over);
-            window = GUI.Window(0x4B454752, window, Window, "");
+            window = GUI.Window(Id, window, Window, "");
             // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
             if (over || pulled != null || hover != null) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && over ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);

@@ -3,13 +3,13 @@
 using System;using System.Collections.Generic;using System.Linq;using UnityEngine;using KerbachEngineering;using KerbachEngineering.Shapes;using Event=UnityEngine.Event;using GUI=UnityEngine.GUI;using Screen=UnityEngine.Screen;
 namespace UnityEngine{
 public enum EventType{Layout,Repaint,MouseDown,MouseDrag,MouseUp} public enum FocusType{Passive}
-public class Event{public static Event current=new Event();public EventType type=EventType.Repaint;public Vector2 mousePosition;public int button;public EventType GetTypeForControl(int c){return type;}public void Use(){}}
+public class Event{public static Event current=new Event();public EventType type=EventType.Repaint;public Vector2 mousePosition;public int button,clickCount=1;public EventType GetTypeForControl(int c){return type;}public void Use(){}}
 public class GUIContent{public static GUIContent none=new GUIContent("");public string text,tooltip;public GUIContent(string t,string h=""){text=t;tooltip=h;}}
 public class GUIStyleState{public Texture2D background;public Color textColor;} public enum TextAnchor{UpperLeft,MiddleLeft,MiddleCenter} public enum TextClipping{Overflow,Clip}
 public class RectOffset{public int left,right,top,bottom;public RectOffset(){}public RectOffset(int l,int r,int t,int b){left=l;right=r;top=t;bottom=b;}}
 // stands in for the computer's fonts: FONT, a .ttf of about the width of Bahnschrift
 public static class Debug{public static void Log(object o){}public static void LogError(object o){Console.Error.WriteLine(o);}public static void LogWarning(object o){}}
-public class Font{public string path;public bool dynamic=true;public HideFlags hideFlags;public static string[] GetOSInstalledFontNames(){return new[]{"Bahnschrift"};}public static Font CreateDynamicFontFromOSFont(string n,int s){return new Font{path=Environment.GetEnvironmentVariable("FONT")??"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"};}} public class Object{public static T Instantiate<T>(T t){return t;}}
+public class Font{public string name;public string path;public bool dynamic=true;public HideFlags hideFlags;public static string[] GetOSInstalledFontNames(){return new[]{"Bahnschrift"};}public static Font CreateDynamicFontFromOSFont(string n,int s){return new Font{path=Environment.GetEnvironmentVariable("FONT")??"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"};}} public class Object{public static T Instantiate<T>(T t){return t;}public static void Destroy(object o){}}
 public class GUIStyle{public Font font;public int fontSize;public TextAnchor alignment;public RectOffset padding=new RectOffset(),border=new RectOffset(),margin=new RectOffset();public bool richText,wordWrap;public TextClipping clipping;public float fixedWidth;
 public GUIStyleState normal=new GUIStyleState(),hover=new GUIStyleState(),active=new GUIStyleState(),focused=new GUIStyleState(),onNormal=new GUIStyleState(),onHover=new GUIStyleState(),onActive=new GUIStyleState(),onFocused=new GUIStyleState();
 public Vector2 CalcSize(GUIContent c){return new Vector2(99,9);}public GUIStyle(){}public GUIStyle(GUIStyle s){foreach(var f in typeof(GUIStyle).GetFields())f.SetValue(this,f.GetValue(s));}}
@@ -31,9 +31,9 @@ public enum KeyCode{LeftShift,RightShift}
 public static class Input{public static Vector3 mousePosition;public static bool down,shift;public static bool GetMouseButton(int i){return i==0&&down;}public static bool GetKey(KeyCode k){return shift;}}
 public static class GUIUtility{public static int keyboardControl;public static int hotControl;public static int GetControlID(FocusType f){return 7;}public static void RotateAroundPivot(float a,Vector2 p){GUI.angle=a;}}
 public enum TextureFormat{RGBA32} public enum FilterMode{Point} public enum TextureWrapMode{Clamp}
-public class Texture2D{public string file;int w,h;Color32[] all;public HideFlags hideFlags;public FilterMode filterMode;public TextureWrapMode wrapMode;public Texture2D(int a,int b){}public Texture2D(int a,int b,TextureFormat f,bool m){w=a;h=b;}public void SetPixels32(Color32[] c){all=c;}
+public class Texture2D:Object{public static Texture2D whiteTexture=new Texture2D(1,1);public string file;int w,h;Color32[] all;public HideFlags hideFlags;public FilterMode filterMode;public TextureWrapMode wrapMode;public Texture2D(int a,int b){}public Texture2D(int a,int b,TextureFormat f,bool m){w=a;h=b;}public void SetPixels32(Color32[] c){all=c;}
 public string Text(){return w+","+h+","+string.Join("",all.Select(c=>c.r.ToString("x2")+c.g.ToString("x2")+c.b.ToString("x2")+c.a.ToString("x2")));}public void SetPixel(int a,int b,Color c){}public void Apply(){}}
-public static class Time{public static float realtimeSinceStartup=5;} public static class Screen{public static int width=int.Parse(Environment.GetEnvironmentVariable("WIDE")??"2560"),height=int.Parse(Environment.GetEnvironmentVariable("HIGH")??"1500");}
+public static class Time{public static int frameCount=1;public static float realtimeSinceStartup=5;} public static class Screen{public static int width=int.Parse(Environment.GetEnvironmentVariable("WIDE")??"2560"),height=int.Parse(Environment.GetEnvironmentVariable("HIGH")??"1500");}
 public static class GUI{public static bool enabled=true;public static GUISkin skin=new GUISkin();public static string tooltip="";public static Color color=Color.white,contentColor=Color.white;public static float angle;static Matrix4x4 m;public static Matrix4x4 matrix{get{return m;}set{angle=0;}}
 static Vector2 off;static void O(string k,Rect r,string t,Color c,float v=0){Console.WriteLine(string.Join("\t",new[]{k,(r.x+off.x).ToString("R"),(r.y+off.y).ToString("R"),r.width.ToString("R"),r.height.ToString("R"),angle.ToString("R"),c.r+","+c.g+","+c.b+","+c.a,v.ToString("R"),t}));}
 public static bool Button(Rect r,string t){O("button",r,t,contentColor);return false;}public static bool Button(Rect r,GUIContent t){return Button(r,t.text);}public static bool Button(Rect r,GUIContent t,GUIStyle s){O("picture",r,t.text,contentColor);return false;}
@@ -44,11 +44,11 @@ public static float HorizontalSlider(Rect r,float v,float a,float b){O("slider",
 public static string TextField(Rect r,string t,int n){O("field",r,t,color);return t;}
 public static void DrawTextureWithTexCoords(Rect r,Texture2D t,Rect u){O("part",r,t.file+"|"+u.x+"|"+u.y+"|"+u.width,color);}public static void DrawTexture(Rect r,Texture2D t){O(t.file!=null?"image":"rect",r,t.file??"",color);}
 public static Vector2 BeginScrollView(Rect a,Vector2 s,Rect b){off=a.position;return s;}public static void EndScrollView(){off=Vector2.zero;}
-public delegate void WindowFunction(int id);public static Rect Window(int i,Rect r,WindowFunction f,string t){O("window",r,t,color);f(i);return r;}public static void DragWindow(){}}}
+public delegate void WindowFunction(int id);public static Rect Window(int i,Rect r,WindowFunction f,string t){O("window",r,t,color);Vector2 was=Event.current.mousePosition;Event.current.mousePosition=was-r.position;f(i);Event.current.mousePosition=was;return r;}public static void DragWindow(){}}}
 public enum ControlTypes{ALLBUTCAMERAS=3,EDITOR_UNDO_REDO=1} public enum ConstructionMode{Place,Move} namespace UnityEngine.EventSystems{public class EventSystem{public static EventSystem current;public bool IsPointerOverGameObject(){return false;}}} public static class InputLockManager{public static void SetControlLock(ControlTypes c,string s){}public static void RemoveControlLock(string s){}}
 public class GameDatabase{public static GameDatabase Instance=new GameDatabase();public Texture2D GetTexture(string s,bool b){return new Texture2D(1,1){file=KSPUtil.ApplicationRootPath+"GameData/"+s+".png"};}}
 public static class HighLogic{public static GUISkin Skin=new GUISkin();} public static class KSPUtil{public static string ApplicationRootPath=Environment.GetEnvironmentVariable("MODROOT")??"/tmp/";}
-public class ConfigNode{public static ConfigNode Load(string s){return null;}public ConfigNode[] GetNodes(string s){return new ConfigNode[0];}public ConfigNode AddNode(string s){return this;}public void AddValue(string a,object b){}public string GetValue(string s){return "";}public bool HasValue(string s){return false;}public void Save(string f){}}
+public class ConfigNode{public static ConfigNode Load(string s){return null;}public ConfigNode[] GetNodes(string s){return new ConfigNode[0];}public ConfigNode AddNode(string s){return this;}public void AddValue(string a,object b){}public string GetValue(string s){return "";}public void SetValue(string a,string b,bool c){}public bool HasValue(string s){return false;}public void Save(string f){}}
 public class Mods{public object m;public T GetModule<T>(){return (T)m;}}
 public class Part{public Transform transform=new Transform();public Part parent;public uint craftID;public Mods Modules=new Mods();public List<Part> symmetryCounterparts=new List<Part>();public void SetHighlight(bool a,bool b){}}
 public class Ship{public List<Part> parts=new List<Part>();} public class EditorLogic{public static Part SelectedPart;public UnityEngine.Camera editorCamera=new UnityEngine.Camera();public ConstructionMode EditorConstructionMode;public static EditorLogic fetch=new EditorLogic();public Ship ship=new Ship();}
@@ -69,6 +69,13 @@ f.part.transform.up=Vector3.right;f.part.transform.forward=Vector3.down;f.part.t
 t.forward=look;t.right=Vector3.Cross(Vector3.up,look).normalized;t.up=Vector3.Cross(look,t.right);t.position=-look*32;
 Action<EventType> ev=k=>{Event.current.type=k;Event.current.button=0;ProfileEditor.Draw();};
 Action<Vector2> mouse=m=>{Event.current.mousePosition=m;Input.mousePosition=new Vector3(m.x,Screen.height-m.y,0);};
+const int Id=0x4B455348;Resize.Set(Id,float.Parse(Environment.GetEnvironmentVariable("SIZE")??"1",System.Globalization.CultureInfo.InvariantCulture));
+if(a.Length==3&&a[2]=="corner"){ // drags the window's corner, and says how large the window is then and how far the corner is from the pointer
+ var say=Console.Out;foreach(var by in new[]{new Vector2(200,150),new Vector2(-150,-160),new Vector2(-2000,-2000),new Vector2(9000,9000)}){Console.SetOut(System.IO.TextWriter.Null);Resize.Set(Id,1);mouse(new Vector2(5,5));ev(EventType.Layout);
+  Func<Vector2> end=()=>{var w=(Rect)get("window");return (w.position+w.size*Resize.Of(Id,w))*Scaled.Whole;};
+  Vector2 from=end()-new Vector2(7,7);mouse(from);ev(EventType.MouseDown);for(int i=1;i<=5;i++){mouse(from+by*i/5);ev(EventType.MouseDrag);}Vector2 off=end()-new Vector2(7,7)-(from+by);bool over=Resize.Over(Id,(Rect)get("window"));ev(EventType.MouseUp);
+  Console.SetOut(say);var r=(Rect)get("window");Console.WriteLine("corner by "+by+": size "+Resize.Of(Id,r)+", "+r.width+" x "+r.height+" units, corner off pointer by "+off+", busy "+over+", let go "+(GUIUtility.hotControl==0));}
+ return;}
 if(a.Length==3){ // drags every handle and says how far it ends up from the pointer
  var real=Console.Out;var ht=typeof(ProfileEditor).GetNestedType("Handle",F);Func<object,string,object> G=(h,n)=>ht.GetField(n).GetValue(h);
  int nn=0;var kinds=new List<string>();Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);foreach(object h in (System.Collections.IEnumerable)get("shown"))nn++;
@@ -84,4 +91,4 @@ if(a.Length==3){ // drags every handle and says how far it ends up from the poin
   real.WriteLine(w+G(h,"station")+" hovered="+got+" now station "+st+" "+lab+" | "+(w.StartsWith("Corner")?c0.outline.points[(int)G(h,"corner")]+">"+c1.outline.points[(int)G(h,"corner")]:"")+" w "+c0.width+">"+c1.width+" h "+c0.height+">"+c1.height+" at "+c0.at+">"+c1.at+" len "+f.length+" | handle off pointer by "+best.magnitude.ToString("0.0")+" px of "+mv.magnitude.ToString("0"));}
  return;}
 var tw=Console.Out;Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);Console.SetOut(tw);GUI.skin=WindowStyle.Skin;WindowStyle.Skin.Write();ev(EventType.Repaint);}}
-namespace KerbachEngineering{internal static class PartsList{public static void Beside(ref UnityEngine.Rect window,ref UnityEngine.Vector2 put){}}}
+namespace KerbachEngineering{internal static class PartsList{public static void Beside(int id,ref UnityEngine.Rect window,ref UnityEngine.Vector2 put){}}}

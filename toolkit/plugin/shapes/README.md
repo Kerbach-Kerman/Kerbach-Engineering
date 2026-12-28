@@ -18,6 +18,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | WingEditor.cs, WingHandles.cs, ControlEditor.cs | The wing's window and its balls and arrows on the part (one class in two files); the control surface's window and balls |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
+| ../ui/Resize.cs | SHARED: the three lines in every window's lower right corner; sizes are kept in PluginData/windows.cfg |
 | ../ui/PartsList.cs | SHARED: windows open beside the editor's part list unless the player has dragged them |
 | ../ui/Scaled.cs | SHARED: windows and handles grow with the screen; GUI, Event and Screen in this mod are the classes in it |
 | ../ui/WindowStyle.cs | SHARED with the gun mount and parts filter plugins: the look of every window (colors, buttons, lamps, sliders, fonts) |

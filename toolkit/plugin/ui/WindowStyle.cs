@@ -4,6 +4,7 @@
 // whose own title stays "". The pictures are drawn here by code. KSP can't load a font from a file (it comes out empty, without an error), so the
 // titles are drawn letter by letter from UI/title.png (toolkit/title_letters.py), and all other text is in a font of the computer's own.
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace KerbachEngineering
@@ -22,12 +23,21 @@ namespace KerbachEngineering
         // the first one this computer has, and its size: Windows, then Mac, then Linux
         static readonly string[] Fonts = { "Bahnschrift", "Segoe UI", "Helvetica Neue", "Noto Sans", "DejaVu Sans" };
         static readonly int[] Sizes = { 13, 12, 12, 12, 11 };
-        static int textSize;
+        static Font font;
+        static int fontSize, textSize;                      // the font's size in units, and in pixels for the look that is being made
         static float made;                                  // the scale the skin was drawn for; the picture sizes below are for scale 1
 
 
+        // one look for each size of window in use, the last few of them; below, the one for the size that is being drawn
+        class Look { public float made; public int used; public GUISkin skin; public GUIStyle picture, row; public List<Texture2D> pictures = new List<Texture2D>(); }
+        static readonly List<Look> looks = new List<Look>();
+        const int MostLooks = 12;
+        static List<Texture2D> pictures;
         static GUISkin skin;
         static GUIStyle picture, row;
+
+        public static Color Chosen { get { return Yellow; } }
+        public static Color Quiet { get { return Lamp; } }
 
         /// <summary>For GUI.skin, inside OnGUI.</summary>
         public static GUISkin Skin { get { Ready(); return skin; } }
@@ -55,7 +65,33 @@ namespace KerbachEngineering
             }
         }
 
-        static void Ready() { if (skin == null || made != Scaled.Factor) { made = Scaled.Factor; Make(); } }
+        static void Ready()
+        {
+            if (skin != null && made == Scaled.Factor) return;
+            made = Scaled.Factor;
+            Look look = looks.Find(l => l.made == made && l.skin != null);
+            if (look == null)
+            {
+                look = new Look { made = made };
+                pictures = look.pictures;
+                Make();
+                look.skin = skin; look.picture = picture; look.row = row;
+                looks.Add(look);
+                if (looks.Count > MostLooks) Forget();
+            }
+            skin = look.skin; picture = look.picture; row = look.row; look.used = Time.frameCount;
+        }
+
+        // the look that was not used for the longest time; one from the last frames may still be on the screen
+        static void Forget()
+        {
+            Look old = looks[0];
+            foreach (Look look in looks) if (look.used < old.used && look.made != made) old = look;
+            if (old.made == made || old.used > Time.frameCount - 3) return;
+            looks.Remove(old);
+            foreach (Texture2D one in old.pictures) UnityEngine.Object.Destroy(one);
+            if (old.skin != null && old.skin != HighLogic.Skin) UnityEngine.Object.Destroy(old.skin);
+        }
 
         // units to whole pixels
         static int Px(float units) { return units == 0 ? 0 : Math.Max(1, Mathf.RoundToInt(units * made)); }
@@ -127,20 +163,26 @@ namespace KerbachEngineering
         // null: KSP's own font
         static Font Find()
         {
+            // the same font does for every size
+            if (font != null) { textSize = Px(fontSize); Tell(font.name); return font; }
             string[] here = Font.GetOSInstalledFontNames();
             for (int i = 0; i < Fonts.Length; i++)
             {
                 if (Array.IndexOf(here, Fonts[i]) < 0) continue;
-                Font font = Font.CreateDynamicFontFromOSFont(Fonts[i], Px(Sizes[i]));
+                font = Font.CreateDynamicFontFromOSFont(Fonts[i], Px(Sizes[i]));
                 // an empty font is no error for Unity, only text without width
                 if (font == null || !font.dynamic || new GUIStyle { font = font, fontSize = Px(Sizes[i]) }.CalcSize(new GUIContent("Kerbach")).x < 15) continue;
-                font.hideFlags = HideFlags.HideAndDontSave; textSize = Px(Sizes[i]);
-                Debug.Log("[Kerbach Engineering] Windows use the font " + Fonts[i] + ", scale " + made.ToString("0.00"));
+                font.hideFlags = HideFlags.HideAndDontSave; font.name = Fonts[i]; fontSize = Sizes[i]; textSize = Px(fontSize);
+                Tell(font.name);
                 return font;
             }
+            font = null;
             Debug.Log("[Kerbach Engineering] Windows use KSP's font");
             return null;
         }
+
+        // not for each step while a window is being resized
+        static void Tell(string name) { if (Scaled.Zoom == 1) Debug.Log("[Kerbach Engineering] Windows use the font " + name + ", scale " + made.ToString("0.00")); }
 
         static RectOffset Px(RectOffset r) { return new RectOffset(Signed(r.left), Signed(r.right), Signed(r.top), Signed(r.bottom)); }
         static int Signed(int units) { return units < 0 ? -Px(-units) : Px(units); }
@@ -205,6 +247,7 @@ namespace KerbachEngineering
             for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++) pixels[(high - 1 - y) * wide + x] = color(x, y);     // a texture starts at the lower left
             var made = new Texture2D(wide, high, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             made.SetPixels32(pixels); made.Apply();
+            WindowStyle.pictures.Add(made);
             return made;
         }
     }

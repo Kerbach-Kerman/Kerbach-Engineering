@@ -38,6 +38,7 @@ namespace KerbachEngineering
         static Station current;                             // a copy of it, changed here and handed back
         static Outline outline { get { return current.outline; } set { current.outline = value; } }
         static int selected = -1;
+        const int Id = 0x4B455348;
         static Rect window = new Rect(120, 120, Wide, High);
         static Vector2 put;                                 // where PartsList.Beside left it
         static string message = "";
@@ -70,7 +71,7 @@ namespace KerbachEngineering
         /// <summary>Opens the window for this part, or turns it to this part if it is open.</summary>
         public static void Open(KerbachProceduralFuselage module)
         {
-            PartsList.Beside(ref window, ref put);
+            PartsList.Beside(Id, ref window, ref put);
             open = true;
             Load();
             if (module == null || module == target) return;
@@ -81,7 +82,7 @@ namespace KerbachEngineering
         /// <summary>From the toolbar: the part shown last if it is still there, else the first on the craft.</summary>
         public static void OpenAny()
         {
-            PartsList.Beside(ref window, ref put);
+            PartsList.Beside(Id, ref window, ref put);
             open = true;
             Load();
             if (target == null) { Find(); if (target == null && all.Count > 0) Open(all[0]); }
@@ -167,10 +168,10 @@ namespace KerbachEngineering
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && !dragging && !Pulling) Find();
             GUI.skin = WindowStyle.Skin;
             window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + Below : High + Extra;
-            window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
-            bool overWindow = window.Contains(Event.current.mousePosition);
+            Resize.Keep(Id, ref window);
+            bool overWindow = Resize.Over(Id, window);
             DrawHandles(overWindow || dragging);
-            window = GUI.Window(0x4B455348, window, Window, "");
+            window = GUI.Window(Id, window, Window, "");
             // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
             if (overWindow || dragging || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);

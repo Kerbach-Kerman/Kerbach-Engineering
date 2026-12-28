@@ -17,6 +17,7 @@ namespace KerbachEngineering
         static string family = "", country = "", message = "";
         static List<GunInfo> guns = new List<GunInfo>();
         static GunInfo wanted;                              // clicked; exchanged in the next Update, outside the drawing
+        const int Id = 0x4B45474D;
         static Rect window = new Rect(140, 80, Wide, High);
         static Vector2 put;                                 // where PartsList.Beside left it
         static Vector2 scroll;
@@ -27,7 +28,7 @@ namespace KerbachEngineering
         /// <summary>Opens the window for this mount or gun. Null: the one shown last, or the first on the craft.</summary>
         public static void Open(Part part)
         {
-            PartsList.Beside(ref window, ref put);
+            PartsList.Beside(Id, ref window, ref put);
             open = true; message = "";
             if (part == null) { Find(true); return; }
             Turn(part);
@@ -77,10 +78,10 @@ namespace KerbachEngineering
             if (!open) return;
             GUI.skin = WindowStyle.Skin;
             window.height = target == null ? 72 : small ? 104 : Mathf.Min(High, Screen.height - 60);
-            window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
-            window = GUI.Window(0x4B45474D, window, Window, "");
+            Resize.Keep(Id, ref window);
+            window = GUI.Window(Id, window, Window, "");
             // while the pointer is over the window, clicks must not reach the craft behind it; undo still works
-            if (window.Contains(Event.current.mousePosition)) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
+            if (Resize.Over(Id, window)) InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
         }
 

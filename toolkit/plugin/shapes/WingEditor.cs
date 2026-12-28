@@ -46,6 +46,7 @@ namespace KerbachEngineering
         static bool open, small, handles = true, onlyPicked, fuelShown;      // fuelShown: in the small window
         static int station;                                     // the picked rib: 0 = root
         static WingStation current;                             // a copy of it, changed here and handed back
+        const int Id = 0x4B455749;
         static Rect window = new Rect(120, 100, Wide, High);
         static Vector2 put;                                 // where PartsList.Beside left it
         static string message = "", number = "", saveName = "";
@@ -73,7 +74,7 @@ namespace KerbachEngineering
 
         public static void Open(KerbachProceduralWing module)
         {
-            PartsList.Beside(ref window, ref put);
+            PartsList.Beside(Id, ref window, ref put);
             open = true;
             Load();
             if (module == null || module == target) return;
@@ -83,7 +84,7 @@ namespace KerbachEngineering
 
         public static void OpenAny()
         {
-            PartsList.Beside(ref window, ref put);
+            PartsList.Beside(Id, ref window, ref put);
             open = true;
             Load();
             ProfileEditor.typing.Clear();
@@ -171,10 +172,10 @@ namespace KerbachEngineering
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && dragging == Drag.None && !Pulling) Find();
             GUI.skin = WindowStyle.Skin;
             window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + (fuelShown ? FuelHigh : 0) : High;
-            window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
-            bool overWindow = window.Contains(Event.current.mousePosition), busy = dragging != Drag.None;
+            Resize.Keep(Id, ref window);
+            bool overWindow = Resize.Over(Id, window), busy = dragging != Drag.None;
             DrawHandles(overWindow || busy);
-            window = GUI.Window(0x4B455749, window, Window, "");
+            window = GUI.Window(Id, window, Window, "");
             // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
             if (overWindow || busy || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);

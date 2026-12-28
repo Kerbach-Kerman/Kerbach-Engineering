@@ -26,6 +26,7 @@ namespace KerbachEngineering
 
         static KerbachProceduralControl target;
         static bool open, handles = true, alike = true;         // alike: the same depth at both ends
+        const int Id = 0x4B455843;
         static Rect window = new Rect(120, 100, Wide, High);
         static Vector2 put;                                 // where PartsList.Beside left it
 
@@ -41,7 +42,7 @@ namespace KerbachEngineering
 
         public static void Open(KerbachProceduralControl module)
         {
-            PartsList.Beside(ref window, ref put);
+            PartsList.Beside(Id, ref window, ref put);
             open = true;
             if (module == null || module == target) return;
             target = module; dragging = pulled = hover = Grab.None;
@@ -62,10 +63,10 @@ namespace KerbachEngineering
             if (!open) return;
             GUI.skin = WindowStyle.Skin;
             window.height = target == null || target.Wing == null ? 104 : High;
-            window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
-            bool overWindow = window.Contains(Event.current.mousePosition), busy = dragging != Grab.None;
+            Resize.Keep(Id, ref window);
+            bool overWindow = Resize.Over(Id, window), busy = dragging != Grab.None;
             DrawHandles(overWindow || busy);
-            window = GUI.Window(0x4B455843, window, Window, "");
+            window = GUI.Window(Id, window, Window, "");
             if (overWindow || busy || pulled != Grab.None || hover != Grab.None) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
         }

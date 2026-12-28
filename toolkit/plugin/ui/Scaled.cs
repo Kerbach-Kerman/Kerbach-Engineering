@@ -10,8 +10,14 @@ namespace KerbachEngineering
     {
         const float Usual = 1080, Tallest = 800, Widest = 800;      // Tallest, Widest: room for the largest window
 
-        /// <summary>Real pixels per unit. Below 1080 pixels it stays 1 for as long as the largest window fits.</summary>
-        public static float Factor { get { return For(UnityEngine.Screen.width, UnityEngine.Screen.height); } }
+        /// <summary>The size the player gave the window that is being drawn (Resize.cs); 1 outside of windows.</summary>
+        public static float Zoom = 1;
+
+        /// <summary>Real pixels per unit.</summary>
+        public static float Factor { get { return Whole * Zoom; } }
+
+        /// <summary>The same outside of windows. Below 1080 pixels it stays 1 for as long as the largest window fits.</summary>
+        public static float Whole { get { return For(UnityEngine.Screen.width, UnityEngine.Screen.height); } }
 
         internal static float For(float wide, float high)
         {
@@ -31,8 +37,8 @@ namespace KerbachEngineering
 
     internal static class Screen
     {
-        public static float width { get { return UnityEngine.Screen.width / Scaled.Factor; } }
-        public static float height { get { return UnityEngine.Screen.height / Scaled.Factor; } }
+        public static float width { get { return UnityEngine.Screen.width / Scaled.Whole; } }
+        public static float height { get { return UnityEngine.Screen.height / Scaled.Whole; } }
     }
 
     internal class Event
@@ -76,11 +82,18 @@ namespace KerbachEngineering
 
         public static Rect Window(int id, Rect r, Real.WindowFunction draw, string title)
         {
-            float f = Scaled.Factor;
-            Rect now = Real.Window(id, Scaled.Pixels(r), draw, title);
+            float f = Scaled.Whole, size = f * Resize.Of(id, r);
+            GUISkin before = Real.skin;
+            Resize.Begin(id, r); Real.skin = WindowStyle.Skin;
+            // Unity calls this later, after everything else
+            Real.WindowFunction inside = i => { Resize.Begin(id, r); try { draw(i); } finally { Resize.End(); } };
+            Rect now;
+            try { now = Real.Window(id, new Rect(Mathf.Round(r.x * f), Mathf.Round(r.y * f), Mathf.Round(r.width * size), Mathf.Round(r.height * size)), inside, title); }
+            finally { Resize.End(); Real.skin = before; }
             return new Rect(now.x / f, now.y / f, r.width, r.height);
         }
-        public static void DragWindow() { Real.DragWindow(); }
+        /// <summary>Last thing in every window: the corner that changes its size, and the rest of it moves it.</summary>
+        public static void DragWindow() { Resize.Corner(); Real.DragWindow(); }
 
         public static void DrawTexture(Rect r, Texture2D picture) { Real.DrawTexture(Scaled.Exact(r), picture); }
         public static void DrawTextureWithTexCoords(Rect r, Texture2D picture, Rect part) { Real.DrawTextureWithTexCoords(Scaled.Pixels(r), picture, part); }
