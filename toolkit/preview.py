@@ -66,6 +66,7 @@ if 'StraightCowl' in objs: LOOKS = [k+('StraightCowl',) for k in LOOKS]+[('Bare'
 if 'ExtraCowl' in objs: LOOKS = [k+('ExtraCowl', 'SideRadiator') for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl', 'StraightCowl', 'Radiator')]
 if any(l[0] == 'RingCowl' for l in links): LOOKS = [k+('RingCowl',) for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl', 'StraightCowl', 'Radiator')]      # the Sabre's ring radiator
 if 'Stubs' in objs: LOOKS = [k+('Keel',) for k in LOOKS]+[('Bare', 'Cowl', 'AltCowl', 'StraightCowl', 'Stubs')]      # V-1710: the P-38's nacelle is called Keel and hides the exhaust stubs
+if mu.obj.transform.name == 'liberty_pusher': LOOKS = [('Bare',), ('Bare', 'AltCowl'), ('Cowl', 'AltCowl')]      # struts, radiator, bare
 LOOKS = [k+PROP for k in LOOKS]      # what to hide for each look
 if gun is not None: LOOKS = gun
 sheet = Image.new('RGB', (1800, 560*max(2, len(LOOKS)))); T = V((0, 0, 0))

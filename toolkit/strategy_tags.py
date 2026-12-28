@@ -17,7 +17,7 @@ ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit'.split()
 PARTS = {name: (era, country, role) for role, table in dict(
     engine='''
         kerbach_clerget9b ww1 fr;       kerbach_oberursel ww1 de;      kerbach_mercedes_d3a ww1 de;  kerbach_hispano8be ww1 fr
-        kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_a74 interwar it
+        kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_liberty_pusher ww1 us; kerbach_a74 interwar it
         kerbach_r1830 ww2early us;      kerbach_r1820 ww2early us;     kerbach_v1710 ww2early us;    kerbach_r2800 ww2early us
         kerbach_merlin ww2early uk;     kerbach_sabre ww2early uk;     kerbach_db605 ww2early de;    kerbach_bmw801 ww2early de
         kerbach_vk105 ww2early ussr;    kerbach_sakae12 ww2early jp
