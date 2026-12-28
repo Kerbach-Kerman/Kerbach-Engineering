@@ -2,6 +2,7 @@
 // Nothing is modelled: each figure is a copy of the kerbal KSP keeps for its own interiors, made when a craft is loaded in flight. Empty seats stay empty.
 // It works for every part whose INTERNAL name starts with kerbachCockpit_. The seats are those of the interior's InternalSeat modules; next to each stands an empty named Eyes...
 // The interior's kerbachCrewPlace = up, ahead (one line per seat, written by toolkit/crew_fit.py) says how far the kerbal's eyes are from there, so that the big head stays under the glass.
+// Uniforms: a KERBACH_UNIFORM node (Crew/uniforms.cfg) names a picture and the cockpits whose crew wears it instead of KSP's standard suit. A kerbal who was given another suit in KSP keeps that one.
 // Build: see the toolkit README.
 using System;
 using System.Collections.Generic;
@@ -74,6 +75,35 @@ namespace KerbachEngineering
         }
     }
 
+    /// <summary>Which picture the crew of a cockpit wears over KSP's standard suit.</summary>
+    static class Uniforms
+    {
+        static Dictionary<string, string> worn;
+
+        public static Texture2D For(Part part, ProtoCrewMember crew)
+        {
+            if (crew.suit != ProtoCrewMember.KerbalSuit.Default) return null;
+            if (worn == null)
+            {
+                worn = new Dictionary<string, string>();
+                foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("KERBACH_UNIFORM"))
+                    foreach (string cockpit in node.GetValues("cockpit")) worn[cockpit.Trim()] = node.GetValue("texture");
+            }
+            string inside = part.partInfo.internalConfig.GetValue("name"), url;
+            if (inside == null || !worn.TryGetValue(inside, out url) || string.IsNullOrEmpty(url)) return null;
+            Texture2D picture = GameDatabase.Instance.GetTexture(url, false);
+            if (picture == null) { Debug.LogWarning("[KerbachCrew] no uniform " + url); worn.Remove(inside); }
+            return picture;
+        }
+
+        /// <summary>Puts a picture on the suit; the kerbal's textureTargets are the meshes that KSP itself dresses.</summary>
+        public static void Put(Kerbal kerbal, Texture2D picture)
+        {
+            if (kerbal.textureTargets == null) return;
+            foreach (Renderer r in kerbal.textureTargets) if (r != null) r.material.mainTexture = picture;
+        }
+    }
+
     /// <summary>One kerbal seen from outside.</summary>
     class CrewFigure
     {
@@ -84,6 +114,10 @@ namespace KerbachEngineering
         public readonly int seat;
         public readonly ProtoCrewMember.KerbalSuit suit;
         readonly GameObject holder;
+        readonly Texture2D uniform;                                                     // or null: KSP's own suit
+        readonly Part part;
+        Kerbal inside;                                                                  // KSP's own copy, for portraits and the view from the seat, once it wears the uniform too
+        float insideSince;
         readonly Transform body, head;
         readonly Vector3 rest;                                                          // the head's place in the pose it was built in
         readonly Animator animator;
@@ -98,15 +132,16 @@ namespace KerbachEngineering
 
         public bool Alive { get { return holder != null; } }
 
-        CrewFigure(ProtoCrewMember crew, int seat, GameObject holder, Transform body)
+        CrewFigure(Part part, ProtoCrewMember crew, int seat, GameObject holder, Transform body)
         {
+            this.part = part; uniform = Uniforms.For(part, crew);
             this.crew = crew; this.seat = seat; this.holder = holder; this.body = body; suit = crew.suit;
             seed = Mathf.Abs(crew.name.GetHashCode() % 1000);
             Kerbal kerbal = body.GetComponent<Kerbal>();
             if (kerbal != null)
             {
-                Texture2D cloth = crew.veteran ? kerbal.textureVeteran : kerbal.textureStandard;                    // as Kerbal.SetupKerbalModel does
-                if (kerbal.textureTargets != null && cloth != null) foreach (Renderer r in kerbal.textureTargets) if (r != null) r.material.mainTexture = cloth;
+                Texture2D cloth = uniform != null ? uniform : crew.veteran ? kerbal.textureVeteran : kerbal.textureStandard;                    // as Kerbal.SetupKerbalModel does
+                if (cloth != null) Uniforms.Put(kerbal, cloth);
                 if (kerbal.helmetTransform != null) UnityEngine.Object.DestroyImmediate(kerbal.helmetTransform.gameObject);     // too big for these cockpits
             }
             // only the picture stays: no portrait, no camera, no ears, nothing that KSP could take for a second crew member. The holder is still switched off, so none of it has ever run
@@ -144,7 +179,7 @@ namespace KerbachEngineering
                 holder.transform.localScale = Vector3.one * Mathf.Min(1f, size);         // a cockpit made larger keeps a kerbal of the usual size
                 Transform body = UnityEngine.Object.Instantiate(source, holder.transform).transform;
                 body.localPosition = -EyesAt; body.localRotation = Quaternion.identity;
-                CrewFigure figure = new CrewFigure(crew, number, holder, body);
+                CrewFigure figure = new CrewFigure(part, crew, number, holder, body);
                 holder.SetActive(true);
                 figure.Wake();
                 return figure;
@@ -200,6 +235,15 @@ namespace KerbachEngineering
         /// <summary>Takes over the faces and suits of KSP's own copy once there is one: texture mods dress only that.</summary>
         void Dress()
         {
+            if (uniform != null)
+            {
+                Kerbal theirs = crew.KerbalRef;                                          // a new one is made whenever the player comes back to this craft
+                if (theirs == null || theirs == inside || theirs.InPart != part) { insideSince = age; return; }
+                if (age - insideSince < 0.5f) return;                                   // KSP puts its own suit on when the copy starts
+                inside = theirs;
+                Uniforms.Put(theirs, uniform);
+                return;
+            }
             if (dressed || crew.KerbalRef == null || age < 1f) return;
             dressed = true;
             foreach (Renderer theirs in crew.KerbalRef.GetComponentsInChildren<Renderer>(true))
