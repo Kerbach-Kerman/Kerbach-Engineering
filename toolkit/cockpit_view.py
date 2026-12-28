@@ -1,7 +1,7 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
 aft:NAME:Y:UP:HIDE+HIDE does the same for an engine behind the cockpit (the y of its upper node, and the height of the cockpit's rear attach point in the cockpit's own measures).
-Views: front, rear, side (true side view, to lay over a drawing; side:x,width for another middle and width in metres), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes), seat2:left,up (the gunner's, who looks aft).
+Views: front, rear, side (true side view, to lay over a drawing; side:x,width for another middle and width in metres), top, wide:x0,x1 (a true side view from x0 to x1, for a cockpit with its engine), photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes), seat2:left,up (the gunner's, who looks aft).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -56,6 +56,7 @@ for i, v in enumerate(views):
     elif n == 'rear': cam.data.lens = 50; aim(at(L+2.0, -2.7, 1.75), at(L*.5, 0, .12))
     elif n == 'side': m, w = a or (L/2, L*1.12); cam.data.ortho_scale = w; aim(at(m, -5, .1), at(m, 0, .1))
     elif n == 'top': cam.data.ortho_scale = L*1.12; aim(at(L/2, 0, 5), at(L/2, 0, 0), V((1, 0, 0)))
+    elif n == 'wide': cam.data.type = 'ORTHO'; cam.data.ortho_scale = a[1]-a[0]; S.render.resolution_x, S.render.resolution_y = 1800, 600; m = (a[0]+a[1])/2; aim(at(m, -5, .1), at(m, 0, .1))
     elif n == 'photo': cam.data.lens = a[6]; aim(at(*a[:3]), at(*a[3:6]))
     else:
         cam.data.lens = 18; y, t = map(math.radians, a or (0, 0)); e = found['inEyes2' if n == 'seat2' else 'inEyes'].translation; p.location = e+V((0, -.02, .2)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, -1 if n == 'seat2' else 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(e, e+Matrix.Rotation(t, 3, r)@f)
