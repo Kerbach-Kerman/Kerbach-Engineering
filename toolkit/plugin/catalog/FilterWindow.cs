@@ -41,12 +41,8 @@ namespace KerbachEngineering
         // right of the part list, level with its top
         static void Place()
         {
-            RectTransform list = EditorPartList.Instance.partListScrollRect == null ? null : EditorPartList.Instance.partListScrollRect.GetComponent<RectTransform>();
-            if (list == null || UIMasterController.Instance == null) return;
-            var corners = new Vector3[4];
-            list.GetWorldCorners(corners);
-            Vector3 corner = RectTransformUtility.WorldToScreenPoint(UIMasterController.Instance.uiCamera, corners[2]);
-            window.x = corner.x / Scaled.Factor + 30; window.y = Screen.height - corner.y / Scaled.Factor;
+            Vector2 edge;
+            if (PartsList.Edge(out edge)) window.position = edge;
         }
 
         /// <summary>From OnGUI.</summary>

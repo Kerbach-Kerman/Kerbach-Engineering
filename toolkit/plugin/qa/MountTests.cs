@@ -61,6 +61,7 @@ namespace KerbachQA
             // from the front right, the right side and straight ahead; then each joint close by
             var views = new List<Photo.View> { new Photo.View { From = new Vector3(0.7f, 0.9f, -0.4f) }, new Photo.View { From = Vector3.right },
                 new Photo.View { From = Vector3.up } };
+            if (node.GetValue("below") == "true") views.AddRange(new[] { Vector3.forward, new Vector3(0.5f, 0.3f, 1), new Vector3(-0.5f, 0.3f, 1) }.Select(d => new Photo.View { From = d }));
             foreach (Tests.Mount m in mounts)
                 views.Add(new Photo.View { From = new Vector3(1, 0.3f, -0.3f), At = cockpit.FindAttachNode(m.RootNode).position, Distance = 3 });
             Photo.Views(parts, Path.Combine(report.Folder, file), views);

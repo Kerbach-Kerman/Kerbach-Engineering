@@ -84,3 +84,4 @@ if(a.Length==3){ // drags every handle and says how far it ends up from the poin
   real.WriteLine(w+G(h,"station")+" hovered="+got+" now station "+st+" "+lab+" | "+(w.StartsWith("Corner")?c0.outline.points[(int)G(h,"corner")]+">"+c1.outline.points[(int)G(h,"corner")]:"")+" w "+c0.width+">"+c1.width+" h "+c0.height+">"+c1.height+" at "+c0.at+">"+c1.at+" len "+f.length+" | handle off pointer by "+best.magnitude.ToString("0.0")+" px of "+mv.magnitude.ToString("0"));}
  return;}
 var tw=Console.Out;Console.SetOut(System.IO.TextWriter.Null);mouse(new Vector2(5,5));ev(EventType.Layout);Console.SetOut(tw);GUI.skin=WindowStyle.Skin;WindowStyle.Skin.Write();ev(EventType.Repaint);}}
+namespace KerbachEngineering{internal static class PartsList{public static void Beside(ref UnityEngine.Rect window,ref UnityEngine.Vector2 put){}}}

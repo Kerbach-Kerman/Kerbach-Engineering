@@ -26,6 +26,7 @@ namespace KerbachEngineering
         static bool open, handles = true;
         static int shelf;                                   // 0 basic sizes, 1 real aircraft
         static Rect window = new Rect(140, 80, Wide, 700);
+        static Vector2 put;                                 // where PartsList.Beside left it
         static Vector2 scroll;
         static string message = "";
         static readonly List<KerbachLandingGear> all = new List<KerbachLandingGear>();             // on this craft, one of each symmetry group
@@ -39,6 +40,7 @@ namespace KerbachEngineering
         /// <summary>Opens the window for this gear, or turns it to it. Null: the one shown last, or the first on the craft.</summary>
         public static void Open(KerbachLandingGear module)
         {
+            PartsList.Beside(ref window, ref put);
             open = true;
             if (module == null && target == null) { Find(); if (target == null && all.Count > 0) module = all[0]; }
             if (module == null || module == target) return;
