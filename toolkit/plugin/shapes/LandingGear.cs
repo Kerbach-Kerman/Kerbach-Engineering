@@ -29,6 +29,7 @@ namespace KerbachEngineering
         [KSPField(isPersistant = true)] public int fold = GearSize.Out;
         [KSPField(isPersistant = true)] public int cover = 2;
         [KSPField(isPersistant = true)] public bool flat;
+        [KSPField(isPersistant = true)] public float turn;                  // degrees the truck of several axles turns while folding
         [KSPField(isPersistant = true)] public bool old;
         [KSPField(isPersistant = true)] public float rating = 2;
         [KSPField(isPersistant = true)] public float axle;
@@ -83,7 +84,7 @@ namespace KerbachEngineering
                 var size = new GearSize
                 {
                     folds = folds, height = height, lean = lean, splay = splay, tire = tire, width = width, abreast = abreast, axles = axles, style = style, fold = fold,
-                    cover = cover, flat = flat, old = old, rating = rating, axle = axle, hand = hand, up = craftUp, forward = craftForward
+                    cover = cover, flat = flat, turn = turn, old = old, rating = rating, axle = axle, hand = hand, up = craftUp, forward = craftForward
                 };
                 size.Tidy();
                 return size;
@@ -104,7 +105,7 @@ namespace KerbachEngineering
             size.folds = folds;
             size.Tidy();
             height = size.height; lean = size.lean; splay = size.splay; tire = size.tire; width = size.width; abreast = size.abreast; axles = size.axles; style = size.style;
-            fold = size.fold; cover = size.cover; flat = size.flat; old = size.old; rating = size.rating; axle = size.axle;
+            fold = size.fold; cover = size.cover; flat = size.flat; turn = size.turn; old = size.old; rating = size.rating; axle = size.axle;
         }
 
         /// <summary>Takes a ready-made gear, with its steering and brakes.</summary>
