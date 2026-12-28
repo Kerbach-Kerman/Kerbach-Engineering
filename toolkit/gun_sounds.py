@@ -13,13 +13,16 @@ import os, sys, subprocess, wave
 import numpy as np
 SR, SHOTS = 44100, 12
 MACHINE_GUNS = {'browning303': (1150, 1.0, .06, 1.5), 'anm2': (800, .86, .12, 1.6), 'ho103': (900, .93, .08, 1.5), 'breda': (700, .90, .10, 1.6), 'ubt': (1000, .88, .11, 1.6),
-    'vickers': (500, 1.0, .07, 1.5), 'lmg0815': (450, .95, .09, 1.5), 'lewis': (700, 1.04, .05, 1.5), 'parabellum': (700, .96, .08, 1.5)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
+    'vickers': (500, 1.0, .07, 1.5), 'lmg0815': (450, .95, .09, 1.5), 'lewis': (700, 1.04, .05, 1.5), 'parabellum': (700, .96, .08, 1.5), 'shkas': (1800, 1.10, .04, 1.4)}      # rounds per minute, speed (lower = bigger gun), extra bass, drive
 CANNONS = {     # rounds per minute; crack: recording, speed, high pass, low pass, level; blast: speed, fade time (s), level; bolt: speed, delay (s), level; drive
     'mg151': (720, ('rifle', .95, 250, None, .9), (1.7, .045, .75), (.8, .040, .10), 1.8),
     'vya23': (600, ('rifle', .84, 200, None, .8), (1.25, .070, 1.15), (.65, .055, .14), 2.2),
     'mk108': (600, ('shotgun', .80, 120, 1800, .75), (1.45, .055, .85), (.55, .048, 0), 1.9),
     'hispano': (600, ('rifle', .91, 230, None, .9), (1.45, .058, .95), (.7, .050, .11), 2.0),
     'shvak': (780, ('rifle', 1.0, 280, None, .95), (1.85, .040, .70), (.85, .036, .10), 1.7),
+    'aden': (1300, ('rifle', .82, 200, None, .85), (1.35, .036, .95), (.75, .025, .05), 2.0),       # revolver cannons: the shots run together, so short blasts and little bolt
+    'm39': (1500, ('rifle', .98, 270, None, .95), (1.75, .030, .75), (.85, .020, .05), 1.8),
+    'nr30': (900, ('rifle', .78, 170, None, .80), (1.10, .055, 1.10), (.6, .038, .08), 2.2),
     'type99': (480, ('shotgun', .95, 150, 2400, .80), (1.70, .050, .75), (.8, .060, 0), 1.7),        # weak cartridge: more thump than crack
     'm4': (150, ('rifle', .72, 150, None, .7), (1.05, .150, 1.3), (.55, .170, .12), 2.4)}      # slow shells: a thump with little crack
 

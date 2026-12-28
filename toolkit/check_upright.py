@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np
 from mathutils import Vector as V, Quaternion as Q, Matrix
 from io_object_mu.mu import Mu
-PAIRS = 'merlin:spitfire db605:bf109g v1710:p40e vk105:yak9 r1830:f4f ash82:la5fn sakae12:a6m2 a74:cr42 clerget9b:camel oberursel:dr1 hispano8be:spad13 centaurus:seafury'
+PAIRS = 'merlin:spitfire db605:bf109g v1710:p40e vk105:yak9 r1830:f4f ash82:la5fn sakae12:a6m2 a74:cr42 clerget9b:camel oberursel:dr1 hispano8be:spad13 jupiter7:bulldog r1340:p12e m62:i16 bmw132:hs123 mercury:gladiator centaurus:seafury'
 num = lambda s: [float(v) for v in s.split('//')[0].split(',')]
 def turned(cfg):
     """The turn the .cfg gives the model, in Blender's axes (Z along the engine)."""
@@ -23,6 +23,10 @@ def meshes(f, turn=Matrix()):
         if s: r[t.name] = (np.array([(p.x, p.z, p.y) for p in (w@V(v) for v in s.verts)]), np.array([x for u in s.submeshes for x in u]))
         for c in m.children: walk(c, w)
     walk(Mu().read(f).obj, turn); return r
+ROUND = 'jupiter7 r1340 m62 bmw132 mercury'.split()      # their cowls are round where the bend begins, so the outline tells nothing: there the exhaust must point to the belly (shown as 0 and 1)
+def place(f, name, turn):
+    """Where a transform sits, in the part's Unity axes."""
+    m = next(c for c in Mu().read(f).obj.children if c.transform.name == name); p = turn@V(m.transform.localPosition); return p.x, p.z, p.y
 def cut(mesh, y):
     """Where a mesh crosses the plane at y, as (x, z)."""
     p, f = mesh; P = []
@@ -44,6 +48,7 @@ if __name__ == '__main__':
         cowl = meshes(f'{d}/{e}.mu', turned(cfg))['Cowl']; pit = meshes(f'{d}/cockpit_{c}.mu')['Skin']
         E = cut(cowl, J[1]+get('sides')[0])-np.array([J[0], J[2]]); C = reach(cut(pit, top[1]-.01)-np.array([top[0], top[2]]))
         up, over = np.abs(reach(E)-C).mean(), np.abs(reach(-E)-C).mean()
+        if e in ROUND: up, over = (0, 1) if place(f'{d}/{e}.mu', 'exhaustTransform', turned(cfg))[2] > .3 else (1, 0)
         if up >= over: wrong.append('UPSIDE DOWN')
         bad += bool(wrong); print(f'{pair:20s} as it comes {up:.3f}  turned half round {over:.3f}  thrust line {J[2]:+.3f} above the joint  '+('; '.join(wrong) or 'ok'))
     sys.exit(bad > 0)
