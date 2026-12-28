@@ -49,8 +49,8 @@ namespace KerbachQA
 
         public void OnLog(string message, string trace, LogType type)
         {
-            bool ours = message.IndexOf("kerbach", StringComparison.OrdinalIgnoreCase) >= 0
-                     || (trace ?? "").IndexOf("Kerbach", StringComparison.Ordinal) >= 0;
+            // the runner's own name is on the stack of everything it sets off, so it does not count
+            bool ours = (message + (trace ?? "")).Replace("KerbachQA", "").IndexOf("kerbach", StringComparison.OrdinalIgnoreCase) >= 0;
             bool bad = type == LogType.Exception || type == LogType.Error || type == LogType.Assert;
             if (!bad && !(ours && type == LogType.Warning)) return;
             string text = "[" + type + (ours ? ", ours] " : "] ") + message;

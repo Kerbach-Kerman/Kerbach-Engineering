@@ -15,10 +15,36 @@ namespace KerbachQA
             public List<string> Problems = new List<string>();
         }
 
-        const int Width = 640, Height = 400;
+        // All looks and paints of one part in one file, a row per look and a column per paint.
+        public class Sheet
+        {
+            readonly int rows, width, height;
+            readonly Texture2D all;
+
+            public Sheet(int columns, int rows)
+            {
+                this.rows = rows;
+                width = columns * rows == 1 ? 960 : 320;
+                height = width * 5 / 8;
+                all = new Texture2D(columns * width, rows * height, TextureFormat.RGB24, false);
+            }
+
+            public Look Take(Part part, int column, int row)
+            {
+                return Photo.Take(part, all, column * width, (rows - 1 - row) * height, width, height);
+            }
+
+            public void Save(string file)
+            {
+                all.Apply();
+                File.WriteAllBytes(file, ImageConversion.EncodeToJPG(all, 80));
+                Object.Destroy(all);
+            }
+        }
+
         static readonly Color32 Back = new Color32(96, 120, 150, 255);
 
-        public static Look Take(Part part, string file)
+        static Look Take(Part part, Texture2D sheet, int left, int bottom, int Width, int Height)
         {
             var look = new Look();
             List<Renderer> renderers = part.FindModelComponents<Renderer>()
@@ -36,7 +62,7 @@ namespace KerbachQA
             foreach (Renderer r in renderers) box.Encapsulate(r.bounds);
 
             var holder = new GameObject("KerbachQA camera");
-            var target = new RenderTexture(Width, Height, 24);
+            var target = new RenderTexture(Width, Height, 24) { antiAliasing = 4 };
             var picture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             RenderTexture before = RenderTexture.active;
             try
@@ -71,7 +97,9 @@ namespace KerbachQA
 
             int count = 0;
             double sum = 0;
-            foreach (Color32 c in picture.GetPixels32())
+            Color32[] pixels = picture.GetPixels32();
+            sheet.SetPixels32(left, bottom, Width, Height, pixels);
+            foreach (Color32 c in pixels)
             {
                 if (Mathf.Abs(c.r - Back.r) + Mathf.Abs(c.g - Back.g) + Mathf.Abs(c.b - Back.b) < 12) continue;
                 count++;
@@ -79,7 +107,6 @@ namespace KerbachQA
             }
             look.Share = count / (float)(Width * Height);
             look.Brightness = count == 0 ? 0 : (float)(sum / count);
-            File.WriteAllBytes(file, ImageConversion.EncodeToJPG(picture, 80));
             Object.Destroy(picture);
             return look;
         }

@@ -192,3 +192,5 @@ SBD Dauntless and P-51D (Kerbals of Iron batch 3): us_shapes.py holds one Body e
 New bits in cockpits.py: ('shelf', n, d) and ('lean', m). The Mustang's spine behind the hood drops to .55 m at 5.73 m behind the spinner's tip and then runs nearly level: that is the drawing, not a fault. The Dauntless's cross-sections are estimated from a model plan's formers; its widths and heights are from an SBD-5 three-view.
 
 Holes in a cockpit: `python check_holes.py OUT/Parts [id ...]` looks into each cockpit the way KSP draws it (only the fronts of faces) and lists the places where the ground would show through, with a photo: view for cockpit_view.py. Run it for every new cockpit; about 0.1 % or less is fine. Inner walls that end a cockpit must follow the last side-wall rib, never a straight slab as wide as the sill.
+
+Automatic tests inside KSP (KerbachQA.dll, not part of the mod): plugin/qa, see its README.md.

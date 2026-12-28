@@ -91,11 +91,12 @@ namespace KerbachQA
         IEnumerator Prepare()
         {
             Step("loading KSP", 1800);
-            while (HighLogic.LoadedScene != GameScenes.MAINMENU) { lastStepKeep(); yield return null; }
+            while (HighLogic.LoadedScene != GameScenes.MAINMENU) { KeepAlive(); yield return null; }
             report.LoadSeconds = Time.realtimeSinceStartup;
             yield return new WaitForSecondsRealtime(5);
 
             Step("making the test save", 300);
+            Screen.SetResolution(1280, 720, false);   // a window, for this run only; KSP's settings are not saved
             string folder = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "saves", Save);
             string marker = Path.Combine(folder, Marker);
             if (Directory.Exists(folder) && !File.Exists(marker))
@@ -110,6 +111,7 @@ namespace KerbachQA
             HighLogic.SaveFolder = Save;
             GamePersistence.UpdateScenarioModules(game);
             GamePersistence.SaveGame("persistent", Save, SaveMode.OVERWRITE);
+            GameEvents.onGameNewStart.Fire();
             game.Start();
             while (HighLogic.LoadedScene != GameScenes.SPACECENTER) yield return null;
             yield return new WaitForSecondsRealtime(5);
@@ -122,7 +124,7 @@ namespace KerbachQA
 
         // A heavily modded KSP can take long to load; only a standstill of the loaded parts counts as stuck.
         int partsSeen = -1;
-        void lastStepKeep()
+        void KeepAlive()
         {
             int parts = PartLoader.LoadedPartsList == null ? 0 : PartLoader.LoadedPartsList.Count;
             if (parts == partsSeen) return;

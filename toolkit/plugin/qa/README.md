@@ -1,0 +1,12 @@
+# KerbachQA: automatic tests inside KSP
+
+Not part of the mod. Never put it in a release: it lives in GameData/KerbachQA, not GameData/KerbachEngineering.
+
+- Start: `Run QA test.bat` beside KSP_x64.exe. It starts KSP with `-kerbachqa`; without that argument the plugin removes itself at once.
+- What it does: waits for the main menu, makes its own sandbox save `saves/KerbachQA` (refuses if a save of that name exists that it did not make), opens the SPH, runs the tests in `KerbachQA/run.cfg`, writes the report, closes KSP.
+- Report: `KerbachQA/reports/<date_time>/report.json` and pictures. It is rewritten after every step. `state` is "running" if KSP crashed or was closed by hand, "finished" at a normal end.
+- Tests: `type = parts` puts each part that matches `part` (with *) alone in the SPH and takes pictures: one sheet per part, a row per look, a column per paint. It reports parts that don't load, meshes without a texture, black or empty pictures and errors in the log.
+
+Files: Runner.cs (start, save, scenes, time limits, closing), Tests.cs (the tests; a new kind is one case and one coroutine), Photo.cs (pictures), Report.cs (report.json and the log).
+
+Build: `build.sh MANAGED OUTDIR`. Install: KerbachQA.dll to GameData/KerbachQA/Plugins (never while KSP runs), run.cfg to KerbachQA, the .bat beside KSP_x64.exe.

@@ -49,24 +49,31 @@ namespace KerbachQA
 
                 List<string> looks = part.variants == null || !allLooks
                     ? new List<string> { null } : part.variants.variantList.Select(v => v.Name).ToList();
-                foreach (string look in looks)
+                var paint = new Paint(part);
+                List<string> paints = allLooks && paint.Names.Count > 0 ? paint.Names : new List<string> { null };
+                var sheet = new Photo.Sheet(paints.Count, looks.Count);
+                result.Notes.Add("rows: " + string.Join(", ", looks.Select(l => l ?? "as it comes").ToArray()));
+                result.Notes.Add("columns: " + string.Join(", ", paints.Select(l => l ?? "as it comes").ToArray()));
+                for (int row = 0; row < looks.Count; row++)
                 {
-                    if (look != null)
+                    if (looks[row] != null) part.variants.SetVariant(looks[row]);
+                    for (int column = 0; column < paints.Count; column++)
                     {
-                        part.variants.SetVariant(look);
-                        for (int i = 0; i < 5; i++) yield return null;
+                        alive();
+                        if (paints[column] != null) paint.Set(column);
+                        for (int i = 0; i < 3; i++) yield return null;
+                        yield return new WaitForEndOfFrame();
+                        Photo.Look seen = sheet.Take(part, column, row);
+                        string where = (looks[row] ?? "") + (paints[column] == null ? "" : " / " + paints[column]);
+                        if (where != "") where += ": ";
+                        if (seen.Share < 0.005f) result.Fail(where + "nothing to see in the picture");
+                        else if (seen.Brightness < 0.04f) result.Fail(where + "the picture is black");
+                        foreach (string m in seen.Problems) result.Fail(where + m);
+                        result.Notes.Add(where + string.Format("fills {0:0.0}% of the picture, brightness {1:0.00}", seen.Share * 100, seen.Brightness));
                     }
-                    yield return new WaitForEndOfFrame();
-                    string name = info.name + (look == null ? "" : "_" + look) + ".jpg";
-                    foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '-');
-                    Photo.Look seen = Photo.Take(part, Path.Combine(report.Folder, name));
-                    result.Pictures.Add(name);
-                    string where = look == null ? "" : look + ": ";
-                    if (seen.Share < 0.005f) result.Fail(where + "nothing to see in the picture");
-                    else if (seen.Brightness < 0.04f) result.Fail(where + "the picture is black");
-                    foreach (string m in seen.Problems) result.Fail(where + m);
-                    result.Notes.Add(where + string.Format("fills {0:P0} of the picture, brightness {1:0.00}", seen.Share, seen.Brightness));
                 }
+                sheet.Save(Path.Combine(report.Folder, info.name + ".jpg"));
+                result.Pictures.Add(info.name + ".jpg");
                 foreach (string e in report.ErrorsSince(errors).Distinct().Take(10))
                     if (e.Contains(", ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
                 result.Seconds = Time.realtimeSinceStartup - began;
@@ -100,6 +107,38 @@ namespace KerbachQA
             for (int i = 0; i < values.Length; i += 2) part.AddValue(values[i], values[i + 1]);
             foreach (string n in new[] { "EVENTS", "ACTIONS", "PARTDATA" }) part.AddNode(n);
             return craft;
+        }
+    }
+
+    // The paint choices of a part: Textures Unlimited's KSPTextureSwitch, used without needing that mod to build.
+    class Paint
+    {
+        public readonly List<string> Names = new List<string>();
+        readonly List<PartModule> switches = new List<PartModule>();
+
+        public Paint(Part part)
+        {
+            foreach (PartModule m in part.Modules)
+                if (m.moduleName == "KSPTextureSwitch") switches.Add(m);
+            if (switches.Count > 0) Names.AddRange(Options(switches[0]));
+        }
+
+        static string[] Options(PartModule m)
+        {
+            var control = m.Fields["currentTextureSet"].uiControlEditor as UI_ChooseOption;
+            return control == null || control.options == null ? new string[0] : control.options;
+        }
+
+        // The same choice on every painted section of the part.
+        public void Set(int index)
+        {
+            foreach (PartModule m in switches)
+            {
+                string[] options = Options(m);
+                if (index >= options.Length) continue;
+                m.Fields["currentTextureSet"].SetValue(options[index], m);
+                m.GetType().GetMethod("enableTextureSet").Invoke(m, new object[] { options[index], false, true });
+            }
         }
     }
 }
