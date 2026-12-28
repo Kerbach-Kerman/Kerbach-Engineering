@@ -8,7 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
-import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, ww1_shape as ww1, jet_shapes as jet
+import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, radial9_shapes as early, ww1_shape as ww1, jet_shapes as jet
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
@@ -278,6 +278,7 @@ COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, so
   "The pilot's office of the Sopwith Camel: a hole in a wooden box with a leather rim, a knee-high windscreen and a wooden board with a handful of dials. The hump in front of it once covered two machine guns and gave the aircraft its name. The petrol tanks sit right behind the seat, which nobody liked to think about. Both ends are the Camel's own fuselage: attach a Clerget 9B and press its Match button, and the round cowl runs straight into the square box.",
   'wood', cuts=sop.CUTS, panes=((((.198, .175, .626), (.198, .09, .629), (.198, 0, .629)), ((.243, .150, .705), (.243, .08, .712), (.243, 0, .714)), (.010, .012, .012, 0), True, 'across'),),
   pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.15, -.115, .058), ('compass', 0, -.085, .05), ('airspeed', .15, -.115, .058), ('altimeter', .02, -.205, .05), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034), ('switches', -.14, -.05, -.235, -.19), ('card', -.055, .0, -.315, -.265))))
+COCKPITS.update({id: early.cockpit(id, Cockpit) for id in early.DETAIL})      # Bulldog, P-12E, I-16, Hs 123 and Gladiator: radial9_shapes.py, beside the cowls of their engines
 # ---- noses of jets and of the Komet: a whole nose with a closed, blunt tip (bit 'nose': no attach point in front) and one joint behind. Sections in jet_shapes.py.
 # More bits for these: ('tub', d) keeps the cockpit's walls d outside the sill where the fuselage is much wider; ('bubble',) no frame between hood and rear glazing; ('dark', ((x, up), ...)) and ('port', x, up, half length, half height), near the crown ('topport', x, side, half length, half width), painted on both sides: windows and gun ports;
 # ('barrel', x, x, side, up, radius); ('intake', (x, up, half height, how far out) ...); ('windmill', x, radius); ('oxidizer',) the tank holds oxidizer too, 11 to 9, and fuel in the table is the liquid fuel alone
@@ -1030,5 +1031,5 @@ if __name__ == '__main__':                              # the .mu add-on can onl
     import subprocess
     if len(sys.argv) > 2:
         build(*sys.argv[1:3])
-        if not IVA: open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2])); subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True)
+        if not IVA: open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2])); subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True); subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew_fit.py'), *sys.argv[1:3]], check=True)          # and the place of the kerbal seen from outside
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], q], check=True) for q in PARTS]

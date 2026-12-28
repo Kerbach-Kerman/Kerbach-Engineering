@@ -23,7 +23,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbach_vk105 ww2early ussr;    kerbach_sakae12 ww2early jp
         kerbach_ash82 ww2late ussr;     kerbach_r2800_four ww2late us; kerbach_jumo004 ww2late de;   kerbach_hwk509 ww2late de
         kerbach_ne20 ww2late jp;        kerbach_j31 ww2late us;        kerbach_j33 ww2late us
-        kerbach_derwent5 postwar uk;    kerbach_yj93 postwar us;       kerbach_nk12 postwar ussr''',
+        kerbach_derwent5 postwar uk;    kerbach_yj93 postwar us;       kerbach_nk12 postwar ussr
+        kerbach_jupiter7 interwar uk+de+ussr; kerbach_r1340 interwar us; kerbach_bmw132 ww2early de;  kerbach_m62 ww2early ussr;    kerbach_mercury ww2early uk''',
     gun='''
         kerbach_mg17 interwar de;       kerbach_shkas interwar ussr;   kerbach_mg131 ww2early de;    kerbach_ubs ww2early ussr
         kerbach_vickers_s ww2late uk;   kerbach_aden postwar uk;       kerbach_m39 postwar us;       kerbach_nr30 postwar ussr
@@ -68,6 +69,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachCockpit_spitfire ww2early uk; kerbachCockpit_yak9 ww2early ussr; kerbachCockpit_p40e ww2early us; kerbachCockpit_a6m2 ww2early jp; kerbachCockpit_f4f ww2early us
         kerbachCockpit_bf109g ww2early de;   kerbachCockpit_cr42 interwar it; kerbachCockpit_la5fn ww2late ussr
         kerbachCockpit_camel ww1 uk; kerbachCockpit_spad13 ww1 fr; kerbachCockpit_dr1 ww1 de
+        kerbachCockpit_bulldog interwar uk; kerbachCockpit_p12e interwar us; kerbachCockpit_hs123 ww2early de; kerbachCockpit_i16 ww2early ussr; kerbachCockpit_gladiator ww2early uk
         kerbachCockpit_albatros ww1 de; kerbachCockpit_dh4 ww1 us; kerbachCockpit_bristolf2b ww1 uk
         kerbachCockpit_me262 ww2late de; kerbachCockpit_p80 ww2late us; kerbachCockpit_meteor postwar uk; kerbachCockpit_p59 ww2late us; kerbachCockpit_me163 ww2late de''',
     radar='''
