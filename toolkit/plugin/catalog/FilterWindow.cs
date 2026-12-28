@@ -53,7 +53,7 @@ namespace KerbachEngineering
         public static void Draw()
         {
             if (!shown) return;
-            GUI.skin = HighLogic.Skin;
+            GUI.skin = WindowStyle.Skin;
             window.height = Height();
             window.x = Mathf.Clamp(window.x, 60 - Wide, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             Rect before = window;
@@ -75,6 +75,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
+            WindowStyle.Header();
             if (GUI.Button(new Rect(Wide - Pad - 54, 5, 54, 22), small ? "Full" : "Small")) small = !small;
             float y = 34;
             int found = Count(EraNow, Type, Country);
