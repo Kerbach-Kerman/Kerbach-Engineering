@@ -154,16 +154,10 @@ namespace KerbachEngineering.Shapes
             return cloud;
         }
 
-        /// <summary>The outline that wraps a cloud of points, such as the corners of another part's skin near where it joins: x sideways, y towards the
-        /// belly, in metres from the axis. The cloud is taken as the same left and right, and hollows are bridged. Gives a rounded box where one
-        /// fits, otherwise up to MaxPoints corners. Null if there are too few points. width and height are what the end must be set to.</summary>
-        public static Outline Fit(List<Vector2> cloud, out float width, out float height)
+        /// <summary>The string round a cloud of points, anticlockwise: sorted, then the lower and upper halves swept, keeping only left turns.</summary>
+        public static List<Vector2> Hull(List<Vector2> cloud)
         {
-            width = height = 0;
-            var all = new List<Vector2>();
-            foreach (Vector2 p in cloud) { all.Add(new Vector2(Mathf.Abs(p.x), p.y)); all.Add(new Vector2(-Mathf.Abs(p.x), p.y)); }
-            if (all.Count < 6) return null;
-            // the string round the cloud: sorted, then the lower and upper halves swept, keeping only left turns
+            var all = new List<Vector2>(cloud);
             all.Sort((p, q) => p.x != q.x ? p.x.CompareTo(q.x) : p.y.CompareTo(q.y));
             var hull = new List<Vector2>();
             for (int pass = 0; pass < 2; pass++)
@@ -177,6 +171,41 @@ namespace KerbachEngineering.Shapes
                 }
                 hull.RemoveAt(hull.Count - 1);
             }
+            return hull;
+        }
+
+        /// <summary>The attached part's section at the joint, as a cloud of points (x sideways, z): the skin that a plane just beyond the joint cuts,
+        /// followed back to the joint itself, so that a canopy fairing that starts to rise right at the joint, an intake or a fin further along stays
+        /// out of it. Some parts have a narrow rim at the very end: if the cut is larger all round a little deeper and then stays the same, that is
+        /// the part's real size; if it grows on one side only, or keeps growing, the first cut is right. side: +1 if the part lies towards +y.
+        /// Null if nothing is there.</summary>
+        public static List<Vector2> AtJoint(List<Vector3> triangles, float plane, float side)
+        {
+            var depths = new[] { .01f, .03f, .05f, .1f, .2f, .4f };
+            var clouds = new List<Vector2>[depths.Length]; var widths = new float[depths.Length]; var heights = new float[depths.Length];
+            int first = -1;
+            for (int d = 0; d < depths.Length && (first < 0 || d < 3); d++)
+            {
+                List<Vector2> cloud = Cut(triangles, plane + side * depths[d], plane);
+                if (cloud.Count >= 6 && Fit(cloud, out widths[d], out heights[d]) != null) clouds[d] = cloud;
+                if (clouds[d] != null && first < 0) first = d;
+            }
+            if (first < 0) return null;
+            if (first == 0 && clouds[1] != null && clouds[2] != null && widths[1] > widths[0] * 1.005f && heights[1] > heights[0] * 1.005f
+                && Mathf.Abs(widths[2] - widths[1]) < .01f * widths[1] && Mathf.Abs(heights[2] - heights[1]) < .01f * heights[1]) return clouds[1];
+            return clouds[first];
+        }
+
+        /// <summary>The outline that wraps a cloud of points, such as the corners of another part's skin near where it joins: x sideways, y towards the
+        /// belly, in metres from the axis. The cloud is taken as the same left and right, and hollows are bridged. Gives a rounded box where one
+        /// fits, otherwise up to MaxPoints corners. Null if there are too few points. width and height are what the end must be set to.</summary>
+        public static Outline Fit(List<Vector2> cloud, out float width, out float height)
+        {
+            width = height = 0;
+            var all = new List<Vector2>();
+            foreach (Vector2 p in cloud) { all.Add(new Vector2(Mathf.Abs(p.x), p.y)); all.Add(new Vector2(-Mathf.Abs(p.x), p.y)); }
+            if (all.Count < 6) return null;
+            List<Vector2> hull = Hull(all);
             float top = float.MaxValue, bottom = float.MinValue;
             foreach (Vector2 p in hull) { width = Mathf.Max(width, 2 * p.x); top = Mathf.Min(top, p.y); bottom = Mathf.Max(bottom, p.y); }
             height = 2 * Mathf.Max(-top, bottom);

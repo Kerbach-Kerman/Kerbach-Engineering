@@ -17,7 +17,7 @@ ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit'.split()
 PARTS = {name: (era, country, role) for role, table in dict(
     engine='''
         kerbach_clerget9b ww1 fr;       kerbach_oberursel ww1 de;      kerbach_mercedes_d3a ww1 de;  kerbach_hispano8be ww1 fr
-        kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_a74 interwar it
+        kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_liberty_pusher ww1 us; kerbach_a74 interwar it
         kerbach_r1830 ww2early us;      kerbach_r1820 ww2early us;     kerbach_v1710 ww2early us;    kerbach_r2800 ww2early us
         kerbach_merlin ww2early uk;     kerbach_sabre ww2early uk;     kerbach_db605 ww2early de;    kerbach_bmw801 ww2early de
         kerbach_vk105 ww2early ussr;    kerbach_sakae12 ww2early jp
@@ -53,7 +53,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late de
         kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late''',
     cockpit='''
-        kerbachCockpit_spitfire ww2early uk''',
+        kerbachCockpit_spitfire ww2early uk; kerbachCockpit_yak9 ww2early ussr; kerbachCockpit_p40e ww2early us
+        kerbachCockpit_bf109g ww2early de''',
     # structure has no role word of its own: era only
     none='''
         kerbachShape_procedural_fuselage ww1''',
