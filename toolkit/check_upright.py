@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np
 from mathutils import Vector as V, Quaternion as Q, Matrix
 from io_object_mu.mu import Mu
-PAIRS = 'merlin:spitfire db605:bf109g v1710:p40e vk105:yak9 r1830:f4f ash82:la5fn sakae12:a6m2 a74:cr42 clerget9b:camel oberursel:dr1 hispano8be:spad13 bmw801:fw190 sabre:typhoon jupiter7:bulldog r1340:p12e m62:i16 bmw132:hs123 mercury:gladiator centaurus:seafury am38:il2 am42:il2 merlin3:hurricane jumo211:ju87 bmw6:he51 kestrel:fury'      # not the R-2800s: their cowl is round, so this comparison can't tell their top
+PAIRS = 'merlin:spitfire db605:bf109g v1710:p40e vk105:yak9 r1830:f4f ash82:la5fn sakae12:a6m2 a74:cr42 clerget9b:camel oberursel:dr1 hispano8be:spad13 bmw801:fw190 sabre:typhoon jupiter7:bulldog r1340:p12e m62:i16 bmw132:hs123 mercury:gladiator centaurus:seafury am38:il2 am42:il2 jumo213:fw190 merlin3:hurricane jumo211:ju87 bmw6:he51 kestrel:fury'      # not the R-2800s: their cowl is round, so this comparison can't tell their top
 num = lambda s: [float(v) for v in s.split('//')[0].split(',')]
 def turned(cfg):
     """The turn the .cfg gives the model, in Blender's axes (Z along the engine)."""
