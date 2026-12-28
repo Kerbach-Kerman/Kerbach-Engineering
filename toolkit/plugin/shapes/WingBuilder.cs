@@ -248,6 +248,31 @@ namespace KerbachEngineering.Shapes
 
         public float ChordShare(float s) { WingNotch? cut = Cut(s); return cut == null ? 1 : HingeAt(cut.Value, s); }
 
+        // a fuel tank between the spars: shares of the chord
+        public const float FrontSpar = .15f, RearSpar = .65f;
+
+        /// <summary>Where a tank ends at the back here: at the rear spar, or in front of a control surface.</summary>
+        public float TankRear(float s) { return Mathf.Max(FrontSpar, Mathf.Min(RearSpar, ChordShare(s) - .04f)); }
+
+        /// <summary>The room between the spars from the root out to this share of the span, in m3, and its centre. Ask after Ready.</summary>
+        public float Tank(float reach, out Vector3 centre)
+        {
+            const int along = 60, across = 12;
+            double all = 0; Vector3 sum = Vector3.zero;
+            for (int i = 0; i < along; i++)
+            {
+                float s = reach * (i + .5f) / along, rear = TankRear(s), step = (rear - FrontSpar) / across, chord = Rib(s).chord;
+                for (int j = 0; j < across; j++)
+                {
+                    float x = FrontSpar + (j + .5f) * step, top = Height(s, x, true), bottom = Height(s, x, false);
+                    float one = Mathf.Max(0, top - bottom) * step * chord * chord * reach * span / along;
+                    all += one; sum += Point(s, x, (top + bottom) / 2) * one;
+                }
+            }
+            centre = all > 0 ? sum / (float)all : Vector3.zero;
+            return (float)all;
+        }
+
         List<float> Breaks()
         {
             var breaks = new List<float>(at);
