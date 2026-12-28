@@ -5,8 +5,8 @@ Engine 2.06 m long, 1.02 m wide, 1.17 m high; propeller 4.27 m (14 ft). x = 2.85
 plus RingCowl: the ring radiator tried on Tempest V NV768, which makes the nose look like a radial engine's."""
 import sys
 from v12kit import *
-L, XP, RP, TAIL = 2.85, .50, 2.134, 4.95
-SB, RS = .775, .400                                     # back and radius of the spinner
+L, XP, RP, TAIL = 2.85, .42, 2.134, 4.95
+SB, RS = .620, .395                                     # back and radius of the spinner
 root, mat = start('sabre'); mymat = own_mat('kerbach_sabre', 'KSP/Specular', 'kerbach_sabre'); blurmat = own_mat('kerbach_sabre_blur', 'KSP/Alpha/Translucent', 'kerbach_sabre')
 FACE, TOP, RAD = own(0, 352), own(352, 416, 0, 320), own(416, 512, 256, 512)
 X0, X1, W0, H0 = 1.17, 2.18, .455, .35                  # cylinder blocks: front, back, outer face, half height
@@ -30,7 +30,7 @@ V12.stubs(E, y, ((-.02, 0, 0), (.045, .008, 0), (.095, .055, 0), (.128, .150, 0)
 c = Mesh(L); CASE = [(-.20, .33), (-.20, .385), (-.16, .415), (.16, .415), (.20, .385), (.20, .33)]
 block(c, X0-.02, X1+.02, CASE, main('cast')); block(c, X0-.02, X1+.02, [(a, -u) for a, u in CASE], main('cast'))                                               # crankcase, above and below
 block(c, 1.30, 2.05, [(-.15, -.40), (-.12, -.455), (.12, -.455), (.15, -.40)], main('steel'))                                                                 # sump
-c.lathe('steel', [(.56, 0), (.56, .062), (.82, .070)], 14)
+c.lathe('steel', [(.40, 0), (.40, .062), (.82, .070)], 14)
 G = [(.800, .115, .115, 2), (.806, .165, .165, 2), (.850, .195, .195, 2), (.960, .260, .270, 2.2), (1.03, .310, .330, 2.5)]                                    # black nose of the reduction gear, then the bare casting
 skin(c, [(x, oval(w, h, h, 0, n, 28)) for x, w, h, n in G], flat('black'), True); cap(c, .800, oval(.115, .115, .115, 0, 2, 28), flat('iron'))
 skin(c, [(x, oval(w, h, h, 0, n, 28)) for x, w, h, n in [(1.03, .325, .345, 2.5), (1.06, .345, .365, 2.7), (1.155, .385, .385, 3.2)]], main('steel'), True); cap(c, 1.03, oval(.325, .345, .345, 0, 2.5, 28), flat('iron'))
@@ -78,7 +78,8 @@ for s in (1, -1):
 for z in (.33, -.40): b.pipe('iron', at((L-.05, .40, z), (L-.05, -.40, z)), .014, 6, 1)
 
 # ---- cowl. Its section is the body around the engine and the radiator bath below it, with a skin stretched around both.
-ZE, RE, XL, XO, N = -.03, .625, .97, 2.35, 48           # centre and radius of the flat end; lip of the chin, its outlet; points around
+# Lengths, heights and the chin follow a scale three-view of the Typhoon IB (89.8 points a metre).
+ZE, RE, XL, XO, N, ZB = -.03, .625, .75, 2.35, 48, -.86           # centre and radius of the flat end; lip of the chin, its outlet; points around
 def ease(t): t = min(1, max(0, t)); return t*t*(3-2*t)
 def lerp(a, b, t): return a+(b-a)*t
 def interp(x, K):
@@ -87,10 +88,10 @@ def interp(x, K):
         if x <= q[0]: t = (x-p[0])/(q[0]-p[0]); t = lerp(t, ease(t), .5); return [lerp(a, b, t) for a, b in zip(p[1:], q[1:])]
     return K[-1][1:]
 def shape(x):                                            # body: half width, top, depth, widest height, squareness
-    t = min(1, max(0, (x-SB)/.40)); q = math.sin(math.pi/2*t); d = ease((x-1.1)/.6)
+    t = min(1, max(0, (x-SB)/.46)); q = math.sin(math.pi/2*t); d = ease((x-1.1)/.6)
     return [lerp(RS, .548, q), lerp(RS, .600, math.sin(math.pi/2*min(1, max(0, (x-SB)/.72)))), lerp(lerp(RS, .560, q), .655, d), 0, lerp(2, 2.75, q)]
-BATH = [(XL, .370, -.710, .235), (1.20, .420, -.730, .280), (1.50, .455, -.730, .305), (1.90, .455, -.725, .290), (XO, .410, -.715, .215)]      # bath: half width, centre, half height
-def body(x): return oval(*shape(x), 96)
+BATH = [(XL, .500, -.800, .325), (.95, .572, -.835, .350), (1.20, .598, -.848, .352), (1.55, .600, -.848, .345), (1.90, .570, -.835, .285), (2.15, .500, -.865, .175), (XO, .420, -.885, .075)]      # bath: half width, centre, half height
+def body(x): W, T_, B_, m, k = shape(x); return oval(W, T_, B_+.150*ease((x-1.55)/.75), m, k, 96)      # behind the radiator the belly comes down towards the fuselage's, which is deeper than the engine
 def convex(P):
     P = sorted(set((round(a, 6), round(u, 6)) for a, u in P)); out = []
     for Q in (P, P[::-1]):
@@ -135,14 +136,14 @@ def crescents(w, x, front, wide):                            # closes the thin g
             q = [pt(w, x, *A[j]), pt(w, x, *B[j]), pt(w, x, *B[k]), pt(w, x, *A[k])]; f = (q[2]-q[0]).cross(q[3]-q[1]); (f.z > 0) != front and q.reverse(); w.quad(q, [(.3, w.bv('paint', .5))]*4)
 VX = lambda x: (x-SB)/(L-SB)
 def front(w):
-    X = [SB, .80, .85, .91, XL]; paintskin(w, X, lambda x: oval(*shape(x), N), [VX(x) for x in X])
-    X = [XL, 1.02, 1.10, 1.20, 1.35, 1.50, 1.70, 1.90, 2.05, 2.20, XO]; paintskin(w, X, ring, [VX(x) for x in X])
+    X = [SB, .64, .67, .71, XL]; paintskin(w, X, lambda x: oval(*shape(x), N), [VX(x) for x in X])
+    X = [XL, .80, .87, .95, 1.07, 1.20, 1.35, 1.50, 1.70, 1.90, 2.05, 2.20, XO]; paintskin(w, X, ring, [VX(x) for x in X])
     cap(w, SB+.0005, oval(*shape(SB), N), flat('iron')); crescents(w, XL, True, .22); crescents(w, XO, False, .11)
     # rounded lip, duct to the radiator
-    O = bath(XL); z = -.722; M_ = [(.335*math.copysign(abs(math.cos(t))**.85, math.cos(t)), z+.200*math.copysign(abs(math.sin(t))**.85, math.sin(t))) for t in (2*math.pi*(j+.5)/N for j in range(N))]
+    O = bath(XL); z = ZB; M_ = [(.400*math.copysign(abs(math.cos(t))**.85, math.cos(t)), z+.235*math.copysign(abs(math.sin(t))**.85, math.sin(t))) for t in (2*math.pi*(j+.5)/N for j in range(N))]
     mix = lambda k: [(lerp(a[0], m[0], k), lerp(a[1], m[1], k)) for a, m in zip(O, M_)]; grow = lambda k, dz=0: [(a*k, z+dz+(u-z)*k) for a, u in M_]
-    p = (.30, .33, w.bv('paint', .55), w.bv('paint', .60)); tube(w, [(XL, mix(0)), (.949, mix(.22)), (.941, mix(.55)), (.948, mix(.85)), (.972, mix(1))][::-1], p)
-    d = (0, 1, w.bv('dark', .2), w.bv('dark', .8)); tube(w, [(.972, grow(1)), (1.12, grow(1.03)), (1.38, grow(1.14, -.015))][::-1], d)
+    p = (.30, .33, w.bv('paint', .55), w.bv('paint', .60)); tube(w, [(XL, mix(0)), (XL-.021, mix(.22)), (XL-.029, mix(.55)), (XL-.022, mix(.85)), (XL+.002, mix(1))][::-1], p)
+    d = (0, 1, w.bv('dark', .2), w.bv('dark', .8)); tube(w, [(XL+.002, grow(1)), (1.08, grow(1.04)), (1.38, grow(1.14, -.015))][::-1], d)
     # air for the engine: a round pipe in the middle of the radiator, held by struts
     ringp = lambda x, r: (x, [(r*math.cos(t), z+r*math.sin(t)) for t in (2*math.pi*j/24 for j in range(24))])
     tube(w, [ringp(1.045, .122), ringp(1.38, .128)], main('steel', .2, .6)); tube(w, [ringp(1.30, .100), ringp(1.050, .108), ringp(1.036, .115), ringp(1.045, .122)], main('steel', .2, .6))
@@ -150,8 +151,8 @@ def front(w):
     for k in range(4):
         t = math.radians(45+90*k); d_ = (math.cos(t), math.sin(t)); w.pipe('iron', at((1.10, .118*d_[0], z+.118*d_[1]), (1.10, .235*d_[0], z+min(.19, .235)*d_[1])), .010, 6, 1)
     # outlet with its flap
-    O2 = bath(XO, .005); zo = interp(XO, BATH)[1]; sh = lambda k: [(a*k, zo+(u-zo)*k) for a, u in O2]; tube(w, [(XO, sh(1)), (XO, sh(.94)), (2.20, sh(.90))], d); cap(w, 2.20, sh(.905), flat('black'), False)
-    skin(w, [(XO-.02, [(.30, -.925), (0, -.948), (-.30, -.925), (-.30, -.915), (0, -.938), (.30, -.915)]), (XO+.13, [(.29, -.945), (0, -.965), (-.29, -.945), (-.29, -.938), (0, -.958), (.29, -.938)])], main('paint', .60, .64, .4), True); cap(w, XO+.13, [(.29, -.945), (0, -.965), (-.29, -.945), (-.29, -.938), (0, -.958), (.29, -.938)], flat('iron'), False)
+    O2 = bath(XO, .005); zo = interp(XO, BATH)[1]; sh = lambda k: [(a*k, zo+(u-zo)*k) for a, u in O2]; tube(w, [(XO, sh(1)), (XO, sh(.94)), (2.28, sh(.90))], d); cap(w, 2.28, sh(.905), flat('black'), False)
+    skin(w, [(XO-.02, [(.30, -.940), (0, -.963), (-.30, -.940), (-.30, -.930), (0, -.953), (.30, -.930)]), (XO+.13, [(.29, -.945), (0, -.965), (-.29, -.945), (-.29, -.938), (0, -.958), (.29, -.938)])], main('paint', .60, .64, .4), True); cap(w, XO+.13, [(.29, -.945), (0, -.965), (-.29, -.945), (-.29, -.938), (0, -.958), (.29, -.938)], flat('iron'), False)
     stubslot(w, full)
 def stubslot(w, sec):                                    # dark slot the stubs come out of, lying on the skin
     for s in (1, -1):
@@ -159,8 +160,8 @@ def stubslot(w, sec):                                    # dark slot the stubs c
         def edge(x, u, o=.004): r = ray(sec(x), (0, u), 0)[1]; return s*(r+o), u
         skin(w, [(x, [edge(x, -.066*h), edge(x, 0, .007), edge(x, .066*h)]) for x, h in zip(X, [.5]+[1]*7+[.5])], flat('black'))
         for z_ in (.072, -.072): w.pipe('iron', at(*[(x, *edge(x, z_, .002)) for x in X]), .006, 4, 1)
-z = -.722
-K = [(.335*1.14*math.copysign(abs(math.cos(t))**.85, math.cos(t)), z-.015+.200*1.14*math.copysign(abs(math.sin(t))**.85, math.sin(t))) for t in (2*math.pi*(j+.5)/N for j in range(N))]
+z = ZB
+K = [(.400*1.14*math.copysign(abs(math.cos(t))**.85, math.cos(t)), z-.015+.235*1.14*math.copysign(abs(math.sin(t))**.85, math.sin(t))) for t in (2*math.pi*(j+.5)/N for j in range(N))]
 def flare(x): t = ease((x-2.05)/(L-2.05)); W, T_, B_, m, k = shape(x); return oval(lerp(W, RE, t), lerp(T_, ZE+RE, t), lerp(B_, RE-ZE, t), lerp(m, ZE, t), lerp(k, 2, t), N)
 def tail(lift):
     """lift = height of the tail tip: .34 keeps the top nearly straight and sweeps the belly up, 0 is straight."""
@@ -171,10 +172,10 @@ def tail(lift):
 def morph(sec):                                          # starts exactly where the skin of the front ends, above the outlet
     e = [(r*math.cos(t), -.12+r*math.sin(t)) for t in (2*math.pi*j/N for j in range(N)) for r in (ray(body(XO), (0, -.12), t)[1],)]
     def f(x):
-        k = 1-ease((x-XO)/.30); S = sec(x); Q = [(r*math.cos(t), -.12*k+c_*(1-k)+r*math.sin(t)) for c_ in ((max(p[1] for p in S)+min(p[1] for p in S))/2,) for t in (2*math.pi*j/N for j in range(N)) for r in (ray(S, (0, -.12*k+c_*(1-k)), t)[1],)]
+        k = 1-ease((x-XO)/.45); S = sec(x); Q = [(r*math.cos(t), -.12*k+c_*(1-k)+r*math.sin(t)) for c_ in ((max(p[1] for p in S)+min(p[1] for p in S))/2,) for t in (2*math.pi*j/N for j in range(N)) for r in (ray(S, (0, -.12*k+c_*(1-k)), t)[1],)]
         return [(lerp(a[0], b_[0], k), lerp(a[1], b_[1], k)) for a, b_ in zip(Q, e)]
     return f
-w = Mesh(L); front(w); fl = morph(flare); X = [XO, 2.45, 2.55, 2.65, 2.75, L]; paintskin(w, X, fl, [VX(x) for x in X]); cap(w, L, fl(L), (.2, .5, w.bv('steel', .1), w.bv('steel', .9)), False)
+w = Mesh(L); front(w); fl = morph(flare); X = [XO, 2.40, 2.45, 2.50, 2.55, 2.60, 2.65, 2.70, 2.75, 2.80, L]; paintskin(w, X, fl, [VX(x) for x in X]); cap(w, L, fl(L), (.2, .5, w.bv('steel', .1), w.bv('steel', .9)), False)
 def nacelle(lift):
     n = Mesh(L); front(n); sec = morph(tail(lift)); X = [XO, 2.50, 2.65, 2.95, 3.25, 3.55, 3.85]; paintskin(n, X, sec, [.05+.95*i/6 for i in range(7)])
     X = [3.85, 4.13, 4.37, 4.58, 4.76, 4.86, 4.93, TAIL-.0001]; paintskin(n, X, sec, [.72+.25*i/7 for i in range(8)]); return n, sec
@@ -199,9 +200,9 @@ for k in range(24):
 
 # ---- propeller
 h = Mesh(L)
-SPIN = [(0, 0), (.006, .030), (.03, .078), (.08, .138), (.16, .204), (.26, .264), (.36, .310), (.47, .350), (.58, .379), (.69, .396), (SB-.012, RS)]
+SPIN = [(0, 0), (.005, .034), (.02, .078), (.06, .138), (.12, .196), (.20, .252), (.29, .300), (.38, .337), (.47, .365), (.555, .386), (SB-.012, RS)]
 h.lathe('paint', SPIN, 40, v=(.04, .27)); h.lathe('steel', [(SB-.012, RS), (SB-.006, RS-.01), (SB-.004, .07)], 40)
-for k in range(3): h.cyl('dark', XP, .352, 90+120*k, .118, .036, 'out', 18); h.cyl('steel', XP, .375, 90+120*k, .078, .06, 'out', 16)
+for k in range(3): h.cyl('dark', XP, .330, 90+120*k, .118, .036, 'out', 18); h.cyl('steel', XP, .355, 90+120*k, .078, .06, 'out', 16)
 p = Mesh(L); pitch = lambda r: math.degrees(math.atan(.75*RP*math.tan(math.radians(28))/r))
 blades(p, XP, RP, 3, [(r, ch, t, min(62, pitch(r))) for r, ch, t in ((.33, .130, .125), (.50, .180, .098), (.70, .270, .068), (.98, .335, .050), (1.30, .355, .037), (1.60, .335, .027), (1.85, .285, .019), (2.02, .205, .014), (2.10, .125, .011), (RP, .045, .007))], tex=(.501, .999, 513, 577, 62))
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 249.856))
@@ -227,7 +228,7 @@ for name, m in (('Core', c), ('Cylinders', y)):
     print('sticks out', name, len(out), dict(list(out.items())[:60 if name == 'Core' else 8]))
 # attachment surfaces. The propeller blades have none, so they cannot hit anything.
 R = lambda f, *X, n=16: [pt(c, x, *p) for x in X for p in f(x)[::max(1, N//n)]]
-hull(O['Core'], 'CoreHull1', [(.0, .02), (.16, .204), (.36, .310), (.58, .379), (SB, RS)], L, 14); hull(O['Core'], 'CoreHull2', [(.80, .165), (.96, .265), (1.17, .40)], L)
+hull(O['Core'], 'CoreHull1', [(.0, .02), (.12, .196), (.29, .300), (.47, .365), (SB, RS)], L, 14); hull(O['Core'], 'CoreHull2', [(.80, .165), (.96, .265), (1.17, .40)], L)
 hull(O['Bare'], 'BareHull1', [pt(c, x, s*a, u) for x in (1.13, 2.19) for s in (1, -1) for a, u in ((.485, .34), (.485, -.34), (.20, .54), (.13, -.52))], L)
 hull(O['Bare'], 'BareHull2', [pt(c, x, s*a, u) for x in (2.19, 2.58) for s in (1, -1) for a, u in ((.35, .33), (.42, 0), (.15, -.60), (.33, -.35))], L)
 hull(O['Bare'], 'BareHull3', [pt(c, x, s*a, u) for x in (2.58, L) for s in (1, -1) for a, u in ((.42, .35), (.42, -.42))], L)

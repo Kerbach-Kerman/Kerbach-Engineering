@@ -8,7 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
-import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, radial9_shapes as early, ww1_shape as ww1, jet_shapes as jet
+import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, koi_shapes as koi, radial9_shapes as early, ww1_shape as ww1, jet_shapes as jet, jets50_nose
 import seafury_shape as fury, beaufighter_shape as beau
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
@@ -19,10 +19,11 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); the first one, (x, how far behind, how far outside), follows the windscreen's hoop so that no gap opens between them; a short one, (x, how far outside), follows the spine's outline like the glazing behind it
 # tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
 # lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
-# bits = ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height, how far its top leans forward or nothing) on the spine, ('brace',) a narrow turnover brace in place of the back armour, ('breeches', side, up) two machine guns reaching into the cockpit, ('rail', x, x) under the hood, ('step', (x, side, up) ...) a stirrup on one side, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
+# bits = ('ribs',) more wall sections where the opening starts, for strongly curved skins, ('gunner', x, height of the eyes, x of the plate behind the pilot, x of the gun) a second seat facing back under the same hood, ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height, how far its top leans forward or nothing) on the spine, ('brace',) a narrow turnover brace in place of the back armour, ('breeches', side, up) two machine guns reaching into the cockpit, ('rail', x, x) under the hood, ('step', (x, side, up) ...) a stirrup on one side, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
 # cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
 # panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not, faces along a curve or nothing). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
 # ('blister', x, x, side, half width, height): a teardrop bump on both sides of the upper skin, blunt in front; keep its start 10 mm behind the joint
+# ('headplate', up): how high the plate behind the head reaches, under a bubble hood
 # bits for these: ('bulge', reach) the rear halves of the bumps over the gun breeches, whose front halves are on the engine's cowl (BULGE)
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
 # real, window, crest and curve are for shapes that ovals don't fit, and may be left out:
@@ -39,7 +40,9 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 #   second = a gunner behind the pilot, facing aft: sill = the rim of the second opening like sill, ring = (x, up, inner, outer radius, height) of the Scarff ring round it, eye = (x, up), drums = Lewis drums on the wall as (x, up, side +1 or -1). The aircraft then has two seats
 #   rest = headrest fairing on the spine, (x, half width, top) from its face to its end; its leather pad sits on the face
 # A hood hoop may also be measured: (((x, side, up), ...), ) from sill to crown.
-Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall real window crest curve cuts panes pit', defaults=(None,)*7)
+# mouth = a complete nose, with no joint in front (jets50_nose.py): {} for a closed one, whose first section is a small dot; with an intake: lip = x of its front edge, back = depth of the duct, area = what it takes in, m2. inner = radius of a round opening right at the front, wall = a partition in it. Without inner the intake is a chin:
+#   the sections up to lip are the nose cone's, the next one, 3 mm behind it, is the fuselage with its chin, and the space between them is open.
+Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall real window crest curve cuts panes pit mouth', defaults=(None,)*8)
 def even(P, n):
     """n+1 points spread evenly along a line of points."""
     d = [0]
@@ -281,6 +284,38 @@ COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, so
   "The pilot's office of the Sopwith Camel: a hole in a wooden box with a leather rim, a knee-high windscreen and a wooden board with a handful of dials. The hump in front of it once covered two machine guns and gave the aircraft its name. The petrol tanks sit right behind the seat, which nobody liked to think about. Both ends are the Camel's own fuselage: attach a Clerget 9B and press its Match button, and the round cowl runs straight into the square box.",
   'wood', cuts=sop.CUTS, panes=((((.198, .175, .626), (.198, .09, .629), (.198, 0, .629)), ((.243, .150, .705), (.243, .08, .712), (.243, 0, .714)), (.010, .012, .012, 0), True, 'across'),),
   pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.15, -.115, .058), ('compass', 0, -.085, .05), ('airspeed', .15, -.115, .058), ('altimeter', .02, -.205, .05), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034), ('switches', -.14, -.05, -.235, -.19), ('card', -.055, .0, -.315, -.265))))
+# Fw 190 A-8: measured in koi_shapes.py off Jumpei Temma's sheets, whose sizes are printed on them. Height 0 is the BMW 801's propeller line, 10 mm below the fuselage's reference line; the front end is 85 mm ahead of frame 1.
+COCKPITS['fw190'] = Cockpit('Focke-Wulf Fw 190 A-8 Cockpit', 'ww2late', 'de', 2.60, koi.body(koi.FW190), koi.FW_SILL, (.560, .130, None), (1.030, .1265, 1.008), ((1.10, .311, .500), (1.03, .1265, 1.008), (1.03, 0, 1.008)), koi.FW_HOOD, (1.98, 2.245),
+  (([(.08, .488), (.08, -.10)], 1), ([(.41, .455), (.41, -.03)], 1), ([(2.215, .56), (2.215, -.315)], 2), ([(.08, -.03), (2.215, -.03)], 1), ([(0, .485), (.08, .488)], 0), ([(.08, .445), (.50, .468), (1.085, .492)], 1), ([(.50, .468), (.55, .50), (.575, .56), (.575, .72)], 1), ([(1.14, .497), (2.215, .562), (2.60, .583)], 0),
+   ([(2.215, .388), (2.60, .383)], 1), ([(1.575, .02), (1.705, .02), (1.705, .155), (1.575, .155), (1.575, .02)], 0), ([(2.085, .385), (2.195, .385), (2.195, .44), (2.085, .44), (2.085, .385)], 0),
+   ([(0, -.103), (.08, -.105), (.50, -.128), (1.03, -.165), (1.60, -.235), (2.21, -.315), (2.42, -.355)], 0), ([(.215, -.115), (.215, -.50)], 0), ([(1.03, -.165), (1.03, -.50)], 0), ([(2.265, -.34), (2.265, -.47)], 0)),
+  ([(.10, .42), (.10, -.01)], [(.39, .43), (.39, -.01)], [(.43, .43), (.43, -.01)], [(.72, .44), (.72, -.02)], [(1.10, .46), (1.10, -.02)], [(1.45, .48), (1.45, -.02)], [(1.80, .50), (1.80, -.02)], [(2.195, .37), (2.195, -.02)], [(2.24, .36), (2.24, -.30)], [(.10, .24), (2.19, .24)], [(2.24, .16), (2.58, .16)], [(.10, -.06), (2.19, -.06)], [(2.24, .60), (2.58, .61)]),
+  ((1.60, .135), (1.68, .135), (1.60, .04), (1.68, .04), (.16, .41), (.33, .418), (.60, .44), (.85, .453)),
+  (), (('mast', 2.46, .30), ('bar', tuple((x, y+.004, z) for x, y, z in ((1.135, .311, .506), (1.43, .293, .521), (1.74, .2715, .538), (1.98, .2715, .551))))), 1.095, (1.60, .815), 340, 388, 300,
+  'fw190 fw 190 focke wulf focke-wulf wurger a-8 bmw801 fighter german luftwaffe cockpit canopy pilot command',
+  "The pilot's office of the Fw 190 A-8: a thick sloping armoured pane, a sliding hood that runs far back over the fuselage and more switches than any other fighter of its day. The two fuel tanks lie under the floor, as on the real aircraft, and hold 524 litres. Both ends are the 190's own fuselage: attach a BMW 801 and press its Match button, and the cowl runs straight into it.",
+  'grey', None, None, None, None, koi.FW190, koi.fw_panes())
+# F4U-1A: measured in koi_shapes.py off Jumpei Temma's sheets (station s of the drawing is at x = .0254 s - 1.829). Height 0 is the propeller line, which is the fuselage's reference line. The R-2800 ends half a metre ahead of the firewall.
+COCKPITS['f4u'] = Cockpit('Vought F4U Corsair Cockpit', 'ww2late', 'us', 3.20, koi.body(koi.F4U), koi.F4U_SILL, (1.612, .030, None), (2.14, .140, 1.150), ((2.17, .416, .605), (2.17, .28, 1.0), (2.17, 0, 1.189)), koi.F4U_HOOD[1:], None,
+  (([(.49, .765), (.49, .38), (.71, -.14)], 1), ([(0, .665), (.49, .695)], 1), ([(.38, .265), (.38, .535), (.49, .535)], 0), ([(.38, .265), (.53, .265)], 0), ([(.49, .475), (.87, .475), (.87, .42), (1.57, .487), (2.17, .545)], 1), ([(1.57, .487), (1.57, .82)], 2), ([(1.89, .515), (1.89, .665)], 1),
+   ([(1.69, .492), (1.69, -.24)], 1), ([(2.90, .63), (2.90, -.60)], 1), ([(0, -.105), (.70, -.105)], 1), ([(.50, .345), (.605, .345), (.605, .415), (.50, .415)], 0), ([(2.90, .63), (3.0, .64), (3.05, .675), (3.065, .72), (3.055, .83), (3.0, 1.12)], 0), ([(2.91, .62), (3.20, .60)], 1),
+   ([(0, -.20), (.12, -.150), (.40, -.120), (.71, -.120), (1.10, -.160), (1.69, -.250), (2.20, -.345), (2.53, -.410)], 0), ([(.71, -.125), (.71, -.60)], 1), ([(1.69, -.255), (1.69, -.56)], 0), ([(1.92, -.50), (1.92, -.565), (2.09, -.565), (2.09, -.48)], 0)),
+  ([(.92, .39), (.92, -.12)], [(1.15, .42), (1.15, -.14)], [(1.40, .44), (1.40, -.18)], [(1.72, .47), (1.72, -.23)], [(1.95, .49), (1.95, -.28)], [(2.20, .53), (2.20, -.32)], [(2.45, .56), (2.45, -.37)], [(2.87, .60), (2.87, -.55)], [(.72, .15), (1.67, .15)], [(1.72, .15), (2.87, .15)], [(2.93, .30), (3.18, .30)], [(2.93, -.10), (3.18, -.10)], [(2.93, .95), (3.18, .93)]),
+  ((.04, .55), (.04, .40), (.04, .25), (.04, .10), (.04, -.05), (.545, .235), (.60, .13), (.65, .01), (.55, .38)),
+  (), (('grip',), ('spine',), ('mast', 3.12, .42), ('bar', ((1.775, .262, .748), (1.96, .200, .955), (2.15, .142, 1.170)))), 2.02, (2.50, .985), 380, 640, 300,
+  'f4u f4u-1 corsair vought chance vought r-2800 bent wing whistling death fighter bomber carrier american navy marines cockpit canopy pilot command',
+  "The pilot's office of the F4U-1A Corsair, a long way behind the propeller, because the 237 gallon fuel tank sits between the engine and the instrument panel. That is why landing one on a carrier was an adventure. The blown hood gives a good view of everything except what is straight ahead. Both ends are the Corsair's own round fuselage: attach an R-2800 with either propeller and press its Match button, and the cowl runs straight into it.",
+  'zinc', None, None, None, None, koi.F4U, koi.f4u_panes())
+# Typhoon IB, late, with the sliding bubble hood: measured in koi_shapes.py off a scale three-view and two model plans. Height 0 is the Sabre's flat end, .03 below the propeller line; the front end is 2.85 m behind the spinner's tip.
+COCKPITS['typhoon'] = Cockpit('Hawker Typhoon IB Cockpit', 'ww2late', 'uk', 2.30, koi.body(koi.TY), koi.TY_SILL, (.212, .125, None), (.510, .108, .914), ((.562, .287, .55), (.562, .20, .85), (.562, 0, .928)), koi.TY_HOOD, (1.55, 2.055),
+  (([(.012, .148), (.012, .61)], 1), ([(0, .148), (1.085, .148)], 1), ([(.42, .148), (.475, .56)], 0), ([(1.085, .148), (1.145, .55)], 0), ([(1.085, .148), (1.085, -.54)], 2), ([(1.09, .372), (2.30, .372)], 1), ([(1.09, .030), (1.65, .030), (1.70, .050), (2.30, .055)], 1), ([(1.09, -.272), (2.30, -.245)], 1),
+   ([(0, -.200), (.40, -.245), (.90, -.320), (1.40, -.420), (1.98, -.555)], 0), ([(.35, .60), (.80, .575), (1.60, .545), (2.10, .535)], 0), ([(.53, .175), (.64, .175), (.64, .255), (.53, .255), (.53, .175)], 0), ([(.735, -.180), (.81, -.130), (.89, -.180), (.81, -.230), (.735, -.180)], 0), ([(1.10, -.02), (1.22, 0), (1.245, -.135), (1.13, -.165), (1.10, -.02)], 0), ([(.88, .49), (.985, .49), (.96, .345), (.915, .345), (.88, .49)], 0)),
+  ([(.05, .12), (1.05, .12)], [(.05, .42), (.40, .42)], [(.36, .12), (.36, -.20)], [(.72, .12), (.72, -.12)], [(1.12, .34), (2.28, .34)], [(1.12, -.24), (2.28, -.215)], [(1.45, .52), (1.45, -.38)], [(1.85, .50), (1.85, -.48)], [(2.18, .50), (2.18, -.50)], [(1.12, -.50), (1.12, -.78)]),
+  ((.07, .085), (.38, .085), (.60, .085), (.96, .085), (1.055, .05), (1.055, -.25), (1.055, -.48), (.43, .30)),
+  (), (('mirror',), ('headplate', .845)), .690, (1.170, .795), 330, 0, 280,
+  'typhoon hawker mk ib napier sabre fighter bomber ground attack rocket british raf cockpit canopy pilot command',
+  "The pilot's office of a late Typhoon IB: a thick flat windscreen and the one-piece bubble hood that replaced the early car doors. A deep, slab-sided fuselage with a lot of engine in front of it. All its fuel is in the wings, as on the real aircraft, so bring tanks. Both ends are the Typhoon's own fuselage: attach a Sabre and press its Match button, and the cowl runs straight into it.",
+  'green', None, None, None, None, koi.TY, koi.ty_panes())
 COCKPITS.update({id: early.cockpit(id, Cockpit) for id in early.DETAIL})      # Bulldog, P-12E, I-16, Hs 123 and Gladiator: radial9_shapes.py, beside the cowls of their engines
 # ---- noses of jets and of the Komet: a whole nose with a closed, blunt tip (bit 'nose': no attach point in front) and one joint behind. Sections in jet_shapes.py.
 # More bits for these: ('tub', d) keeps the cockpit's walls d outside the sill where the fuselage is much wider; ('bubble',) no frame between hood and rear glazing; ('dark', ((x, up), ...)) and ('port', x, up, half length, half height), near the crown ('topport', x, side, half length, half width), painted on both sides: windows and gun ports;
@@ -346,6 +381,7 @@ COCKPITS['me163'] = nose('Messerschmitt Me 163 B Komet Cockpit', 'ww2late', 'de'
    ('keel', (.86, .10, .05, -.50), (.93, .16, .08, -.575), (1.10, .24, .11, -.665), (1.35, .30, .125, -.77), (1.65, .31, .130, -.825), (2.20, .31, .130, -.850), (2.70, .30, .125, -.865), (2.88, .27, .115, -.805), (3.15, .20, .09, -.742), (3.40, .15, .083, -.701))),
   panel=1.09, eye=(1.66, .650), kg=480, fuel=608, cost=330, tags='me163 me 163 messerschmitt komet walter hwk 109-509 rocket fighter interceptor german luftwaffe nose cockpit canopy pilot command', wall='grey',
   text="The whole front of the Me 163 B Komet: a barrel with a clear blown hood, a little propeller on the nose that drives the generator, and the landing skid's housing under the belly. The great tank right behind the seat holds 1.35 tonnes of propellant, liquid fuel and oxidizer in the right mixture for the rocket. An HWK 109-509 with its Komet tail attaches straight to its back.")
+COCKPITS.update(jets50_nose.noses(Cockpit))
 # Sea Fury FB.11: everything off Jumpei Temma's sheets (seafury_shape.py). Height 0 is the Centaurus' propeller line at the firewall, 2.84 behind the spinner's tip; the hood runs out to a point on the spine.
 COCKPITS['seafury'] = Cockpit('Hawker Sea Fury Cockpit', 'ww2late', 'uk', fury.L, fury.BODY, fury.SILL,
   (1.04, .0915, None), (1.373, .130, 1.172), fury.ARCH, fury.HOOD, None, fury.LINES, fury.RIVETS, fury.STUDS, ((.24, .84), (.51, .86)), (('mirror',), ('armour', 2.10)), 1.24, (1.80, 1.00), 330, 317, 270,
@@ -436,6 +472,8 @@ COCKPITS['bristolf2b'] = Cockpit('Bristol F.2B Two-Seat Cockpit', 'ww1', 'uk', 2
   'wood', cuts=ww1.BRISTOL, panes=shield(ww1.bristol, .12, 2.335, .140, 2.395, .805, .105),
   pit=dict(roll=.018, sight=None, cover=True, board='wood', keep=(14,), dials=wood_dials(('airspeed', .02, -.210, .05), ('oilpress', .185, -.235, .034), ('clock', -.185, -.235, .034), ('switches', -.13, -.05, -.250, -.200)),
    second=dict(sill=ww1.hole(2.15, 3.095, 3.745, .325), ring=(1.27, .352, .334, .400, .048), eye=(1.29, .66), deck=.59, drums=((1.14, .10, 1), (1.36, .10, 1), (1.36, .10, -1)))))
+import koi_v12_cockpits                                 # Il-2, Hurricane, Ju 87, He 51, Fury
+COCKPITS.update(koi_v12_cockpits.entries(Cockpit))
 PARTS = list(COCKPITS)
 def radii(k, x): return lerp([(a, *r) for a, r in k.real], x)
 def skin_r(R, a): f = (90-math.degrees(a))/7.5; i = min(23, max(0, int(f))); return R[i]+(R[i+1]-R[i])*(f-i)      # distance to the skin at an angle above the horizontal
@@ -454,6 +492,7 @@ def sideat(k, x, up):
 def pane_at(k, x): e = k.window[0]; return lerp(e, min(e[-1][0], max(e[0][0], x)))      # the window's lower and upper edge
 def glazed(k, x): return bool(k.window) and k.window[0][0][0] < x < k.window[0][-1][0]
 def second(k): return (k.pit or {}).get('second')
+def aft(k): q = next((q for q in k.bits if q[0] == 'gunner'), None); return second(k)['eye'] if second(k) else q[1:3] if q else None      # eyes of whoever sits behind the pilot and looks back, in a cockpit of their own or under the same hood
 def rim_at(k, x):
     """The rim that counts at x: the pilot's, or the gunner's from halfway between the two openings."""
     q = second(k); return q['sill'] if q and x > (k.sill[-1][0]+q['sill'][0][0])/2 else k.sill
@@ -507,6 +546,7 @@ def place(k, x, up):
     return 0 if up < 0 else d[-1]
 def stations(k):
     xs = {s[0] for s in k.body}|{s[0] for s in k.cuts or ()}|{s[0] for s in (k.window[0] if k.window else ())}|{s[0] for s in k.sill}|{.06, .21, .40, .58, .74}; o = [x for x in k.sill if 1]; xs |= {(a[0]+b[0])/2 for a, b in zip(o, o[1:])}
+    if k.mouth is not None: xs = {x for x in xs if x > .75}; own = {s[0] for s in k.cuts}; return sorted(own|{x for x in xs if all(abs(x-q) > .03 for q in own)}|{s[0] for s in k.sill})
     more = {s[0] for s in second(k)['sill']} if second(k) else set(); xs |= more
     xs = sorted(xs); return [x for i, x in enumerate(xs) if i == 0 or x-xs[i-1] > .012 or x in more|{s[0] for s in k.sill}|{s[0] for s in (k.window[0] if k.window else ())}|{k.L}]
 def resample(p, ts):
@@ -642,7 +682,7 @@ def canopy(k, id, fr, gl, off):
         pane(fr, gl, inn, T, (-1 if one else .022, .030, .030, .030), b.at((x0+x1)/2, 0, .3), sw, 2*NH, thick=.006)
 def leaning(k, b, x):
     """A curve of the rear glazing of a jet: it leans as the hood's last hoop does and straightens up towards its end."""
-    x0, x1 = k.tail; h = k.hood[-1][0]; lean = (h[-1][0]-h[0][0])*(1-(x-x0)/(x1-x0)); p = tail_curve(k, x); z0, c = p[0][1], p[-1][1]; o = []
+    x0, x1 = k.tail; h = k.hood[-1][0]; lean = (h[-1][0]-h[0][0])*(1-(x-x0)/(x1-x0)) if isinstance(h, tuple) else 0; p = tail_curve(k, x); z0, c = p[0][1], p[-1][1]; o = []
     for i, (y, z) in enumerate(p): q = min(x1, x+lean*((z-z0)/max(1e-6, c-z0))**1.2); y, z = tail_curve(k, q)[i] if i else (y, z); o.append(b.at(q, y, z))
     return o
 def bent(c):
@@ -697,6 +737,33 @@ def keel(k, id, fr, I):
         for j in range(n-1): q = [R[i][j], R[i+1][j], R[i+1][j+1], R[i][j+1]]; c = sum(q, V((0, 0, 0)))/4; fr.face(q, [sw(.1+.8*(i+e)/len(R), .1+.8*(j+d)/n) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((c.x, c.y-fr.at(0, 0, I[4][3]+.14 if ('nose',) not in k.bits else (outline(k, I[i][0])[0][1]+.06+I[i][3])/2).y, 0)))
     fr.face(R[0], [sw(.1+.8*j/n, .5) for j in range(n)], V((0, 0, 1)))
     if ('nose',) in k.bits: fr.face(R[-1], [sw(.1+.8*j/n, .5) for j in range(n)], V((0, 0, -1)))
+def mouth(k, id, b, fr):
+    """Air intake of a nose: rounded lip, dark duct and what stands in it."""
+    q = k.mouth; x0 = q['lip']; x1 = x0+q['back']; ring = lambda p: p+[(-y, z) for y, z in p[-2:0:-1]]; P = lambda n: (lambda u, v: uv(id, n, u, v))
+    def shrunk(p, d): n = len(p); return [(y-d*(p[(i+1) % n][1]-p[i-1][1])/max(1e-9, math.dist(p[(i+1) % n], p[i-1])), z+d*(p[(i+1) % n][0]-p[i-1][0])/max(1e-9, math.dist(p[(i+1) % n], p[i-1]))) for i, (y, z) in enumerate(p)]
+    def strip(x, A, u, C, sw, inwards, front=0.):
+        n = len(A)
+        for i in range(n):
+            j = (i+1) % n; f = [b.at(x, *A[i]), b.at(u, *C[i]), b.at(u, *C[j]), b.at(x, *A[j])]; o = V((A[i][0]+A[j][0], -(A[i][1]+A[j][1]-2*mid), 0))*(-1 if inwards else 1); fr.face(f, [sw(.1+.8*(i+e)/n, .1+.8*d) for e, d in ((0, 0), (0, 1), (1, 1), (1, 0))], o.normalized()*(1-front)+V((0, 0, front)))
+    if 'inner' in q:
+        A = ring(outline(k, x0)); mid = (max(z for _, z in A)+min(z for _, z in A))/2; r = [(math.hypot(y, z-mid), y, z-mid) for y, z in A]; at = lambda s: [(y/h*s, mid+z/h*s) for h, y, z in r]; R = q['inner']; w = sum(h for h, *_ in r)/len(r)
+        S = [(x0, A), (x0-.014, at(w*.72+R*.28)), (x0-.016, at(w*.42+R*.58)), (x0-.004, at(w*.12+R*.88)), (x0+.035, at(R))]
+        for i, ((x, a), (u, c)) in enumerate(zip(S, S[1:])): strip(x, a, u, c, P('plain'), i > 1, (.7, 1, .8, .3)[i])
+        D = at(R*.96); strip(S[-1][0], S[-1][1], x1, D, P('metal'), True); fr.sheet(P('dark'), [(x1, *p) for p in D], (-1, 0, 0)); half = R*.98
+        if q.get('wall'):                                             # partition between the two ducts: a thin edge in front, wider behind and towards the bottom, and the lamp's housing at the top
+            for z_a, z_b, w_a, w_b in ((-.98, -.45, .165, .075), (-.45, .15, .075, .050), (.15, .97, .050, .115)):
+                ya, yb = min(w_a, math.sqrt(max(0, half**2-(z_a*R)**2))*.98+.004), min(w_b, math.sqrt(max(0, half**2-(z_b*R)**2))*.98+.004)
+                for m in (1, -1): fr.sheet(P('metal'), [(x0+.10, m*.012, mid+z_a*R), (x0+.30, m*ya, mid+z_a*R), (x0+.30, m*yb, mid+z_b*R), (x0+.10, m*.012, mid+z_b*R)], (-.4, m, 0)); fr.sheet(P('metal'), [(x0+.30, m*ya, mid+z_a*R), (x1, m*ya, mid+z_a*R), (x1, m*yb, mid+z_b*R), (x0+.30, m*yb, mid+z_b*R)], (0, m, 0))
+                fr.sheet(P('metal'), [(x0+.10, -.012, mid+z_a*R), (x0+.10, .012, mid+z_a*R), (x0+.10, .012, mid+z_b*R), (x0+.10, -.012, mid+z_b*R)], (-1, 0, 0))
+        return b.at(x0, 0, mid)
+    A, C = ring(outline(k, x0)), ring(outline(k, x0+.003)); mid = sum(z for _, z in C)/len(C); lip = [(x0+.003, C), (x0-.009, shrunk(C, .010)), (x0-.006, shrunk(C, .024)), (x0+.030, shrunk(C, .034))]
+    for i, ((x, a), (u, c)) in enumerate(zip(lip, lip[1:])): strip(x, a, u, c, P('plain'), i > 0, (.7, 1, .4)[i])
+    D = shrunk(C, .045); strip(*lip[-1], x1, D, P('dark'), True); fr.sheet(P('dark'), [(x1, *p) for p in D], (-1, 0, 0)); strip(x0, A, x1, A, P('dark'), False)      # the duct; the nose cone's bottom is its roof
+    E = lip[2][1]; n = len(E); near = lambda p: min(A, key=lambda c: math.dist(c, p))                                                                        # closes the ring round the nose cone above the open part
+    for i in range(n):
+        j = (i+1) % n
+        if min(E[i][1], E[j][1]) > -.17: fr.sheet(P('plain'), [(lip[2][0], *E[i]), (lip[2][0], *E[j]), (x0-.02, *near(E[j])), (x0-.02, *near(E[i]))], (-1, 0, 0))
+    return b.at(x0, 0, (min(z for _, z in A)+min(z for _, z in C))/2)
 def windows(k, id, fr, gl, off):
     sw = lambda u, v: uv(id, 'plain', u, v); E, _, bays = k.window; X = sorted({e[0] for e in E}|set(bays))
     def skin_at(p): x, y, z = fr.L/2-p.z, p.x, -p.y; a = math.atan2(z, y); q = skin_r(radii(k, max(x, E[0][0])), a)-.006; return fr.at(x, q*math.cos(a), q*math.sin(a))
@@ -719,13 +786,14 @@ def inner(k, b):
     S = lambda n: (lambda u, v: office(n, u, v)); wall = S(k.wall); ex, ez = k.eye; xp = k.panel; ar = next((q[1] for q in k.bits if q[0] == 'armour'), None); xk = ar or rear(k)-.025; fl = ez-.98; t = .022
     cover = k.pit and k.pit.get('cover'); tub = next((q[1] for q in k.bits if q[0] == 'tub'), None)
     def outline(k, x, grow=0.): p = globals()['outline'](k, x, grow); w = edge(k, x)[0]+tub if tub else 9; return [(min(y, w), z) for y, z in p]        # a wide fuselage has a narrower cockpit inside
-    xs = [max(.02 if cover else .015, xp-.30), max(.09 if cover else .045, xp-.14)]+[xp+(xk-xp)*i/6 for i in range(7)]
+    xs = [max(.02 if cover else .015, xp-.30), max(.09 if cover else .045, xp-.14)]+[xp+(xk-xp)*i/6 for i in range(7)]; NW = 7
+    if ('ribs',) in k.bits: a, c = xs[:2]; m = k.sill[0][0]; xs[1:1] = [x for x in (m, m+(c-m)*.33, m+(c-m)*.66) if a+.01 < x < c-.01]; NW = len(xs)-1
     def rib(x): p = [(y-t*.8, z) for y, z in outline(k, x)[:NS+1]] if not cover or x > k.sill[0][0] else outline(k, x, -t*.8)[:NS+1]; i = next(j for j, q in enumerate(p) if q[1] > fl); (y0, z0), (y1, z1) = p[i-1], p[i]; f = (fl-z0)/(z1-z0); return resample([b.at(x, y, z) for y, z in [(y0+(y1-y0)*f, fl)]+p[i:]], [j/7 for j in range(8)])
     rb = [rib(x) for x in xs]
     for i, (p, q) in enumerate(zip(rb, rb[1:])):
         for j in range(7):
             for m in (1, -1):
-                f = [V((m*v.x, v.y, v.z)) for v in (p[j], q[j], q[j+1], p[j+1])]; b.face(f, [office(k.wall, .02+.96*((i+e)/7), .98-.96*(j+d)/7) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((-m, 0, 0)))
+                f = [V((m*v.x, v.y, v.z)) for v in (p[j], q[j], q[j+1], p[j+1])]; b.face(f, [office(k.wall, .02+.96*((i+e)/NW), .98-.96*(j+d)/7) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((-m, 0, 0)))
         b.sheet(S('dark'), [(x, y, fl) for x, y in ((xs[i], -p[0].x), (xs[i+1], -q[0].x), (xs[i+1], q[0].x), (xs[i], p[0].x))], (0, 0, 1))
     f = [(p.x, -p.y) for p in rb[0]]; b.sheet(S('dark'), [(xs[0], y, z) for y, z in f+[(-y, z) for y, z in f[::-1]]], (1, 0, 0))
     sx = sorted({s[0] for s in k.sill if s[0] < xk}|set(xs[2:])|{xk}); sx = [x for x in sx if x <= xk]                                 # padded edge of the opening, over the gap between skin and wall
@@ -777,15 +845,18 @@ def inner(k, b):
     b.block(col, q, q+.022, -w, w, zs-.05, zs+.50, lean=.075); b.block(S('leather'), q-.028, q, -w+.03, w-.03, zs+.05, zs+.47, lean=.070, skip='k')
     for m in (1, -1): b.block(S('belt'), q-.034, q-.028, m*.085-.021, m*.085+.021, zs+.12, zs+.505, lean=.064, skip='k')
     # armour and head rest in front of the rear glazing
-    if ('brace',) in k.bits:                                                                                                            # no plate: a bulkhead up to the sill and a narrow turnover brace with a small pad
+    q = next((q for q in k.bits if q[0] == 'gunner'), None)
+    if q: aft_gunner(k, b, q, wall, col, xk, fl)
+    elif ('brace',) in k.bits:                                                                                                            # no plate: a bulkhead up to the sill and a narrow turnover brace with a small pad
         y, z = edge(k, xk); pl = [(y-.012, fl), (y-.012, z-.01), (-y+.012, z-.01), (-y+.012, fl)]; [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
         for m in (1, -1): b.tube(S('steel'), [(xk-.012, m*.150, z-.02), (xk-.012, m*.090, ez+.02), (xk-.012, m*.045, ez+.10), (xk-.012, 0, ez+.115)], .014, 6); b.tube(S('steel'), [(xk+.30, m*.11, z-.02), (xk, m*.060, ez+.08)], .010, 6)
         b.block(S('leather'), xk-.060, xk-.022, -.075, .075, ez-.06, ez+.03); b.block(S('steel'), xk+.10, xk+.34, -.13, .13, z-.02, z+.09)
     else:
-        y, z = edge(k, xk); ht = ez+.05 if ar else min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
+        y, z = edge(k, xk); ht = next((q[1] for q in k.bits if q[0] == 'headplate'), None) or (ez+.05 if ar else min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05)); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
         if k.pit: o = [(y-.014, z) for y, z in outline(k, xk)[:NS+1] if z > fl]; o += [(o[-1][0]*(1-i/4), upat(k, k.sill[-1][0], o[-1][0]*(1-i/4))-.006) for i in range(1, 5)]; pl = o+[(-y, z) for y, z in o[-2::-1]]       # a wall across the fuselage
         for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
-        if not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
+        if not k.pit and ('spine',) in k.bits and k.mouth is not None: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez-.01)
+        elif not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
     if ar:                                                                                                                              # deck under the hood's tail, behind the armour
         X = [xk]+[q[0] for q in k.sill if q[0] > xk+.01]
         for p, q in zip(X, X[1:]): (y0, z0), (y1, z1) = edge(k, p), edge(k, q); b.sheet(wall, [(p, y0, z0-.012), (q, y1, z1-.012), (q, -y1, z1-.012), (p, -y0, z0-.012)], (0, 0, 1))
@@ -838,6 +909,19 @@ def gunner(k, fr, b):
         y = m*(min(c[0] for c in outline(k, x)[:NS+1] if up-.10 < c[1] < up+.10)-.030); b.tube(S('black'), [(x, y, up), (x, y-m*.045, up)], .105, 18); b.tube(S('steel'), [(x, y-m*.045, up), (x, y-m*.058, up)], .034, 10)
 def uv_of(k, name, u, v): return uv(next(i for i, c in COCKPITS.items() if c is k), name, u, v)
 
+def aft_gunner(k, b, q, wall, col, xk, fl):
+    """Second seat, facing backwards. q = (name, x and height of the gunner's eyes, x of the bulkhead behind the pilot, x of the gun's mount)."""
+    S = lambda n: (lambda u, v: office(n, u, v)); _, gx, gz, xp, xm = q; w = .20
+    y, z = edge(k, xp); pl = [(y-.014, fl), (y-.014, z), (.17, k.eye[1]-.06), (.13, k.eye[1]+.06), (-.13, k.eye[1]+.06), (-.17, k.eye[1]-.06), (-y+.014, z), (-y+.014, fl)]      # armour between the two
+    for x, o_ in ((xp, -1), (xp+.012, 1)): b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0))
+    b.block(S('leather'), xp-.055, xp, -.085, .085, k.eye[1]-.095, k.eye[1]+.045)
+    y, z = edge(k, xk); pl = [(y-.012, fl), (y-.012, z-.02), (-y+.012, z-.02), (-y+.012, fl)]; [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
+    e = gx-.115; zs = gz-.80; b.block(col, e-.02, e+.40, -w, w, zs-.07, zs); b.block(S('leather'), e+.02, e+.38, -w+.025, w-.025, zs, zs+.045); b.block(col, e-.022, e, -w, w, zs-.05, zs+.42, lean=-.05); b.block(S('leather'), e, e+.028, -w+.03, w-.03, zs+.05, zs+.39, lean=-.045, skip='f')
+    for m in (1, -1): b.block(S('belt'), e+.028, e+.034, m*.085-.021, m*.085+.021, zs+.12, zs+.42, lean=-.04, skip='f')
+    zg = edge(k, xm-.12)[1]+.085; b.tube(S('steel'), [(xm-.12, -edge(k, xm-.12)[0]+.03, zg-.085), (xm-.10, -.12, zg-.045), (xm-.10, .12, zg-.045), (xm-.12, edge(k, xm-.12)[0]-.03, zg-.085)], .012, 6); b.tube(S('steel'), [(xm-.10, 0, zg-.045), (xm-.10, 0, zg)], .012, 6)
+    b.tube(S('black'), [(xm-.42, 0, zg-.005), (xm-.05, 0, zg+.02)], .030, 8); b.tube(S('steel'), [(xm-.05, 0, zg+.02), (xm+.34, 0, zg+.048)], .013, 8); b.tube(S('black'), [(xm-.22, .0, zg+.05), (xm-.12, 0, zg+.056)], .058, 10); b.tube(S('black'), [(xm-.40, 0, zg-.02), (xm-.43, 0, zg-.10)], .014, 6)      # machine gun, for show
+    for i, m in ((0, 1), (1, 1), (2, -1), (3, -1)): x = xp+.10+.10*(i % 2); y = min(o_[0] for o_ in outline(k, x)[:NS+1] if zs < o_[1] < edge(k, x)[1])-.075; b.tube(S('black'), [(x, m*y, zs+.10), (x, m*y, zs+.16)], .058, 12)      # spare drums
+
 # ---- parts
 def shader(name, kind, tex, nrm=True, shine=.35):
     mat = bpy.data.materials.new(name); p = mat.mumatprop; p.shaderName = kind
@@ -852,14 +936,16 @@ def build(out, id):
     k = COCKPITS[id]; L = k.L; root, mat = start('cockpit_'+id); n, _ = rects(id); mat = shader(f'kerbach_cockpits{n}', 'KSP/Bumped Specular', f'kerbach_cockpits{n}')
     b = B(L); s = scale(k); g = girth(k); xs = stations(k); O = [outline(k, x) for x in xs]; D_ = [lengths(o) for o in O]; op = [opened(k, (a+c)/2) for a, c in zip(xs, xs[1:])]
     for i in range(len(xs)-1):
+        if k.mouth and xs[i] == k.mouth['lip'] > 0: continue        # the open chin
         for j in range(NS if op[i] else NS+NT):
             if NS <= j < NS+NT-2 and glazed(k, (xs[i]+xs[i+1])/2): continue
             for m in (1, -1):
                 c = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]; f = [b.at(xs[p], m*O[p][q][0], O[p][q][1]) for p, q in c]; ctr = sum(f, V((0, 0, 0)))/4
                 b.face(f, [uv(id, 'skin', D_[p][q]/g, xs[p]/L) for p, q in c], V((ctr.x, ctr.y+((O[i][0][1]+O[i][-1][1])/2 if ('nose',) in k.bits else 0), 0)))
     for x, o, nm in ((0, 1, 'end'), (L, -1, 'back')):
-        p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, nm, .5+y/1.36, .5-(z-sum(k.body[0 if x == 0 else -1][3:5])/2)/1.36) for y, z in p], V((0, 0, o)))
-    fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); k.pit and pit(k, id, fr, off); k.window and windows(k, id, fr, gl, off); inner(k, off); second(k) and gunner(k, fr, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
+        if x == 0 and k.mouth: continue
+        p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, 'plain', .5+y, .5+z) if x == 0 and k.mouth is not None else uv(id, nm, .5+y/1.36, .5-(z-sum(k.body[0 if x == 0 else -1][3:5])/2)/1.36) for y, z in p], V((0, 0, o)))
+    fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); mouth_at = mouth(k, id, b, fr) if k.mouth else None; k.pit and pit(k, id, fr, off); k.window and windows(k, id, fr, gl, off); inner(k, off); second(k) and gunner(k, fr, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
     for bit in k.bits:
         if bit[0] == 'blister': blisters(k, id, fr, *bit[1:])
         if bit[0] == 'bulge': bulges(k, id, fr, bit[1])
@@ -896,7 +982,11 @@ def build(out, id):
     skin, frames, panes_, inside = b.obj('Skin', mat, root, 40), fr.obj('Canopy', mat, root, 40), gl.obj('Glass', glass, root, 30), off.obj('Office', of, root, 40); tri = [len(o.data.polygons) for o in (skin, frames, panes_, inside)]; print(id, 'skin, frames, glass, inside', tri, sum(tri), 'triangles'); assert sum(tri) <= 9000
     if IVA: [bpy.data.objects.remove(o) for o in (skin, panes_)]; return interior(out, id, root, (frames, inside))
     solid = lambda name, S_: hull(skin, name, [b.at(s_[0], m*y, z) for s_ in S_ for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
-    if second(k):                                        # two boxes, so that the lower deck behind the pilot stays free for the ring
+    if k.mouth is not None:                                                # a long nose gets two hulls that share the section in the middle
+        half = min((q[0] for q in k.body), key=lambda x: abs(x-L*.42))
+        for nm, part in (('NoseHull', [q[0] for q in k.body if q[0] <= half]), ('SkinHull', [q[0] for q in k.body if q[0] >= half])):
+            pick = [part[round(i*(len(part)-1)/3)] for i in range(4)]; hull(skin, nm, [b.at(x, m*y, z) for x in pick for y, z in outline(k, x)[::3] for m in (1, -1) if not opened(k, x) or z <= edge(k, x)[1]+1e-6], 0)
+    elif second(k):                                        # two boxes, so that the lower deck behind the pilot stays free for the ring
         x, z, _, r, h_ = second(k)['ring']; cut = second(k)['deck']; solid('SkinHull', [s_ for s_ in k.body if s_[0] < cut]); solid('SkinHull2', [s_ for s_ in k.body if s_[0] > cut])
         hull(frames, 'RingHull', [b.at(x+r*math.cos(a), r*math.sin(a), u) for a in (2*math.pi*i/16 for i in range(16)) for u in (z-.03, z+h_)], 0)
     else: hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in (k.body[::2 if len(k.body) > 10 else 1] if ('nose',) not in k.bits else [k.body[i] for i in (0, 4, 7, 10, len(k.body)*2//3, len(k.body)-1)]) for y, z in outline(k, s_[0])[::3 if ('nose',) in k.bits else 2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
@@ -906,6 +996,7 @@ def build(out, id):
     else: hull(frames, 'CanopyHull', [p*1.0 for h in k.hood[::2] for p in full(hoop(b, k, h))[::6]]+[b.at(k.foot[0], m*k.foot[1], edge(k, k.foot[0])[1]) for m in (1, -1)]+[b.at(k.sill[-1][0], y, z) for y, z in ((0, k.body[-2][3]), (.2, .55), (-.2, .55))], 0)
     for q in k.bits:
         if q[0] == 'scoop': hull(frames, 'ScoopHull', [b.at(*p) for c in (q[1], q[4], q[6], q[-1]) for p in tub(k, *c)[::2]], 0)
+    if mouth_at: empty('Intake', mouth_at, 90, root)                # looks forwards, as KSP wants it
     # way in and out on the left, beside the seat: KSP looks for trigger boxes with these tags on layer 21. Local Z (Blender Y) points into the part, local Y (Blender Z) to the roof
     ex = k.eye[0]; z = edge(k, ex)[1]; side = lerp(k.body, ex)[0]; d, u = V((1, 0, 0)), V((0, -1, 0))
     for t in ('Airlock', 'Ladder'):
@@ -947,15 +1038,15 @@ def interior(out, id, root, objs):
     for o in objs: o.parent = pivot
     ex, ez = k.eye
     for n, p in (('Eyes', b.at(ex, 0, ez)), ('Seat', b.at(ex, 0, ez-.42))): empty(n, p, 90, pivot)                          # a kerbal sits with his head to local Unity Y and looks along local Z: roof and nose
-    for x, z in [second(k)['eye']] if second(k) else ():                                                                    # the gunner, who looks aft
+    for x, z in [aft(k)] if aft(k) else ():                                                                    # the gunner, who looks aft
         for n, p in (('Eyes2', b.at(x, 0, z)), ('Seat2', b.at(x, 0, z-.42))): e = empty(n, p, 90, pivot); e.rotation_euler = (e.rotation_euler.to_matrix()@M.Rotation(math.pi, 3, 'Z')).to_euler()
     l = bpy.data.lights.new('Lamp', 'POINT'); l.color = (1, .95, .86); l.energy = 450; l.use_custom_distance = True; l.cutoff_distance = 1.6
     for i in range(32): l.mulightprop.cullingMask[i] = i in (16, 20)                                                        # kerbals and interiors only
     lamp = bpy.data.objects.new('Lamp', l); bpy.context.collection.objects.link(lamp); lamp.parent = pivot; lamp.location = b.at(ex-.20, 0, ez+.03)
-    if second(k): l2 = l.copy(); o2 = bpy.data.objects.new('Lamp2', l2); bpy.context.collection.objects.link(o2); o2.parent = pivot; o2.location = b.at(second(k)['eye'][0], 0, second(k)['eye'][1]+.03)
+    if aft(k): l2 = l.copy(); o2 = bpy.data.objects.new('Lamp2', l2); bpy.context.collection.objects.link(o2); o2.parent = pivot; o2.location = b.at(aft(k)[0], 0, aft(k)[1]+.03)
     for q in bpy.data.objects: q.muproperties.layer = 20
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/cockpit_iva_{id}.mu')); os.makedirs(out+'/../Spaces', exist_ok=True)
-    open(f'{out}/../Spaces/cockpit_iva_{id}.cfg', 'w').write(f'// Interior of a cockpit. Written by toolkit/cockpits.py.\nINTERNAL\n{{\n\tname = kerbachCockpit_{id}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/cockpit_iva_{id}\n\t}}\n\tMODULE\n\t{{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat\n\t\tallowCrewHelmet = false\n\t}}\n'+('\tMODULE\n\t{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat2\n\t\tallowCrewHelmet = false\n\t}\n' if second(k) else '')+'}\n')
+    open(f'{out}/../Spaces/cockpit_iva_{id}.cfg', 'w').write(f'// Interior of a cockpit. Written by toolkit/cockpits.py.\nINTERNAL\n{{\n\tname = kerbachCockpit_{id}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/cockpit_iva_{id}\n\t}}\n\tMODULE\n\t{{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat\n\t\tallowCrewHelmet = false\n\t}}\n'+('\tMODULE\n\t{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat2\n\t\tallowCrewHelmet = false\n\t}\n' if aft(k) else '')+'}\n')
 
 CFG = '''// A cockpit of Kerbach Engineering. Written by toolkit/cockpits.py; change the COCKPITS table there, not this file.
 PART
@@ -1030,7 +1121,30 @@ PART
 		amount = 50
 		maxAmount = 50
 	}}
-{fuel}}}
+{intake}{fuel}}}
+'''
+INTAKE = '''	MODULE
+	{{
+		name = ModuleResourceIntake
+		resourceName = IntakeAir
+		checkForOxygen = true
+		area = {0}
+		intakeSpeed = 15
+		intakeTransformName = Intake
+		machCurve
+		{{
+			key = 1 1 0 0
+			key = 1.5 0.9 -0.4 -0.4
+			key = 2.5 0.4 -0.6 -0.6
+			key = 3.5 0 0 0
+		}}
+	}}
+	RESOURCE
+	{{
+		name = IntakeAir
+		amount = 2
+		maxAmount = 2
+	}}
 '''
 TANK = '''	RESOURCE
 	{{
@@ -1041,7 +1155,7 @@ TANK = '''	RESOURCE
 '''
 def config(id):
     k = COCKPITS[id]; units = round(k.fuel/5)          # a unit of liquid fuel weighs 5 kg
-    e = k.body[-1]; return tagged(CFG.format(id=id, k=k, crew=2 if second(k) else 1, room='Room for two kerbals, who climb in on the left.' if second(k) else 'Room for one kerbal, who climbs in on the left.', h=k.L/2, front='' if ('nose',) in k.bits else f'\tnode_stack_top = 0.0, {k.L/2:.3f}, 0.0, 0.0, 1.0, 0.0, 1\n', back=-next((b[1] for b in k.bits if b[0] == 'joint'), (e[3]+e[4])/2), mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units)+(TANK.format(round(units*11/9)).replace('LiquidFuel', 'Oxidizer') if ('oxidizer',) in k.bits else '') if units else ''))
+    e = k.body[-1]; return tagged(CFG.format(id=id, k=k, intake=INTAKE.format(k.mouth['area']) if k.mouth else '', crew=2 if aft(k) else 1, room='Room for two kerbals, who climb in on the left.' if aft(k) else 'Room for one kerbal, who climbs in on the left.', h=k.L/2, front='' if ('nose',) in k.bits else f'\tnode_stack_top = 0.0, {k.L/2:.3f}, 0.0, 0.0, 1.0, 0.0, 1\n', back=-next((b[1] for b in k.bits if b[0] == 'joint'), (e[3]+e[4])/2), mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units)+(TANK.format(round(units*11/9)).replace('LiquidFuel', 'Oxidizer') if ('oxidizer',) in k.bits else '') if units else ''))
 
 IVA = 'iva' in sys.argv[3:]
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run

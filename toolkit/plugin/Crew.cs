@@ -2,6 +2,7 @@
 // Nothing is modelled: each figure is a copy of the kerbal KSP keeps for its own interiors, made when a craft is loaded in flight. Empty seats stay empty.
 // It works for every part whose INTERNAL name starts with kerbachCockpit_. The seats are those of the interior's InternalSeat modules; next to each stands an empty named Eyes...
 // The interior's kerbachCrewPlace = up, ahead (one line per seat, written by toolkit/crew_fit.py) says how far the kerbal's eyes are from there, so that the big head stays under the glass.
+// Uniforms: a KERBACH_UNIFORM node (Crew/uniforms.cfg) names a picture and the cockpits whose crew wears it instead of KSP's standard suit. A kerbal who was given another suit in KSP keeps that one.
 // Build: see the toolkit README.
 using System;
 using System.Collections.Generic;
@@ -74,6 +75,82 @@ namespace KerbachEngineering
         }
     }
 
+    /// <summary>Which picture the crew of a cockpit wears over KSP's standard suit.</summary>
+    static class Uniforms
+    {
+        static Dictionary<string, string> worn;
+
+        public static Texture2D For(Part part, ProtoCrewMember crew)
+        {
+            if (crew.suit != ProtoCrewMember.KerbalSuit.Default) return null;
+            if (worn == null)
+            {
+                worn = new Dictionary<string, string>();
+                foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("KERBACH_UNIFORM"))
+                    foreach (string cockpit in node.GetValues("cockpit")) worn[cockpit.Trim()] = node.GetValue("texture");
+            }
+            string inside = part.partInfo.internalConfig.GetValue("name"), url;
+            if (inside == null || !worn.TryGetValue(inside, out url) || string.IsNullOrEmpty(url)) return null;
+            Texture2D picture = GameDatabase.Instance.GetTexture(url, false);
+            if (picture == null) { Debug.LogWarning("[KerbachCrew] no uniform " + url); worn.Remove(inside); }
+            return picture;
+        }
+
+        /// <summary>Puts a picture on the suit; the kerbal's textureTargets are the meshes that KSP itself dresses.</summary>
+        public static void Put(Kerbal kerbal, Texture2D picture)
+        {
+            if (kerbal.textureTargets == null) return;
+            foreach (Renderer r in kerbal.textureTargets) if (r != null) r.material.mainTexture = picture;
+        }
+
+        /// <summary>A uniform has no helmet, so the ring the helmet sits on goes too.</summary>
+        public static void TakeRingOff(Kerbal kerbal)
+        {
+            if (kerbal.textureTargets == null) return;
+            foreach (Renderer r in kerbal.textureTargets)
+            {
+                SkinnedMeshRenderer s = r as SkinnedMeshRenderer;
+                if (s == null || s.sharedMesh == null) continue;
+                Mesh bare;
+                if (!ringless.TryGetValue(s.sharedMesh, out bare)) ringless[s.sharedMesh] = bare = Ringless(s.sharedMesh, Array.FindIndex(s.bones, b => b != null && b.name == "bn_helmet01"));
+                if (bare != null) s.sharedMesh = bare;
+            }
+        }
+        static readonly Dictionary<Mesh, Mesh> ringless = new Dictionary<Mesh, Mesh>();
+
+        /// <summary>A copy of a suit without the pieces that hang on the helmet's bone alone, or null if there are none. The suit's opening round the neck gets an inside, because one can look into it now.</summary>
+        static Mesh Ringless(Mesh suit, int bone)
+        {
+            if (bone < 0 || !suit.isReadable) return null;
+            BoneWeight[] w = suit.boneWeights;
+            int[] all = suit.triangles, root = new int[w.Length];
+            float[] held = new float[w.Length];
+            for (int i = 0; i < w.Length; i++)
+            {
+                root[i] = i;
+                held[i] = (w[i].boneIndex0 == bone ? w[i].weight0 : 0f) + (w[i].boneIndex1 == bone ? w[i].weight1 : 0f) + (w[i].boneIndex2 == bone ? w[i].weight2 : 0f) + (w[i].boneIndex3 == bone ? w[i].weight3 : 0f);
+            }
+            Func<int, int> top = i => { while (root[i] != i) i = root[i] = root[root[i]]; return i; };
+            for (int i = 0; i < all.Length; i += 3) { root[top(all[i + 1])] = top(all[i]); root[top(all[i + 2])] = top(all[i]); }
+            bool[] other = new bool[w.Length];                                          // pieces that hang on something else too
+            for (int i = 0; i < w.Length; i++) if (held[i] < 0.8f) other[top(i)] = true;
+            List<int> kept = new List<int>(), inner = new List<int>();
+            for (int i = 0; i < all.Length; i += 3)
+            {
+                if (!other[top(all[i])]) continue;
+                kept.Add(all[i]); kept.Add(all[i + 1]); kept.Add(all[i + 2]);
+                if (held[all[i]] + held[all[i + 1]] + held[all[i + 2]] > 0.01f) { inner.Add(all[i]); inner.Add(all[i + 2]); inner.Add(all[i + 1]); }
+            }
+            if (kept.Count == all.Length) return null;
+            kept.AddRange(inner);
+            Mesh bare = UnityEngine.Object.Instantiate(suit);
+            bare.name = suit.name + " without ring";
+            bare.triangles = kept.ToArray();
+            Debug.Log("[KerbachCrew] " + suit.name + ": neck ring left out, " + all.Length / 3 + " to " + kept.Count / 3 + " triangles");
+            return bare;
+        }
+    }
+
     /// <summary>One kerbal seen from outside.</summary>
     class CrewFigure
     {
@@ -84,6 +161,10 @@ namespace KerbachEngineering
         public readonly int seat;
         public readonly ProtoCrewMember.KerbalSuit suit;
         readonly GameObject holder;
+        readonly Texture2D uniform;                                                     // or null: KSP's own suit
+        readonly Part part;
+        Kerbal inside;                                                                  // KSP's own copy, for portraits and the view from the seat, once it wears the uniform too
+        float insideSince;
         readonly Transform body, head;
         readonly Vector3 rest;                                                          // the head's place in the pose it was built in
         readonly Animator animator;
@@ -98,15 +179,17 @@ namespace KerbachEngineering
 
         public bool Alive { get { return holder != null; } }
 
-        CrewFigure(ProtoCrewMember crew, int seat, GameObject holder, Transform body)
+        CrewFigure(Part part, ProtoCrewMember crew, int seat, GameObject holder, Transform body)
         {
+            this.part = part; uniform = Uniforms.For(part, crew);
             this.crew = crew; this.seat = seat; this.holder = holder; this.body = body; suit = crew.suit;
             seed = Mathf.Abs(crew.name.GetHashCode() % 1000);
             Kerbal kerbal = body.GetComponent<Kerbal>();
             if (kerbal != null)
             {
-                Texture2D cloth = crew.veteran ? kerbal.textureVeteran : kerbal.textureStandard;                    // as Kerbal.SetupKerbalModel does
-                if (kerbal.textureTargets != null && cloth != null) foreach (Renderer r in kerbal.textureTargets) if (r != null) r.material.mainTexture = cloth;
+                Texture2D cloth = uniform != null ? uniform : crew.veteran ? kerbal.textureVeteran : kerbal.textureStandard;                    // as Kerbal.SetupKerbalModel does
+                if (cloth != null) Uniforms.Put(kerbal, cloth);
+                if (uniform != null) Uniforms.TakeRingOff(kerbal);
                 if (kerbal.helmetTransform != null) UnityEngine.Object.DestroyImmediate(kerbal.helmetTransform.gameObject);     // too big for these cockpits
             }
             // only the picture stays: no portrait, no camera, no ears, nothing that KSP could take for a second crew member. The holder is still switched off, so none of it has ever run
@@ -144,7 +227,7 @@ namespace KerbachEngineering
                 holder.transform.localScale = Vector3.one * Mathf.Min(1f, size);         // a cockpit made larger keeps a kerbal of the usual size
                 Transform body = UnityEngine.Object.Instantiate(source, holder.transform).transform;
                 body.localPosition = -EyesAt; body.localRotation = Quaternion.identity;
-                CrewFigure figure = new CrewFigure(crew, number, holder, body);
+                CrewFigure figure = new CrewFigure(part, crew, number, holder, body);
                 holder.SetActive(true);
                 figure.Wake();
                 return figure;
@@ -200,6 +283,16 @@ namespace KerbachEngineering
         /// <summary>Takes over the faces and suits of KSP's own copy once there is one: texture mods dress only that.</summary>
         void Dress()
         {
+            if (uniform != null)
+            {
+                Kerbal theirs = crew.KerbalRef;                                          // a new one is made whenever the player comes back to this craft
+                if (theirs == null || theirs == inside || theirs.InPart != part) { insideSince = age; return; }
+                if (age - insideSince < 0.5f) return;                                   // KSP puts its own suit on when the copy starts
+                inside = theirs;
+                Uniforms.Put(theirs, uniform);
+                Uniforms.TakeRingOff(theirs);
+                return;
+            }
             if (dressed || crew.KerbalRef == null || age < 1f) return;
             dressed = true;
             foreach (Renderer theirs in crew.KerbalRef.GetComponentsInChildren<Renderer>(true))
