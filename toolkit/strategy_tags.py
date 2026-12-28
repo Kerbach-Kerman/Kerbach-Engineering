@@ -59,7 +59,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
     # structure has no role word of its own: era only
     none='''
         kerbachShape_procedural_fuselage ww1
-        kerbachShape_procedural_wing ww1''',
+        kerbachShape_procedural_wing ww1
+        kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
 for n, (e, c, r) in PARTS.items(): assert e in ERAS and c in COUNTRIES+[''] and r in ROLES+['none'], n
 
