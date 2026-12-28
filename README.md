@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**224 parts** so far. Click a heading to open its list.
+**225 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -114,7 +114,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Cockpits</b> (53)</summary>
+<summary><b>Cockpits</b> (54)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
