@@ -173,6 +173,11 @@ kerbach_nose_lancaster Disruptive 0.757,0.757,0.757 0.000,0.000,0.000 0.200,0.20
 kerbach_nose_lancaster Lozenge 0.757,0.757,0.757 0.000,0.000,0.000 0.200,0.200,0.200
 kerbach_nose_lancaster Mottle 0.757,0.757,0.757 0.000,0.000,0.000 0.200,0.200,0.200
 kerbach_nose_lancaster Olive 0.757,0.757,0.757 0.000,0.000,0.000 0.200,0.200,0.200
+kerbach_nose_leo451 Bare 0.786,0.786,0.786 0.000,0.000,0.000 0.203,0.203,0.203
+kerbach_nose_leo451 Disruptive 0.786,0.786,0.786 0.000,0.000,0.000 0.203,0.203,0.203
+kerbach_nose_leo451 Lozenge 0.786,0.786,0.786 0.000,0.000,0.000 0.203,0.203,0.203
+kerbach_nose_leo451 Mottle 0.786,0.786,0.786 0.000,0.000,0.000 0.203,0.203,0.203
+kerbach_nose_leo451 Olive 0.786,0.786,0.786 0.000,0.000,0.000 0.203,0.203,0.203
 kerbach_nose_mosquito Bare 0.835,0.835,0.835 0.000,0.000,0.000 0.201,0.201,0.201
 kerbach_nose_mosquito Disruptive 0.835,0.835,0.835 0.000,0.000,0.000 0.201,0.201,0.201
 kerbach_nose_mosquito Lozenge 0.835,0.835,0.835 0.000,0.000,0.000 0.201,0.201,0.201
