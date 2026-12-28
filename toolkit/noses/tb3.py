@@ -71,7 +71,7 @@ def shape():
     low = lambda x: belly(x)+.025; rows = [[(1.18, 0, low(1.18)), (1.18, .19, low(1.18)), (1.18, .234, low(1.18)), (1.18, .235, low(1.18)+.004)]]+[[(x, 0, h), (x, .19, h), (x, .235, h+.045), (x, .235, max(low(x), h+.05))] for x, h in ((1.262, -1.40), (1.7, -1.40), (2.03, -1.385), (2.30, -1.335), (2.57, -1.26), (2.82, -1.19), (3.02, -1.142))]
     keel = outwards(net('keel', rows, 9, 5, windows=[('net', ((.022, -.05), (.022, .24), (.125, .24), (.125, -.05)), 0, 'glass')], lines=[('side', ((1.42, -1.40), (1.42, -1.06)), 1), ('side', ((2.03, -1.38), (2.03, -1.10)), 1)]), (2.0, 0, -1.1))
     end = [tuple(float(q) for q in b.at(L, W*t)[1:]) for t in (.9907, .995, 1)]
-    q = dict(L=L, body=b, patches=[screen, chin, keel], sill=None, foot=foot, top=top, rear=end, node=0., dome=None); q['rim'] = [tuple(float(c) for c in b.at(*p)) for p in rim[17:]]; return q
+    q = dict(L=L, body=b, patches=[screen, chin, keel], sill=None, foot=foot, top=top, rear=end, node=0., dome=None, spots=[('nose', GUN[0], RIM, (0, 1), 1)]); q['rim'] = [tuple(float(c) for c in b.at(*p)) for p in rim[17:]]; return q
 
 
 def furnish(s):
@@ -161,4 +161,4 @@ def outside(s, P):
 # what the .cfg needs; weight and cost are estimates. hatch = (x, up) of the way in on the left, lamps = (x, side, up, reach), wall = color of the lining
 CREW = dict(title='Tupolev TB-3 Cockpit', kg=950, cost=640, entry=4200, size='size2', hatch=(4.10, .40), lamps=((3.95, 0, .75, 1.7), (2.1, 0, .35, 1.8), (.75, 0, .20, 1.2)),
   tags='tb-3 tb3 ant-6 ant6 tupolev mikulin m-17 heavy bomber soviet russian vvs open cockpit nose pilot command',
-  text="The nose of the TB-3, the big corrugated bomber of the 1930s. Two pilots sit side by side in the open behind their windscreens; the navigator works in the cabin ahead of them and aims the bombs through the glazed chin. The nose gunner's ring is there without its guns. The rear end is the real fuselage, just ahead of the wing.", crew='Room for three kerbals: two pilots and a navigator.', wall=(112, 122, 118))
+  text="The nose of the TB-3, the big corrugated bomber of the 1930s. Two pilots sit side by side in the open behind their windscreens; the navigator works in the cabin ahead of them and aims the bombs through the glazed chin. The nose gunner's ring is closed; a gun mount or turret snaps on there. The rear end is the real fuselage, just ahead of the wing.", crew='Room for three kerbals: two pilots and a navigator.', wall=(112, 122, 118))
