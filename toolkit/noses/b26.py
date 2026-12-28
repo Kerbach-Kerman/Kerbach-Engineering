@@ -15,7 +15,7 @@ def shape():
     skin = lambda x, y: tuple(float(q) for q in b.at(*b.find('top', (x, y)))); sl = lambda x, z=UP: tuple(float(q) for q in b.at(*b.find('side', (x, z))))
     foot = [skin(*p) for p in even([(2.155, 0), (2.185, .20), (2.24, .35), (2.32, .50)], 8)]; bow = [(2.385, .625), (2.50, .668)]; A0 = sl(2.67)
     sill = [p[:2] for p in foot]+bow+[sl(x)[:2] for x in np.linspace(2.67, L-.002, 14)]
-    b.windows = [*panes, ('top', [*sill, (L+.05, sill[-1][1]), (L+.05, 0)], 0, 'opening')]
+    op = [b.find('top', p) for p in sill]; op = [(u/b.U, v/b.W) for u, v in op]; b.windows = [*panes, ('net', [(op[0][0], 1.1), *op, (1.05, op[-1][1]), (1.05, 1.1)], 0, 'opening')]      # past the crown: a strip of skin stayed there
     seam = [(.905, .485), (1.4, .54), (1.77, .56), (2.42, UP)]; ring = [(2.50+.075*math.cos(t), .395+.075*math.sin(t)) for t in np.linspace(0, 2*math.pi, 17)]
     b.lines = [('side', ((x, a), (x, c)), 2) for x, a, c in ((.905, -.60, .60), (1.77, -.70, .70), (2.765, -.79, .55))]+[('side', curve([v for p in seam for v in p]), 1), ('side', curve((.905, -.435, 1.4, -.515, 1.77, -.572)), 1),
                ('side', curve((1.78, -.705, 2.62, -.787, 3.4, -.845, L, -.858)), 1), ('side', ((1.77, -.76), (1.77, -.70)), 0), ('side', ((2.62, -.86), (2.62, -.79)), 0), ('side', ((3.38, -.915), (3.38, -.85)), 0), ('top', ((.905, 0), (.905, .34)), 2), ('top', ((1.77, 0), (1.77, .34)), 2), ('bottom', ((1.77, .004), (L, .004)), 0), ('side', ring, 0)]
