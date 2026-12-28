@@ -222,7 +222,7 @@ PART
 	}}
 '''
 def config(id, n):
-    k = CREWS[id]; q = shapes.NOSES[id](); rest = open(os.path.dirname(os.path.abspath(__file__))+'/cockpits.py').read(); rest = rest[rest.index('	MODULE\n	{{\n		name = ModuleScienceExperiment'):rest.index('{fuel}}}')]      # crew report, storage and battery are the same as in the small cockpits
+    k = CREWS[id]; q = shapes.NOSES[id](); rest = open(os.path.dirname(os.path.abspath(__file__))+'/cockpits.py').read(); rest = rest[rest.index('	MODULE\n	{{\n		name = ModuleScienceExperiment'):rest.index('{intake}')]      # crew report, storage and battery are the same as in the small cockpits
     return tagged(CFG.format(id=id, h=q['L']/2, back=-q['node']+0., node=2 if k['size'] == 'size2' else 1, mass=k['kg']/1000, n=n, **{a: k[a] for a in 'entry cost title text crew tags size'.split()})+rest.replace('{{', '{').replace('}}', '}').replace('amount = 50', f'amount = {50*n}').replace('maxAmount = 50', f'maxAmount = {50*n}')+'}\n')
 
 def build(out, id, iva):
