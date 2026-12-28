@@ -1,7 +1,7 @@
 """Avro Lancaster B.I / B.III: shape off the drawing, furniture and data. Loaded by big_shapes.py and big_cockpits.py; see toolkit/README.md, Medium and heavy cockpits."""
 from big_shapes import *
 
-# ---- Avro Lancaster. A. Granger's 1:72 sheet 1, 54.5 points a metre by its own scale bar, traced on the side view enlarged five times (272.5 a metre); reference line = the datum, which runs through the centre of the bomb aimer's blister. The front turret is left off: a flat closed seat with an attach point takes the mod's round turrets (base up to .56), so the step behind it stands .22 further back than on the drawing
+# ---- Avro Lancaster. A. Granger's 1:72 sheet 1, 54.5 points a metre by its own scale bar, traced on the side view enlarged five times (272.5 a metre); reference line = the datum, which runs through the centre of the bomb aimer's blister. The front turret is left off: a flat closed seat with an attach point takes the mod's round turrets (base up to .56), so the fuselage behind it starts .22 further back than on the drawing and curves up from there to its full height at 1.90
 S5 = 272.5
 px = lambda X, Y: ((X-62)/S5, (622-Y)/S5)                # a point of the enlarged side view
 def again(p): p.__init__(p.name, p.P, p.U, p.W, p.us, p.vs, p.windows, p.lines, p.crease, p.rivets); return p      # new normals after the net was bent
@@ -9,19 +9,19 @@ SPOT = .965, .60, .575                                   # the front turret's se
 def shape():
     L = 6.334; T = {}; R0 = .49; FLAT = .437              # blister: half a ball of radius R0; FLAT = distance of the flat aiming pane from its centre
     ball = [0, .012, .03, .06, .11, .18, .27, .37, .43]; r = lambda x: math.sqrt(R0**2-(R0-x)**2)
-    T['top'] = [(x, r(x)) for x in ball]+[(.49, .495), (.54, .55), (.62, .575), (1.0, .57), (1.605, .55), (1.655, 1.352), (1.72, 1.36), (1.864, 1.37), (2.05, 1.395), (2.238, 1.431), (3, 1.455), (4.1, 1.49), (5.0, 1.525), (5.6, 1.545), (L, 1.556)]
+    T['top'] = [(x, r(x)) for x in ball]+[(.49, .495), (.54, .55), (.62, .575), (1.0, .57), (1.835, .55), (1.885, 1.368), (2.05, 1.395), (2.238, 1.431), (3, 1.455), (4.1, 1.49), (5.0, 1.525), (5.6, 1.545), (L, 1.556)]
     T['bot'] = [(x, -r(x)) for x in ball]+[(.49, -.495), (.73, -.63), (1.083, -.745), (1.45, -.82), (1.864, -.862), (2.238, -.878), (2.82, -.92), (4.69, -1.04), (L, -1.13)]
     T['half'] = [(x, r(x)) for x in ball]+[(.49, .50), (.75, .625), (1.083, .735), (1.45, .82), (1.864, .862), (2.238, .883), (2.8, .885), (L, .885)]
     T['wide'] = ((0, 0), (L, 0)); T['cs'] = [(x, .6*r(x)) for x in ball]+[(.49, .30), (1.083, .45), (1.45, .51), (1.864, .60), (2.238, .745), (3.0, .77), (L, .775)]; T['cu'] = [(x, -.8*r(x)) for x in ball]+[(.49, -.40), (1.083, -.595), (1.45, -.675), (1.864, -.68), (2.238, -.68), (3.0, -.70), (L, -.90)]
-    T['flat'] = ((0, 0), (L, 0)); T['n'] = ((0, 2), (.49, 2), (.75, 3), (1.605, 3), (1.655, 2.45), (1.864, 2.5), (2.238, 2.6), (2.7, 3.15), (4.1, 3.2), (5.0, 3.5), (5.6, 3.3), (L, 2.7)); T['crease'] = .02
+    T['flat'] = ((0, 0), (L, 0)); T['n'] = ((0, 2), (.49, 2), (.75, 3), (1.835, 3), (1.885, 2.5), (2.238, 2.6), (2.7, 3.15), (4.1, 3.2), (5.0, 3.5), (5.6, 3.3), (L, 2.7)); T['crease'] = .02
     line = lambda n, *q: ('side', curve([c for i in range(0, len(q), 2) for c in px(q[i], q[i+1])]), n); post = lambda X, a, c, n=2: ('side', (px(X, a), px(X, c)), n)
-    b = body(T, L, [0, .0132, .0264, .0396, .066, .106, .16, .22, .30, .38, .47, .56, .68, .82, .98, 1.14, 1.32, 1.50, 1.60, 1.62, 1.64, 1.665, 1.864, 2.05, 2.238, 2.6, 3.1, 3.6, 4.13, 4.6, 5.0, 5.4, 5.8, 6.05, L], 5, 15, R=481,
+    b = body(T, L, [0, .0132, .0264, .0396, .066, .106, .16, .22, .30, .38, .47, .56, .68, .82, .98, 1.14, 1.32, 1.50, 1.68, 1.83, 1.85, 1.87, 1.90, 2.05, 2.238, 2.6, 3.1, 3.6, 4.13, 4.6, 5.0, 5.4, 5.8, 6.05, L], 5, 15, R=481,
         windows=[('side', rect(.545, .72, -.01, .235), .035, 'glass'), ('side', rect(4.61, 4.93, .83, .955), .055, 'glass'), ('side', rect(5.485, 5.875, .825, 1.115), .045, 'glass')],
-        lines=[line(1, 525, 289, 672, 264), line(1, 525, 337, 672, 318), line(1, 525, 403, 672, 403), line(1, 525, 488, 672, 503), line(1, 197, 547, 672, 547), line(1, 197, 634, 672, 637), line(1, 197, 672, 400, 705, 550, 717, 672, 717),
+        lines=[line(1, 588, 289, 672, 264), line(1, 588, 337, 672, 318), line(1, 588, 403, 672, 403), line(1, 588, 488, 672, 503), line(1, 197, 547, 672, 547), line(1, 197, 634, 672, 637), line(1, 197, 672, 400, 705, 550, 717, 672, 717),
                line(1, 672, 348, 1550, 359), line(1, 1670, 361, 1788, 363), line(1, 672, 442, 1788, 452), line(1, 672, 518, 1788, 529), line(1, 672, 602, 1788, 616), line(1, 672, 662, 1788, 678), line(1, 690, 762, 1788, 769), line(1, 1310, 278, 1788, 285),
-               post(195, 495, 760, 1), post(525, 256, 840), post(550, 720, 850, 1), post(672, 235, 855), post(690, 764, 860, 0), post(1178, 335, 760, 1), ('side', (px(370, 512), px(385, 495), px(452, 495), px(452, 533), px(388, 533), px(370, 512)), 0),
+               post(195, 495, 760, 1), post(588, 246, 850), post(672, 235, 855), post(690, 764, 860, 0), post(1178, 335, 760, 1), ('side', (px(370, 512), px(385, 495), px(452, 495), px(452, 533), px(388, 533), px(370, 512)), 0),
                ('bottom', ((.75, .315), (1.72, .315), (1.72, 0)), 1), ('bottom', ((.75, .315), (.75, 0)), 1), ('bottom', [(2.02+.14*math.cos(t), .45+.14*math.sin(t)) for t in np.linspace(0, 2*math.pi, 17)], 0)],
-        rivets=[post(X, a, c, 0)[:2] for X, a, c in ((262, 500, 780), (357, 480, 815), (570, 255, 850), (800, 330, 760), (945, 330, 760), (1060, 330, 760), (1300, 285, 760), (1430, 245, 760), (1540, 215, 760), (1700, 205, 760))])
+        rivets=[post(X, a, c, 0)[:2] for X, a, c in ((262, 500, 780), (357, 480, 815), (800, 330, 760), (945, 330, 760), (1060, 330, 760), (1300, 285, 760), (1430, 245, 760), (1540, 215, 760), (1700, 205, 760))])
     # the blister: a clear ball with a flat pane for the bomb sight, cut by a plane that leans 45 degrees
     n = np.array((-1, 0, -1))/math.sqrt(2); C = np.array((R0, 0, 0)); phi = math.acos(FLAT/R0); vs = np.linspace(0, b.W, 400)
     def oval(a):                                         # the circle on the ball at this angle round the pane's middle, in u, v
@@ -102,15 +102,16 @@ def furnish(s):
 
 def outside(s, P):
     """What stands on the outside besides the skin and frames; P(name) is a plain material of the cockpit's own picture."""
-    arch = [(.68, .44), (.675, .62), (.655, .85), (.60, 1.05), (.47, 1.19), (.27, 1.285), (0, 1.325)]; a = [(y*.98, z-.004) for y, z in arch]; w = [(1.54, y, z) for y, z in a+[(-y, z) for y, z in a[-2::-1]]]; s.fr.sheet(P('plain'), w, (-1, 0, 0))      # wall behind the turret's seat
     x0, z0, R = SPOT; n = 32; c = [(x0-R*math.cos(2*math.pi*i/n), R*math.sin(2*math.pi*i/n)) for i in range(n)]; foot = [min(z0-.02, float(s.body.at(*s.body.find('top', (x, abs(y))))[2])-.003) for x, y in c]      # the seat: a flat round deck with a rim down to the skin
     s.fr.sheet(P('metal'), [(x, y, z0) for x, y in c], (0, 0, 1))
     for i in range(n): (x, y), (u, v), e, g = c[i], c[(i+1) % n], foot[i], foot[(i+1) % n]; s.fr.sheet(P('plain'), [(x, y, z0), (u, v, z0), (u, v, g), (x, y, e)], ((x+u)/2-x0, (y+v)/2, 0))
-    body = lambda x, z: tuple(s.body.at(*s.body.find('side', (x, z)))[1:]); hull = [p[1:] for p in (s.body.at(1.71, v) for v in np.linspace(0, s.body.W, 200)) if p[2] > -.65 and p[1] > 0]      # fairing from the turret's arch to the fuselage
-    f, g = even([*(body(1.53, z) for z in (-.66, -.5, -.3, -.1, .1, .2, .3, .38)), *arch[1:]], 34), even([body(1.71, -.66), *hull, (0, hull[-1][1])], 34); f, g = [(1.534, y*1.008+.004, z+.012*(z > .5)) for y, z in f], [(1.71, y+.004, z+.004) for y, z in g]
-    h = [(1.625, .1*p[1]+.9*q[1]+.004, .1*p[2]+.9*q[2]+.004*(q[2] > .5)) for p, q in zip(f, g)]
-    for p, q, u, v in [*zip(f, f[1:], h[1:], h), *zip(h, h[1:], g[1:], g)]:
-        for m in (1, -1): s.fr.face([s.fr.at(x, m*y, z) for x, y, z in (p, q, u, v)], [P('plain')(*c) for c in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], (lambda c: s.fr.at(c[0]-.5, m*c[1]*3, c[2]*3)-s.fr.at(c[0], 0, 0))((p[0], p[1]+.1, max(.1, p[2]-.4))))
+    # the fuselage behind the seat: from the low nose's outline it rises in a quarter of an ellipse to the full one
+    half = lambda x: (lambda o: even([p for p in o if p[1] > -.66], 20))([tuple(s.body.at(x, v)[1:]) for v in np.linspace(0, s.body.W, 300)]); x0, x1 = 1.545, 1.905; lo, hi = half(x0), half(x1); K = [math.sin(math.pi/2*i/8) for i in range(9)]
+    loft = [[(x1-(x1-x0)*math.sqrt(max(0, 1-k*k)), float(a[0]+(b[0]-a[0])*k)+.004*(a[0] > .001), float(a[1]+(b[1]-a[1])*k)+.004) for a, b in zip(lo, hi)] for k in K]
+    for i in range(8):
+        for j in range(20):
+            f = [loft[i][j], loft[i][j+1], loft[i+1][j+1], loft[i+1][j]]; q = [(.05+.9*(j+e)/20, .05+.9*(i+g)/8) for e, g in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            for m in (1, -1): s.fr.face([s.fr.at(x, m*y, z) for x, y, z in f], [P('plain')(*c) for c in q], s.fr.at(-.6, m*(f[0][1]+.05), max(0, f[0][2]))-s.fr.at(0, 0, 0))
     for R, Q in zip(s.q['tail'], s.q['tail'][1:]):
         for f in zip(R, R[1:], Q[1:], Q):
             for m in (1, -1): s.fr.sheet(P('plain'), [(x, m*y, z) for x, y, z in f], (.5, m*f[0][1], .4)); s.lining.sheet(s.sw('inner'), [(x-.012, m*y*.97, z-.012) for x, y, z in f], (-.5, -m*f[0][1], -.4))
