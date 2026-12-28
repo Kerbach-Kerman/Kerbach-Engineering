@@ -31,6 +31,16 @@ namespace KerbachQA
             game.Start();
             while (HighLogic.LoadedScene != GameScenes.SPACECENTER || HighLogic.LoadedSceneIsFlight) yield return null;
             yield return new WaitForSecondsRealtime(3);
+            ClearPopups();
+        }
+
+        // Welcome windows that would stand in the pictures: KSP's own and Toolbar Controller's. Nothing of this is saved.
+        static void ClearPopups()
+        {
+            GameSettings.TUTORIALS_EDITOR_ENABLE = false;
+            GameSettings.TUTORIALS_FLIGHT_ENABLE = false;
+            foreach (MonoBehaviour b in UnityEngine.Object.FindObjectsOfType<MonoBehaviour>())
+                if (b.GetType().Name == "IntroWindowClass") UnityEngine.Object.Destroy(b);
         }
 
         public static IEnumerator Editor()
