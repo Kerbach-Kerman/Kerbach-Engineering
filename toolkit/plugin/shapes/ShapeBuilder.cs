@@ -483,7 +483,7 @@ namespace KerbachEngineering.Shapes
     public class Body
     {
         public MeshData skin = new MeshData(), ends = new MeshData();
-        public List<MeshData> hulls = new List<MeshData>();     // the collision shapes, one for each stretch between two outlines: positions and faces
+        public List<MeshData> hulls = new List<MeshData>();     // the collision shapes: positions and faces. One for each stretch between two outlines, more where that is hollow
                                                                 // only. Each closed and outward facing, because Ferram Aerospace may measure them in
                                                                 // place of the skin. The game wraps each in a shape without hollows, so a waist or a
                                                                 // curve along the part is only hit correctly because every stretch has its own
@@ -507,7 +507,7 @@ namespace KerbachEngineering.Shapes
         /// <summary>The same with rake: how far each outline leans, as metres forward per metre up (0 = upright). The outline keeps its shape as
         /// seen from the end; its points only slide along the part, the top forward and the belly back, or the other way round.
         /// offset: how far each outline's middle stands from the part's axis (x sideways, y towards the belly).</summary>
-        public static Body Section(float length, float[] at, Profile[] profiles, bool smooth, float[] rake, Vector2[] offset = null)
+        public static Body Section(float length, float[] at, Profile[] profiles, bool smooth, float[] rake, Vector2[] offset = null, bool coarse = false)
         {
             var body = new Body();
             int stations = profiles.Length, count = profiles[0].points.Length;
@@ -555,6 +555,7 @@ namespace KerbachEngineering.Shapes
             }
 
             int rings = smooth && stations > 2 ? SmoothRings : Rings;
+            var stretches = new List<List<Vector2[]>>(); var stretchesY = new List<List<float[]>>();
             for (int k = 0; k < stations - 1; k++)
             {
                 Profile rear = profiles[k], front = profiles[k + 1];
@@ -582,7 +583,7 @@ namespace KerbachEngineering.Shapes
                     int highest = 0, lowest = 0;
                     for (int i = 1; i < count; i++) { if (points[i].y < points[highest].y) highest = i; if (points[i].y > points[lowest].y) lowest = i; }
                     body.side.Add(new[] { new Vector2(yy[highest], points[highest].y), new Vector2(yy[lowest], points[lowest].y) });
-                    if (ring == 0 || ring == rings || smooth && ring == rings / 2) { ringPoints.Add(points); ringY.Add(yy); }
+                    if (ring == 0 || ring == rings || rings > Rings) { ringPoints.Add(points); ringY.Add(yy); }
                     for (int i = 0; i < count; i++)
                     {
                         Vector2 n = Vector2.Lerp(rear.normals[i], front.normals[i], t).normalized;
@@ -605,7 +606,14 @@ namespace KerbachEngineering.Shapes
                         body.skin.Triangle(a, b, d);
                         body.skin.Triangle(a, d, c);
                     }
-                body.hulls.Add(Hull(ringPoints, ringY));
+                stretches.Add(ringPoints); stretchesY.Add(ringY);
+            }
+            // collision shapes that leave out hollows: finer than a centimetre is for nobody, and a part with too many pieces gets coarser ones
+            for (float hollow = coarse ? 1000 : Mathf.Max(.01f, .008f * around / Mathf.PI); ; hollow *= 1.6f)
+            {
+                body.hulls.Clear();
+                for (int k = 0; k < stations - 1; k++) Hulls(body.hulls, stretches[k], stretchesY[k], hollow);
+                if (body.hulls.Count <= Mathf.Max(MostHulls, stations - 1)) break;
             }
             End(body.ends, profiles[0], ys[0], rake == null ? 0 : rake[0], -1);
             End(body.ends, profiles[stations - 1], ys[stations - 1], rake == null ? 0 : rake[stations - 1], 1);
@@ -629,10 +637,54 @@ namespace KerbachEngineering.Shapes
             return once;
         }
 
-        // a closed shape through a few rings of points, with a plate at each end
-        static MeshData Hull(List<Vector2[]> rings, List<float[]> y)
+        // The game closes every collision shape over its hollows, so a stretch is cut into pieces that have none deeper than `hollow`: first along the
+        // part, where its rings sink in below the straight way from one to a later one, then each of those slices across, from the bottom of
+        // a hollow to the place opposite that leaves the least. A stretch without hollows stays one piece
+        static void Hulls(List<MeshData> hulls, List<Vector2[]> rings, List<float[]> y, float hollow)
         {
-            var hull = new MeshData();
+            for (int from = 0; from < rings.Count - 1;)
+            {
+                int to = from + 1;
+                while (to < rings.Count - 1 && !Sinks(rings, y, from, to + 1, hollow)) to++;
+                var slice = new List<Vector2[]> { rings[from] }; var sliceY = new List<float[]> { y[from] };
+                if (to > from + 1) { slice.Add(rings[(from + to) / 2]); sliceY.Add(y[(from + to) / 2]); }
+                slice.Add(rings[to]); sliceY.Add(y[to]);
+                List<List<int>> pieces = Pieces(slice, hollow);
+                foreach (List<int> piece in pieces)
+                {
+                    MeshData hull = Hull(slice, sliceY, piece, pieces.Count == 1);
+                    if (pieces.Count == 1 || Volume(hull) > 1e-5f) hulls.Add(hull);          // the game can't make a shape of one that is all but flat
+                }
+                from = to;
+            }
+        }
+
+        static float Volume(MeshData mesh)
+        {
+            float volume = 0;
+            for (int i = 0; i < mesh.triangles.Count; i += 3) volume += Vector3.Dot(mesh.vertices[mesh.triangles[i]], Vector3.Cross(mesh.vertices[mesh.triangles[i + 1]], mesh.vertices[mesh.triangles[i + 2]])) / 6;
+            return volume;
+        }
+
+        // does the skin between two rings lie deeper than the straight way between them?
+        static bool Sinks(List<Vector2[]> rings, List<float[]> y, int from, int to, float hollow)
+        {
+            Vector2[] a = rings[from], b = rings[to];
+            for (int r = from + 1; r < to; r++)
+                for (int i = 0; i < a.Length - 1; i++)
+                {
+                    int before = i == 0 ? a.Length - 2 : i - 1;
+                    Vector2 round = rings[r][i + 1] - rings[r][before];
+                    if (round.sqrMagnitude < 1e-10f) continue;
+                    Vector2 off = rings[r][i] - Vector2.Lerp(a[i], b[i], (y[r][i] - y[from][i]) / (y[to][i] - y[from][i]));
+                    if ((off.y * round.x - off.x * round.y) / round.magnitude < -hollow) return true;
+                }
+            return false;
+        }
+
+        // the outline's points in groups, each the corners of a piece that is hollow nowhere, on none of the rings
+        static List<List<int>> Pieces(List<Vector2[]> rings, float hollow)
+        {
             var once = new List<int>();
             for (int i = 0; i < rings[0].Length - 1; i++)
             {
@@ -642,6 +694,106 @@ namespace KerbachEngineering.Shapes
             }
             var some = new List<int>();                         // a collision shape may have 255 points
             for (int i = 0, step = (once.Count * rings.Count + 253) / 254; i < once.Count; i += step) some.Add(once[i]);
+            var done = new List<List<int>>(); var open = new Stack<List<int>>();
+            open.Push(some);
+            while (open.Count > 0)
+            {
+                List<int> piece = open.Pop(), one = null, two = null;
+                int bottom;
+                float deep = Depth(rings, piece, out bottom), least = float.MaxValue;
+                if (deep > hollow && done.Count + open.Count < MostPieces)
+                {
+                    int n = piece.Count, step = Mathf.Max(1, n / 28);
+                    int mirrored = piece.IndexOf(rings[0].Length - 1 - piece[bottom]);         // the same place on the other side of the part
+                    for (int q = 0; q < n; q++)
+                    {
+                        int apart = Mathf.Abs(q - bottom);
+                        if (apart < 2 || apart > n - 2 || q % step != 0 && q != mirrored) continue;
+                        int low = Mathf.Min(q, bottom);
+                        List<int> a = piece.GetRange(low, apart + 1), b = piece.GetRange(low + apart, n - low - apart);
+                        b.AddRange(piece.GetRange(0, low + 1));
+                        int unused;
+                        float inA = Depth(rings, a, out unused), inB = Depth(rings, b, out unused), left = inA + inB + Mathf.Max(inA, inB);
+                        // straight across is nicest if it is about as good
+                        if (Mathf.Max(inA, inB) > deep * 1.001f || left >= (q == mirrored ? least * 1.05f : least) || !Inside(rings, piece, low, low + apart)) continue;
+                        least = left; one = a; two = b;
+                    }
+                }
+                if (one == null) done.Add(piece); else { open.Push(two); open.Push(one); }
+            }
+            return done;
+        }
+
+        const int MostPieces = 8, MostHulls = 64;               // for one slice, and for the whole part
+
+        // how far the bottom of the deepest hollow is from the line over it, on any of the rings, and which point that is
+        static float Depth(List<Vector2[]> rings, List<int> piece, out int bottom)
+        {
+            float most = 0;
+            bottom = 0;
+            int n = piece.Count;
+            foreach (Vector2[] ring in rings)
+            {
+                // from a corner that is surely on the outside: the lowest x. Then round the outline, dropping what lies inside
+                int start = 0;
+                for (int i = 1; i < n; i++) if (ring[piece[i]].x < ring[piece[start]].x || ring[piece[i]].x == ring[piece[start]].x && ring[piece[i]].y < ring[piece[start]].y) start = i;
+                var order = new int[n];
+                for (int i = 0; i < n; i++) order[i] = i;
+                System.Array.Sort(order, (a, b) => { int c = ring[piece[a]].x.CompareTo(ring[piece[b]].x); return c != 0 ? c : ring[piece[a]].y.CompareTo(ring[piece[b]].y); });
+                var outside = new bool[n];
+                for (int side = 1; side >= -1; side -= 2)
+                {
+                    var chain = new List<int>();
+                    foreach (int k in order)
+                    {
+                        while (chain.Count > 1 && Twice(ring[piece[chain[chain.Count - 2]]], ring[piece[chain[chain.Count - 1]]], ring[piece[k]]) * side <= 0) chain.RemoveAt(chain.Count - 1);
+                        chain.Add(k);
+                    }
+                    foreach (int k in chain) outside[k] = true;
+                }
+                for (int i = 0; i < n;)
+                {
+                    int next = i + 1;
+                    while (next < n && !outside[(start + next) % n]) next++;
+                    Vector2 a = ring[piece[(start + i) % n]], b = ring[piece[(start + next) % n]], way = b - a;
+                    for (int k = i + 1; k < next; k++)
+                    {
+                        Vector2 p = ring[piece[(start + k) % n]];
+                        float t = way.sqrMagnitude < 1e-12f ? 0 : Mathf.Clamp01(Vector2.Dot(p - a, way) / way.sqrMagnitude), d = (p - a - way * t).magnitude;
+                        if (d > most) { most = d; bottom = (start + k) % n; }
+                    }
+                    i = next;
+                }
+            }
+            return most;
+        }
+
+        // does the straight line between two corners of a piece run inside it on every ring?
+        static bool Inside(List<Vector2[]> rings, List<int> piece, int from, int to)
+        {
+            int n = piece.Count;
+            foreach (Vector2[] ring in rings)
+            {
+                Vector2 a = ring[piece[from]], b = ring[piece[to]];
+                float all = 0, part = Twice(Vector2.zero, b, a);
+                for (int i = 0; i < n; i++)
+                {
+                    Vector2 p = ring[piece[i]], q = ring[piece[(i + 1) % n]];
+                    float area = Twice(Vector2.zero, p, q);
+                    all += area;
+                    if (i >= from && i < to) part += area;
+                    if (i == from || i == to || (i + 1) % n == from || (i + 1) % n == to) continue;
+                    if (Twice(a, b, p) * Twice(a, b, q) < 0 && Twice(p, q, a) * Twice(p, q, b) < 0) return false;
+                }
+                if (part * all < 0 || Mathf.Abs(part) > Mathf.Abs(all)) return false;           // the line runs outside, over a hollow
+            }
+            return true;
+        }
+
+        // a closed shape through some of the points of a few rings, with a plate at each end
+        static MeshData Hull(List<Vector2[]> rings, List<float[]> y, List<int> some, bool whole)
+        {
+            var hull = new MeshData();
             int n = some.Count;
             for (int r = 0; r < rings.Count; r++)
                 foreach (int i in some) hull.vertices.Add(new Vector3(rings[r][i].x, y[r][i], rings[r][i].y));
@@ -649,14 +801,17 @@ namespace KerbachEngineering.Shapes
                 for (int i = 0; i < n; i++)
                 {
                     int a = r * n + i, b = r * n + (i + 1) % n, c = a + n, d = b + n;
+                    // a cut between two pieces runs back in one of them: both must fold it along the same line
+                    if (!whole && some[(i + 1) % n] < some[i]) { hull.Triangle(a, b, c); hull.Triangle(b, d, c); continue; }
                     hull.Triangle(a, b, d);
                     hull.Triangle(a, d, c);
                 }
             var rearPlate = new List<Vector2>(); var frontPlate = new List<Vector2>();
             foreach (int i in some) { rearPlate.Add(rings[0][i]); frontPlate.Add(rings[rings.Count - 1][i]); }
             int last = (rings.Count - 1) * n;
-            foreach (int[] t in Plate(rearPlate)) hull.Triangle(t[0], t[2], t[1]);
-            foreach (int[] t in Plate(frontPlate)) hull.Triangle(last + t[0], last + t[1], last + t[2]);
+            float turns = whole ? 0 : -1;                       // a piece can be flat at one end, which doesn't tell which way round it goes
+            foreach (int[] t in Plate(rearPlate, turns)) hull.Triangle(t[0], t[2], t[1]);
+            foreach (int[] t in Plate(frontPlate, turns)) hull.Triangle(last + t[0], last + t[1], last + t[2]);
             return hull;
         }
 
@@ -680,13 +835,14 @@ namespace KerbachEngineering.Shapes
         public static float Twice(Vector2 a, Vector2 b, Vector2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }      // twice the area of a triangle, with its sign
 
         /// <summary>Cuts an outline, which may have hollows, into triangles by cutting off one corner after another. The triangles turn the way the
-        /// front plate needs. Every edge of the outline is the edge of one triangle, flat ones included, so the plate meets the skin without gaps.</summary>
-        public static List<int[]> Plate(List<Vector2> outline)
+        /// front plate needs. Every edge of the outline is the edge of one triangle, flat ones included, so the plate meets the skin without gaps.
+        /// turns: which way round it runs, by its sign, if that is known better than the outline itself tells.</summary>
+        public static List<int[]> Plate(List<Vector2> outline, float turns = 0)
         {
             var left = new List<int>();
             for (int i = 0; i < outline.Count; i++) left.Add(i);
-            float turns = 0;
-            for (int i = 0; i < outline.Count; i++) turns += outline[i].x * outline[(i + 1) % outline.Count].y - outline[(i + 1) % outline.Count].x * outline[i].y;
+            bool known = turns != 0;
+            for (int i = 0; i < outline.Count && !known; i++) turns += Twice(Vector2.zero, outline[i], outline[(i + 1) % outline.Count]);
             float way = turns < 0 ? -1 : 1;
             var triangles = new List<int[]>();
             while (left.Count > 2)
@@ -798,7 +954,8 @@ namespace KerbachEngineering.Shapes
             return new SectionSize { length = length, stations = new List<Station> { rear, front } };
         }
 
-        public Body Build()
+        /// <summary>coarse: collision shapes that ignore hollows, which is much quicker, for while a handle is being pulled.</summary>
+        public Body Build(bool coarse = false)
         {
             int n = stations.Count;
             var outlines = new Outline[n]; var widths = new float[n]; var heights = new float[n]; var at = new float[n];
@@ -809,7 +966,7 @@ namespace KerbachEngineering.Shapes
                 rake[i] = Mathf.Tan(stations[i].rake * Mathf.Deg2Rad);
                 offset[i] = stations[i].Offset; isOffset |= offset[i] != Vector2.zero;
             }
-            return ShapeBuilder.Section(length, at, Outline.Matched(outlines, widths, heights), smooth, rake, isOffset ? offset : null);
+            return ShapeBuilder.Section(length, at, Outline.Matched(outlines, widths, heights), smooth, rake, isOffset ? offset : null, coarse);
         }
 
         public const float MaxRake = 75, Apart = .02f;
