@@ -724,7 +724,7 @@ def spine(k, id, fr, off):
     """The solid spine's front: a wall across it just behind the sill's end, which the pilot sees behind the head rest."""
     x1 = k.sill[-1][0]; up = outline(k, x1)[NS:]; H = [(h.x, -h.y) for h in hoop(fr, k, k.hood[-1])]; T = lengths(H); S_ = lengths(up)
     def skin_at(p): d = min(range(len(H)), key=lambda i: math.dist(H[i], (p.x, -p.y))); t = T[d]/T[-1]*S_[-1]; i = min((j for j in range(NT) if S_[j+1] >= t-1e-9), default=NT-1); f = (t-S_[i])/max(1e-9, S_[i+1]-S_[i]); return fr.at(x1+.004, up[i][0]+(up[i+1][0]-up[i][0])*f, up[i][1]+(up[i+1][1]-up[i][1])*f-.004)
-    collar(k, id, fr, off, skin_at, .003); w = lambda u, v: office(k.wall, u, v); off.sheet(w, [(x1+.003, y, z-.005) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))
+    collar(k, id, fr, off, skin_at, .003); w = lambda u, v: office(k.wall, u, v); off.sheet(w, [(x1+.003, y, z-.001) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))
 def keel(k, id, fr, I):
     """Closed fairing under the belly: a trough with rounded lower corners, blunt in front, running out into the belly behind."""
     def ring(x, a, c, z):
@@ -861,7 +861,7 @@ def inner(k, b):
         if not k.pit and ('spine',) in k.bits and k.mouth is not None: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez-.01)
         elif not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
     x1 = k.sill[-1][0]
-    if q and not k.tail and x1 > xk+.004: up = outline(k, x1)[NS:]; up = [(up[0][0], up[0][1]-.02)]+up; b.sheet(wall, [(x1+.003, y, z-.005) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))      # the spine's front, behind a gunner
+    if q and not k.tail and x1 > xk+.004: up = outline(k, x1)[NS:]; up = [(up[0][0], up[0][1]-.02)]+up; b.sheet(wall, [(x1+.003, y, z-.001) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))      # the spine's front, behind a gunner
     if not (ar or k.tail or k.pit) and x1 > xk+.004: (y0, z0), (y1, z1) = edge(k, xk), edge(k, x1); b.sheet(wall, [(xk, y0, z0-.002), (x1+.004, y1, z1+.003), (x1+.004, -y1, z1+.003), (xk, -y0, z0-.002)], (0, 0, 1))       # closes the slot between that wall and the spine's front
     if ar:                                                                                                                              # deck under the hood's tail, behind the armour
         X = [xk]+[q[0] for q in k.sill if q[0] > xk+.01]
