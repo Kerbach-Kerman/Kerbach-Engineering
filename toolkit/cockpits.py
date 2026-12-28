@@ -1047,5 +1047,5 @@ if __name__ == '__main__':                              # the .mu add-on can onl
     import subprocess
     if len(sys.argv) > 2:
         build(*sys.argv[1:3])
-        if not IVA: open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2])); subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True)
+        if not IVA: open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2])); subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True); subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew_fit.py'), *sys.argv[1:3]], check=True)          # and the place of the kerbal seen from outside
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], q], check=True) for q in PARTS]
