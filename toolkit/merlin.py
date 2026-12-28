@@ -1,7 +1,7 @@
 """Rolls-Royce Merlin 61 with the Spitfire IX's four-blade propeller and spinner. Usage: python merlin.py OUTDIR
 Needs kerbach_merlin.png (v12_sheet.py) and kerbach_merlin_cowl.png (merlin_sheet.py) next to the shared sheet. Heights are measured from the propeller line.
 The tip of the spinner is at x = .22 and the firewall at 2.95: the engine was first built 22 cm too long and got shorter at the nose, so that its attach points stayed. Cowl sections are in merlin_cowl.py.
-Engine 2.25 m long, 0.78 m wide; propeller 3.28 m (10 ft 9 in). Looks are the same as the R-1830's."""
+Engine 2.25 m long, 0.78 m wide; propeller 3.28 m (10 ft 9 in). Looks are the same as the R-1830's, and the P-51D's cowl (us_cowls.py)."""
 import sys
 from merlin_cowl import *
 XP, RP, S, D = .72, 1.6385, .09, -.065                   # propeller; the engine sits S further back and D higher than its numbers below say
@@ -95,11 +95,15 @@ p = Mesh(L); pitch = lambda r: math.degrees(math.atan(.75*RP*math.tan(math.radia
 blades(p, XP, RP, 4, [(r, ch, t, min(62, pitch(r))) for r, ch, t in ((.27, .105, .100), (.40, .150, .078), (.56, .215, .055), (.78, .258, .040), (1.02, .272, .029), (1.24, .255, .021), (1.42, .212, .015), (1.55, .150, .011), (1.61, .090, .009), (RP, .030, .006))], tex=(.501, .999, 513, 577, 62))
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 249.856))
 
+# ---- the P-51D's cowl with its larger spinner, a fifth look (us_cowls.py)
+import us_cowls
+us, u, su = us_cowls.mustang(L); usmat = own_mat('kerbach_mustang_cowl', 'KSP/Bumped Specular', 'kerbach_mustang_cowl', True)
+
 O = {}
 for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat if k in ('Core', 'Bare') else cowlmat, root)
 O['Cylinders'] = y.obj('Cylinders', mymat, root)
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
-O['Hub'] = h.obj('Hub', mat, spin); O['Spinner'] = sp.obj('Spinner', cowlmat, spin); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
+O['ExtraCowl'] = u.obj('ExtraCowl', usmat, root); O['SpinnerUS'] = su.obj('SpinnerUS', usmat, spin); O['Hub'] = h.obj('Hub', mat, spin); O['Spinner'] = sp.obj('Spinner', cowlmat, spin); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
 # everything always shown must fit inside the cowl, except the stubs
 for name, m in (('Core', c), ('Cylinders', y)):
@@ -120,6 +124,9 @@ for o, k, g in (('Cowl', 'CowlHull', flare), ('AltCowl', 'AltHull', ring1), ('St
     hull(O[o], k+'1', R(ring, X0, 1.00, 1.134, 1.528, XF), L)
     if o == 'Cowl': hull(O[o], k+'2', R(g, XF, 2.42, 2.70, L), L)
     else: hull(O[o], k+'2', R(g, XF, 2.75, 3.36), L); hull(O[o], k+'3', R(g, 3.36, 3.92, 4.36, 4.62, 4.6999, n=16), L)
+for k, X in (('ExtraHull1', (.7001, .85, 1.17, 1.60, 2.05)), ('ExtraHull2', (2.05, 2.75))): hull(O['ExtraCowl'], k, [v+V((0, 0, us_cowls.SHIFT['mustang'])) for x in X for v in (pt(u, x, *p) for p in us.ring(x)[::3])], L)
+for name, m in (('Core', c), ('Cylinders', y)):          # the same check for the Mustang's cowl
+    q = {(round(x, 1), round(v.x, 2), round(v.y, 2)): round(f, 2) for v in m.v for x in (L/2-v.z-.20,) if x > .70 for f in (us_cowls.inside(us.ring(x), v.x, v.y, 0),) if f > .985}; print('sticks out of the Mustang', name, len(q), dict(list(q.items())[:12]))
 for s in (1, -1): empty('exhaustTransform', (s*.48, .10, L/2-1.95-S), 180, root)
 f = sys.argv[1]+'/merlin.mu'; finish(root, L, f, XP)
 animate(f, 'merlin')

@@ -10,10 +10,20 @@ Historic engines and guns for Kerbal Space Program 1.12.5, at real-world size, t
 | General Electric J31 (Bell P-59) | Jet |
 | Allison J33 (Lockheed P-80) | Jet |
 | General Electric YJ93 (North American XB-70) | Afterburning jet |
+| General Electric J47 (North American F-86D Sabre Dog) | Afterburning jet |
+| Klimov RD-45F (Mikoyan-Gurevich MiG-15) | Jet |
+| Klimov VK-1F (Mikoyan-Gurevich MiG-17F) | Afterburning jet |
+| Rolls-Royce Avon (Hawker Hunter) | Jet |
+| Rolls-Royce Welland (Gloster Meteor I) | Jet |
 | Walter HWK 109-509A (Me 163B) | Rocket |
 | Pratt & Whitney R-1830 Twin Wasp (Grumman F4F Wildcat) | Propeller |
 | Nakajima Sakae 12 (Mitsubishi A6M2 Zero) | Propeller |
 | Rolls-Royce Merlin 61 (Supermarine Spitfire IX) | Propeller |
+| Rolls-Royce Merlin III (Hawker Hurricane) | Propeller |
+| Rolls-Royce Kestrel (Hawker Fury) | Propeller |
+| Mikulin AM-38 (Ilyushin Il-2) | Propeller |
+| Junkers Jumo 211 (Ju 87 Stuka) | Propeller |
+| BMW VI (Heinkel He 51) | Propeller |
 | Allison V-1710-39 (Curtiss P-40E Warhawk, also with the nacelle of the P-38J Lightning) | Propeller |
 | Daimler-Benz DB 605 (Messerschmitt Bf 109 G) | Propeller |
 | Wright R-1820 Cyclone (Boeing B-17 Flying Fortress) | Propeller |

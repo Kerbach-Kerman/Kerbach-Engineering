@@ -7,7 +7,7 @@ plus Keel: the P-47 Thunderbolt's deep oval cowl (the name is one the recolor pa
 import sys
 from propkit import *
 F4 = 'four' in sys.argv[2:]; NAME = 'r2800_four' if F4 else 'r2800'
-L, XP, RP = 2.45, .44, 2.007 if F4 else 2.032; NB, A0 = (4, 45) if F4 else (3, 90)      # blades and angle of the first
+L, XP, RP = 2.45, .55, 2.007 if F4 else 2.032; NB, A0 = (4, 45) if F4 else (3, 90)      # blades and angle of the first
 root, mat = start(NAME); cylmat = radial_mat('kerbach_radial', 'KSP/Specular'); blurmat = radial_mat('kerbach_blur', 'KSP/Alpha/Translucent')
 def painted(m, sw, pts, seg, at=None):                   # lathe in one plain colour of the sheet, around the centre line or a line of its own
     P = (lambda x, r, a: at@V((r*math.cos(math.radians(a)), r*math.sin(math.radians(a)), -x))) if at else m.p
@@ -66,9 +66,10 @@ for k in range(4):
     b.box('iron', 2.425, .60, e, (.11, .11, .05), .008); b.cyl('iron', 1.745, .455, e, .033, .065, 'along', 8)
 
 # ---- shown with the cowl: the Corsair's smooth ring (the early one's air scoops are in the wings), flaps, a sealed panel on top
-RC = .722
+# Lengths and widths off Jumpei Temma's F4U-1 and F4U-4 sheets: the flat end is station 72 (inches), the lip 4.5 (2 on the later one), the flaps end at 48.2.
+RC = .682
 NF = 4 if F4 else 8; FL = [(-50+i*116/NF, -50+(i+1)*116/NF) for i in range(NF)]             # cowl flaps on each side, a little open
-fwd = lambda x: x-.075*min(1, max(0, (1.29-x)/.29))*F4             # the later cowl reaches further forward
+fwd = lambda x: x-.065*min(1, max(0, (1.30-x)/.30))*F4             # the later cowl reaches further forward
 def scoop(w, PR):
     """Smiling air intake in the lower lip: a crescent that fades into the ring at its ends and towards the back."""
     W, N = 46, 24; d = [0]
@@ -83,9 +84,9 @@ def scoop(w, PR):
     skin([(x0+.02, lambda a: top(a)-.026*s(a), v0), (x0-.002, lambda a: top(a)-.018*s(a), v0), (x0-.008, lambda a: top(a)-.008*s(a), v0), (x0+.004, top, v0)]+[(x, lambda a, q=q, o=o: q+.002+o*s(a), v) for (x, q, v), o in zip(st[1:], out[1:])], 'paint')
     skin([(x0+.06, lambda a: r0-.02, .1), (x0+.0601, lambda a: r0+.12*s(a), .9)], 'dark')
 def front(w):
-    PR = [(fwd(x), q) for x, q in [(.915, .505), (.885, .512), (.872, .532), (.878, .560), (.905, .598), (.96, .640), (1.05, .680), (1.16, .705), (1.29, .717), (1.44, RC), (1.62, .720)]]
+    PR = [(fwd(x), q) for x, q in [(.80, .470), (.76, .484), (.742, .505), (.746, .532), (.775, .575), (.83, .617), (.90, .643), (.98, .661), (1.04, .669), (1.30, .677), (1.62, RC)]]
     w.lathe('paint', PR, 48)
-    w.lathe('dark', [(fwd(x), q) for x, q in ((1.62, .712), (1.20, .695), (1.05, .668), (.95, .610), (.915, .505))], 48)
+    w.lathe('dark', [(fwd(x), q) for x, q in ((1.62, .674), (1.10, .661), (.98, .650), (.88, .610), (.80, .470))], 48)
     if F4: scoop(w, PR)
     def plate(a0, a1, r0, r1, x0, x1, n=16//NF, t=.008):
         P = lambda i, k, d: w.p((x0, x1)[k], (r0, r1)[k]-d, a0+(a1-a0)*i/n); u = lambda i: (a0+(a1-a0)*i/n)/360
@@ -93,12 +94,12 @@ def front(w):
             w.quad([P(i, 0, 0), P(i, 1, 0), P(i+1, 1, 0), P(i+1, 0, 0)], [(u(i), w.bv('paint', .70)), (u(i), w.bv('paint', .99)), (u(i+1), w.bv('paint', .99)), (u(i+1), w.bv('paint', .70))])
             w.quad([P(i+1, 0, t), P(i+1, 1, t), P(i, 1, t), P(i, 0, t)], [(u(i), w.bv('dark', q)) for q in (.1, .9, .9, .1)])
             w.quad([P(i, 1, 0), P(i, 1, t), P(i+1, 1, t), P(i+1, 1, 0)], [w.sw('iron', .5+.1*q, .5) for q in (0, 1, 1, 0)])
-    for a0, a1 in FL: plate(a0+.6, a1-.6, .719, .757, 1.625, 1.84); plate(180-a1+.6, 180-a0-.6, .719, .757, 1.625, 1.84)
-    plate(66.6, 113.4, .719, .713, 1.625, 1.84, 6); plate(230.6, 309.4, .719, .713, 1.625, 1.84, 10)
+    for a0, a1 in FL: plate(a0+.6, a1-.6, .679, .715, 1.625, 1.84); plate(180-a1+.6, 180-a0-.6, .679, .715, 1.625, 1.84)
+    plate(66.6, 113.4, .679, .674, 1.625, 1.84, 6); plate(230.6, 309.4, .679, .674, 1.625, 1.84, 10)
     w.lathe('dark', [(1.66, .54), (1.76, .62), (1.84, .682)], 48)
     for e in EX: w.pipe('iron', [(1.70, .60, e), (1.83, .672, e), (1.94, .715, e), (2.06, .728, e)], .047, 10, 2); w.cyl('dark', 2.058, .728, e, .037, .012, 'along', 10)
 w = Mesh(L); front(w)                                             # standard: flat end that bolts to a fuselage
-w.lathe('paint', [(1.82, .683), (1.90, .698), (2.05, .706), (2.45, .706)], 48, uo=.3); w.lathe('steel', [(2.45, .706), (2.451, 0)], 48)
+w.lathe('paint', [(1.82, .640), (1.90, .668), (1.97, .682), (2.05, .686), (2.12, .688), (2.19, .690), (2.26, .694), (2.33, .699), (2.39, .703), (2.45, .706)], 48, uo=.3)      # short rings, so that the Match button can bend it; w.lathe('steel', [(2.45, .706), (2.451, 0)], 48)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
 TAIL = 4.45
@@ -156,15 +157,19 @@ for a, b_ in zip(SH, SH[1:]):                             # shelf that parts the
     T.quad([T.p(1.03, .690, a), T.p(1.03, .678, a), T.p(1.03, .678, b_), T.p(1.03, .690, b_)], [T.sw('white', .5, .5)]*4)
 
 # ---- propeller: no spinner, tall Hydromatic dome
-h = Mesh(L)
-if F4: h.lathe('alu', [(0, 0), (.004, .045), (.012, .052), (.030, .090), (.065, .118), (.12, .132), (.225, .138), (.24, .152), (.285, .154), (.30, .160), (.34, .172), (.52, .172), (.545, .15), (.555, .065)], 24); h.bolts(.238, .145, 16, .009)
-else: h.lathe('alu', [(0, 0), (.004, .040), (.020, .072), (.055, .094), (.10, .102), (.235, .106), (.25, .122), (.30, .124), (.32, .138), (.34, .148), (.52, .148), (.545, .13), (.555, .065)], 24); h.bolts(.248, .112, 12, .009)
+h = Mesh(L); back = lambda P: [(x+.11, r) for x, r in P]      # as far ahead of the cowl as on the drawings
+if F4: h.lathe('alu', back([(0, 0), (.004, .045), (.012, .052), (.030, .090), (.065, .118), (.12, .132), (.225, .138), (.24, .152), (.285, .154), (.30, .160), (.34, .172), (.52, .172), (.545, .15), (.555, .065)]), 24); h.bolts(.348, .145, 16, .009)
+else: h.lathe('alu', back([(0, 0), (.004, .040), (.020, .072), (.055, .094), (.10, .102), (.235, .106), (.25, .122), (.30, .124), (.32, .138), (.34, .148), (.52, .148), (.545, .13), (.555, .065)]), 24); h.bolts(.358, .112, 12, .009)
 for k in range(NB): h.cyl('steel', XP, .19, A0+360/NB*k, .082, .17, 'out', 14); h.cyl('iron', XP, .27, A0+360/NB*k, .092, .028, 'out', 14)
 p = Mesh(L); pitch = lambda r: math.degrees(math.atan(.75*RP*math.tan(math.radians(26))/r))
 PADDLE = ((.26, .128, .128), (.40, .155, .112), (.60, .245, .080), (.85, .325, .056), (1.15, .362, .040), (1.45, .362, .029), (1.70, .335, .020), (1.86, .275, .014), (1.96, .180, .010), (RP, .070, .006))
 blades(p, XP, RP, NB, [(r, ch, t, min(62, pitch(r))) for r, ch, t in (PADDLE if F4 else ((.26, .128, .128), (.40, .145, .115), (.60, .225, .080), (.85, .292, .055), (1.15, .312, .038), (1.45, .292, .027), (1.72, .240, .019), (1.90, .170, .013), (1.99, .105, .010), (RP, .040, .006)))], A0)
 q = Mesh(L); disc(q, XP, RP)
 
+for m in (y, c, b):                                        # cylinder heads and their pipes drawn in a little, so that the real cowl, 1.36 m wide, covers them
+    for i, v in enumerate(m.v):
+        r = math.hypot(v.x, v.y)
+        if r > .45: q_ = (.45+(r-.45)*.80)/r; m.v[i] = V((v.x*q_, v.y*q_, v.z))
 O = {}
 for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl'), (T, 'Keel')): O[k] = m.obj(k, mat, root)
 O['Cylinders'] = y.obj('Cylinders', cylmat, root)
@@ -172,10 +177,10 @@ hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', cylmat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
 # attachment surfaces. The propeller has none, so it cannot hit anything.
-hull(O['Core'], 'CoreHull1', [(.0, .08), (.10, .13 if F4 else .102), (.34, .172 if F4 else .148), (.555, .15 if F4 else .13)], L, 12); hull(O['Core'], 'CoreHull2', [(.68, .12), (.785, .24), (.985, .318)], L)
+hull(O['Core'], 'CoreHull1', [(.11, .08), (.21, .13 if F4 else .102), (.45, .172 if F4 else .148), (.665, .15 if F4 else .13)], L, 12); hull(O['Core'], 'CoreHull2', [(.68, .12), (.785, .24), (.985, .318)], L)
 hull(O['Bare'], 'BareHull1', [(1.06, .665), (1.52, .665)], L); hull(O['Bare'], 'BareHull2', [(1.52, .58), (1.74, .58)], L); hull(O['Bare'], 'BareHull3', [(1.74, .475), (2.45, .64)], L)
-FRONT_HULL = [(fwd(x), q) for x, q in ((.872, .532), (.96, .640), (1.16, .705), (1.44, .724), (1.84, .724))]
-hull(O['Cowl'], 'CowlHull1', FRONT_HULL, L); hull(O['Cowl'], 'CowlHull2', [(1.84, .700), (2.45, .706)], L)
+FRONT_HULL = [(fwd(x), q) for x, q in ((.742, .505), (.83, .617), (1.04, .669), (1.62, RC), (1.84, .712))]
+hull(O['Cowl'], 'CowlHull1', FRONT_HULL, L); hull(O['Cowl'], 'CowlHull2', [(x, r) for x, r in ((1.90, .668), (2.05, .686), (2.26, .694), (2.45, .706))], L)
 for o, k, g in (('AltCowl', 'AltHull', ring), ('StraightCowl', 'StraightHull', ring0)):
     hull(O[o], k+'1', FRONT_HULL, L)
     hull(O[o], k+'2', [v for x in (1.84, 2.051, 2.58, 3.16) for v in g(x, 18)], L); hull(O[o], k+'3', [v for x in (3.16, 3.71, 4.11, 4.37, TAIL) for v in g(x, 18)], L)
