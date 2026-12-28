@@ -21,7 +21,7 @@ namespace KerbachEngineering
     public static partial class WingEditor
     {
         const string Lock = "KerbachWingEditor";
-        const float Wide = 760, High = 718, Pad = 12, Row = 28, Right = 400, RightWide = Wide - Right - Pad, SmallHigh = 390, FoilWide = 376;
+        const float Wide = 760, High = 718, Pad = 12, Row = 28, Right = 400, RightWide = Wide - Right - Pad, SmallHigh = 420, FuelHigh = 132, FoilWide = 376;
         const float FoilScale = 340;                            // pixels the chord is long in the airfoil's picture
 
         static readonly string[] Naca = { "0012", "0009", "2412", "2415", "4412", "23012", "23015", "6409" };
@@ -43,12 +43,12 @@ namespace KerbachEngineering
 
         static KerbachProceduralWing target;
         static uint craftId;
-        static bool open, small, handles = true, onlyPicked;
+        static bool open, small, handles = true, onlyPicked, fuelShown;      // fuelShown: in the small window
         static int station;                                     // the picked rib: 0 = root
         static WingStation current;                             // a copy of it, changed here and handed back
         static Rect window = new Rect(120, 100, Wide, High);
         static string message = "", number = "", saveName = "";
-        static int shelf;                                       // 0 ready-made, 1 aircraft, 2 files, 3 the player's own, 4 outlines from above
+        static int shelf;                                       // 0 ready-made, 1 aircraft, 2 files, 3 the player's own, 4 outlines from above, 5 fuel
         static Vector2 scroll;
         static List<Airfoil> saved, files;
         static List<Airfoil> ready;
@@ -167,7 +167,7 @@ namespace KerbachEngineering
             if (!open) return;
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && dragging == Drag.None && !Pulling) Find();
             GUI.skin = HighLogic.Skin;
-            window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh : High;
+            window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + (fuelShown ? FuelHigh : 0) : High;
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition), busy = dragging != Drag.None;
             DrawHandles(overWindow || busy);
@@ -218,7 +218,9 @@ namespace KerbachEngineering
                 DrawStations(92);
                 DrawNumbers(Pad, 122);
                 DrawSwitches(Pad, 294, RightWide);
-                Help(352, "Pull the arrows on the wing itself, or type a number.");
+                fuelShown = GUI.Toggle(new Rect(Pad, 352, RightWide, 25), fuelShown, new GUIContent("Fuel", "A tank inside the wing"), GUI.skin.button);
+                if (fuelShown) DrawFuel(Pad, 382);
+                Help(fuelShown ? 382 + FuelHigh : 382, "Pull the arrows on the wing itself, or type a number.");
                 GUI.DragWindow();
                 return;
             }
@@ -351,16 +353,18 @@ namespace KerbachEngineering
 
         // ---- airfoils and outlines to start from
 
-        static readonly string[] Shelves = { "Airfoils", "Aircraft", "Files", "Mine", "Outlines" };
-        static readonly string[] ShelfHints = { "Ready-made airfoils, and any NACA number", "Root and tip airfoils of real aircraft", "Airfoils read from .dat files", "Airfoils you saved", "Ready-made wing shapes, as seen from above. They keep the span and the root" };
+        static readonly string[] Shelves = { "Airfoils", "Aircraft", "Files", "Mine", "Outlines", "Fuel" };
+        static readonly string[] ShelfHints = { "Ready-made airfoils, and any NACA number", "Root and tip airfoils of real aircraft", "Airfoils read from .dat files", "Airfoils you saved", "Ready-made wing shapes, as seen from above. They keep the span and the root", "A tank inside the wing" };
+        static readonly float[] ShelfWide = { 64, 62, 46, 46, 64, 46 };
 
         static void DrawShelves(float y)
         {
-            float w = (RightWide - 4 * 4) / 5;
-            for (int i = 0; i < 5; i++)
-                if (GUI.Toggle(new Rect(Right + i * (w + 4), y, w, 25), shelf == i, new GUIContent(Shelves[i], ShelfHints[i]), GUI.skin.button) && shelf != i) { shelf = i; scroll = Vector2.zero; }
+            float w = Right;
+            for (int i = 0; i < Shelves.Length; w += ShelfWide[i++] + 4)
+                if (GUI.Toggle(new Rect(w, y, ShelfWide[i], 25), shelf == i, new GUIContent(Shelves[i], ShelfHints[i]), GUI.skin.button) && shelf != i) { shelf = i; scroll = Vector2.zero; }
             y += 29;
-            if (shelf == 0)
+            if (shelf == 5) DrawFuel(Right, y);
+            else if (shelf == 0)
             {
                 const float h = 30;
                 w = (RightWide - 3 * 4) / 4;
@@ -424,6 +428,28 @@ namespace KerbachEngineering
             }
         }
 
+        // the tank between the spars, and what is in it
+        static void DrawFuel(float x, float y)
+        {
+            const float row = 25;
+            bool tank = GUI.Toggle(new Rect(x, y, 100, 25), target.tank, new GUIContent("Fuel tank", "Between the spars, from the root outwards. It ends in front of control surfaces"));
+            if (tank != target.tank) { target.tank = tank; target.Edited(); }
+            float litres = target.TankVolume * 1000;
+            GUI.Label(new Rect(x + 104, y, 100, 25), new GUIContent(litres.ToString("#,0", ProfileEditor.Plain) + " L", "What the tank in this one wing holds, all fuels together"));
+            if (tank && Button(x + 206, y, RightWide - 206, "Fill for engines", "Fills it with what the craft's engines burn, in the right proportion")) { message = target.FillForEngines(); ProfileEditor.typing.Clear(); }
+            float reach = target.tankReach * 100;
+            if (ProfileEditor.Number(x, y + row, RightWide, "Reaches", "How far out the tank goes, in percent of the span", ref reach, 10, 100, 5, 5, "%")) { target.tankReach = reach / 100; target.Edited(); }
+            if (!tank) return;
+            y += row;
+            foreach (Fuel fuel in Fuel.All)
+            {
+                y += row;
+                float share = target.Share(fuel.name) * 100;
+                if (ProfileEditor.Number(x, y, RightWide - 92, fuel.title, fuel.hint, ref share, 0, 100, 0, 1, "%")) target.SetShare(fuel.name, share / 100);
+                GUI.Label(new Rect(x + RightWide - 84, y, 90, 25), (litres * target.Share(fuel.name)).ToString("#,0", ProfileEditor.Plain) + " L");
+            }
+        }
+
         static void Take(Airfoil foil)
         {
             current.foil = foil.Clone(); current.thickness = Whole(foil.Thickness); node = -1; message = "";
@@ -481,7 +507,7 @@ namespace KerbachEngineering
 
         // ---- the pictures
 
-        static readonly Color Yellow = new Color(1, .8f, .2f), Blue = new Color(.45f, .7f, 1, .8f);
+        static readonly Color Yellow = new Color(1, .8f, .2f), Blue = new Color(.45f, .7f, 1, .8f), Tank = new Color(1, .55f, .25f, .9f);
 
         static void Node(Vector2 at, bool picked) { ProfileEditor.Square(at, picked ? 5 : 4, picked ? Yellow : Color.white); }
         static bool Near(Vector2 a, Vector2 b) { return (a - b).magnitude <= 9; }
@@ -572,6 +598,13 @@ namespace KerbachEngineering
                         WingStation a = shape.Rib(line[i]), b = shape.Rib(line[i + 1]);
                         ProfileEditor.Line(spot(line[i], a.Front), spot(line[i + 1], b.Front), Color.white, 2);
                         ProfileEditor.Line(spot(line[i], a.Rear), spot(line[i + 1], b.Rear), Color.white, 2);
+                    }
+                    if (target.tank)                            // its outline
+                    {
+                        const int steps = 40;
+                        System.Func<int, bool, Vector2> corner = (i, rear) => { float s = target.tankReach * i / steps; WingStation r = shape.Rib(s); return spot(s, r.Front - r.chord * (rear ? shape.TankRear(s) : WingShape.FrontSpar)); };
+                        for (int i = 0; i < steps; i++) { ProfileEditor.Line(corner(i, false), corner(i + 1, false), Tank, 1.5f); ProfileEditor.Line(corner(i, true), corner(i + 1, true), Tank, 1.5f); }
+                        ProfileEditor.Line(corner(0, false), corner(0, true), Tank, 1.5f); ProfileEditor.Line(corner(steps, false), corner(steps, true), Tank, 1.5f);
                     }
                     foreach (WingNotch notch in shape.notches)
                     {
