@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**223 parts** so far. Click a heading to open its list.
+**224 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -114,7 +114,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Cockpits</b> (52)</summary>
+<summary><b>Cockpits</b> (53)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -156,6 +156,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Bristol Beaufighter Cockpit | UK | WWII, from 1943 | The whole nose of the Beaufighter, blunt and closed, with the pilot high up behind a flat armoured windscreen and a roomy glazed cabin. |
 | Consolidated B-24J Liberator Cockpit | USA | WWII, from 1943 | The deep nose of the B-24J, from the slanted aiming pane to the bulkhead behind the pilots. |
 | Focke-Wulf Fw 190 A-8 Cockpit | Germany | WWII, from 1943 | The pilot's office of the Fw 190 A-8: a thick sloping armoured pane, a sliding hood that runs far back over the fuselage and more switches than any other fighter of its day. |
+| Handley Page Halifax Cockpit | UK | WWII, from 1943 | The nose of the Handley Page Halifax B.II Series IA, the clear one that the B.III kept, from its tip to the frame behind the astrodome. |
 | Hawker Sea Fury Cockpit | UK | WWII, from 1943 | The pilot's office of the Sea Fury: a flat armoured windscreen and a blown bubble hood, set high on a hump so that the pilot can look down over the big engine onto a carrier's deck. |
 | Hawker Typhoon IB Cockpit | UK | WWII, from 1943 | The pilot's office of a late Typhoon IB: a thick flat windscreen and the one-piece bubble hood that replaced the early car doors. |
 | Lavochkin La-5FN Cockpit | USSR | WWII, from 1943 | The pilot's office of the La-5FN: an armoured front pane, a sliding hood and a long glazed tail over a cut-down spine. |

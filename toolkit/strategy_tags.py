@@ -85,6 +85,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachCockpit_pe2 ww2early ussr
         kerbachCockpit_leo451 ww2early fr
         kerbachCockpit_lancaster ww2late uk
+        kerbachCockpit_halifax ww2late uk
         kerbachCockpit_b24j ww2late us
         kerbachCockpit_b26 ww2early us
         kerbachCockpit_b17g ww2late us; kerbachCockpit_tu2 ww2early ussr; kerbachCockpit_mosquito ww2early uk
