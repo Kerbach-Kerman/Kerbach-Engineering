@@ -19,6 +19,7 @@ def paint(out, id):
         for view, pts in p.rivets: rivets([at(c) for c in p.trace(view, pts)])
         for view, pts, sides in p.lines: l = [at(c) for c in p.trace(view, pts)]; seam(*l, c=(118, 120, 124)); [rivets(l, d) for d in ((), (4,), (4, -4))[sides]]
         for c, kind in p.cuts():                         # frames: a slightly brighter band round each window, a line and rivets
+            if kind != 'opening' and c.centroid.x < getattr(p, 'bare', 0): continue      # a tip that is all panes (ju88.py) has only narrow bars, and its net is squeezed there
             if kind == 'opening': band, line = .030, .030
             elif c.area > 1: band, line = .035, .035
             else: band, line = .034, .034
