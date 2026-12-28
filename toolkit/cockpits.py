@@ -17,7 +17,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); the first one, (x, how far behind, how far outside), follows the windscreen's hoop so that no gap opens between them; a short one, (x, how far outside), follows the spine's outline like the glazing behind it
 # tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
 # lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
-# bits = ('mirror',) on the windscreen, ('mast', x, height) on the spine, ('rail', x, x) under the hood
+# bits = ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height) on the spine, ('rail', x, x) under the hood
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
 Cockpit = namedtuple('Cockpit', 'title era country L body sill foot brow arch hood tail lines rivets studs caps bits panel eye kg fuel cost tags text wall')
 COCKPITS = dict(
@@ -39,7 +39,33 @@ COCKPITS = dict(
   ((.36, .60),), (('mirror',), ('mast', 2.50, .60), ('rail', 1.42, 2.44)), 1.14, (1.665, .700), 290, 278, 260,
   'spitfire supermarine merlin fighter british raf cockpit canopy pilot command',
   "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing that runs into the spine. The fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons. Both ends are the Spitfire's own narrow, deep fuselage: attach a Merlin and press its Match button, and the cowl runs straight into it.",
-  'green'))
+  'green'),
+ # Yak-9: V. Kondratyev's drawings (sections and side view 1:50, cockpit 1:20), checked against the Duet table (width .85, .82, .78). Height 0 is the VK-105's flat end, .125 below the propeller line; x = 0 is 2.50 m behind the spinner's tip.
+ yak9=Cockpit('Yakovlev Yak-9 Cockpit', 'ww2early', 'ussr', 2.71,
+  ((0, .443, .102, .590, -.599, 2.75, 2.74), (.30, .446, .070, .596, -.604, 3.0, 2.7), (.735, .436, .055, .602, -.596, 3.3, 2.5), (1.335, .418, .050, .824, -.582, 3.7, 1.9), (1.60, .406, .040, .806, -.562, 4.0, 1.85),
+   (1.80, .398, .020, .732, -.546, 4.0, 1.95), (1.92, .395, .005, .684, -.536, 4.0, 2.2), (2.00, .392, 0, .667, -.529, 4.0, 2.4), (2.10, .389, -.004, .664, -.520, 4.0, 2.42), (2.71, .372, -.030, .645, -.462, 4.0, 2.5)),
+  ((.30, .150, None), (.735, .377, .500), (1.335, .348, .510), (1.60, .336, .515), (1.70, .318, .519), (1.80, .280, .533), (1.87, .240, None), (1.92, .200, None), (1.96, .152, None), (1.985, .100, None), (2.00, .045, None)),
+  (.305, .150, None), (.490, .110, .775), ((.735, .377, .500), (.735, .320, .645), (.735, .270, .735), (.735, .200, .797), (.735, .115, .826), (.735, 0, .833)),
+  ((.735, 0, .006), (.79, .79, .378, .501, .378, .501, .838, 1.95), (1.04, 1.04, .366, .505, .366, .505, .838, 1.95), (1.285, 1.285, .354, .509, .354, .509, .834, 1.93), (1.345, .012)),
+  (1.336, 2.00),
+  (([(0.000, 0.309), (1.350, 0.309)], 2),
+   ([(0.105, 0.309), (0.105, -0.040)], 2),
+   ([(0.355, 0.545), (0.355, 0.309)], 1),
+   ([(1.350, 0.309), (1.350, -0.125)], 2),
+   ([(0.000, -0.065), (0.105, -0.040), (0.220, 0.020), (0.350, 0.045), (0.500, 0.049), (0.750, 0.033), (1.000, -0.005), (1.200, -0.060), (1.350, -0.123), (1.550, -0.220), (1.750, -0.335), (1.900, -0.430), (2.000, -0.470), (2.120, -0.481)], 0),
+   ([(1.430, -0.171), (1.700, -0.225), (2.000, -0.290), (2.300, -0.365), (2.430, -0.410), (2.475, -0.440), (2.485, -0.480)], 1),
+   ([(2.090, 0.685), (2.090, 0.530), (2.710, 0.530)], 0),
+   ([(2.130, 0.685), (2.130, 0.570), (2.660, 0.570), (2.660, 0.685)], 1),
+   ([(2.710, 0.311), (1.500, 0.309), (1.465, 0.301), (1.439, 0.278), (1.430, 0.248), (1.439, 0.218), (1.465, 0.195), (1.500, 0.187), (2.710, 0.213)], 0),
+   ([(2.710, 0.191), (1.500, 0.165), (1.465, 0.157), (1.439, 0.137), (1.430, 0.109), (1.439, 0.081), (1.465, 0.061), (1.500, 0.053), (2.710, 0.097)], 0),
+   ([(2.710, 0.080), (1.500, 0.035), (1.465, 0.028), (1.439, 0.010), (1.430, -0.015), (1.439, -0.040), (1.465, -0.058), (1.500, -0.065), (2.710, -0.015)], 0),
+   ([(2.500, -0.048), (1.500, -0.085), (1.465, -0.092), (1.439, -0.110), (1.430, -0.136), (1.439, -0.161), (1.465, -0.180), (1.500, -0.187), (2.500, -0.146)], 0)),
+  ([(0.020, 0.283), (1.330, 0.283)], [(0.130, 0.255), (0.130, -0.005)], [(0.550, 0.255), (0.550, 0.075)], [(0.950, 0.255), (0.950, 0.025)], [(1.400, 0.465), (1.400, -0.115)], [(2.080, 0.505), (2.080, 0.335)], [(2.680, 0.505), (2.680, 0.335)]),
+  ((0.14, 0.335), (0.32, 0.335), (0.32, 0.515), (0.135, 0.195), (0.135, 0.055), (1.32, 0.175), (1.32, -0.015), (1.57, -0.22), (1.72, -0.251), (1.86, -0.283), (2.01, -0.315), (2.15, -0.35), (2.29, -0.385), (2.42, -0.43)), (), (('glassbrow',), ('mast', 2.045, .62), ('rail', .75, 1.78),
+   ('scoop', (.475, .350, -.785), (.478, .358, -.803), (.50, .366, -.820), (.62, .380, -.833), (.90, .385, -.838), (1.15, .380, -.832), (1.50, .372, -.800), (1.745, .366, -.768))), .52, (1.19, .712), 280, 0, 255,
+  'yak yak-9 yakovlev klimov vk-105 fighter soviet russian vvs cockpit canopy pilot command',
+  "The pilot's office of the Yak-9: a framed windscreen, a sliding hood and a long glazed tail that lets the pilot see behind. The radiator hangs under the floor, the fuel sits in the wings, so this part carries none. Both ends are the Yak's own deep, narrow fuselage: attach a VK-105 and press its Match button, and the cowl runs straight into it.",
+  'grey'))
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95'.split()
@@ -49,7 +75,7 @@ def tile(id): i = PLACES.index(id); return i//PER+1, 4+(i % 2)*(TILE+8), 4+(i % 
 def rects(id):
     """Where the pieces of one cockpit lie on its picture: half the skin (belly to crown, true to scale), the two ends and plain paint for the frames."""
     k = COCKPITS[id]; n, x, y = tile(id); s = scale(k)
-    return n, dict(skin=(x+8, y+8, round(girth(k)*s), round(k.L*s)), end=(x+744, y+8, 264, 264), back=(x+744, y+290, 264, 264), plain=(x+744, y+572, 120, 120), metal=(x+880, y+572, 120, 120), dark=(x+744, y+710, 120, 120))
+    return n, dict(skin=(x+8, y+8, round(girth(k)*s), round(k.L*s)), end=(x+744, y+8, 264, 264), back=(x+744, y+290, 264, 264), plain=(x+744, y+572, 120, 120), metal=(x+880, y+572, 120, 120), dark=(x+744, y+710, 120, 120), scoop=(x+744, y+842, 264, 100), grille=(x+744, y+954, 264, 54))
 def scale(k): return min(720/girth(k), 1000/k.L)        # picture points per metre
 def uv(id, name, u, v): n, r = rects(id); x, y, w, h = r[name]; return (x+u*w)/SIZE_C, 1-(y+v*h)/SIZE_C
 SIZE_O = 2048                                           # the shared office picture: 16 dials, then plain materials
@@ -71,6 +97,7 @@ def edge(k, x):
     """(half width, up) of the opening's edge; before and behind the opening the point of the skin that carries on from it."""
     s = k.sill; pts = [(a, y, height(lerp(k.body, a), y) if z is None else z) for a, y, z in s]
     if x <= s[0][0]+1e-9 or x >= s[-1][0]-1e-9: y = pts[0 if x <= s[0][0]+1e-9 else -1][1]; return y, height(lerp(k.body, x), y)
+    if any(p[2] is None and q[2] is None and p[0] <= x <= q[0] for p, q in zip(s, s[1:])): y = lerp(pts, x)[0]; return y, height(lerp(k.body, x), y)      # between two points on the skin it stays on the skin
     return lerp(pts, x)
 def opened(k, x): return k.sill[0][0]+1e-6 < x < k.sill[-1][0]-1e-6
 def outline(k, x, grow=0.):
@@ -170,14 +197,14 @@ def canopy(k, id, fr, gl, off):
     inn = (off, k.wall); F0, F1 = b.at(fx, fy, fz+.004), b.at(bx, by, bz); L0, L1 = mir([F0])[0], mir([F1])[0]
     pane(fr, gl, inn, [[F0, L0], [F1, L1]], (.045, .030, .026, .026), C, sw, 2)                                                            # flat front pane
     for m in (lambda c: c, mir): pane(fr, gl, inn, [m([F0, F1]), m(resample(A[:3], (0, .5, 1)))], (.012, .034, .030, .020), C, sw, 3)         # side panes, from the front pane to the hoop
-    pane(fr, None, inn, [[F1, L1], full(A[2:])], (.01, .01, .01, .01), C, sw, 5, solid=True)                                                 # metal brow
+    glass = ('glassbrow',) in k.bits; pane(fr, gl if glass else None, inn, [[F1, L1], full(A[2:])], (.026, .030, .022, .022) if glass else (.01, .01, .01, .01), C, sw, 5, solid=not glass)                                                 # metal brow
     H = [resample(full(hoop(b, k, h)), [i/48 for i in range(49)]) for h in k.hood]; D = b.at((k.hood[0][0]+k.hood[-1][0])/2, 0, k.arch[0][2]+.1)
     M_ = []
     for p, q in zip(H, H[1:]): M_ += [p, [(u+v)/2 for u, v in zip(p, q)]] if (p[0]-q[0]).length > .2 else [p]
     pane(fr, gl, inn, M_+[H[-1]], (.024, .034, .030, .030), D, sw, 2*NH)
     if k.tail:
         x0, x1 = k.tail; T = []
-        for x in (x0, (x0+x1)/2, x1): p = outline(k, x)[NS:]; s = max(0, p[0][1]); T.append(full([b.at(x, y, z) for y, z in tail_curve(k, x)]))
+        for x in sorted({x0, (x0+x1)/2, x1, *(q[0] for q in k.sill if x0+.01 < q[0] < x1)}): p = outline(k, x)[NS:]; s = max(0, p[0][1]); T.append(full([b.at(x, y, z) for y, z in tail_curve(k, x)]))
         pane(fr, gl, inn, T, (.022, .030, .030, .030), b.at((x0+x1)/2, 0, .3), sw, 2*NH, thick=.006)
 def tail_curve(k, x):
     """The spine's own outline from sill to crown, for glazing that follows it."""
@@ -233,7 +260,7 @@ def inner(k, b):
     b.block(col, q, q+.022, -w, w, zs-.05, zs+.50, lean=.075); b.block(S('leather'), q-.028, q, -w+.03, w-.03, zs+.05, zs+.47, lean=.070, skip='k')
     for m in (1, -1): b.block(S('belt'), q-.034, q-.028, m*.085-.021, m*.085+.021, zs+.12, zs+.505, lean=.064, skip='k')
     # armour and head rest in front of the rear glazing
-    y, z = edge(k, xk); ht = min(k.body[-2][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
+    y, z = edge(k, xk); ht = min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
     for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
     b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
     if k.tail:                                                                                                                         # shelf under the rear glazing
@@ -280,6 +307,7 @@ def build(out, id):
             for (z0, w0, t0), (z1, w1, t1) in zip(((z, .055, .014), (z+h*.95, .024, .007)), ((z+h*.95, .024, .007), (z+h, .006, .003))):
                 for m in (1, -1):
                     for a, c in ((-1, 0), (0, 1)): e = lambda w, t, u: (u*w, m*t*(1-abs(u))); (p0, q0), (p1, q1), (p2, q2), (p3, q3) = e(w0, t0, a), e(w0, t0, c), e(w1, t1, c), e(w1, t1, a); fr.sheet(P('plain'), [(x+p0, q0, z0), (x+p1, q1, z0), (x+p2, q2, z1), (x+p3, q3, z1)], (a+c, m*3, 0))
+        if bit[0] == 'scoop': scoop(k, id, b, fr, bit[1:])
         if bit[0] == 'rail':
             x0, x1 = bit[1:]; X = [x0+(x1-x0)*i/6 for i in range(7)]
             for m in (1, -1): fr.tube(P('plain'), [(x, m*(edge(k, min(x, k.sill[-1][0]))[0]+.012), edge(k, min(x, k.sill[-1][0]))[1]-.010) for x in X], .011, 6)
@@ -289,12 +317,27 @@ def build(out, id):
     if IVA: [bpy.data.objects.remove(o) for o in (skin, panes_)]; return interior(out, id, root, (frames, inside))
     hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in k.body for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
     hull(frames, 'CanopyHull', [p*1.0 for h in k.hood[::2] for p in full(hoop(b, k, h))[::6]]+[b.at(k.foot[0], m*k.foot[1], edge(k, k.foot[0])[1]) for m in (1, -1)]+[b.at(k.sill[-1][0], y, z) for y, z in ((0, k.body[-2][3]), (.2, .55), (-.2, .55))], 0)
+    for q in k.bits:
+        if q[0] == 'scoop': hull(frames, 'ScoopHull', [b.at(*p) for c in (q[1], q[4], q[6], q[-1]) for p in tub(k, *c)[::2]], 0)
     # way in and out on the left, beside the seat: KSP looks for trigger boxes with these tags on layer 21. Local Z (Blender Y) points into the part, local Y (Blender Z) to the roof
     ex = k.eye[0]; z = edge(k, ex)[1]; side = lerp(k.body, ex)[0]; d, u = V((1, 0, 0)), V((0, -1, 0))
     for t in ('Airlock', 'Ladder'):
         e = empty(t.lower(), b.at(ex, -side-.20, z-.05), 0, root); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = t, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.60, .45, .50)
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/cockpit_{id}.mu'))
 
+def tub(k, x, a, z, n=5., N=16, lean=.18):
+    """Section of the radiator housing, from the left edge (inside the belly) round below to the right one; its upper part leans forward at the mouth."""
+    t = lerp(k.body, x)[3]+.20; P = []; low = next(q for q in k.bits if q[0] == 'scoop')[1][2]
+    for i in range(N+1): c, s = math.cos(math.pi*i/N), math.sin(math.pi*i/N); u = t-(t-z)*s**(2/n); P.append((x-lean*max(0, 1-(x-.475)/.4)*(u-low), -a*math.copysign(abs(c)**(2/n), c), u))
+    return P
+def scoop(k, id, b, fr, I):
+    x0 = I[0][0]; T = [tub(k, *q) for q in I]; g = lengths([p[1:] for p in T[4]]); N = len(g)-1; run = I[-1][0]-x0
+    def strip(A, B, tex, inwards=False):
+        for i in range(N): q = [b.at(*A[i]), b.at(*B[i]), b.at(*B[i+1]), b.at(*A[i+1])]; c = sum(q, V((0, 0, 0)))/4; o = V((c.x, c.y-b.at(0, 0, I[0][2]+.10).y, 0)); fr.face(q, [tex(i, 0), tex(i, 1), tex(i+1, 1), tex(i+1, 0)], -o if inwards is True else inwards or o)
+    for r in range(len(T)-1): strip(T[r], T[r+1], lambda i, e, r=r: uv(id, 'scoop', (I[r+e][0]-x0)/run, abs(2*g[i]/g[-1]-1)))
+    _, a, z = I[0]; lip, deep = tub(k, x0-.004, a-.014, z+.014), tub(k, x0+.16, a-.02, z+.02); strip(T[0], lip, lambda i, e: uv(id, 'plain', i/N, e), V((0, 0, 1))); strip(lip, deep, lambda i, e: uv(id, 'dark', i/N, e), True)
+    x = x0+.15; w = a-.012; t = z+.36; fr.face([b.at(x, y, u) for y, u in ((-w, z+.012), (w, z+.012), (w, t), (-w, t))], [uv(id, 'grille', *q) for q in ((0, 1), (1, 1), (1, 0), (0, 0))], V((0, 0, 1)))
+    x, a, z = I[-1]; fr.sheet(lambda u, v: uv(id, 'dark', u, v), T[-1], (1, 0, 0))
 def interior(out, id, root, objs):
     k = COCKPITS[id]; b = B(k.L); root.name = 'cockpit_iva_'+id
     # KSP hangs an interior in its part turned half round the line between the part's Y and -Z; undo that, so that everything below is in the part's own measures
