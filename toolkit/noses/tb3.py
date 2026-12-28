@@ -48,8 +48,7 @@ def cell(u0, u1, v0, v1, a=.03, b=None): b = a if b is None else b; return ('net
 
 RIMLINE = ((3.54, .768), (3.60, .735), (3.68, .713), (3.75, .708), (3.84, .715), (3.92, .735), (4.04, .782), (4.15, .835), (4.25, .892), (4.35, .955), (4.42, 1.005), (4.47, 1.03))      # edge of the pilots' cockpit in the side view
 def shape():
-    ring = [(GUN[0]+GUN[1]*math.cos(2*math.pi*i/40), GUN[1]*math.sin(2*math.pi*i/40)) for i in range(21)]; ring[0] = (ring[0][0], 0); ring[-1] = (ring[-1][0], 0)
-    win = [('side', ((.70, -.365), (1.07, -.365), (1.07, .135)), .012, 'glass'), ('side', rect(1.18, 1.53, -.085, .145), .02, 'glass'), ('side', rect(2.055, 2.385, -.085, .145), .02, 'glass'), ('side', ((1.17, -.49), (1.40, -.49), (1.285, -.71), (1.17, -.71)), .012, 'glass'), ('side', rect(4.60, 4.835, .215, .44), .02, 'glass'), ('top', [*ring, (GUN[0], -.02)][:21], 0, 'hole')]
+    win = [('side', ((.70, -.365), (1.07, -.365), (1.07, .135)), .012, 'glass'), ('side', rect(1.18, 1.53, -.085, .145), .02, 'glass'), ('side', rect(2.055, 2.385, -.085, .145), .02, 'glass'), ('side', ((1.17, -.49), (1.40, -.49), (1.285, -.71), (1.17, -.71)), .012, 'glass'), ('side', rect(4.60, 4.835, .215, .44), .02, 'glass')]                 # the gunner's ring stays closed: a turret of the mod goes there
     b = skin_of(win, [('side', ((.53, MID+.02), (.53, RIM-.02)), 2), ('side', ((STEP, MID), (STEP, RIM)), 1), ('side', ((3.31, -1.10), (3.31, .90)), 1), ('side', ((4.56, -1.12), (4.56, 1.0)), 1)],
         [('side', ((x, -1.0 if x > STEP else -.40), (x, .46))) for x in (1.58, 2.01, 2.45, 2.86, 3.73, 4.14)]+[('side', ((.09, RIM-.035), (.5, RIM-.035))), ('side', ((.26, MID+.035), (.5, MID+.035))), ('side', ((.32, .44), (.40, -.38)))])
     A, B_, C_, W = b.joints; full = B_
