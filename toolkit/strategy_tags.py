@@ -54,7 +54,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late''',
     cockpit='''
         kerbachCockpit_spitfire ww2early uk; kerbachCockpit_yak9 ww2early ussr; kerbachCockpit_p40e ww2early us
-        kerbachCockpit_bf109g ww2early de''',
+        kerbachCockpit_bf109g ww2early de;   kerbachCockpit_cr42 interwar it''',
     # structure has no role word of its own: era only
     none='''
         kerbachShape_procedural_fuselage ww1''',
