@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace KerbachQA
@@ -29,10 +30,32 @@ namespace KerbachQA
             DontDestroyOnLoad(gameObject);
             Application.runInBackground = true;
             string home = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "KerbachQA");
+            CleanUp(Path.Combine(home, "reports"));
             report = new Report(Path.Combine(home, "reports", DateTime.Now.ToString("yyyy-MM-dd_HHmmss")));
             Application.logMessageReceived += report.OnLog;
             Step("start", 1800);
             StartCoroutine(Run(Path.Combine(home, "run.cfg")));
+        }
+
+        // Only the newest run keeps its pictures and craft; of older ones report.json stays (a few hundred KB at most).
+        // Also removes the thumbnails KSP makes of the test craft. Touches nothing but folders named like a run.
+        static void CleanUp(string reports)
+        {
+            if (!Directory.Exists(reports)) return;
+            string thumbs = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "Ships", "@thumbs");
+            foreach (string folder in Directory.GetDirectories(reports))
+            {
+                string run = Path.GetFileName(folder);
+                if (!Regex.IsMatch(run, @"^\d{4}-\d\d-\d\d_\d{6}$")) continue;
+                try
+                {
+                    foreach (string file in Directory.GetFiles(folder))
+                        if (file.EndsWith(".jpg") || file.EndsWith(".craft") || file.EndsWith(".loadmeta")) File.Delete(file);
+                    string made = Path.Combine(thumbs, run);
+                    if (Directory.Exists(made)) Directory.Delete(made, true);
+                }
+                catch (IOException e) { Debug.LogWarning("[KerbachQA] could not clean up " + run + ": " + e.Message); }
+            }
         }
 
         void OnDestroy()
