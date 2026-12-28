@@ -429,7 +429,7 @@ namespace KerbachEngineering
             GUI.Label(new Rect(x + 104, y, 100, 25), new GUIContent(litres.ToString("#,0", Plain) + " L", "What a tank in here holds, all fuels together"));
             if (!tank) return;
             if (Button(x + 206, y, RightWide - 206, "Fill for engines", "Fills it with what the craft's engines burn, in the right proportion")) { message = target.FillForEngines(); typing.Clear(); }
-            foreach (KerbachProceduralFuselage.Fuel fuel in KerbachProceduralFuselage.Fuels)
+            foreach (Fuel fuel in Fuel.All)
             {
                 y += row;
                 float share = target.Share(fuel.name) * 100;

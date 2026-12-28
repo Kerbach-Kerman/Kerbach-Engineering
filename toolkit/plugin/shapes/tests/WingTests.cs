@@ -134,6 +134,18 @@ static class WingTests
         Near(body.area, 7.5, .01, "tapered area"); Near(body.taper, .5, .005, "tapered taper"); Near(body.sweep, Math.Atan(.1) * 180 / Math.PI, .05, "tapered sweep");
         Check(body.skin.vertices.Max(v => v.x) > 5.03f && body.skin.vertices.Max(v => v.x) < 5.06f, "round tip");
         body = Sound(Wing(3, false, false, Rib(0, 3, 0, "0006"), Rib(1, .02f, 1.49f, "0006")), "delta"); Near(body.taper, .01, .012, "delta taper"); Near(body.sweep, 26.4, .5, "delta sweep");
+        // the tank: grows with its reach, twice the size holds eight times as much, lies inside the wing, and keeps out of a control surface's room
+        {
+            Vector3 at, far; WingShape box = Wing(4, false, false, Rib(0, 2, 0, "0012"), Rib(1, 2, 0, "0012")).Ready();
+            float all = box.Tank(1, out far), half = box.Tank(.5f, out at);
+            Near(half, all / 2, 1e-3, "half a tank"); Near(at.x, 1, .01, "its centre along the span"); Near(far.x, 2, .01, "centre of the whole one"); Near(at.z, 0, 1e-3, "its height");
+            // the thickness formula of a 0012 between .15 and .65 of the chord, integrated
+            double exact = 0; for (int i = 0; i < 1000; i++) { double x = .15 + .5 * (i + .5) / 1000; exact += 2 * .6 * (.2969 * Math.Sqrt(x) - .126 * x - .3516 * x * x + .2843 * x * x * x - .1036 * x * x * x * x) * .5 / 1000; }
+            Near(all, exact * 2 * 2 * 4, .01 * all, "tank of a 0012"); Check(at.y > .15f && at.y < .3f, "tank lies at " + at.y);
+            Near(Wing(8, false, false, Rib(0, 4, 0, "0012"), Rib(1, 4, 0, "0012")).Ready().Tank(1, out far), 8 * all, 1e-2 * all, "tank of a wing twice the size");
+            box.notches = new List<WingNotch> { new WingNotch { from = .5f, to = .9f, hinge = .55f } };
+            box.Ready(); Check(box.Tank(1, out far) < .95f * all && Math.Abs(box.Tank(.5f, out at) - half) < 1e-4f && box.TankRear(.7f) < .53f, "tank in a control surface's room");
+        }
         // the top is at -z, the nose at +y
         Check(Wing(3, false, false, Rib(0, 1, 0, "4412"), Rib(1, 1, 0, "4412")).Ready().Point(.5f, .4f, .1f).z < 0 && Wing(3, false, false, Rib(0, 1, 0, "4412"), Rib(1, 1, 0, "4412")).Ready().Point(.5f, 0, 0).y > .49f, "which way is up");
         Check(Wing(3, false, false, Rib(0, 1, 0, "0012", 0, 5), Rib(1, 1, 0, "0012", 0, 5)).Ready().Point(.5f, 0, 0).z < -.01f, "twist lifts the nose");
