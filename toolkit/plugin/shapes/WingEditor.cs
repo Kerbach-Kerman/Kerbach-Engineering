@@ -576,7 +576,7 @@ namespace KerbachEngineering
                     foreach (WingNotch notch in shape.notches)
                     {
                         WingStation a = shape.Rib(notch.from), b = shape.Rib(notch.to);
-                        Vector2 p = spot(notch.from, a.Front - a.chord * notch.hinge), q = spot(notch.to, b.Front - b.chord * notch.hinge);
+                        Vector2 p = spot(notch.from, a.Front - a.chord * notch.hinge), q = spot(notch.to, b.Front - b.chord * notch.Outer);
                         ProfileEditor.Line(p, q, Blue, 1.5f); ProfileEditor.Line(p, spot(notch.from, a.Rear), Blue, 1.5f); ProfileEditor.Line(q, spot(notch.to, b.Rear), Blue, 1.5f);
                     }
                     for (int i = 0; i < count; i++) { WingStation r = target.GetStation(i); Node(spot(r.at, r.Front), i == station); Node(spot(r.at, r.Rear), i == station); }
