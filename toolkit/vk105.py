@@ -1,41 +1,29 @@
 """Klimov VK-105PF with the Yak-9's three-blade propeller and hollow spinner. Usage: python vk105.py OUTDIR
-Needs kerbach_vk105.png (vk105_sheet.py) next to the shared sheet. x = 0 is the tip of the spinner, heights are measured from the propeller line.
+Needs kerbach_vk105.png (vk105_sheet.py) and kerbach_vk105_cowl.png (vk105_cowl_sheet.py) next to the shared sheet. Cowl sections are in vk105_cowl.py. x = 0 is the tip of the spinner, heights are measured from the propeller line.
 Cowl, spinner, stubs, oil cooler and blade are measured from V. Kondratyev's Yak-9 drawings. Engine about 2.03 m long, propeller 3.00 m.
 The propeller shaft runs above the crankcase, between the banks, so a cannon can fire through it. x = 2.50 is the firewall. Looks are the same as the R-1830's."""
 import sys
-from v12kit import *
-L, XP, RP, X0, TAIL = 2.50, .40, 1.50, 2.10, 4.25
-root, mat = start('vk105'); mymat = own_mat('kerbach_vk105', 'KSP/Specular', 'kerbach_vk105'); blurmat = own_mat('kerbach_vk105_blur', 'KSP/Alpha/Translucent', 'kerbach_vk105')
+from vk105_cowl import *
+XP, RP = .40, 1.50
+root, mat = start('vk105'); mymat = own_mat('kerbach_vk105', 'KSP/Specular', 'kerbach_vk105'); cowlmat = own_mat('kerbach_vk105_cowl', 'KSP/Bumped Specular', 'kerbach_vk105_cowl', True); blurmat = own_mat('kerbach_vk105_blur', 'KSP/Alpha/Translucent', 'kerbach_vk105')
 e = V12(L, x0=.86, pitch=.17, crank=-.28, wide=.095); e.COVER_PTS = [(.095, .545), (.091, .562), (.058, .582), (-.058, .582), (-.091, .562), (-.095, .545)]
 BOX, ROUND = own(416, 512, 256, 512), own(416, 512, 512, 768)
 
-# ---- the cowl's outline: distance behind the spinner tip, half width, height, depth, height of the widest place, squareness above and below
-ST = [(.525, .305, .305, .305, 0, 2, 2), (.60, .325, .322, .360, .01, 2.15, 2), (.70, .350, .342, .425, .02, 2.4, 2.05), (.82, .380, .362, .490, .03, 2.7, 2.1), (.95, .402, .378, .545, .05, 2.8, 2.1), (1.10, .415, .391, .585, .05, 2.8, 2.15),
-      (1.30, .428, .402, .625, .05, 2.8, 2.2), (1.50, .436, .411, .655, .05, 2.7, 2.2), (1.70, .443, .419, .680, .04, 2.7, 2.2), (1.90, .450, .427, .695, .03, 2.6, 2.2), (X0, .455, .435, .705, .02, 2.6, 2.2), (L, .460, .450, .710, 0, 2.5, 2.2)]
-def shape(x):
-    x = min(max(x, ST[0][0]), ST[-1][0])
-    for p, q in zip(ST, ST[1:]):
-        if x <= q[0]: t = (x-p[0])/(q[0]-p[0]); return [a+(b-a)*t for a, b in zip(p[1:], q[1:])]
-def lerp(a, b, t): return a+(b-a)*t
-def ease(t): t = min(1, max(0, t)); return t*t*(3-2*t)
 def egg(W, T, B, m, nu, nl, n=48):
     P = []
     for j in range(n):
         a = 2*math.pi*j/n; c, s = math.cos(a), math.sin(a); k = 2/(nu if s > 0 else nl); P.append((math.copysign(abs(c)**k, c)*W, m+math.copysign(abs(s)**k, s)*((T-m) if s > 0 else (B+m))))
     return P
-def ring(x, n=48): return egg(*shape(x), n)
-def side(x, u, o=.004):                                  # half width of the skin at height u
-    W, T, B, m, nu, nl = shape(x); d, k = ((u-m)/(T-m), nu) if u > m else ((m-u)/(B+m), nl); return W*(1-min(1, d)**k)**(1/k)+o
-def height(x, s, o=.004):                                # height of the skin at half width s, upper side
-    W, T, B, m, nu, nl = shape(x); return m+(T-m)*(1-min(1, abs(s)/W)**nu)**(1/nu)+o
+def side(x, u, o=.004): return reach(x, u)+o             # half width of the skin at height u
 
 # ---- the engine on its own picture. All of the engine is in the Bare look, because the cowl is closed all round
-y = Mesh(L); e.blocks(y)
+SL = .090                                                # height of the exhaust slot
+y = Mesh(L); e.blocks(y); y.v = [V((v.x*.96, v.y, v.z)) for v in y.v]      # the heads just fit between the cowl's sides
 def stubs(m):                                            # six pipes a side in groups of 1, 2, 2, 1, as on the Yak
     cyl = e.cyl
     for i, x in enumerate(cyl):
-        d = (0, .042, -.042, .042, -.042, 0)[i]; w = side(x+.08, .11, 0)-e.bp(1, e.wide, e.port)[0]
-        e.cyl = [x]; e.stubs(m, path=((-.02, 0, 0), (.6*w, .012+.4*d, 0), (w+.028, .062+.85*d, -.012), (w+.085, .150+d, -.040)))
+        d = (0, .042, -.042, .042, -.042, 0)[i]; w = side(x+.08, SL, 0)-e.bp(1, e.wide, e.port)[0]
+        e.cyl = [x]; e.stubs(m, path=((-.02, 0, 0), (.6*w, .012+.4*d, 0), (w+.028, .045+.85*d, -.012), (w+.085, .128+d, -.040)))
     e.cyl = cyl
 stubs(y)
 e.crankcase(y, .85, 1.95, [(.85, .30), (1.00, .50), (1.35, .92), (1.50, 1), (1.85, 1), (1.95, .8)], pan=((.175, -.10), (.13, -.23), (.05, -.29)))
@@ -82,79 +70,79 @@ b.pipe('iron', at((L-.06, .32, -.58), (L-.06, -.32, -.58)), .014, 6, 1)
 c.lathe('dark', [(.527, .28), (.5275, 0)], 24)           # always there, hidden behind the spinner
 
 # ---- cowl
-SL = .11                                                 # height of the exhaust slot
-def paintskin(w, X, sec, v, n=48):                       # wraps the paint sheet once around
-    for (x0, v0), (x1, v1) in zip(zip(X, v), zip(X[1:], v[1:])):
-        A, B = sec(x0), sec(x1); a, z = w.bv('paint', v0), w.bv('paint', v1)
-        for j in range(n):
-            k = (j+1) % n; w.quad([pt(w, x0, *A[j]), pt(w, x1, *B[j]), pt(w, x1, *B[k]), pt(w, x0, *A[k])], [(.25+j/n, a), (.25+j/n, z), (.25+(j+1)/n, z), (.25+(j+1)/n, a)])
-FRONT = [p[0] for p in ST[:-1]]
-def front(w):
-    paintskin(w, FRONT, ring, [(x-.525)/(L-.525) for x in FRONT]); cap(w, .5255, ring(.525), flat('iron'))
-    X = [.855, .87, .90]+[.90+1.12*i/7 for i in range(1, 8)]+[2.05, 2.065]; H = [.35, .75, 1]+[1]*7+[.75, .35]
+def front(w, sec):
+    top = lambda x, s, o=.004: crown(ring if x < XF else sec, x, s)+o; paint = patch('cooler')
+    cap(w, X0+.0005, ring(X0), plain('iron'))
+    X = [.885, .90, .93]+[.93+1.10*i/7 for i in range(1, 8)]+[2.075, 2.10]; H = [.35, .75, 1]+[1]*7+[.75, .35]
     for s in (1, -1):                                    # dark slot with a raised rim, stubs come out of it
-        skin(w, [(x, [(s*side(x, SL+z*h), SL+z*h) for z in (-.044, 0, .044)]) for x, h in zip(X, H)], flat('black'))
+        skin(w, [(x, [(s*side(x, SL+z*h), SL+z*h) for z in (-.044, 0, .044)]) for x, h in zip(X, H)], plain('black'))
         for z in (.047, -.047): w.pipe('iron', at(*[(x, s*side(x, SL+z*h, .002), SL+z*h) for x, h in zip(X, H)]), .006, 4, 1)
-    X = [.70, .72, .76, .90, 1.05, 1.17, 1.20]; H = [.3, .8, 1, 1, 1, .8, .3]; S = .215                                                                     # groove of the machine gun, left side only, its blast tube in it
-    skin(w, [(x, [(S+z*h, height(x, S+z*h)) for z in (-.032, 0, .032)]) for x, h in zip(X, H)], flat('black'))
-    for z in (-.034, .034): w.pipe('iron', at(*[(x, S+z*h, height(x, S+z*h, .001)) for x, h in zip(X, H)]), .005, 4, 1)
-    w.pipe('iron', at((.86, S, height(.86, S, -.004)), (1.19, S, height(1.19, S, -.004))), .016, 8, 1); w.cyl('black', .858, *sq(S, height(.86, S, -.004)), .010, .006, 'along', 8)
-    n, m = 8, 8; bx = lambda i: 1.56+.46*(i/n); bw = lambda i: .055*(math.sin(math.pi*(i/n)**.6))**.8 if 0 < i < n else 0                                  # teardrop over the gun's breech
-    skin(w, [(bx(i), [(S+bw(i)*q, height(bx(i), S+bw(i)*q, -.004)+.034*(bw(i)/.055)*(1-q*q)) for q in (-1+2*j/m for j in range(m+1))]) for i in range(n+1)], main('paint', .5, .7, .1))
-    # oil cooler under the nose
-    I = [(.905, .185, .665), (.92, .200, .690), (.98, .212, .708), (1.15, .220, .722), (1.40, .220, .730), (1.55, .210, .730), (1.68, .195, .722)]
-    P = lambda a, z, t=-.36: [(a, t), (a, -(z-.075)), (a-.022, -(z-.022)), (a-.075, -z), (-a+.075, -z), (-a+.022, -(z-.022)), (-a, -(z-.075)), (-a, t)]
-    skin(w, [(x, P(a, z)) for x, a, z in I], main('paint', .55, .95, .4))
-    cap(w, .905, P(.185, .665, -.46)[::-1], main('paint', .60, .64, .1)); cap(w, .9035, P(.170, .650, -.505)[::-1], (.4, .6, Mesh.bv('dark', .3), Mesh.bv('dark', .7)))
-    cap(w, 1.68, P(.195, .722, -.60), flat('black'), False)
-w = Mesh(L); front(w); ZE, RE = -.125, .625               # centre and radius of the flat end: a 1.25 m circle
-def flare(x):
-    t = max(0, (x-X0)/(L-X0)); t = .55*t**1.6+.45*ease(t); W, T, B, m, nu, nl = shape(X0); return egg(lerp(W, RE, t), lerp(T, ZE+RE, t), lerp(B, RE-ZE, t), lerp(m, ZE, t), lerp(nu, 2, t), lerp(nl, 2, t))
-X = [X0, 2.17, 2.24, 2.31, 2.38, 2.44, L]; paintskin(w, X, flare, [(x-.525)/(L-.525) for x in X]); cap(w, L, flare(L), (.2, .5, w.bv('steel', .1), w.bv('steel', .9)), False)
+    X = [.68, .70, .75, .90, 1.05, 1.18, 1.215]; H = [.3, .8, 1, 1, 1, .8, .3]; S = .215                                                                    # groove of the machine gun, left side only, its blast tube in it
+    skin(w, [(x, [(S+z*h, top(x, S+z*h)) for z in (-.032, 0, .032)]) for x, h in zip(X, H)], plain('black'))
+    for z in (-.034, .034): w.pipe('iron', at(*[(x, S+z*h, top(x, S+z*h, .001)) for x, h in zip(X, H)]), .005, 4, 1)
+    w.pipe('iron', at((.86, S, top(.86, S, -.004)), (1.20, S, top(1.20, S, -.004))), .016, 8, 1); w.cyl('black', .858, *sq(S, top(.86, S, -.004)), .010, .006, 'along', 8)
+    n, m = 8, 8; bx = lambda i: 1.88+.47*(i/n); bw = lambda i: .055*(math.sin(math.pi*(i/n)**.6))**.8 if 0 < i < n else 0                                  # teardrop over the gun's breech
+    skin(w, [(bx(i), [(S+bw(i)*q, top(bx(i), S+bw(i)*q, -.004)+.034*(bw(i)/.055)*(1-q*q)) for q in (-1+2*j/m for j in range(m+1))]) for i in range(n+1)], plain('paint'))
+    # oil cooler under the nose: x, half width, height of its bottom, how far its upper part lags behind the lip. The upper edges lie inside the cowl.
+    I = [(.921, .196, -.636, .19), (.923, .203, -.652, .19), (.937, .208, -.670, .17), (.985, .214, -.690, .12), (1.10, .224, -.712, .05), (1.25, .230, -.721, 0), (1.50, .234, -.722, 0), (1.66, .234, -.721, 0)]; N = 20
+    def tub(x, a, z, lag, t=-.44, n=5.):                 # points (x, side, up) from the left edge round below to the right one
+        P = []
+        for i in range(N+1): c, s = math.cos(math.pi*i/N), math.sin(math.pi*i/N); u = t-(t-z)*s**(2/n); P.append((x+lag*(u-z), a*math.copysign(abs(c)**(2/n), c)*(1+.10*(1-s**(2/n))), u))
+        return P
+    T = [tub(*q) for q in I]; D_ = [0]
+    for p, q in zip(T, T[1:]): D_.append(D_[-1]+math.dist(p[N//2], q[N//2]))
+    G = [0]
+    for p, q in zip(T[5], T[5][1:]): G.append(G[-1]+math.dist(p, q))
+    tex = lambda i, r: (paint[0]+(paint[1]-paint[0])*G[i]/G[-1], paint[2]+(paint[3]-paint[2])*min(1, D_[r]/.80))
+    def strip(A, B, uv_, inwards=False):
+        for i in range(N):
+            P = [(pt(w, *A[i]), uv_(i, 0)), (pt(w, *B[i]), uv_(i, 1)), (pt(w, *B[i+1]), uv_(i+1, 1)), (pt(w, *A[i+1]), uv_(i+1, 0))]; f = (P[2][0]-P[0][0]).cross(P[3][0]-P[1][0]); c = sum((p for p, _ in P), V((0, 0, 0)))/4
+            (f.z < 0 if inwards == 'lip' else (f.dot(V((c.x, c.y+.52, 0))) < 0) != inwards) and P.reverse(); w.quad([p for p, _ in P], [t for _, t in P])
+    for r in range(len(T)-1): strip(T[r], T[r+1], lambda i, e, r=r: tex(i, r+e))
+    lip, deep = tub(.918, .186, -.632, .19), tub(1.06, .182, -.640, .10); dark = lambda i, e: Skin.sw('dark', .2+.6*i/N, .3+.4*e)
+    strip(T[0], lip, lambda i, e: Skin.sw('paint', .2+.6*i/N, .3+.4*e), 'lip'); strip(lip, deep, dark, True)
+    a, b_, c_, d = patch('matrix'); P = [pt(w, 1.05, q, u) for q, u in ((-.19, -.645), (.19, -.645), (.19, -.47), (-.19, -.47))]; f = (P[2]-P[0]).cross(P[3]-P[1]); q = [(a, d), (b_, d), (b_, c_), (a, c_)]      # the radiator's face
+    f.z < 0 and (P.reverse(), q.reverse()); w.quad(P, q)
+    cap(w, 1.66, [(q, u) for _, q, u in T[-1]], plain('black'), False)
+w = Skin(L); w.wrap('cowl', FRONT, ring); front(w, flare); w.wrap('cowl', [XF, 2.18, 2.25, 2.32, 2.39, 2.45, L], flare); cap(w, L, flare(L), patch('end'), False)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
 def nacelle(lift):
-    """lift = height of the tail tip: .27 keeps the top nearly straight and sweeps the belly up, -.13 is straight."""
-    n = Mesh(L); front(n)
-    def sec(x):
-        t = max(0, (x-X0)/(TAIL-X0)); W, T, B, m, nu, nl = shape(X0); h = math.sqrt(max(0, 1-t**2.2))*(1-.10*t); k, H = (T-B)/2, (T+B)/2; z = lerp(k, lift, ease(t)*.35+.65*t**1.5); q = min(1, 1.5*t)
-        return egg(W*h, z+H*h, H*h-z, z+(m-k)*h, lerp(nu, 2, q), lerp(nl, 2, q))
-    X = [X0, 2.42, 2.74, 3.04, 3.28]; paintskin(n, X, sec, [i/4 for i in range(5)]); X = [3.28, 3.54, 3.76, 3.94, 4.08, 4.17, 4.23, TAIL-.0001]; paintskin(n, X, sec, [.72+.25*i/7 for i in range(8)])
-    return n, sec
+    """lift = height of the tail tip: .27 keeps the top nearly straight and sweeps the belly up, -.135 is straight."""
+    n = Skin(L); sec = tail(lift); n.wrap('nacelle', FRONT, ring); front(n, sec); n.wrap('nacelle', [XF, 2.42, 2.74, 3.04, 3.28, 3.54, 3.76, 3.94, 4.08, 4.17, 4.23, TAIL-.0001], sec); return n, sec
 n, ring1 = nacelle(.27); z, ring0 = nacelle(-.135)
 
-# ---- propeller: hollow spinner, a cannon muzzle can sit just behind the hole
-h = Mesh(L); BORE = .040
-h.lathe('paint', [(.004, BORE+.005), (0, BORE+.010), (.006, .060), (.04, .092), (.10, .138), (.17, .182), (.24, .219), (.31, .252), (.38, .279), (.45, .297), (.515, .305)], 36, v=(.05, .28))
-h.lathe('steel', [(.02, BORE), (.004, BORE+.005)], 18); h.lathe('dark', [(.34, 0), (.34, BORE-.004), (.02, BORE)], 18); h.lathe('steel', [(.515, .305), (.521, .296), (.523, .05)], 36)
+# ---- propeller: hollow spinner
+h, sp = Mesh(L), Skin(L); sp.spinner()
+h.lathe('steel', [(.02, BORE), (.004, BORE+.005)], 18); h.lathe('dark', [(.34, 0), (.34, BORE-.004), (.02, BORE)], 18); h.lathe('steel', [(BACK, RS), (.521, .296), (.523, .05)], 40)
 for k in range(3): h.cyl('dark', XP, .262, 90+120*k, .088, .040, 'out', 16); h.cyl('steel', XP, .275, 90+120*k, .066, .05, 'out', 14)
 p = Mesh(L); pitch = lambda r: math.degrees(math.atan(.75*RP*math.tan(math.radians(27))/r))
 blades(p, XP, RP, 3, [(r, ch, t, min(60, pitch(r))) for r, ch, t in ((.24, .110, .100), (.36, .128, .082), (.50, .168, .060), (.68, .220, .044), (.88, .250, .032), (1.08, .243, .023), (1.25, .212, .017), (1.38, .162, .012), (1.46, .098, .009), (RP, .030, .006))], tex=(.501, .999, 513, 577, 62))
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 249.856))
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z, 'StraightCowl')): O[k] = m.obj(k, mat if k in ('Core', 'Bare') else cowlmat, root)
 O['Cylinders'] = y.obj('Cylinders', mymat, root)         # always shown: the stubs belong to every look, the cowl hides the rest
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
-O['Hub'] = h.obj('Hub', mat, spin); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
+O['Hub'] = h.obj('Hub', mat, spin); O['Spinner'] = sp.obj('Spinner', cowlmat, spin); O['Blades'] = p.obj('Blades', mymat, spin); O['Blur'] = q.obj('Blur', blurmat, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
 # what is always shown must fit inside the cowl, except the stubs
 out = {}
 for v in y.v:
-    x = L/2-v.z; W, T, B, m, nu, nl = shape(x); k = nu if v.y > m else nl; f = (abs(v.x)/W)**k+(abs(v.y-m)/((T-m) if v.y > m else (B+m)))**k
-    if f > .97: out[(round(x, 1), round(v.x, 2), round(v.y, 2))] = round(f, 2)
+    x = L/2-v.z; f = inside(x, v.x, v.y)
+    if f > .985: out[(round(x, 1), round(v.x, 2), round(v.y, 2))] = round(f, 2)
 print('sticks out', len(out), {k: f for k, f in out.items() if not (.02 < k[2] < .14)})
 # attachment surfaces. The propeller blades have none, so they cannot hit anything.
 R = lambda f, *X, n=16: [pt(c, x, *p) for x in X for p in f(x)[::48//n]]
-hull(O['Core'], 'CoreHull1', [(.0, .05), (.10, .138), (.24, .219), (.38, .279), (.525, .305)], L, 14)
+hull(O['Core'], 'CoreHull1', [(.0, .05), (.10, .138), (.24, .219), (.38, .279), (BACK, RS)], L, 14)
 hull(O['Bare'], 'BareHull1', [pt(c, x, *p) for x, w_, t, d in G[1:] for p in egg(w_, t, d, 0, 2, 2.3, 16)], L)
 top = [e.bp(s, *a) for s in (1, -1) for a in ((.095, .505), (.091, .562), (.058, .582), (-.058, .582))]+[(s*.355, -.06) for s in (1, -1)]+[(s*.35, -.19) for s in (1, -1)]
 hull(O['Bare'], 'BareHull2', [pt(c, x, *a) for x in (.86, 1.95) for a in top]+[pt(c, x, s*a, u) for x, a, u in ((.90, .13, -.45), (1.45, .06, -.57), (1.90, .06, -.57)) for s in (1, -1)], L)
 hull(O['Bare'], 'BareHull3', [pt(c, x, s*a, u) for x, a, u in ((1.95, .30, .22), (2.05, .30, .20), (L, .36, -.23), (L, .32, -.62), (1.95, .30, -.32), (1.95, .06, -.56)) for s in (1, -1)], L)
 for o, k, g in (('Cowl', 'CowlHull', flare), ('AltCowl', 'AltHull', ring1), ('StraightCowl', 'StraightHull', ring0)):
-    hull(O[o], k+'1', R(ring, .525, .70, .95, 1.50, X0), L)
-    if o == 'Cowl': hull(O[o], k+'2', R(g, X0, 2.24, 2.38, L), L)
-    else: hull(O[o], k+'2', R(g, X0, 2.74, 3.28), L)
+    hull(O[o], k+'1', R(ring, X0, .75, .953, 1.517, XF), L)
+    if o == 'Cowl': hull(O[o], k+'2', R(g, XF, 2.24, 2.38, L), L)
+    else: hull(O[o], k+'2', R(g, XF, 2.74, 3.28), L)
     if o != 'Cowl': hull(O[o], k+'3', R(g, 3.28, 3.76, 4.08, 4.23, TAIL-.0001), L)
 for s in (1, -1): empty('exhaustTransform', (s*.52, .07, L/2-1.97), 180, root)
 f = sys.argv[1]+'/vk105.mu'; finish(root, L, f, XP); animate(f, 'vk105')
