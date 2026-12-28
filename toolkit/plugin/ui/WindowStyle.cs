@@ -1,9 +1,9 @@
 // The look of every Kerbach Engineering window: an instrument panel, cockpit green with black dials, white lettering and yellow for what is chosen.
 // This one file is compiled into each plugin that has a window (see their build.sh), so all windows change together and no plugin needs another.
-// A window uses it in two places: GUI.skin = WindowStyle.Skin; before GUI.Window, and WindowStyle.Header(); as the first line of the window itself.
-// The pictures are drawn here by code. The two fonts are read from GameData/KerbachEngineering/UI; without them KSP's own font is used.
+// A window uses it in two places: GUI.skin = WindowStyle.Skin; before GUI.Window, and WindowStyle.Header(title); as the first line of the window itself,
+// whose own title stays "". The pictures are drawn here by code. KSP can't load a font from a file (it comes out empty, without an error), so the
+// titles are drawn letter by letter from UI/title.png (toolkit/title_letters.py), and all other text is in a font of the computer's own.
 using System;
-using System.IO;
 using UnityEngine;
 
 namespace KerbachEngineering
@@ -15,8 +15,14 @@ namespace KerbachEngineering
             Key = Hex(0x2b302a), KeyRim = Hex(0x65725f), KeyLit = Hex(0x3b4239), Yellow = Hex(0xf2c230), YellowLit = Hex(0xffd75a), White = Hex(0xf2f2ea), Lamp = Hex(0x8d9a84);
 
         public const float BarHigh = 30;
-        const string Folder = "GameData/KerbachEngineering/UI/", Logo = "KerbachEngineering/Agencies/kerbach_tab";
-        const int TextSize = 12, TitleSize = 18;
+        const string Logo = "KerbachEngineering/Agencies/kerbach_tab", Letters = "KerbachEngineering/UI/title";
+        // title.png: the letters from ! on, ten in a row, in squares of 25 pixels; each starts 4 pixels in. Widths: A = 0 pixels, B = 1...
+        const string Widths = "FIMLNNEGGFIFHFGMHLLLKLKLLFFHHHJNLLMMJJMMGLLJPMMLMLLKLKRLKKFLFIKFKLJKKHKLFFLFQLKLKJJHLJPJJJGEGI";
+        const int Cell = 25, Across = 10, Sheet = 256, Space = 5;
+        // the first one this computer has, and its size: Windows, then Mac, then Linux
+        static readonly string[] Fonts = { "Bahnschrift", "Segoe UI", "Helvetica Neue", "Noto Sans", "DejaVu Sans" };
+        static readonly int[] Sizes = { 13, 12, 12, 12, 11 };
+        static int textSize;
 
         static GUISkin skin;
         static GUIStyle picture, row;
@@ -30,12 +36,21 @@ namespace KerbachEngineering
         /// <summary>A large button with white labels on it, as in a list; the chosen one gets a yellow frame.</summary>
         public static GUIStyle Row { get { if (skin == null) Make(); return row; } }
 
-        /// <summary>The winged K in the title bar. First thing in every window.</summary>
-        public static void Header()
+        /// <summary>The title bar: the winged K and the window's name. First thing in every window.</summary>
+        public static void Header(string title)
         {
             if (Event.current.type != EventType.Repaint) return;
-            Texture2D logo = GameDatabase.Instance.GetTexture(Logo, false);
+            Texture2D logo = GameDatabase.Instance.GetTexture(Logo, false), letters = GameDatabase.Instance.GetTexture(Letters, false);
             if (logo != null) GUI.DrawTexture(new Rect(9, 3, 24, 24), logo);
+            if (letters == null) { GUI.Label(new Rect(40, 3, 250, 25), title); return; }
+            float x = 40;
+            foreach (char letter in title)
+            {
+                int place = letter - '!';
+                if (place < 0 || place >= Widths.Length) { x += Space; continue; }
+                GUI.DrawTextureWithTexCoords(new Rect(x - 4, 3, Cell, Cell), letters, new Rect(place % Across * Cell / (float)Sheet, 1 - (place / Across + 1) * Cell / (float)Sheet, Cell / (float)Sheet, Cell / (float)Sheet));
+                x += Widths[place] - 'A';
+            }
         }
 
         // whatever goes wrong here, the windows still open, in KSP's own look
@@ -51,50 +66,50 @@ namespace KerbachEngineering
 
         static void Draw()
         {
-            Font text = Read("B612-Regular.ttf"), title = Read("RacingSansOne-Regular.ttf");
+            Font text = Find();
             skin = UnityEngine.Object.Instantiate(HighLogic.Skin);
             skin.hideFlags = HideFlags.HideAndDontSave;
             if (text != null) skin.font = text;
 
-            GUIStyle s = skin.window = Style(title != null ? title : text, title != null ? TitleSize : TextSize, TextAnchor.UpperLeft, new RectOffset(40, 100, title != null ? 5 : 8, 0), new RectOffset(6, 6, 34, 6));
+            GUIStyle s = skin.window = Style(text, TextAnchor.UpperLeft, new RectOffset(), new RectOffset(6, 6, 34, 6));
             Paint(s, White, WindowPicture(), null, null, White, null);
             s.onNormal.background = s.normal.background; s.onNormal.textColor = White;             // the window in front
 
-            skin.label = Style(text, TextSize, TextAnchor.UpperLeft, new RectOffset(3, 0, 5, 0), new RectOffset());
+            skin.label = Style(text, TextAnchor.UpperLeft, new RectOffset(3, 0, 5, 0), new RectOffset());
             skin.label.normal.textColor = White; skin.label.wordWrap = true; skin.label.clipping = TextClipping.Overflow;
 
-            skin.box = Style(text, TextSize, TextAnchor.UpperLeft, new RectOffset(4, 4, 4, 4), new RectOffset(5, 5, 5, 5));
+            skin.box = Style(text, TextAnchor.UpperLeft, new RectOffset(4, 4, 4, 4), new RectOffset(5, 5, 5, 5));
             Paint(skin.box, White, Plate(16, 16, 3, Dial, DialRim, 2), null, null, White, null);
 
-            s = skin.button = Style(text, TextSize, TextAnchor.MiddleCenter, new RectOffset(3, 3, 0, 1), new RectOffset(5, 5, 5, 5));
+            s = skin.button = Style(text, TextAnchor.MiddleCenter, new RectOffset(3, 3, 0, 1), new RectOffset(5, 5, 5, 5));
             Paint(s, White, Plate(16, 16, 3, Key, KeyRim, 1), Plate(16, 16, 3, KeyLit, Lamp, 1), Plate(16, 16, 3, Bar, Yellow, 1), Bar, Plate(16, 16, 3, Yellow, Yellow, 1), Plate(16, 16, 3, YellowLit, YellowLit, 1));
 
-            picture = Style(text, TextSize, TextAnchor.MiddleCenter, new RectOffset(), new RectOffset(5, 5, 5, 5));
+            picture = Style(text, TextAnchor.MiddleCenter, new RectOffset(), new RectOffset(5, 5, 5, 5));
             Paint(picture, White, Plate(16, 16, 3, Dial, DialRim, 2), Plate(16, 16, 3, Key, Lamp, 2), Plate(16, 16, 3, Bar, Yellow, 2), White, Plate(16, 16, 3, Key, Yellow, 2));
             row = new GUIStyle(picture);
 
             // the lamp keeps its size and place at the upper left; everything right of it and below is empty and stretches
-            s = skin.toggle = Style(text, TextSize, TextAnchor.UpperLeft, new RectOffset(24, 0, 5, 0), new RectOffset(22, 1, 23, 1));
+            s = skin.toggle = Style(text, TextAnchor.UpperLeft, new RectOffset(24, 0, 5, 0), new RectOffset(22, 1, 23, 1));
             s.clipping = TextClipping.Overflow;
             Paint(s, White, LampPicture(false, Lamp), LampPicture(false, White), LampPicture(false, Yellow), White, LampPicture(true, Lamp), LampPicture(true, White));
 
-            s = skin.textField = Style(text, TextSize, TextAnchor.MiddleLeft, new RectOffset(6, 3, 0, 1), new RectOffset(5, 5, 5, 5));
+            s = skin.textField = Style(text, TextAnchor.MiddleLeft, new RectOffset(6, 3, 0, 1), new RectOffset(5, 5, 5, 5));
             Paint(s, White, Plate(16, 16, 2, Dial, DialRim, 1), Plate(16, 16, 2, Dial, Lamp, 1), null, White, null);
             Texture2D typing = Plate(16, 16, 2, Dial, Yellow, 1);
             s.focused.background = s.onFocused.background = typing; s.focused.textColor = s.onFocused.textColor = White;
             s.clipping = TextClipping.Clip;
 
             // a dark groove, 4 pixels of a slider's 14, and a white grip a little taller than that
-            s = skin.horizontalSlider = Style(text, TextSize, TextAnchor.UpperLeft, new RectOffset(0, 0, -1, -1), new RectOffset(3, 3, 0, 0));
+            s = skin.horizontalSlider = Style(text, TextAnchor.UpperLeft, new RectOffset(0, 0, -1, -1), new RectOffset(3, 3, 0, 0));
             Paint(s, White, Drawn(12, 14, (x, y) => Over(new Color32(), Dial, Inside(x, y - 5, 12, 4, 2))), null, null, White, null);
-            s = skin.horizontalSliderThumb = Style(text, TextSize, TextAnchor.UpperLeft, new RectOffset(6, 6, 0, 0), new RectOffset(4, 4, 4, 4));
+            s = skin.horizontalSliderThumb = Style(text, TextAnchor.UpperLeft, new RectOffset(6, 6, 0, 0), new RectOffset(4, 4, 4, 4));
             s.fixedWidth = 12;
             Paint(s, White, Plate(12, 16, 2, White, Rim, 1), Plate(12, 16, 2, YellowLit, Rim, 1), Plate(12, 16, 2, Yellow, Rim, 1), White, null);
 
-            s = skin.verticalScrollbar = Style(text, TextSize, TextAnchor.UpperLeft, new RectOffset(2, 2, 2, 2), new RectOffset(5, 5, 5, 5));
+            s = skin.verticalScrollbar = Style(text, TextAnchor.UpperLeft, new RectOffset(2, 2, 2, 2), new RectOffset(5, 5, 5, 5));
             s.fixedWidth = 14; s.margin = new RectOffset(4, 0, 0, 0);
             Paint(s, White, Plate(14, 14, 4, Dial, Dial, 1), null, null, White, null);
-            s = skin.verticalScrollbarThumb = Style(text, TextSize, TextAnchor.UpperLeft, new RectOffset(0, 0, 12, 12), new RectOffset(4, 4, 4, 4));
+            s = skin.verticalScrollbarThumb = Style(text, TextAnchor.UpperLeft, new RectOffset(0, 0, 12, 12), new RectOffset(4, 4, 4, 4));
             Paint(s, White, Plate(10, 10, 3, KeyRim, KeyRim, 1), Plate(10, 10, 3, Lamp, Lamp, 1), Plate(10, 10, 3, Yellow, Yellow, 1), White, null);
             skin.verticalScrollbarUpButton = new GUIStyle(); skin.verticalScrollbarDownButton = new GUIStyle();
             skin.scrollView = new GUIStyle();
@@ -102,17 +117,28 @@ namespace KerbachEngineering
             skin.settings.cursorColor = White; skin.settings.selectionColor = new Color(.95f, .76f, .19f, .4f);
         }
 
-        static Font Read(string name)
+        // null: KSP's own font
+        static Font Find()
         {
-            string path = Path.Combine(KSPUtil.ApplicationRootPath, Folder + name);
-            if (!File.Exists(path)) { Debug.LogWarning("[Kerbach Engineering] " + path + " is missing; its windows use KSP's font"); return null; }
-            return new Font(Path.GetFullPath(path)) { hideFlags = HideFlags.HideAndDontSave };
+            string[] here = Font.GetOSInstalledFontNames();
+            for (int i = 0; i < Fonts.Length; i++)
+            {
+                if (Array.IndexOf(here, Fonts[i]) < 0) continue;
+                Font font = Font.CreateDynamicFontFromOSFont(Fonts[i], Sizes[i]);
+                // an empty font is no error for Unity, only text without width
+                if (font == null || !font.dynamic || new GUIStyle { font = font, fontSize = Sizes[i] }.CalcSize(new GUIContent("Kerbach")).x < 20) continue;
+                font.hideFlags = HideFlags.HideAndDontSave; textSize = Sizes[i];
+                Debug.Log("[Kerbach Engineering] Windows use the font " + Fonts[i]);
+                return font;
+            }
+            Debug.Log("[Kerbach Engineering] Windows use KSP's font");
+            return null;
         }
 
-        static GUIStyle Style(Font font, int size, TextAnchor anchor, RectOffset padding, RectOffset border)
+        static GUIStyle Style(Font font, TextAnchor anchor, RectOffset padding, RectOffset border)
         {
             // with KSP's font, its own size
-            return new GUIStyle { font = font, fontSize = font == null ? 0 : size, alignment = anchor, padding = padding, border = border, richText = true, clipping = TextClipping.Clip };
+            return new GUIStyle { font = font, fontSize = font == null ? 0 : textSize, alignment = anchor, padding = padding, border = border, richText = true, clipping = TextClipping.Clip };
         }
 
         // over and pressed: null for the usual picture; on: for one that is switched on

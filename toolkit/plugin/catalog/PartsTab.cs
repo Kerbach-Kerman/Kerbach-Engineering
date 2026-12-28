@@ -57,7 +57,7 @@ namespace KerbachEngineering
         {
             entries = new Dictionary<string, Entry>();
             foreach (AvailablePart part in PartLoader.LoadedPartsList)
-                if (part != null && part.manufacturer == Manufacturer) entries[part.name] = Catalog.Sort(part.name, part.partConfig == null ? part.tags : part.partConfig.GetValue("tags"));
+                if (part != null && part.manufacturer == Manufacturer) entries[part.name] = Catalog.Sort(part.name, part.tags);
             Debug.Log("[KerbachPartsTab] " + entries.Count + " parts sorted by era");
         }
 
