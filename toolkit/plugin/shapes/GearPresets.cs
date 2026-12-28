@@ -20,6 +20,7 @@ namespace KerbachEngineering.Shapes
         static GearPreset Steered(string name, string note, GearSize size) { return new GearPreset { name = name, note = note, size = size, steers = true, brakes = false }; }
         static GearPreset Real(string name, string note, GearSize size) { return new GearPreset { name = name, note = note, size = size, real = true, brakes = !size.old }; }
         static GearSize With(GearSize size, int abreast, int axles) { size.abreast = abreast; size.axles = axles; return size; }
+        static GearSize Turned(GearSize size, float turn) { size.turn = turn; return size; }
         static GearSize Old(GearSize size, float axle) { size.old = true; size.axle = axle; return size; }
 
         const int In = GearSize.In, Out = GearSize.Out, Ahead = GearSize.Forward, Back = GearSize.Backward, Strut = GearSize.Strut, Fork = GearSize.Fork, Struts = GearSize.Struts;
@@ -33,6 +34,8 @@ namespace KerbachEngineering.Shapes
             Basic("Bomber", "One big wheel, folds into the engine nacelle", Size(true, Fork, 13, 1.35f, .42f, 2.4f, 3, 0, Back, false, 0)),
             Basic("Heavy, twin wheels", "Big bombers", With(Size(true, Strut, 28, 1.40f, .42f, 2.7f, 0, 0, Ahead, false, 1), 2, 1)),
             Basic("Heavy, four wheels", "The biggest aircraft", With(Size(true, Strut, 80, 1.50f, .50f, 3.4f, 0, 0, Back, false, 1), 2, 2)),
+            Basic("Airliner, four wheels", "Folds inward, the truck turns to fit beside the leg", Turned(With(Size(true, Strut, 55, 1.17f, .41f, 2.9f, 0, 0, In, false, 1), 2, 2), 60)),
+            Basic("Airliner, six wheels", "Folds back into a pod, the truck turns over", Turned(With(Size(true, Strut, 45, .93f, .30f, 2.7f, 0, 0, Back, false, 1), 2, 3), 180)),
             Steered("Nose wheel", "Steers, without brakes", Size(true, Fork, 1.2f, .55f, .17f, 1.4f, 0, 0, Back, false, 1)),
             Steered("Tail wheel", "Steers, without brakes", Size(true, Fork, .4f, .32f, .11f, .5f, -25, 0, Back, false, 0)),
             // retracting: real

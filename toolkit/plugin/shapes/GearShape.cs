@@ -46,12 +46,15 @@ namespace KerbachEngineering.Shapes
         public int abreast = 1, axles = 1;
         public int style, fold = Out, cover = 2;        // cover: 0 none, 1 the leg, 2 leg and wheel
         public bool flat;                               // folding forward or back, the wheel turns to lie flat
+        public float turn;                              // several axles: degrees the truck turns while folding, its front end up. Folded upright it is levelled anyway, and 180 turns it over on the way
         public bool old;                                // a wheel with a covered spoke disc and a thin tire, as in the first war
         public float rating = 2;                        // tonnes it is made to carry
         public float axle;                              // struts: how far the axle runs on inwards, to meet that of the other side
         public float hand = 1;                          // the side of the craft it is on: 1 right, -1 left
         public Vector3 up = Vector3.up, forward = Vector3.forward;          // the craft's, so that the wheel stands upright and points ahead
 
+        /// <summary>The folded wheels lie flat in the surface.</summary>
+        public bool Lies { get { return fold < 2 || flat; } }
         public int Wheels { get { return abreast * axles; } }
 
         /// <summary>A tire for this weight: 0.70 m by 0.19 m at 1.7 t.</summary>
@@ -64,6 +67,8 @@ namespace KerbachEngineering.Shapes
             if (axles == 2 && abreast == 1) flat = true;        // the leg stands between the two wheels: folded ahead or back they can only lie flat
             style = Mathf.Clamp(style, 0, 2); fold = Mathf.Clamp(fold, 0, 3); cover = Mathf.Clamp(cover, 0, 2);
             if (folds && style == Struts || Wheels > 1 && style != Strut) style = Strut;
+            turn = axles == 1 ? 0 : Mathf.Clamp(turn, -180, 180);
+            if (!Lies) turn = Mathf.Abs(turn) > 90 ? 180 : 0;
             tire = Mathf.Clamp(tire, .1f, 3); width = Mathf.Clamp(width, .03f, tire * .8f);
             height = Mathf.Clamp(height, tire * 1.05f + .05f, 8);
             lean = Mathf.Clamp(lean, -40, 40); splay = Mathf.Clamp(splay, -40, 40);
@@ -114,7 +119,7 @@ namespace KerbachEngineering.Shapes
             spacing = d * 1.1f + (size.abreast == 1 ? 2.6f * radius : 0);
             hub = size.old ? Mathf.Min(.75f, .09f * d / w + .35f) * w : w / 2;
             gap = Mathf.Max(hub, w / 2) + radius + .02f;
-            bool lying = size.fold < 2 || size.flat;            // the folded wheel lies flat in the surface
+            bool lying = size.Lies;
 
             // the way the leg points, then its length from the height asked for
             way = (forward * Mathf.Tan(size.lean * Mathf.Deg2Rad) + outward * Mathf.Tan(size.splay * Mathf.Deg2Rad) - up).normalized;
@@ -184,7 +189,7 @@ namespace KerbachEngineering.Shapes
                     if (flips && deep < 0) twist += twist > 0 ? -Mathf.PI : Mathf.PI;
                     else if (!flips && lying && deep < 0) offset = -offset;
                 }
-                rock = 0;
+                rock = -size.turn * Mathf.Deg2Rad;
                 if (size.axles > 1 && !lying)
                 {
                     Vector3 beam = Folded(1).On(forward), level2 = new Vector3(beam.x, 0, beam.z);
@@ -192,6 +197,7 @@ namespace KerbachEngineering.Shapes
                     level2 = level2.sqrMagnitude < 1e-4f || Mathf.Abs(beam.y) > .5f ? -new Vector3(end.x, 0, end.z) * (size.fold == GearSize.Forward ? -1 : 1) : level2;
                     Vector3 aim2 = Folded(1).Back(level2.normalized);
                     rock = Mathf.Atan2(-Vector3.Dot(aim2, up), Vector3.Dot(aim2, forward));
+                    if (size.turn > 90) rock += rock > 0 ? -Mathf.PI : Mathf.PI;
                 }
                 Wheels();
                 float lowest = float.MaxValue;
@@ -199,8 +205,15 @@ namespace KerbachEngineering.Shapes
                 Vector3 pin = all.On(side);
                 foreach (Vector3 c in wheels)
                     lowest = Mathf.Min(lowest, (pivot + all.On(Rocked(c, 1) - pivot)).y - size.tire / 2 * Mathf.Sqrt(Mathf.Max(0, 1 - pin.y * pin.y)) - Mathf.Max(hub, size.width / 2) * Mathf.Abs(pin.y));
+                if (size.axles > 1)                         // and the truck between or beside them
+                {
+                    float wide = size.abreast == 2 ? 0 : size.width / 2 + .02f + radius;
+                    foreach (int e in new[] { 1, -1 })
+                        foreach (int b in new[] { 1, -1 })
+                            lowest = Mathf.Min(lowest, (pivot + all.On(Rocked(foot + forward * e * spacing * (size.axles - 1) / 2 + side * b * wide, 1) - pivot)).y - radius);
+                }
                 if (lowest >= proud - .001f) return 0;
-                if (tilt >= 15) return proud - lowest;
+                if (tilt >= 15 || lying && Mathf.Abs(pin.y) < .87f) return proud - lowest;           // no further, or the wheel would stand on edge: deeper instead
             }
         }
 

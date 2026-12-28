@@ -70,6 +70,13 @@ static class GearTests
             Check(Vector3.Dot(way, want) > .75f, name + " folds the wrong way: " + way);
             bool lying = s.fold < 2 || s.flat;
             Check(lying ? Mathf.Abs(folded["Wheel0"].turn.x.y) > .85f : Mathf.Abs(folded["Wheel0"].turn.x.y) < .1f, name + " wheel lies " + folded["Wheel0"].turn.x);
+            // the truck: turned by what was asked, or level again and, if asked, upside down
+            if (s.axles > 1)
+            {
+                Vector3 row = (folded["Wheel0"].at - folded["Wheel" + (s.Wheels - s.abreast)].at).normalized;
+                if (lying) Check(Vector3.Dot(row, folded["Lower"].turn.On(s.forward * Mathf.Cos(s.turn * Mathf.Deg2Rad) + s.up * Mathf.Sin(s.turn * Mathf.Deg2Rad))) > .999f, name + " truck turned by " + s.turn);
+                else Check(Mathf.Abs(row.y) < .15f && Mathf.Abs(folded["Bogie"].turn.On(s.up).y) > .9f && folded["Bogie"].turn.On(s.up).y < 0 == s.turn > 90, name + " truck level: " + row + folded["Bogie"].turn.On(s.up));
+            }
             // braces and links reach what they hold
             for (int step = 0; step <= 10; step++)
             {
@@ -108,10 +115,10 @@ static class GearTests
         for (int i = 0; i < 3000; i++)
         {
             var s = new GearSize { folds = rng.Next(3) > 0, height = any(.3, 4), lean = any(-25, 25), splay = any(-20, 20), tire = any(.2, 1.6), width = any(.05, .5), abreast = rng.Next(1, 3), axles = rng.Next(1, 4),
-                style = rng.Next(3), fold = rng.Next(4), cover = rng.Next(3), flat = rng.Next(2) == 0, old = rng.Next(4) == 0, rating = any(.1, 60), axle = any(0, 1), hand = rng.Next(2) * 2 - 1 };
+                style = rng.Next(3), fold = rng.Next(4), cover = rng.Next(3), flat = rng.Next(2) == 0, turn = rng.Next(2) == 0 ? 0 : any(-180, 180), old = rng.Next(4) == 0, rating = any(.1, 60), axle = any(0, 1), hand = rng.Next(2) * 2 - 1 };
             s.height = Mathf.Max(s.height, s.tire * 1.7f + .1f);
             s.up = new Vector3(any(-.15, .15), 1, any(-.15, .15)); s.forward = new Vector3(any(-.1, .1), 0, i % 5 == 0 ? -1 : 1);        // some are turned back to front on the craft
-            Gear(s, "random " + i + " (style " + s.style + " fold " + s.fold + (s.flat ? " flat" : "") + " wheels " + s.abreast + "x" + s.axles + " lean " + F(s.lean) + " splay " + F(s.splay) + " tire " + F(s.tire) + " height " + F(s.height) + ")");
+            Gear(s, "random " + i + " (style " + s.style + " fold " + s.fold + (s.flat ? " flat" : "") + " wheels " + s.abreast + "x" + s.axles + " lean " + F(s.lean) + " splay " + F(s.splay) + " tire " + F(s.tire) + " height " + F(s.height) + " turn " + F(s.turn) + ")");
         }
         // weight on the wheels: two in front, one behind, the middle a fifth of the way back
         float[] load = GearShape.Loads(new[] { new Vector2(-1, 0), new Vector2(1, 0), new Vector2(0, -5) }, new Vector2(0, -1), 10);

@@ -131,7 +131,7 @@ namespace KerbachEngineering
         static readonly string[] WheelHints = { "One wheel", "Two wheels side by side", "Two wheels one behind the other", "Two pairs of wheels", "Three pairs of wheels" };
         static readonly int[] Abreast = { 1, 2, 1, 2, 2 }, Axles = { 1, 1, 2, 2, 3 };
 
-        static float High() { return target.folds ? 738 : target.style == GearSize.Struts ? 710 : 654; }
+        static float High() { return target.folds ? 738 + Row : target.style == GearSize.Struts ? 710 : 654; }
 
         static void Window(int id)
         {
@@ -226,6 +226,16 @@ namespace KerbachEngineering
                 GUI.Label(new Rect(Pad + 138, y, 50, 25), new GUIContent("Show", "Shows it folding, here only"));
                 float held = Mathf.Max(0, target.Preview), slid = GUI.HorizontalSlider(new Rect(Pad + 190, y + 7, Inner - 190, 14), held, 0, 1);
                 if (slid != held) target.Preview = slid < .02f ? -1 : slid;
+                y += Row;
+                // several axles: the truck turns too, as on airliners
+                if (size.axles > 1 && size.Lies) changed |= ProfileEditor.Number(Pad, y, Inner, "Truck", "Degrees the truck with the wheels turns while it folds, as on airliners. 90 lays it along the leg, a minus turns it the other way", ref size.turn, -180, 180, -180, 5, "\u00b0");
+                else
+                {
+                    GUI.enabled = size.axles > 1;
+                    on = GUI.Toggle(new Rect(Pad, y, Inner, 25), size.turn > 90, new GUIContent("Truck turns over", "With wheels behind one another: the truck turns upside down while it folds, as on airliners that fold it back into a pod"));
+                    GUI.enabled = true;
+                    if (size.axles > 1 && on != size.turn > 90) { size.turn = on ? 180 : 0; changed = true; }
+                }
                 y += Row;
                 rest |= ProfileEditor.Number(Pad, y, Inner, "Time", "Seconds it takes to fold", ref target.seconds, 1, 20, .5f, .5f, "s"); y += Row;
             }
