@@ -1,4 +1,4 @@
-kerbach_ammo 0.7150 0.0000 0.1500
+kerbach_ammo 0.7131 0.0000 0.1500
 kerbach_bomb_anm64 0.7213 0.0000 0.1500
 kerbach_bombs 0.7255 0.0000 0.1500
 kerbach_bombs_koi 0.7278 0.0000 0.1500

@@ -70,7 +70,7 @@ def main():
     N = ':NEEDS[TexturesUnlimited]'; t = '// Paint choices for bombs, rockets, torpedoes and ammo boxes. Needs Textures Unlimited and Module Manager; ignored without them. Written by weapon_skins.py.\n'
     for tex, q in pics.items():
         key = tex.split('/')[-1]
-        if not want or key in want or key not in means: means[key] = coat(f'{out}/../{tex}', q['uvs'])
+        if not want or key in want or key not in means: means[key] = [round(x, 4) for x in coat(f'{out}/../{tex}', q['uvs'])]
         S = 'Kerbach_'+''.join(w.capitalize() for w in key.split('_')[1:]); m = q['mat']; meshes = ''.join(f'\t\tmesh = {x}\n' for x in q['meshes']); bump = f'\t\ttexture = _BumpMap,{tex}_NRM\n' if '_BumpMap' in m.textureProperties else ''
         t += f'@PART[{"|".join(q["parts"])}]:FOR[KerbachEngineering]{N}\n{{\n\tMODULE\n\t{{\n\t\tname = KSPTextureSwitch\n\t\tsectionName = Appearance\n\t\tcurrentTextureSet = {S}_Default\n'+''.join(f'\t\ttextureSet = {S}_{x}\n' for x in ['Default']+[s[0] for s in SKINS])+'\t}\n\t%MODULE[SSTURecolorGUI]\n\t{\n\t\t%name = SSTURecolorGUI\n\t}\n}\n'
         props = ''.join(f'\t\tPROPERTY\n\t\t{{\n\t\t\tname = {n}\n\t\t\tfloat = {v:.3g}\n\t\t}}\n' for n, v in [*m.floatProperties2.items(), *m.floatProperties3.items()])+''.join(f'\t\tPROPERTY\n\t\t{{\n\t\t\tname = {n}\n\t\t\tcolor = {",".join(f"{x:.3g}" for x in v)}\n\t\t}}\n' for n, v in m.colorProperties.items() if n in ('_Color', '_SpecColor'))
