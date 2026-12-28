@@ -672,7 +672,11 @@ def spine(k, id, fr, off):
     collar(k, id, fr, off, skin_at, .003); w = lambda u, v: office(k.wall, u, v); off.sheet(w, [(x1+.003, y, z-.005) for y, z in up+[(-y, z) for y, z in up[-2::-1]]], (-1, 0, 0))
 def keel(k, id, fr, I):
     """Closed fairing under the belly: a trough with rounded lower corners, blunt in front, running out into the belly behind."""
-    def ring(x, a, c, z): b = outline(k, x)[0][1]; p = [(a, b+.035), (a-.25*(a-c), b+(z-b)*.45), (c+.25*(a-c), b+(z-b)*.90), (c, z)]; return [fr.at(x, y, u) for y, u in p+[(-y, u) for y, u in p[::-1]]]
+    def ring(x, a, c, z):
+        o = outline(k, x); b = o[0][1]; top = b+.035
+        if ('nose',) in k.bits: top = next((p[1]+(q[1]-p[1])*(a-p[0])/(q[0]-p[0]) for p, q in zip(o, o[1:]) if p[0] <= a < q[0]), b)+.03       # a wide housing meets a round belly well above its lowest line
+        p = [(a, top), (a-.25*(a-c), b+(z-b)*.45), (c+.25*(a-c), b+(z-b)*.90), (c, z)]
+        return [fr.at(x, y, u) for y, u in p+[(-y, u) for y, u in p[::-1]]]
     R = [ring(*q) for q in I]; n = len(R[0]); sw = lambda u, v: uv(id, 'plain', u, v)
     for i in range(len(R)-1):
         for j in range(n-1): q = [R[i][j], R[i+1][j], R[i+1][j+1], R[i][j+1]]; c = sum(q, V((0, 0, 0)))/4; fr.face(q, [sw(.1+.8*(i+e)/len(R), .1+.8*(j+d)/n) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((c.x, c.y-fr.at(0, 0, I[4][3]+.14 if ('nose',) not in k.bits else (outline(k, I[i][0])[0][1]+.06+I[i][3])/2).y, 0)))
