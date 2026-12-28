@@ -20,6 +20,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # bits = ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height) on the spine, ('rail', x, x) under the hood
 # cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
 # panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
+# ('blister', x, x, side, half width, height): a teardrop bump on both sides of the upper skin, blunt in front; keep its start 10 mm behind the joint
 # bits for these: ('bulge', reach) the rear halves of the bumps over the gun breeches, whose front halves are on the engine's cowl (BULGE)
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
 # real, window, crest and curve are for shapes that ovals don't fit, and may be left out:
@@ -127,7 +128,26 @@ COCKPITS = dict(
    ('scoop', (.475, .350, -.785), (.478, .358, -.803), (.50, .366, -.820), (.62, .380, -.833), (.90, .385, -.838), (1.15, .380, -.832), (1.50, .372, -.800), (1.745, .366, -.768))), .52, (1.19, .712), 280, 0, 255,
   'yak yak-9 yakovlev klimov vk-105 fighter soviet russian vvs cockpit canopy pilot command',
   "The pilot's office of the Yak-9: a framed windscreen, a sliding hood and a long glazed tail that lets the pilot see behind. The radiator hangs under the floor, the fuel sits in the wings, so this part carries none. Both ends are the Yak's own deep, narrow fuselage: attach a VK-105 and press its Match button, and the cowl runs straight into it.",
-  'grey'))
+  'grey'),
+ # La-5FN: lengths, heights, widths and panel lines off H. Leonard's three-view (117.5 points a metre); it has no cross-sections, so the ovals are fitted to the lines that both its side and top views show. The hoops' shape is his front view's.
+ # Height 0 is the propeller line; x = 0 is 2.365 m behind the tip of the starter dog, between the exhausts' heat plate and the cannons' bumps. The front section is the last one of BODY in ash82_cowl.py: change both together.
+ la5fn=Cockpit('Lavochkin La-5FN Cockpit', 'ww2late', 'ussr', 2.85,
+  ((0, .535, 0, .667, -.638, 2.3, 2.6), (.655, .500, 0, .675, -.633, 2.4, 2.5), (1.135, .474, 0, .939, -.614, 2.4, 1.95), (1.79, .437, 0, .926, -.590, 2.4, 1.95), (2.25, .415, 0, .863, -.556, 2.4, 2.45), (2.69, .385, 0, .803, -.524, 2.4, 2.5), (2.85, .374, 0, .800, -.508, 2.4, 2.5)),
+  ((.655, .170, None), (1.135, .400, .500), (1.79, .368, .505), (1.815, .358, .585), (2.25, .350, .590), (2.36, .335, None), (2.48, .290, None), (2.56, .235, None), (2.62, .170, None), (2.66, .110, None), (2.685, .045, None)),
+  (.656, .170, None), (.880, .110, .850), ((1.135, .400, .500), (1.135, .305, .660), (1.135, .196, .826), (1.135, .130, .893), (1.135, .065, .930), (1.135, 0, .939)),
+  ((1.135, 0, .006), (((1.45, .386, .503), (1.45, .299, .660), (1.45, .196, .828), (1.45, .130, .898), (1.45, .065, .936), (1.45, 0, .945)),), (1.795, .012)),
+  (1.79, 2.69),
+  (([(0, .432), (.655, .437)], 1), ([(.655, .72), (.655, -.062)], 1), ([(0, .72), (.655, .72)], 2),
+   ([(.67, .430), (2.30, -.187), (2.36, -.27), (2.372, -.36), (2.33, -.400), (2.19, -.414)], 0), ([(1.31, -.153), (1.71, -.187), (2.02, -.250), (2.372, -.318)], 0),
+   ([(0, -.216), (.05, -.165), (.117, -.136), (.316, -.085), (.659, -.062), (1.00, -.096), (1.39, -.180), (1.85, -.315), (2.19, -.414)], 0),
+   ([(1.15, .490), (1.815, .500), (2.378, .500), (2.378, .580), (2.30, .580)], 0), ([(.733, .570), (.826, .542), (.733, .508), (.733, .570)], 0)),
+  ([(.575, .385), (.575, .335)], [(.575, .185), (.575, .125)], [(.575, -.005), (.575, -.045)]),
+  tuple((x, u) for x in (.015, .305, .625) for u in (.462, .402))+((.625, .224), (.625, .040)), (), (('glassbrow',), ('mast', 2.745, .74), ('rail', 1.80, 2.25), ('blister', .012, .605, .300, .140, .044),
+   ('bar', ((1.145, .198, .834), (1.45, .192, .834), (1.785, .200, .849))), ('bar', ((2.245, 0.350, 0.593), (2.245, 0.343, 0.611), (2.245, 0.323, 0.656), (2.245, 0.291, 0.713), (2.245, 0.248, 0.769), (2.245, 0.195, 0.815), (2.245, 0.134, 0.846), (2.245, 0.068, 0.863), (2.245, 0.000, 0.867)))), .90, (1.57, .812), 300, 0, 265,
+  'la-5 la5 la-5fn la5fn la-7 lavochkin shvetsov ash-82 fighter soviet russian vvs cockpit canopy pilot command',
+  "The pilot's office of the La-5FN: an armoured front pane, a sliding hood and a long glazed tail over a cut-down spine. The two bumps in front of the windscreen cover the breeches of the cannons. The fuel sits in the wings, so this part carries none. Both ends are the real wooden fuselage: attach an ASh-82FN and press its Match button, and the round cowl runs straight into it.",
+  'grey',
+  crest=((.905, .086, .872), (.925, .048, .889), (.932, 0, .894))))
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95'.split()
@@ -326,6 +346,15 @@ def bulges(k, id, b, reach):
         e = [G[i][0] for i in range(nt+1)]; f = [v-(v-o)*.16 for v in e]; f = [V((v.x, v.y, b.L/2-x0)) for v in f]
         for i in range(nt): b.face([e[i], e[i+1], f[i+1], f[i]], [uv(id, 'dark', *z) for z in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 0, 1)))
 
+def blisters(k, id, b, x0, x1, side, half, high):
+    n, m_ = 12, 10; wide = lambda t: min(1, max(0, math.sin(math.pi*t**.62)))**.7
+    def P(i, j, m):
+        t = i/n; q = -1+2*j/m_; w = wide(t); x = x0+(x1-x0)*t; y = side+half*w*q; z = upat(k, x, y); e = .004; s = (upat(k, x, y+e)-upat(k, x, y-e))/(2*e); r = math.hypot(1, s); h = high*w*(1-q*q)-.003
+        return b.at(x, m*(y-s/r*h), z+h/r)
+    for m in (1, -1):
+        for i in range(n):
+            for j in range(m_): q = [P(i, j, m), P(i+1, j, m), P(i+1, j+1, m), P(i, j+1, m)]; b.face(q, [uv(id, 'plain', .1+.8*(i+e)/n, .1+.8*(j+d)/m_) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((m*.5, -.8, 0)))
+
 def canopy(k, id, fr, gl, off):
     if k.panes: return flat_panes(k, id, fr, gl, off)
     sw = lambda u, v: uv(id, 'plain', u, v); b = fr; mir = lambda c: [V((-p.x, p.y, p.z)) for p in c]
@@ -474,6 +503,7 @@ def build(out, id):
         p = outline(k, x); p = p+[(-y, z) for y, z in p[-2:0:-1]]; b.face([b.at(x, y, z) for y, z in p], [uv(id, nm, .5+y/1.36, .5-(z-sum(k.body[0 if x == 0 else -1][3:5])/2)/1.36) for y, z in p], V((0, 0, o)))
     fr, gl, off = B(L), B(L), B(L); canopy(k, id, fr, gl, off); k.window and windows(k, id, fr, gl, off); inner(k, off); P = lambda n: (lambda u, v: uv(id, n, u, v))
     for bit in k.bits:
+        if bit[0] == 'blister': blisters(k, id, fr, *bit[1:])
         if bit[0] == 'bulge': bulges(k, id, fr, bit[1])
         if bit[0] == 'mirror':
             x, _, z = k.arch[-1]; x -= .03; z -= .012; fr.tube(P('metal'), [(x, 0, z), (x-.005, 0, z+.075)], .007, 6); c = [(x-.030, 0, z+.075), (x-.012, 0, z+.105)]
