@@ -40,6 +40,8 @@ for k in ('2', '3', '4'):
 sk = box(found['outSkin_mesh']); L = -2*sk[4]      # the rear end; a glazed nose reaches further forward than its skin
 if views[0].startswith('engine:'):
     _, n, back, z, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(z), L/2-float(back)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
+if views[0].startswith('spot:'):                       # spot:defiant_turret:x:up puts a turret on an empty spot whose floor faces up
+    _, n, back, up = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), L/2-float(back)))@Matrix.Rotation(math.pi/2, 4, 'X'), 'out')
 if views[0].startswith('aft:'):
     _, n, front, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), -L/2-float(front)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 at = lambda x, y, z: V((y, -z, L/2-x))
