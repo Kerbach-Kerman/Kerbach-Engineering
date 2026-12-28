@@ -134,7 +134,7 @@ namespace KerbachEngineering
                 bool isOpen = hollow || Bay != null;          // a bay is always hollow
                 var copy = new List<Station>();
                 foreach (Station s in Stations) copy.Add(s.Clone());
-                var size = new SectionSize { length = length, smooth = smooth, stations = copy, wall = isOpen ? Mathf.Clamp(wall, .005f, 2) : 0, openRear = openRear, openFront = openFront };
+                var size = new SectionSize { length = length, smooth = smooth, stations = copy, wall = isOpen ? Mathf.Clamp(wall, .005f, 2) : 0, openRear = IsOpen(false), openFront = IsOpen(true) };
                 if (Bay != null) size.bay = Bay.Wanted(size.wall);
                 size.LimitRake();                           // only in the copy: a part made short for a moment gets its rake back
                 return size;
@@ -229,7 +229,7 @@ namespace KerbachEngineering
                 if (module == null) continue;
                 module.length = length; module.frontRake = frontRake; module.rearRake = rearRake; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
                 module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.shaped = shaped;
-                module.hollow = hollow; module.wall = wall; module.openRear = openRear; module.openFront = openFront; module.tank = tank; module.fuels = fuels; module.stations = null;
+                module.hollow = hollow; module.wall = wall; module.openRear = openRear; module.openFront = openFront; module.keepRearCap = keepRearCap; module.keepFrontCap = keepFrontCap; module.tank = tank; module.fuels = fuels; module.stations = null;
                 if (Bay != null && module.Bay != null) module.Bay.Copy(Bay, part.symMethod == SymmetryMethod.Mirror);
                 module.frontUp = frontUp; module.rearUp = rearUp;
                 float hand = part.symMethod == SymmetryMethod.Mirror ? -1 : 1;             // on the other side of the craft, sideways is the other way
@@ -372,6 +372,7 @@ namespace KerbachEngineering
         void LateUpdate()
         {
             if (!isBuilt) return;
+            if (HighLogic.LoadedSceneIsEditor) WatchEnds();
             if (skinRenderer == null) { Transform t = part.FindModelTransform("Skin"); skinRenderer = t == null ? null : t.GetComponent<Renderer>(); }
             Material paint = skinRenderer == null ? null : skinRenderer.sharedMaterial;
             if (paint == null) return;

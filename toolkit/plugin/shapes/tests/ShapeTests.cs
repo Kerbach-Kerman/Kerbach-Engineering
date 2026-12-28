@@ -76,6 +76,8 @@ static class ShapeTests
             tube.openRear = false;
             Body cup = tube.Build();
             Closed(cup, "cup", 1);
+            for (int i = 0; i < cup.ends.vertices.Count; i++)
+                Check(cup.ends.normals[i].y < 0 || cup.ends.vertices[i].y > -1.485f, "the inside of a closed end lies in the joint, where it flickers with the next part");
             Check(cup.hulls.Any(h => Holds(h, new Vector3(0, -1.49f, 0), Vector3.up)) && !cup.hulls.Any(h => Holds(h, new Vector3(0, 1.45f, 0), Vector3.up)), "the cup is closed behind and open in front");
         }
         var random = new System.Random(5);

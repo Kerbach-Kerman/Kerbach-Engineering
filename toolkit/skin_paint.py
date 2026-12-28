@@ -1,7 +1,7 @@
 """Paints the large skins of the procedural parts: one picture is 4 m square (2048 px), repeats both ways, and has its own irregular layout of panels,
-so nothing repeats within 4 m. The plugin fits a whole number of pictures round each part (SkinFit.cs). Used by shape_sheet.py.
+so nothing repeats within 4 m. The plugin fits a whole number of pictures round each part (ProceduralFuselage.cs, LateUpdate). Used by shape_sheet.py.
 x runs round the part, y along it with the front at the top, so dirt streaks run down the picture.
-Try out: python skin_paint.py OUTDIR [name...]"""
+Try out: python skin_paint.py OUTDIR"""
 import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 S, M = 2048, 512                        # pixels in a picture, and in a metre
@@ -153,13 +153,53 @@ def zones_of(kind):
     return [(1-a)*(1-b), a, (1-a)*b], [c(150, 161, 163), c(88, 95, 90), c(112, 114, 114)]
 
 
-if __name__ == '__main__':
-    OUT = sys.argv[1]; want = sys.argv[2:] or ['bare', 'olive', 'disruptive', 'mottle', 'corrugated', 'lozenge']
-    P = Panels(); normal(P.height+P.oil, 'panel')
-    if 'bare' in want: bare(P)
-    for k in ('olive', 'disruptive', 'mottle'):
-        if k in want: z, col = zones_of(k); worn(P, col, z, 'kerbach_skin_'+k, chips=1 if k != 'mottle' else .7)
-    if 'corrugated' in want: normal(corrugated()[2], 'corrugated')
-    if 'lozenge' in want:
-        w, d = hexes(); col = np.stack([c(68, 71, 82), c(98, 80, 84), c(134, 118, 88), c(84, 94, 80), c(98, 108, 114)])
-        normal(fabric(col[w]*(1-.10*(1-step(d, 4, 6)))[..., None], 'kerbach_skin_lozenge')[2], 'fabric')
+FABRIC = [c(68, 71, 82), c(98, 80, 84), c(134, 118, 88), c(84, 94, 80), c(98, 108, 114)]
+WHITE = c(222, 223, 225)
+
+
+def small(*bands):                      # the maps for recoloring at half the size, which is plenty
+    a = np.dstack([np.broadcast_to(np.asarray(b, 'f4'), (S, S)) for b in bands]); return a.reshape(S//2, 2, S//2, 2, -1).mean((1, 3))
+
+
+def group(kinds):
+    """Paints these skins, always the same ones together and in this order, because they draw on the same row of random numbers."""
+    global rng
+    rng = np.random.default_rng(1917); P = Panels(); done = {}; one, none = np.ones((S, S), 'f4'), np.zeros((S, S), 'f4')
+    def maps(name, rgb, shine, metal, zones, base=None):
+        """The mask, and the metal map unless a base skin's is used; returns the picture's mean brightness, metal and shine in each zone, for TU."""
+        zones = [np.clip(z, 0, 1) for z in zones]+[none]*(3-len(zones)); keep(small(*zones), name+'_MASK')
+        if base is None: keep(small(metal, one, none, shine), name+'_MET')
+        full = lambda a: [float((a*z).sum()/z.sum()) if z.any() else float(a.mean()) for z in zones]
+        return [','.join(f'{v:.3f}' for v in full(a)) for a in (np.clip(rgb, 0, 1)@np.array((.299, .587, .114), 'f4'), np.broadcast_to(metal, (S, S)), shine)]
+    normal(P.height+P.oil, 'kerbach_skin_bare')
+    for k in kinds:
+        n = 'kerbach_skin_'+k
+        if k == 'bare': rgb, shine = bare(P); done[k] = maps(n, rgb, shine, .92*one, [one])
+        elif k == 'corrugated':
+            rgb, shine, h = corrugated(); normal(h, n); done[k] = maps(n, rgb, shine, .5*one, [one])
+        elif k == 'lozenge':
+            w, d = hexes(); fade = 1-.10*(1-step(d, 4, 6)); normal(fabric(np.stack(FABRIC)[w]*fade[..., None], n)[2], n)
+            done[k] = ([(w == 2)*one, ((w == 1) | (w == 3))*one, ((w == 0) | (w == 4))*one], n, 'linen')
+        elif k == 'linen':              # the same fabric undyed, for recoloring
+            rgb, shine, h = fabric(np.broadcast_to(WHITE, (S, S, 3)), n); done[k] = (rgb, shine, none); keep(small(none, one, none, shine), n+'_MET')
+        elif k == 'worn':               # the same paint in white, for recoloring
+            rgb, shine, chip = worn(P, [WHITE], [one], n, chips=.8); done[k] = (rgb, shine, chip); keep(small(chip, one, none, shine), n+'_MET')
+        else:
+            z, col = zones_of(k); worn(P, col, z, n, chips=1 if k != 'mottle' else .7); done[k] = (z, n, 'worn')
+    done['maps'] = maps; return done
+
+
+def paint_all(folder):
+    """Paints every large skin. Returns for each the mean values that Textures Unlimited needs."""
+    global OUT
+    OUT = folder; result = {}; bases = {}
+    for kinds in (['worn', 'linen'], ['bare', 'olive', 'disruptive'], ['mottle', 'corrugated', 'lozenge']):
+        done = group(kinds); maps = done.pop('maps')
+        for k, v in done.items():
+            if k in ('worn', 'linen'): bases[k] = v
+            elif isinstance(v, list): result[k] = v
+            else: zones, n, base = v; rgb, shine, metal = bases[base]; result[k] = maps(n, rgb, shine, metal, [z*(1-metal) for z in zones], base)
+    return result
+
+
+if __name__ == '__main__': print(paint_all(sys.argv[1]))

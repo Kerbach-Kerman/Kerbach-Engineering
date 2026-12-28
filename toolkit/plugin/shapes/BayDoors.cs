@@ -56,7 +56,7 @@ namespace KerbachEngineering
             if (mover != null) mover.OnStop.Add(Stopped);
             // an end that is open must have something on it, or the bay is not closed
             var cargo = part.Modules.GetModule<ModuleCargoBay>();
-            if (cargo != null && fuselage != null) { cargo.nodeOuterForeID = fuselage.openFront ? "top" : ""; cargo.nodeOuterAftID = fuselage.openRear ? "bottom" : ""; }
+            if (cargo != null && fuselage != null) { cargo.nodeOuterForeID = fuselage.IsOpen(true) ? "top" : ""; cargo.nodeOuterAftID = fuselage.IsOpen(false) ? "bottom" : ""; }
         }
 
         void OnDestroy()

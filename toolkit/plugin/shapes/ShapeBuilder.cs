@@ -820,7 +820,11 @@ namespace KerbachEngineering.Shapes
                 float[] outsideY = body.stretchesY[k][ring], withinY = inner.stretchesY[k][ring];
                 float rake = side < 0 ? rearRake : frontRake;
                 if (side < 0 ? openRear : openFront) Rim(body.ends, outside, outsideY, within, withinY, rake, side);
-                else { End(body.ends, new Profile(outside, null), outsideY, rake, side); End(body.ends, new Profile(within, null), withinY, rake, -side); }
+                else
+                {
+                    End(body.ends, new Profile(outside, null), outsideY, rake, side);
+                    End(body.ends, new Profile(within, null), Shorten(inner.skin, outside, within, withinY, side), rake, -side);
+                }
             }
             Measure(body);                                      // weight goes by the outer skin alone: frames and all are in it, hollow or not
             float area = body.skinArea; Vector3 centre = body.skinCentre;
@@ -846,6 +850,31 @@ namespace KerbachEngineering.Shapes
             if (!openRear) Lid(body.hulls, body.stretches[0], body.stretchesY[0], 0, 1, Fine(body.around));
             if (!openFront) Lid(body.hulls, body.stretches[last], body.stretchesY[last], end, end - 1, Fine(body.around));
             return body;
+        }
+
+        const float LidThickness = .02f;
+
+        // the inside of a closed end lies this much further in: in the plane of the joint it would flicker with the end of the part attached there.
+        // Every point moves straight along the part, so its outline stays as it is; less far if a tapering skin comes too near
+        static float[] Shorten(MeshData lining, Vector2[] outside, Vector2[] within, float[] withinY, int side)
+        {
+            int count = within.Length, end = side < 0 ? 0 : lining.vertices.Count - count, next = end - side * count;
+            float gap = LidThickness;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 step = lining.vertices[next + i] - lining.vertices[end + i];
+                float along = Mathf.Abs(step.y), aside = new Vector2(step.x, step.z).magnitude;
+                gap = Mathf.Min(gap, along / 2);
+                if (aside > 1e-5f) gap = Mathf.Min(gap, (outside[i] - within[i]).magnitude / 2 * along / aside);
+            }
+            var y = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                y[i] = withinY[i] - side * gap;
+                Vector3 at = lining.vertices[end + i];
+                lining.vertices[end + i] = new Vector3(at.x, y[i], at.z);
+            }
+            return y;
         }
 
         const int MostWalls = 96;
@@ -921,7 +950,7 @@ namespace KerbachEngineering.Shapes
             int count = rings[end].Length;
             float reach = 0;
             for (int i = 0; i < count; i++) reach = Mathf.Max(reach, Mathf.Abs(y[next][i] - y[end][i]));
-            float t = Mathf.Min(.5f, .02f / reach);
+            float t = Mathf.Min(.5f, LidThickness / reach);
             var ring = new Vector2[count]; var ringY = new float[count];
             for (int i = 0; i < count; i++) { ring[i] = Vector2.Lerp(rings[end][i], rings[next][i], t); ringY[i] = Mathf.Lerp(y[end][i], y[next][i], t); }
             if (end == 0) Hulls(hulls, new List<Vector2[]> { rings[end], ring }, new List<float[]> { y[end], ringY }, hollow);

@@ -13,6 +13,31 @@ namespace KerbachEngineering
         [KSPField(isPersistant = true)] public float wall = .05f;       // metres
         [KSPField(isPersistant = true)] public bool openRear = true;
         [KSPField(isPersistant = true)] public bool openFront = true;
+        // the cap of an end comes off by itself while a part is attached there, unless the player put it back
+        [KSPField(isPersistant = true)] public bool keepRearCap, keepFrontCap;
+        // something is attached there. Kept as it was at launch: no cap appears when a part comes off in flight
+        [KSPField(isPersistant = true)] public bool rearJoined, frontJoined;
+
+        public bool IsOpen(bool front) { return front ? openFront || frontJoined && !keepFrontCap : openRear || rearJoined && !keepRearCap; }
+
+        /// <summary>Opens or closes an end by hand. With a part attached, opening it only takes back that the cap was to stay.</summary>
+        public void OpenEnd(bool front, bool open)
+        {
+            bool joined = front ? frontJoined : rearJoined, always = open && !joined, keep = !open && joined;
+            if (front) { openFront = always; keepFrontCap = keep; } else { openRear = always; keepRearCap = keep; }
+            Edited();
+        }
+
+        // in the editor: did a part come or go at an end?
+        void WatchEnds()
+        {
+            AttachNode rear = part.FindAttachNode("bottom"), front = part.FindAttachNode("top");
+            bool rearNow = rear != null && rear.attachedPart != null, frontNow = front != null && front.attachedPart != null;
+            if (rearNow == rearJoined && frontNow == frontJoined) return;
+            bool wasRear = IsOpen(false), wasFront = IsOpen(true);
+            rearJoined = rearNow; frontJoined = frontNow;
+            if ((hollow || Bay != null) && (wasRear != IsOpen(false) || wasFront != IsOpen(true)) && isActiveAndEnabled) Changed(false);
+        }
         [KSPField(isPersistant = true)] public bool tank;
         [KSPField(isPersistant = true)] public string fuels = "LiquidFuel:1";          // the share of the tank that each fuel gets
 

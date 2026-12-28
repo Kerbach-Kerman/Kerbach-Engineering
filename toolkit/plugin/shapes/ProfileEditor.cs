@@ -411,8 +411,13 @@ namespace KerbachEngineering
             {
                 if (Number(x + 84, y, RightWide - 84, "Wall", "Thickness of the wall. It gets thinner by itself where there is no room for it", ref target.wall, .01f, .5f, .005f, .01f, "m")) target.Edited();
                 y += row;
-                bool rear = GUI.Toggle(new Rect(x, y, 150, 25), target.openRear, new GUIContent("Rear end open", "Off: a plate closes the rear end")), front = GUI.Toggle(new Rect(x + 160, y, 150, 25), target.openFront, new GUIContent("Front end open", "Off: a plate closes the front end"));
-                if (rear != target.openRear || front != target.openFront) { target.openRear = rear; target.openFront = front; target.Edited(); }
+                for (int end = 0; end < 2; end++)
+                {
+                    bool atFront = end == 1, open = target.IsOpen(atFront), joined = atFront ? target.frontJoined : target.rearJoined;
+                    string name = atFront ? "Front" : "Rear";
+                    bool cap = GUI.Toggle(new Rect(x + 160 * end, y, 155, 25), !open, new GUIContent(name + " end cap", joined ? "Came off because a part is attached here. Tick it to put it back" : "A plate that closes this end. It comes off by itself when a part is attached here"));
+                    if (cap == open) target.OpenEnd(atFront, !cap);
+                }
             }
             else y += row;
             if (HasBay) return;                             // no fuel in a bay
