@@ -170,3 +170,12 @@ Build: mcs -target:library -nostdlib -noconfig -optimize+ -out:KerbachCrew.dll p
 KSP.log has a line "[KerbachCrew] <name> sits in <cockpit>" for every kerbal shown.
 
 Paint choices of bombs, rockets, torpedoes, guided weapons, radars and ammo boxes: `weapon_skins.py GameData/KerbachEngineering [picture ... ]` finds every part named kerbachBomb_, kerbachRocket_, kerbachTorpedo_, kerbachMissile_, kerbachRadar_ or kerbachAmmo_, greys the coat of paint on its picture (stripes, stencils, bare metal and wood stay) and writes KerbachEngineering_Skins_Weapons.cfg with olive drab, dark green, light blue-grey, desert tan, white and bare aluminum. After adding or changing a weapon run it with the name of its picture, then check_skins.py. `weapon_preview.py GameData/KerbachEngineering OUT.jpg [part ...]` renders them.
+
+## Medium and heavy cockpits (whole glazed noses of bombers)
+big_shapes.py holds the shapes, big_cockpits.py builds them, big_cockpit_sheet.py paints them. A nose is a few nets of points: the body (stations with top, bottom, half width, corner ...) and patches for windscreen, side windows and roof, whose lower edge `stand()` lays on the body's skin. Windows, panel lines and rivets are given in the drawing's own view (side, top, bottom) in metres and are cut out of the net with a constrained Delaunay mesh; each nose has its own 2048 picture, kerbach_nose_<id>.png.
+New one: a function in big_shapes.py and its line in NOSES, an entry in CREWS with a furnish function in big_cockpits.py, a line in strategy_tags.py. Then, with bpy, shapely, scipy and io_object_mu:
+1. `python big_cockpits.py GameData/KerbachEngineering/Parts id` (both models, both .cfg, crew_fit.py)
+2. `python big_cockpit_sheet.py GameData/KerbachEngineering/Parts id` (picture and KerbachEngineering_Recolor_Noses.cfg)
+3. `python part_skins.py GameData/KerbachEngineering kerbach_nose_id`, `check_skins.py`, `strategy_tags.py`
+4. `python cockpit_view.py PARTSDIR id PREFIX side top photo:... seat:0,-15 seat:0,-15,3` and drawing_overlays/bombers.py. A third number after seat: is the seat.
+Traps: rows close to the tip must be held together by edges or the net jumps over them; look at every joint of two patches from outside (bars poking out) and from the seat (slits of light). No front attach point; guns and turrets are left off, so any turret of the mod fits.

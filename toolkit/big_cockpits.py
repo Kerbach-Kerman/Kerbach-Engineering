@@ -70,8 +70,9 @@ class Nose:
                 else: luv = [s.uv('inner', *q) for q in share]
                 s.lining.face([at(X[i]-N[i]*deep[i], m) for i in t], luv, -to(n, m))
         if p.name != 'body':                             # frame bars inside along the patch's edges, which also close the joints
-            for l in ([(0, v) for v in np.linspace(.035, p.W-.035*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.035, p.W-.035*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(.035, p.U-.035, 13)]):      # short of the corners, where they would show
-                q = [p.at(*c)-p.normal(*c)*.016 for c in l if p.at(*c)[0] < s.L-.02]; len(q) > 1 and [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], .013, 5) for m in (1, -1)]
+            for l in ([(0, v) for v in np.linspace(.018, p.W-.018*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.018, p.W-.018*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(.018, p.U-.018, 13)]):      # short of the corners, where they would show
+                for deep_, r, n in ((.027, .017, 6), (.012, .0096, 6)):      # the thick one shows, the thin one behind it shuts the last slit
+                    q = [p.at(*c)-p.normal(*c)*deep_ for c in l if p.at(*c)[0] < s.L-.02]; len(q) > 1 and [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], r, n) for m in (1, -1)]
         for c, k in cuts:                                # edges of windows, from the skin to the lining
             if k == 'opening': continue
             l = ring(c); P = s.sw('plain')
