@@ -58,7 +58,7 @@ namespace KerbachEngineering
         public static void Draw()
         {
             if (!open) return;
-            GUI.skin = HighLogic.Skin;
+            GUI.skin = WindowStyle.Skin;
             window.height = target == null || target.Wing == null ? 104 : High;
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition), busy = dragging != Grab.None;
@@ -73,6 +73,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
+            WindowStyle.Header();
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             KerbachProceduralWing wing = target == null ? null : target.Wing;
             if (wing == null || target.Body == null)
