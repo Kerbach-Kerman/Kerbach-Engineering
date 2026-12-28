@@ -6,12 +6,12 @@ Never rename a part: saved craft and the strategy mod refer to the names.
 
 Era = when this version entered service, the earliest if several fit: ke_ww1 to 1918, ke_interwar to August 1939,
 ke_ww2early to the end of 1942, ke_ww2late 1943 to 1945, ke_postwar after that.
-Country = where it was designed or, for a licensed type, whose version it is; '' for ammo that guns of several countries share.
+Country (two joined by + when both really built or used it) = where it was designed or, for a licensed type, whose version it is; '' for ammo that guns of several countries share.
 """
 import glob, os, re, sys
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
-ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit radar'.split()
 
 # role: part name, era, country
 PARTS = {name: (era, country, role) for role, table in dict(
@@ -56,19 +56,25 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachCockpit_spitfire ww2early uk; kerbachCockpit_yak9 ww2early ussr; kerbachCockpit_p40e ww2early us; kerbachCockpit_a6m2 ww2early jp; kerbachCockpit_f4f ww2early us
         kerbachCockpit_bf109g ww2early de;   kerbachCockpit_cr42 interwar it; kerbachCockpit_la5fn ww2late ussr
         kerbachCockpit_camel ww1 uk; kerbachCockpit_spad13 ww1 fr; kerbachCockpit_dr1 ww1 de''',
-    # structure has no role word of its own: era only
+    radar='''
+        kerbachRadar_freya ww2early de;  kerbachRadar_redut ww2early ussr; kerbachRadar_scr270 ww2early us; kerbachRadar_chl ww2early uk
+        kerbachRadar_sn2 ww2late de;     kerbachRadar_ai4 ww2early uk+us; kerbachRadar_gneis ww2late ussr
+        kerbachRadar_scr720 ww2late us+uk; kerbachRadar_berlin ww2late de
+        kerbachRadar_izumrud postwar ussr; kerbachRadar_fansong postwar ussr; kerbachRadar_ai17 postwar uk; kerbachRadar_e4 postwar us''',
+    # structure has no role word of its own: era only. A radar's extra aerials are for looks, so they have none either
     none='''
+        kerbachRadar_ai4_rx ww2early uk+us
         kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
-for n, (e, c, r) in PARTS.items(): assert e in ERAS and c in COUNTRIES+[''] and r in ROLES+['none'], n
+for n, (e, c, r) in PARTS.items(): assert e in ERAS and all(k in COUNTRIES+[''] for k in c.split('+')) and r in ROLES+['none'], n
 
 
 def words(name):
     if name not in PARTS: raise SystemExit(f'{name} has no line in PARTS in strategy_tags.py: add its era, country and role there')
     era, country, role = PARTS[name]
-    return ' '.join('ke_'+w for w in (era, country, role) if w and w != 'none')
+    return ' '.join('ke_'+w for w in (era, *country.split('+'), role) if w and w != 'none')
 
 
 def tagged(text):
