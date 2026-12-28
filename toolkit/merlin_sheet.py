@@ -25,17 +25,17 @@ def cowl(name, sec, end):
     def ring(x, sides=(4, -4), line=True):               # right round the engine
         y = y0+(x-mc.X0)*mc.PX; q = [(x0-8, y), (x0+w+8, y)]; line and seam(*q, c=LINE); [rivets(q, s) for s in sides]
     line = lambda pts, sides=(): (seam(*path(pts), c=LINE), [rivets(path(pts), s) for s in sides])
-    ring(mc.X0+.045, (5,)); up = .272
-    line([(mc.X0+.045, up-.02), (X(.95), up), (end, up)], (9, -9)); low = [(mc.X0+.045, -.13), (X(2.14), -.50)]; line(low, (9, -9))
+    ring(mc.X0+.045, (5,)); up = .165
+    line([(mc.X0+.045, up-.02), (X(.95), up), (end, up)], (9, -9)); low = [(mc.X0+.045, -.175), (X(2.135), -.67)]; line(low, (9, -9))
     for x in (.76, .88, 1.10, 1.40, 1.70, 1.95, 2.17, 2.40, 2.66): [stud(*P(X(x), up+(0 if x > .9 else -.012)+s*.024)) for s in (1, -1)]
     for t in (.12, .30, .48, .66, .84, .98): a, b = [p+(q-p)*t for p, q in zip(*low)]; [stud(*P(a, b+s*.028)) for s in (1, -1)]
-    for u in (.36, .16, .02, -.10, -.22): stud(*P(X(.735), u))
-    for x in (1.055, 1.435, 1.80, 2.32): rivets(path([(X(x), .10), (X(x), max(-.44, -.13-.37*(X(x)-mc.X0)/1.43+.05))])); rivets(path([(X(x+.03), .10), (X(x+.03), max(-.44, -.13-.37*(X(x)-mc.X0)/1.43+.05))]))
-    for u in (-.075, -.10): rivets(path([(X(1.86), u), (X(2.62), u)]))
-    rivets(path([(X(.80), .335), (X(2.62), .335)]))
-    for pts in ([(X(1.12), .0), (X(1.33), -.005), (X(1.33), -.075), (X(1.12), -.08), (X(1.12), .0)], [(X(1.55), -.115), (X(1.44), -.115), (X(1.44), -.245), (X(1.55), -.245)]+[(X(1.55+.065*np.sin(t)), -.18-.065*np.cos(t)) for t in np.linspace(0, np.pi, 9)]): line(pts)      # scoop and oil filler door
-    q = [P(X(1.12+.21*a), -.005-.07*b) for a, b in ((.08, .15), (.92, .22), (.92, .78), (.08, .85))]; fill('polygon', q, 'dark', 70); stud(*P(X(1.59), -.18), 2.4)
-    c = P(X(.80), .19); r = .05*mc.PX; b = [(c[0]-r)*K, (c[1]-r)*K, (c[0]+r)*K, (c[1]+r)*K]; D['hi'].ellipse(b, outline=45, width=3*K); D['col'].ellipse(b, outline=LINE, width=2*K); stud(c[0], c[1]+r*.6, 2.4)      # filler at the front of the top cowl
+    for u in (.30, .13, .016, -.13, -.28): stud(*P(X(.735), u))
+    for x in (1.055, 1.435, 1.80, 2.32): rivets(path([(X(x), .10), (X(x), -.16-.51*(X(x)-mc.X0)/1.475+.05)])); rivets(path([(X(x+.03), .10), (X(x+.03), -.16-.51*(X(x)-mc.X0)/1.475+.05)]))
+    for u in (-.153, -.18): rivets(path([(X(1.86), u), (X(2.62), u)]))
+    rivets(path([(X(.80), .233), (X(2.62), .233)]))
+    for pts in ([(X(1.12), -.10), (X(1.33), -.105), (X(1.33), -.175), (X(1.12), -.18), (X(1.12), -.10)], [(X(1.50), -.185), (X(1.42), -.185), (X(1.42), -.347), (X(1.50), -.347)]+[(X(1.50+.081*np.sin(t)), -.266-.081*np.cos(t)) for t in np.linspace(0, np.pi, 9)]): line(pts)      # scoop and oil filler door
+    q = [P(X(1.12+.21*a), -.105-.07*b) for a, b in ((.08, .15), (.92, .22), (.92, .78), (.08, .85))]; fill('polygon', q, 'dark', 70); stud(*P(X(1.55), -.266), 2.4)
+    c = P(X(.80), .235); r = .05*mc.PX; b = [(c[0]-r)*K, (c[1]-r)*K, (c[0]+r)*K, (c[1]+r)*K]; D['hi'].ellipse(b, outline=45, width=3*K); D['col'].ellipse(b, outline=LINE, width=2*K); stud(c[0], c[1]+r*.6, 2.4)      # filler at the front of the top cowl
     return ring, stud, P
 
 ring, _, P = cowl('cowl', lambda x: mc.ring(x) if x < mc.XF else mc.flare(x), mc.L); ring(mc.L-.012, (-6,)); [stud(*P(mc.L-.045, u)) for u in (.44, .33, .20, .05, -.10, -.25, -.40, -.55)]

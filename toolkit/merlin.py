@@ -4,15 +4,15 @@ The tip of the spinner is at x = .22 and the firewall at 2.95: the engine was fi
 Engine 2.25 m long, 0.78 m wide; propeller 3.28 m (10 ft 9 in). Looks are the same as the R-1830's."""
 import sys
 from merlin_cowl import *
-XP, RP, S = .72, 1.6385, .09                             # propeller; the engine sits S further back than its numbers below say
+XP, RP, S, D = .72, 1.6385, .09, -.065                   # propeller; the engine sits S further back and D higher than its numbers below say
 root, mat = start('merlin'); mymat = own_mat('kerbach_merlin', 'KSP/Specular', 'kerbach_merlin'); cowlmat = own_mat('kerbach_merlin_cowl', 'KSP/Bumped Specular', 'kerbach_merlin_cowl', True); blurmat = own_mat('kerbach_merlin_blur', 'KSP/Alpha/Translucent', 'kerbach_merlin')
-e = V12(L, x0=1.07, pitch=.154, crank=-.17)
-BOX, ROUND = own(416, 512, 256, 512), own(416, 512, 512, 768)
+e = V12(L, x0=1.07, pitch=.154, crank=-.17+D)
+NARROW = .94; BOX, ROUND = own(416, 512, 256, 512), own(416, 512, 512, 768)
 
 # ---- always shown, on the engine's own picture: block, crankcase, stubs, intercooler
-y = Mesh(L); e.blocks(y); e.stubs(y)
+y = Mesh(L); e.blocks(y); e.stubs(y, ((-.02, 0, 0), (.038, .010, -.016), (.080, .055, -.036), (.105, .140, -.046)), ((.028, .032), (.030, .036), (.028, .044), (.024, .050)))
 e.crankcase(y, 1.00, 2.10, [(1.00, .45), (1.20, .62), (1.55, .95), (1.70, 1), (2.02, 1), (2.10, .7)])
-Q = [(.15, .20), (.15, .455), (-.15, .455), (-.15, .20)]
+Q = [(.15, .20+D), (.15, .455+D), (-.15, .455+D), (-.15, .20+D)]
 for a, b_ in zip(Q, Q[1:]): e.wall(y, 2.085, 2.30, [a, b_], (0, .33), BOX)
 cap(y, 2.085, Q, BOX); cap(y, 2.30, Q, BOX, False)
 for s in (1, -1): block(y, 2.045, 2.12, [e.bp(s, a, h) for a, h in ((.075, .34), (.075, .57), (-.075, .57), (-.075, .34))], V12.SUMP, V12.END)                # camshaft drives behind the heads
@@ -24,7 +24,7 @@ G = [(.835, .115, 0), (.840, .165, 0), (.875, .205, 0), (.94, .212, -.015), (1.0
 skin(c, [(x, oval(r, r+u, r-u-u*.6, u, 2, 28)) for x, r, u in G], main('steel'), True); cap(c, .835, oval(.115, .115, .115, 0, 2, 28), flat('iron'))
 c.bolts(.868, .188, 18, .009); c.bolts(.838, .135, 10, .008)
 for s, u in ((.15, -.25), (-.16, -.24)): c.cyl('cast', .93, *sq(s, u), .048, .13, 'along', 12)                                                              # governor and pump under the nose
-c.cyl('black', .86, *sq(-.16, -.24), .034, .10, 'along', 10)
+c.cyl('black', .86, *sq(-.16, -.24), .034, .10, 'along', 10); drop = len(c.v)      # all that follows hangs on the crankcase
 c.lathe('steel', [(2.09, .16), (2.15, .215), (2.24, .262), (2.29, .270), (2.295, .292), (2.325, .292), (2.33, .268), (2.42, .262), (2.425, .280), (2.45, .280), (2.455, .245), (2.52, .225), (2.555, .15), (2.60, .14), (2.605, 0)], 30, at=sc)       # two-stage supercharger
 for x, r, n in ((2.294, .281, 26), (2.424, .271, 24)):
     for k in range(n): t = 2*math.pi*k/n; f = c.frame(x, *sq(r*math.cos(t), -.08+r*math.sin(t))); q = [f@V((.008*a, .008*b, .008)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; c.quad(q, [c.sw('iron', .5+.1*a, .5+.1*b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
@@ -45,7 +45,9 @@ c.cyl('steel', 1.98, *sq(-.265, -.10), .042, .16, 'along', 12); c.pipe('brass', 
 c.pipe('red', at((2.13, .10, -.36), (2.30, .22, -.36), (2.52, .20, -.36), (2.60, .11, -.38)), .018, 7, 3)
 e.leads(c)
 
+c.v = [v+V((0, D if i >= drop else 0, 0)) for i, v in enumerate(c.v)]
 for m in (y, c): m.v = [v-V((0, 0, S)) for v in m.v]
+y.v = [V((v.x*NARROW, v.y, v.z)) for v in y.v]           # the real heads just fit between the cowl's sides
 e.x0 += S; e.x1 += S; e.cyl = [x+S for x in e.cyl]
 
 # ---- shown without the cowl: the engine mount
@@ -56,25 +58,34 @@ for s in (1, -1):
     for x in (1.39, 2.01): b.box('iron', x, *sq(s*.25, -.19), (.07, .07, .09), .01)
     for u, w in ((-.19, .40), (-.52, .36)): b.box('iron', L-.025, *sq(s*w, u), (.09, .09, .05), .008)
 b.pipe('iron', at((L-.06, .36, -.52), (L-.06, -.36, -.52)), .014, 6, 1); b.pipe('iron', at((L-.06, .40, -.19), (L-.06, .36, -.52)), .014, 6, 1); b.pipe('iron', at((L-.06, -.40, -.19), (L-.06, -.36, -.52)), .014, 6, 1)
+b.v = [v+V((0, D, 0)) for v in b.v]
 
 # ---- cowl: round behind the spinner, slim along the engine with a deep chin; the flat end is a 1.25 m circle
-def front(w):
+def front(w, sec):
     cap(w, X0+.0005, ring(X0), plain('iron'))
     for s in (1, -1):                                    # dark slot the stubs come out of, lying on the skin
-        up = e.bp(s, e.wide, e.port)[1]; X = [S+x for x in [1.095, 1.12]+[1.12+.94*i/6 for i in range(1, 7)]+[2.085]]
-        def edge(x, u, o=.004):
-            W, T_, B_, m, k = shape(x); return s*(W*(1-min(1, abs((u-m)/(T_-m)))**k)**(1/k)+o), u
-        S_ = [(x, [edge(x, up-.047*h), edge(x, up, .007), edge(x, up+.040*h)]) for x, h in zip(X, [.45]+[1]*7+[.45])]; skin(w, S_, plain('black'))
-        for z in (.052, -.058): w.pipe('iron', at(*[(x, *edge(x, up+z, .002)) for x in X]), .006, 4, 1)
-    # air intake under the belly
-    I = [(1.90, .15, .63), (1.93, .17, .655), (2.05, .18, .68), (2.30, .18, .68), (2.58, .15, .60), (2.86, .11, .42)]
-    u0, u1, v0, v1 = patch('intake'); skin(w, [(x, [(a, -.30), (a, -(z-.05)), (a-.045, -z), (-a+.045, -z), (-a, -(z-.05)), (-a, -.30)]) for x, a, z in I], (u0, u1, v0, v1))
-    x, a, z = I[0]; cap(w, x, [(a, -.56), (a, -(z-.05)), (a-.045, -z), (-a+.045, -z), (-a, -(z-.05)), (-a, -.56)][::-1], plain('dark'))
-w = Skin(L); w.wrap('cowl', FRONT, ring); front(w); w.wrap('cowl', [XF, 2.30, 2.42, 2.55, 2.70, 2.83, L], flare); cap(w, L, flare(L), patch('end'), False)
+        up = e.bp(s, e.wide, e.port)[1]-.022; X = [S+x for x in [1.095, 1.12]+[1.12+.94*i/6 for i in range(1, 7)]+[2.085]]
+        edge = lambda x, u, o=.004: (s*(reach(x, u)+o), u)
+        S_ = [(x, [edge(x, up-.050*h), edge(x, up, .007), edge(x, up+.040*h)]) for x, h in zip(X, [.45]+[1]*7+[.45])]; skin(w, S_, plain('black'))
+        for z in (.052, -.062): w.pipe('iron', at(*[(x, *edge(x, up+z, .002)) for x in X]), .006, 4, 1)
+    # air intake with its filter housing under the belly: x, half width, depth below the skin. Length and depth off the drawing, the width is an estimate; it closes at the flat end
+    I = [(1.745, .125, .118), (1.765, .140, .142), (1.82, .150, .165), (1.93, .155, .182), (2.10, .155, .190), (2.35, .150, .180), (2.55, .138, .150), (2.72, .118, .105), (2.85, .092, .055), (2.93, .070, .004)]
+    N = 16; belly = lambda x: sec(x)[36][1] if x > XF else ring(x)[36][1]
+    def tub(x, a, d, top=.05, n=2.7):                    # from the left edge round below to the right one; the edges lie inside the cowl
+        u = belly(x)+top; H = u-belly(x)+d; return [(a*math.copysign(abs(math.cos(q))**(2/n), math.cos(q)), u-H*math.sin(q)**(2/n)) for q in (math.pi*i/N for i in range(N+1))]
+    u0, u1, v0, v1 = patch('intake'); skin(w, [(x, tub(x, a, d)) for x, a, d in I], (u0, u1, v0, v1))
+    x, a, d = I[0]; out, lip, deep = tub(x, a, d), tub(x-.004, a-.016, d-.016, -.010), tub(x+.16, a-.030, d-.030, -.012); eye = V((0, belly(x)-d/2, 0))
+    for A, B, xa, xb, c_ in ((out, lip, x, x-.004, 'paint'), (lip, deep, x-.004, x+.16, 'dark')):       # rounded lip, then the duct behind it, seen from inside
+        for i in range(N):
+            P = [pt(w, xa, *A[i]), pt(w, xb, *B[i]), pt(w, xb, *B[i+1]), pt(w, xa, *A[i+1])]; f = (P[2]-P[0]).cross(P[3]-P[1]); m_ = sum(P, V((0, 0, 0)))/4
+            (f.z < 0 if c_ == 'paint' else f.dot(V((eye.x-m_.x, eye.y-m_.y, 0))) < 0) and P.reverse(); w.quad(P, [Skin.sw(c_, .2+.6*(k > 1), .2+.6*(k in (1, 2))) for k in range(4)])
+    for A, xa, c_ in ((deep, x+.16, 'black'),): cap(w, xa, A, plain(c_))
+    roof = [lip[0], lip[-1], deep[-1], deep[0]]; P = [pt(w, x-.004, *roof[0]), pt(w, x-.004, *roof[1]), pt(w, x+.16, *roof[2]), pt(w, x+.16, *roof[3])]; (P[2]-P[0]).cross(P[3]-P[1]).y > 0 and P.reverse(); w.quad(P, [Skin.sw('dark', .2+.6*(k > 1), .5) for k in range(4)])
+w = Skin(L); w.wrap('cowl', FRONT, ring); front(w, flare); w.wrap('cowl', [XF, 2.30, 2.42, 2.55, 2.70, 2.83, L], flare); cap(w, L, flare(L), patch('end'), False)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
 def nacelle(lift):
-    n = Skin(L); sec = tail(lift); n.wrap('nacelle', FRONT, ring); front(n); n.wrap('nacelle', [XF, 2.45, 2.75, 3.06, 3.36, 3.64, 3.92, 4.16, 4.36, 4.52, 4.62, 4.68, 4.6999], sec); return n, sec
+    n = Skin(L); sec = tail(lift); n.wrap('nacelle', FRONT, ring); front(n, sec); n.wrap('nacelle', [XF, 2.45, 2.75, 3.06, 3.36, 3.64, 3.92, 4.16, 4.36, 4.52, 4.62, 4.68, 4.6999], sec); return n, sec
 n, ring1 = nacelle(.30); z, ring0 = nacelle(-.06)
 
 # ---- propeller
@@ -96,19 +107,19 @@ for name, m in (('Core', c), ('Cylinders', y)):
     for v in m.v:
         x = L/2-v.z
         if x < BACK+.03: continue
-        W, T_, B_, mm, k = shape(x); u = (v.y-mm)/((T_-mm) if v.y > mm else (B_+mm)); f = (abs(v.x)/W)**k+abs(u)**k
-        if f > .97: out[(round(x, 1), round(v.x, 2), round(v.y, 2))] = round(f, 2)
+        f = inside(x, v.x, v.y)
+        if f > .985: out[(round(x, 1), round(v.x, 2), round(v.y, 2))] = round(f, 2)
     print('sticks out', name, len(out), dict(list(out.items())[:400 if name == 'Core' else 12]))
 # attachment surfaces. The propeller blades have none, so they cannot hit anything.
 R = lambda f, *X, n=18: [pt(c, x, *p) for x in X for p in f(x)[::max(1, 48//n)]]
 hull(O['Core'], 'CoreHull1', [(max(x, TIP), max(r, .02)) for x, r in SPIN[::2]], L, 14); hull(O['Core'], 'CoreHull2', [(S+x, r) for x, r in ((.835, .165), (.875, .205), (1.01, .222))], L)
-top = [e.bp(s, *a) for s in (1, -1) for a in ((.105, .505), (.102, .575), (.072, .600), (-.072, .600))]+[(s*.205, -.17) for s in (1, -1)]+[(s*.12, -.36) for s in (1, -1)]
-hull(O['Bare'], 'BareHull1', [pt(c, x, *a) for x in (S+1.02, S+2.10) for a in top], L); hull(O['Bare'], 'BareHull2', [pt(c, x, *a) for x in (S+2.10, S+2.31) for a in ((.15, .455), (-.15, .455), (.28, .0), (-.28, .0), (.2, -.36), (-.2, -.36))], L)
-hull(O['Bare'], 'BareHull3', [pt(c, x, *a) for x in (S+2.31, L) for a in ((.28, .16), (-.28, .16), (.40, -.19), (-.40, -.19), (.36, -.52), (-.36, -.52))], L)
+top = [(e.bp(s, *a)[0]*NARROW, e.bp(s, *a)[1]) for s in (1, -1) for a in ((.105, .505), (.102, .575), (.072, .600), (-.072, .600))]+[(s*.205, -.17+D) for s in (1, -1)]+[(s*.12, -.36+D) for s in (1, -1)]
+hull(O['Bare'], 'BareHull1', [pt(c, x, *a) for x in (S+1.02, S+2.10) for a in top], L); hull(O['Bare'], 'BareHull2', [pt(c, x, a[0], a[1]+D) for x in (S+2.10, S+2.31) for a in ((.15, .455), (-.15, .455), (.28, .0), (-.28, .0), (.2, -.36), (-.2, -.36))], L)
+hull(O['Bare'], 'BareHull3', [pt(c, x, a[0], a[1]+D) for x in (S+2.31, L) for a in ((.28, .16), (-.28, .16), (.40, -.19), (-.40, -.19), (.36, -.52), (-.36, -.52))], L)
 for o, k, g in (('Cowl', 'CowlHull', flare), ('AltCowl', 'AltHull', ring1), ('StraightCowl', 'StraightHull', ring0)):
-    hull(O[o], k+'1', R(ring, X0, 1.00, 1.18, 1.44, XF), L)
+    hull(O[o], k+'1', R(ring, X0, 1.00, 1.134, 1.528, XF), L)
     if o == 'Cowl': hull(O[o], k+'2', R(g, XF, 2.42, 2.70, L), L)
     else: hull(O[o], k+'2', R(g, XF, 2.75, 3.36), L); hull(O[o], k+'3', R(g, 3.36, 3.92, 4.36, 4.62, 4.6999, n=16), L)
-for s in (1, -1): empty('exhaustTransform', (s*.50, .20, L/2-1.95-S), 180, root)
+for s in (1, -1): empty('exhaustTransform', (s*.48, .10, L/2-1.95-S), 180, root)
 f = sys.argv[1]+'/merlin.mu'; finish(root, L, f, XP)
 animate(f, 'merlin')
