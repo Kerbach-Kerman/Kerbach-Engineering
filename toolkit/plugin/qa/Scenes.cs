@@ -53,9 +53,12 @@ namespace KerbachQA
         }
 
         // Puts a craft file on the runway and returns as soon as physics has taken hold of it.
-        public static IEnumerator Runway(string craft)
+        public static IEnumerator Runway(string craft, int seats = 0)
         {
             yield return FreshSave();
+            // a new save has four kerbals; hire until every seat can be filled
+            KerbalRoster roster = HighLogic.CurrentGame.CrewRoster;
+            while (roster.GetAvailableCrewCount() < seats) roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
             VesselCrewManifest crew = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
             FlightDriver.StartWithNewLaunch(craft, "Squad/Flags/default", "Runway", crew);
             while (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null

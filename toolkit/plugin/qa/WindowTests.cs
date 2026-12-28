@@ -14,10 +14,18 @@ namespace KerbachQA
 {
     public static class WindowTests
     {
+        // screen = own: at the size of the player's own screen instead of the small test window
         // open = part, class with a static Open that takes the part or one of its modules
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
+            bool own = node.GetValue("screen") == "own";
+            if (own)
+            {
+                Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+                yield return new WaitForSecondsRealtime(2);
+            }
             yield return Scenes.Editor();
+            summary.Notes.Add("screen: " + Screen.width + " x " + Screen.height);
             foreach (string line in node.GetValues("open"))
             {
                 alive();
@@ -58,6 +66,11 @@ namespace KerbachQA
                     FieldInfo shown = window.GetField("shown", BindingFlags.NonPublic | BindingFlags.Static);
                     if (shown != null && !(bool)shown.GetValue(null)) result.Fail("the window did not open with our tab");
                 }
+            }
+            if (own)
+            {
+                Screen.SetResolution(1280, 720, false);
+                yield return new WaitForSecondsRealtime(2);
             }
         }
 

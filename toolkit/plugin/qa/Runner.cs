@@ -47,15 +47,21 @@ namespace KerbachQA
             {
                 string run = Path.GetFileName(folder);
                 if (!Regex.IsMatch(run, @"^\d{4}-\d\d-\d\d_\d{6}$")) continue;
-                try
-                {
-                    foreach (string file in Directory.GetFiles(folder))
-                        if (file.EndsWith(".jpg") || file.EndsWith(".craft") || file.EndsWith(".loadmeta")) File.Delete(file);
-                    string made = Path.Combine(thumbs, run);
-                    if (Directory.Exists(made)) Directory.Delete(made, true);
-                }
-                catch (IOException e) { Debug.LogWarning("[KerbachQA] could not clean up " + run + ": " + e.Message); }
+                Delete(folder, thumbs, true);
             }
+        }
+
+        static void Delete(string folder, string thumbs, bool pictures)
+        {
+            string run = Path.GetFileName(folder);
+            try
+            {
+                foreach (string file in Directory.GetFiles(folder))
+                    if (pictures && file.EndsWith(".jpg") || file.EndsWith(".craft") || file.EndsWith(".loadmeta")) File.Delete(file);
+                string made = Path.Combine(thumbs, run);
+                if (Directory.Exists(made)) Directory.Delete(made, true);
+            }
+            catch (Exception e) { Debug.LogWarning("[KerbachQA] could not clean up " + run + ": " + e.Message); }
         }
 
         void OnDestroy()
@@ -84,6 +90,8 @@ namespace KerbachQA
             report.State = state;
             report.Phase = "closed";
             report.Write();
+            // the pictures stay until someone has looked at them; the next run deletes those
+            Delete(report.Folder, Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "Ships", "@thumbs"), false);
             Application.Quit();
         }
 
