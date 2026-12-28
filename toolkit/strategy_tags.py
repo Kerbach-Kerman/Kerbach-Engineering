@@ -34,6 +34,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbach_ho103 ww2early jp;      kerbach_m4 ww2early us;        kerbach_mk108 ww2late de
         kerbach_big_molins ww2late uk;  kerbach_big_ansaldo ww2late it; kerbach_big_ns45 ww2late ussr
         kerbach_big_bk75 ww2late de;    kerbach_big_ho401 ww2late jp;  kerbach_big_t13e1 ww2late us
+        kerbachTank_mount ww1;
         kerbachTank_m1916 ww1 fr;       kerbachTank_qf3pdr interwar uk; kerbachTank_pak36 interwar de; kerbachTank_k20 interwar ussr
         kerbachTank_kwk38 ww2early de;  kerbachTank_m6 ww2early us;    kerbachTank_qf2pdr ww2early uk; kerbachTank_f34 ww2early ussr
         kerbachTank_kwk36 ww2late de;   kerbachTank_zis53 ww2late ussr; kerbachTank_m3_90 ww2late us

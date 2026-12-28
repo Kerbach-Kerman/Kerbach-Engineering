@@ -93,10 +93,11 @@ class S5(S4):                                           # shields and mantlets, 
     @staticmethod
     def at(name, u, v): x, y, w, h = RECT5[name]; return (x+u*w)/SIZE_5, 1-(y+v*h)/SIZE_5
 
-def build(g, out):
-    """turretBase > yawTransform (Bare: cheeks; Shield: the plates) > pitchTransform (Cowl: the gun; Mantlet: the plate that moves with it)."""
+def build(g, out, empty_mount=None):
+    """empty_mount: only the foot and the cheeks, under this name.
+    turretBase > yawTransform (Bare: cheeks; Shield: the plates) > pitchTransform (Cowl: the gun; Mantlet: the plate that moves with it)."""
     H, P, n = g.H, g.P, 10; P_ = P; BX0, BX1, BT, BB, BW = g.breech; r_p = max(r for x, r in g.barrel if x <= P); thick = BW+.02; k = BW/.09                 # k = size of the gun's hardware
-    root, mat = begin(g.id); mat.name = 'kerbach_tankguns'
+    root, mat = begin(empty_mount or g.id); mat.name = 'kerbach_tankguns'
     for i in mat.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_guns', 'kerbach_tankguns')
     shields = mat.copy(); shields.name = 'kerbach_tankshields'
     for i in shields.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_tankguns', 'kerbach_tankshields')
@@ -179,7 +180,11 @@ def build(g, out):
     hull(O[0], 'CoreHull1', [AIM@V((r*math.cos(math.pi/6*j), q, r*math.sin(math.pi/6*j))) for q, r in ((0, R), (post, R*.62)) for j in range(12)], 0); hull(O[1], 'BareHull1', box(0, -c, c, -W, W, post, H+.05*k), 0)
     r0 = max(r for x, r in pts[:-1]); hull(O[2], 'CowlHull1', box(L, 0, pts[-1][0]*.55, -r_p*.8, r_p*.8, l_-r_p*.8, l_+r_p*.8), L); hull(O[2], 'CowlHull2', box(L, pts[-1][0]*.55, BX1, -BW, BW, BB+l_, BT+l_), L)
     hull(O[3], 'ShieldHull1', box(0, -D_, -D_+.03, -SH.w*.75, SH.w*.75, H+SH.sb, H+SH.st*.8), 0)
-    points(pitch, 0, y=l_, turn=0, L=L, eject=(BX1+.05, BB-.02)); export(root, f'{out}/{g.id}.mu')
+    points(pitch, 0, y=l_, turn=0, L=L, eject=(BX1+.05, BB-.02))
+    if empty_mount:
+        for q in [pitch]+list(pitch.children_recursive)+[O[3]]+list(O[3].children_recursive): bpy.data.objects.remove(q)
+        bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; bpy.ops.export_object.ksp_mu(filepath=f'{out}/{empty_mount}.mu'); return      # no muzzle, so no flash
+    export(root, f'{out}/{g.id}.mu')
 
 NAMES = {S37: '37 mm', S57: '40-57 mm', S75: '75-102 mm', S120: '120-122 mm'}
 def config4(g, here):
@@ -205,9 +210,21 @@ def config4(g, here):
 		}}
 """
     v = '\tMODULE\n\t{\n\t\tname = ModulePartVariants\n\t\tbaseVariant = shield\n\t\tuseMultipleDragCubes = false\n'+look('shield', 'Gun Shield', 'true', g.shield/1000, ('#e8e8ea', '#26303a'))+look('bare', 'Bare', 'false', 0, ('#26303a', '#e8e8ea'))+'\t}\n'
-    i = t.rindex('}'); return t[:i]+v+t[i:]
+    i = t.rindex('}'); return t[:i]+v+member(caliber=f'{g.bore*2000:g}', shells=', '.join(k for q in g.shells.split('; ') for k in [re.search(r'(HESH|APDS|HE|AP)Bullet', q)[1]]), boxes=NAMES[g.ammo], picture=GUNS4.index(g))+t[i:]
+
+# The window that puts a gun on the mount (plugin/guns): the empty mount is the only one of these parts in the parts list, the guns are chosen on it.
+MOUNT_LIKE = 'zis53'                                    # its size
+def member(**values):
+    return '\tMODULE\n\t{\n\t\tname = KerbachGunMount\n\t\tfamily = tank\n'+''.join(f'\t\t{k} = {v}\n' for k, v in values.items())+'\t\tpictures = KerbachEngineering/Parts/kerbach_tankmenu\n\t}\n'
+def config_mount():
+    t = config4(next(g for g in GUNS4 if g.id == MOUNT_LIKE), os.path.dirname(os.path.abspath(__file__))); t = t[:t.index('\tMODULE')]+member(empty='true').replace('\t\tpictures = KerbachEngineering/Parts/kerbach_tankmenu\n', '')+'}\n'
+    words = sorted({w for g in GUNS4 for w in g.tags.split()})
+    for key, v in dict(name='kerbachTank_mount', model='KerbachEngineering/Parts/tank_mount', title='Tank Gun Mount', mass=.25, cost=100, tags=' '.join(words)+' mount gun cannon turret weapon kerbach', description=f'One mount for {len(GUNS4)} tank and anti-tank guns, from the 37 mm of 1916 to the 122 mm of the T-10. Put it on your craft and its window asks which gun it should carry. To change the gun later, right-click it and press Choose gun, or use the gun button on the toolbar. Empty, it is a very sturdy place to rest your elbows.').items():
+        t, c = re.subn(rf'(?m)^(\t+{key} = ).*$', lambda m: m[1]+str(v), t, count=1); assert c == 1, key
+    return t
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
-    if len(sys.argv) > 2: g = next(g for g in GUNS4 if g.id == sys.argv[2]); print('==', g.id); build(g, sys.argv[1]); open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged(config4(g, os.path.dirname(os.path.abspath(__file__)))))
-    else: [subprocess.run([sys.executable, __file__, sys.argv[1], g.id], check=True) for g in GUNS4]
+    if sys.argv[2:] == ['mount']: build(next(g for g in GUNS4 if g.id == MOUNT_LIKE), sys.argv[1], 'tank_mount'); open(f'{sys.argv[1]}/tank_mount.cfg', 'w').write(tagged(config_mount()))
+    elif len(sys.argv) > 2: g = next(g for g in GUNS4 if g.id == sys.argv[2]); print('==', g.id); build(g, sys.argv[1]); open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged(config4(g, os.path.dirname(os.path.abspath(__file__)))))
+    else: [subprocess.run([sys.executable, __file__, sys.argv[1], i], check=True) for i in [g.id for g in GUNS4]+['mount']]
