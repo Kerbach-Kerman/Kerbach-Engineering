@@ -4,6 +4,7 @@ which is also the crankshaft: there is no gearing. Engine 1.71 m long, 0.69 m wi
 Same four looks and object names as r1830.py. Points are (x, side, up), as in v12kit.py. The radiator belongs to the cowls, so Bare is the engine alone."""
 import sys
 from v12kit import *
+import ww1_cowl as wc
 L, XP, RP, TAIL = 2.05, .125, 1.448, 3.95
 TEX = 'kerbach_liberty'; root, mat = start('liberty'); mymat = own_mat(TEX, 'KSP/Specular', TEX); blurmat = own_mat(TEX+'_blur', 'KSP/Alpha/Translucent', TEX)
 e = V12(L, x0=.548, pitch=.168, crank=0, bank=22.5)      # only for the places of the cylinders: separate ones, 45 degrees between the banks
@@ -149,11 +150,26 @@ def front(w, wy, g):
 flare_t = lambda x: ease((x-1.18)/(L-1.18))
 def flare(x):
     t = flare_t(x); return sec(lerp(HOOD[0], RE, t), lerp(HOOD[1], ZE+RE, t), lerp(HOOD[2], ZE-RE, t), lerp(MID, ZE, t), lerp(3.2, 2, t**2), lerp(5, 2, t))
-X = [.545, .80, 1.02, 1.18, 1.32, 1.46, 1.60, 1.74, 1.88, L]; w, wy = Mesh(L), Mesh(L); front(w, wy, flare)
-paintskin(w, X, flare, [.45+.55*(x-.545)/(L-.545) for x in X]); cap(w, L, flare(L), (.2, .5, w.bv('steel', .1), w.bv('steel', .9)), False)
+X = [.545, .80, 1.02, 1.18, 1.32, 1.46, 1.60, 1.74, 1.88, L]; wy = Mesh(L); front(Mesh(L), wy, flare)      # the radiator core of the nacelles
+# the standard look: the DH-4's own sections and picture (ww1_cowl.py, ww1_cowl_sheet.py)
+TC, w, wt = wc.TALL, wc.Skin(L), Mesh(L); shell = [(.290, -.052), (.252, -.045), (.237, -.028), (.240, -.008), (.262, .006), (.340, .010), (.420, .012), (.472, .012)]
+for (x0, o0), (x1, o1) in zip(shell, shell[1:]): TC.band(w, x0, TC.grown(max(TC.x0, x0), o0), x1, TC.grown(max(TC.x0, x1), o1), .30 if x1 < .26 else None)
+X = [.472, .62, .80, 1.00, 1.20, 1.38, 1.488, 1.515, 1.555, 1.585, TC.xf]; TC.band(w, .472, TC.grown(.472, .012), .4721, TC.ring(.472)); TC.wrap(w, X+[TC.xf+(L-TC.xf)*i/8 for i in range(1, 9)], TC.flare); TC.end(w); core = TC.grown(.235, -.052); cap(wt, .288, core, CORE)
+def within(u): P = sorted((p for p in core if p[0] >= 0), key=lambda p: p[1]); return max(.02, next((a+(b-a)*(u-h)/max(1e-9, k-h) for (a, h), (b, k) in zip(P, P[1:]) if h <= u <= k), .02))
+z0_, z1_ = min(p[1] for p in core)+.03, max(p[1] for p in core)-.03; N_ = 26
+for i in range(N_): u = z0_+(z1_-z0_)*i/(N_-1); a = min(within(u-.014), within(u+.014))-.004; w.plate('steel', [(.272, a, u+.013), (.272, -a, u+.013), (.252, -a, u-.011), (.252, a, u-.011)])      # shutters
+for s in (1, -1): w.pipe('steel', at((.249, s*.262, z0_), (.249, s*.262, z1_-.05)), .009, 6, 1)
+w.cyl('brass', .345, *sq(0, TC.half(.345)[24][1]+.022), .036, .034, 'out', 14); w.cyl('black', .345, *sq(0, TC.half(.345)[24][1]+.040), .026, .014, 'out', 10)
+for s in (1, -1):                                        # exhaust manifold on each side
+    o = lambda x, u: s*(TC.reach(x, u)+.036); path = [(e.cyl[0]-.075, s*(TC.reach(.5, .455)-.02), .455), (e.cyl[0]-.03, o(.55, .455), .455)]+[(x, o(x, .45), .455-.040*(x-.55)) for x in (.80, 1.05, 1.30, 1.55)]+[(1.82, o(1.6, .40), .395)]; w.pipe('iron', at(*path), .040, 12, 2)
+    for x in e.cyl: w.pipe('iron', at((x, s*(PORT[0]+.02), PORT[1]), (x+.02, o(x, .45), .455)), .028, 8, 1)
+    d = V(path[-1])-V(path[-2]); d.normalize(); q = V(path[-1])+d*.0008; w.plate('black', [(q.x, q.y+.037*math.cos(i), q.z+.037*math.sin(i)) for i in (2*math.pi*j/12 for j in range(12))], (0, 0, -1))
+    for k in range(4):                                   # scoops low on each side
+        x, u = .66+.17*k, -.42; c0, c1 = TC.reach(x, u), TC.reach(x+.11, u); h_ = .034; P = [(x, s*(c0+h_), u-h_), (x, s*(c0+h_), u+h_), (x+.11, s*(c1-.002), u+h_), (x+.11, s*(c1-.002), u-h_)]; w.plate('paint', P, (s, 0, 0))
+        for v_ in (u-h_, u+h_): w.plate('paint', [(x, s*(c0-.01), v_), (x, s*(c0+h_), v_), (x+.11, s*(c1-.002), v_)])
+        w.plate('dark', [(x+.004, s*(c0-.002), u-h_), (x+.004, s*(c0+h_-.002), u-h_), (x+.004, s*(c0+h_-.002), u+h_), (x+.004, s*(c0-.002), u+h_)], (0, 0, 1))
 def bolts_out(m, x, g):
     for p in g(x)[::2]: m.cyl('iron', x, *sq(*p), .006, .006, 'out', 6)
-bolts_out(w, L-.03, flare)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
 def nacelle(lift):
@@ -182,23 +198,24 @@ blades(p, XP, RP, 2, [(r, ch, t, q or pitch(r)) for r, ch, t, q in ((.04, .175, 
 q = Mesh(L); disc(q, XP, RP, tex=(256, 768, 249.856))
 
 O = {}
-for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z_, 'StraightCowl')): O[k] = m.obj(k, mat, root)
+for m, k in ((c, 'Core'), (b, 'Bare'), (w, 'Cowl'), (n, 'AltCowl'), (z_, 'StraightCowl')): O[k] = m.obj(k, wc.material() if k == 'Cowl' else mat, root)
 O['Cylinders'] = y.obj('Cylinders', mymat, root); O['BareWood'] = by.obj('BareWood', mymat, O['Bare'])
-O['CowlRad'] = wy.obj('CowlRad', mymat, O['Cowl']); O['AltRad'] = wy.obj('AltRad', mymat, O['AltCowl']); O['StraightRad'] = wy.obj('StraightRad', mymat, O['StraightCowl'])
+O['CowlRad'] = wt.obj('CowlRad', mymat, O['Cowl']); O['AltRad'] = wy.obj('AltRad', mymat, O['AltCowl']); O['StraightRad'] = wy.obj('StraightRad', mymat, O['StraightCowl'])
 hold = empty('PropAnim', parent=root); spin = empty('PropSpin', parent=hold)
 for m, k, t in ((h, 'Hub', mat), (w0, 'Boss', mymat), (p, 'Blades', mymat), (q, 'Blur', blurmat)): O[k] = m.obj(k, t, spin)
 for k, o in O.items(): print(k, len(o.data.polygons), 'tris')
 for k, m in (('Core', c), ('Cylinders', y)):             # everything always shown must fit inside the cowl
-    out = {(round(L/2-v.z, 1), round(v.x, 2), round(v.y, 2)) for v in m.v if L/2-v.z > .36 and not (HOOD[2] < v.y < HOOD[1] and all(abs(v.x) < edge(L/2-v.z, v.y, g)-.003 for g in (flare, ring0, ring1)))}; print('sticks out', k, len(out), sorted(out)[:20])
+    out = {(round(L/2-v.z, 1), round(v.x, 2), round(v.y, 2)) for v in m.v if L/2-v.z > .36 and not (HOOD[2] < v.y < HOOD[1] and all(abs(v.x) < edge(L/2-v.z, v.y, g)-.003 for g in (ring0, ring1)))}; print('sticks out', k, len(out), sorted(out)[:20])
+print('sticks out of Cowl', TC.outside((c, y), .30))
 # attachment surfaces. The propeller blades have none, so they cannot hit anything.
 R = lambda f, *X, n=16: [pt(c, x, *p) for x in X for p in f(x)[::48//n]]
 hull(O['Core'], 'CoreHull1', [(-.01, .05), (.01, .108), (.236, .108)], L, 14)
 eng = [e.bp(s, *a) for s in (1, -1) for a in ((.10, .555), (.03, .72), (-.04, .775))]+[(s*.285, -.014) for s in (1, -1)]+[(s*.285, -.105) for s in (1, -1)]
 hull(O['Bare'], 'BareHull1', [pt(c, x, *a) for x in (.50, 1.60) for a in eng+[(.07, -.30), (-.07, -.30)][:2*(x > 1)]], L); hull(O['Bare'], 'BareHull2', [pt(c, x, *a) for x in (1.60, L) for a in ((.285, -.014), (-.285, -.014), (.27, -.42), (-.27, -.42))], L)
 for o, k, g in (('Cowl', 'CowlHull', flare), ('AltCowl', 'AltHull', ring1), ('StraightCowl', 'StraightHull', ring0)):
+    if o == 'Cowl': Rc = lambda *X: [pt(c, x, *p) for x in X for p in TC.flare(x)[::2]]; hull(O[o], k+'1', Rc(.236, .30, .80, 1.488), L); hull(O[o], k+'2', Rc(1.52, 1.75, L), L); continue
     hull(O[o], k+'1', [pt(c, x, *a) for x, q in ((.303, -.03), (.33, .006), (.545, .012), (1.18, 0)) for a in grow(q)[::3]], L)
-    if o == 'Cowl': hull(O[o], k+'2', R(g, 1.18, 1.60, L), L)
-    else: hull(O[o], k+'2', R(g, 1.18, 1.62, 2.08, 2.70), L); hull(O[o], k+'3', R(g, 2.70, 3.18, 3.60, 3.87, TAIL-.0001), L)
+    hull(O[o], k+'2', R(g, 1.18, 1.62, 2.08, 2.70), L); hull(O[o], k+'3', R(g, 2.70, 3.18, 3.60, 3.87, TAIL-.0001), L)
 for s in (1, -1): empty('exhaustTransform', (s*.50, PORT[1]-.08, L/2-1.80), 180, root)
 f = sys.argv[1]+'/liberty.mu'; finish(root, L, f, XP)
 animate(f, 'liberty')

@@ -30,13 +30,13 @@ def read(f, base):
         for c in m.children: walk(c, w)
     walk(mu.obj, base); return mesh, place
 def tree(meshes): v, f = [], []; [(f.extend(tuple(i+len(v) for i in t) for t in tri), v.extend(p)) for p, tri in meshes]; return BVHTree.FromPolygons(v, f)
-def fit(glass, solid, eyes):
+def fit(glass, solid, eyes, way=1):
     """(up, ahead) for the highest and least shifted place. Closed: the head comes up from below and stops at the first glass or frame. Open: eyes where a pilot's would be, unless the head must move ahead or down to clear the rim."""
-    H, T = head(); best = None; closed = glass.ray_cast(eyes, V((0, -1, 0)))[0] is not None
-    hits = lambda b, up, ahead: len(BVHTree.FromPolygons([(eyes.x+x, eyes.y-y-up, eyes.z+z+ahead) for x, y, z in H], T).overlap(b))
+    H, T = head(); H = [(x*way, y, z) for x, y, z in H]; best = None; closed = glass.ray_cast(eyes, V((0, -1, 0)))[0] is not None
+    hits = lambda b, up, ahead: len(BVHTree.FromPolygons([(eyes.x+x, eyes.y-y-up, eyes.z+way*(z+ahead)) for x, y, z in H], T).overlap(b))
     def through(up, ahead):
         n = 0
-        for x, y, z in H: a = V((eyes.x, eyes.y-y-up, eyes.z-.11+ahead)); d = V((eyes.x+x, a.y, eyes.z+z+ahead))-a; n += d.length > .01 and solid.ray_cast(a, d.normalized(), d.length)[0] is not None
+        for x, y, z in H: a = V((eyes.x, eyes.y-y-up, eyes.z+way*(ahead-.11))); d = V((eyes.x+x, a.y, eyes.z+way*(z+ahead)))-a; n += d.length > .01 and solid.ray_cast(a, d.normalized(), d.length)[0] is not None
         return n/len(H)
     for ahead in (i*.02 for i in range(8)):
         for i in range(61):
@@ -49,7 +49,7 @@ def fits(d, id):
     out, _ = read(f'{d}/cockpit_{id}.mu', Matrix()); _, place = read(f'{d}/cockpit_iva_{id}.mu', HANG); cfg = f'{d}/../Spaces/cockpit_iva_{id}.cfg'; s = open(cfg).read()
     glass = tree([m for n, m in out.items() if n in ('Glass', 'Canopy')]); solid = tree([m for n, m in out.items() if n not in ('Glass', 'Canopy')]); lines = []
     for q in re.findall(r'seatTransformName\s*=\s*(\S+)', s):
-        p = place[q].translation; eyes = min((w.translation for n, w in place.items() if n.startswith('Eyes')), key=lambda e: (e-p).length, default=p-V((0, .42, 0))); r = fit(glass, solid, eyes)
+        p = place[q].translation; eyes = min((w.translation for n, w in place.items() if n.startswith('Eyes')), key=lambda e: (e-p).length, default=p-V((0, .42, 0))); way = 1 if (place[q].to_3x3()@V((0, 1, 0))).z > 0 else -1; r = fit(glass, solid, eyes, way)                 # a gunner may face aft
         assert r, f'{id}: no room for a head at {q}'; lines.append('\tkerbachCrewPlace = %.3f, %.3f\n' % r); print(id, q, 'eyes %.3f up, %.3f ahead' % r)
     s = re.sub(r'\tkerbachCrewPlace = .*\n', '', s); i = s.index('\tMODEL'); s = s[:i]+''.join(lines)+s[i:]
     # KSP looks out .602 above a seated kerbal's origin, our seats are .42 below the eyes: without this the view from the seat is above the glass
