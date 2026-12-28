@@ -491,10 +491,13 @@ namespace KerbachEngineering.Shapes
         public float skinArea, volume;                          // m2 without the end plates, m3
         public float inside;                                    // m3 a tank can use: all of it, or what is within the walls of a hollow part
         internal List<List<Vector2[]>> stretches; internal List<List<float[]>> stretchesY; internal float around;       // the rings of every stretch, for the collision shapes
+        public float Around { get { return around; } }
+        internal List<bool> openStretch; internal bool[] openColumn;            // a bay: which stretches its opening is in, and which columns of points it takes out there
+        public List<Door> doors = new List<Door>();
         public Vector3 skinCentre;                              // centre of the skin's area: the centre of mass of an empty shell
     }
 
-    public static class ShapeBuilder
+    public static partial class ShapeBuilder
     {
         const int Rings = 4, SmoothRings = 6;
         const float PanelSize = 1f;                             // metres one picture of the skin covers, before rounding to whole panels
@@ -832,7 +835,7 @@ namespace KerbachEngineering.Shapes
             for (float hollow = Fine(body.around) * 1.5f; ; hollow *= 1.6f)
             {
                 body.hulls.Clear();
-                for (int k = 0; k <= last; k++) Walls(body.hulls, body.stretches[k], body.stretchesY[k], inner.stretches[k], inner.stretchesY[k], hollow);
+                for (int k = 0; k <= last; k++) Walls(body.hulls, body.stretches[k], body.stretchesY[k], inner.stretches[k], inner.stretchesY[k], hollow, body.openStretch != null && body.openStretch[k] ? body.openColumn : null);
                 if (body.hulls.Count <= MostWalls || hollow > 5) break;
             }
             if (!openRear) Lid(body.hulls, body.stretches[0], body.stretchesY[0], 0, 1, Fine(body.around));
@@ -865,7 +868,7 @@ namespace KerbachEngineering.Shapes
         }
 
         // the collision shapes of a stretch of wall: slices along the part, and round each as many pieces as its bends need
-        static void Walls(List<MeshData> hulls, List<Vector2[]> rings, List<float[]> y, List<Vector2[]> inner, List<float[]> innerY, float hollow)
+        static void Walls(List<MeshData> hulls, List<Vector2[]> rings, List<float[]> y, List<Vector2[]> inner, List<float[]> innerY, float hollow, bool[] open = null)
         {
             int count = rings[0].Length;
             for (int from = 0; from < rings.Count - 1;)
@@ -881,9 +884,10 @@ namespace KerbachEngineering.Shapes
                 }
                 for (int i = 0; i < count - 1;)
                 {
+                    if (open != null && open[i]) { i++; continue; }
                     List<int> piece = Wall(i, i + 1, count);
                     int j = i + 1, unused;
-                    while (j < count - 1 && 2 * (j + 2 - i) * slice.Count <= 254)
+                    while (j < count - 1 && (open == null || !open[j]) && 2 * (j + 2 - i) * slice.Count <= 254)
                     {
                         List<int> longer = Wall(i, j + 1, count);
                         if (Depth(slice, longer, out unused) > hollow) break;
@@ -1141,6 +1145,7 @@ namespace KerbachEngineering.Shapes
         public bool smooth;                                     // a curve through the outlines instead of straight from one to the next
         public float wall;                                      // metres; 0 = not hollow
         public bool openRear, openFront;                        // a hollow part's ends: open, or closed by a plate
+        public Bay bay;                                         // the opening with doors in a hollow part, or null
         public List<Station> stations;                          // from the rear end (at 0) to the front end (at 1), any cuts between
 
         public Station Rear { get { return stations[0]; } }
@@ -1166,8 +1171,10 @@ namespace KerbachEngineering.Shapes
             }
             Profile[] profiles = Outline.Matched(outlines, widths, heights);
             if (wall <= 0) return ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse);
-            return ShapeBuilder.Hollow(ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse, true),
-                ShapeBuilder.Section(length, at, ShapeBuilder.Inset(profiles, wall), smooth, rake, isOffset ? offset : null, coarse, true), openRear, openFront, rake[0], rake[n - 1], coarse);
+            Body outer = ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse, true);
+            Body inner = ShapeBuilder.Section(length, at, ShapeBuilder.Inset(profiles, wall), smooth, rake, isOffset ? offset : null, coarse, true);
+            if (bay != null) ShapeBuilder.Open(outer, inner, bay, length);
+            return ShapeBuilder.Hollow(outer, inner, openRear, openFront, rake[0], rake[n - 1], coarse);
         }
 
         public const float MaxRake = 75, Apart = .02f;
@@ -1201,6 +1208,20 @@ namespace KerbachEngineering.Shapes
                 Vector2 middle = CentreAt(.5f);
                 float t = Mathf.Clamp01((.5f - a.at) / Mathf.Max(1e-6f, b.at - a.at));
                 return new Vector3(middle.x, 0, middle.y + Mathf.Lerp(a.outline.points[a.outline.points.Count - 1].y * a.height, b.outline.points[b.outline.points.Count - 1].y * b.height, t) / 2);
+            }
+        }
+
+        /// <summary>The middle of the part's slice at a share of the length.</summary>
+        public Vector3 Middle(float t) { Vector2 m = CentreAt(t); return new Vector3(m.x, (t - .5f) * length, m.y); }
+
+        /// <summary>Metres from anywhere inside to anywhere else inside, at most.</summary>
+        public float Reach
+        {
+            get
+            {
+                float wide = 0;
+                foreach (Station s in stations) wide = Mathf.Max(wide, Mathf.Max(s.width, s.height) + s.Offset.magnitude);
+                return Mathf.Sqrt(length * length + wide * wide);
             }
         }
 

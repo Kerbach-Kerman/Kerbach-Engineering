@@ -12,7 +12,7 @@ namespace KerbachEngineering
     public static partial class ProfileEditor
     {
         const string Lock = "KerbachProfileEditor";
-        const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad, SmallHigh = 420, InsideHigh = 162;
+        const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad, SmallHigh = 420, InsideHigh = 162, BayHigh = 192;
         internal static readonly System.Globalization.CultureInfo Plain = System.Globalization.CultureInfo.InvariantCulture;
 
         // name, outline: ready-made shapes to start from
@@ -43,8 +43,12 @@ namespace KerbachEngineering
         internal static readonly Dictionary<string, string> typing = new Dictionary<string, string>();       // number boxes being typed in
         static Vector2 scroll;
         static string saveName = "";
-        static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own, 2 = hollow and fuel
+        static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own, 2 = hollow and fuel, 3 = a bay's doors
         static bool inside;                                 // the small window shows hollow and fuel too
+        static bool doors;                                  // or a bay's doors
+        static bool HasBay { get { return target != null && target.Bay != null; } }
+        static float Below { get { return HasBay && doors ? BayHigh : inside ? InsideHigh : 0; } }
+        static float Extra { get { return HasBay && shelf == 3 ? 52 : 0; } }          // the doors need a taller window
         static bool small;                                  // the window with the numbers only
         static bool autoMatch = true;                       // an end that was never shaped by hand takes the shape of what it is attached to
         static float sideScale;                             // pixels per metre in the side view, held still while something is dragged there
@@ -159,7 +163,7 @@ namespace KerbachEngineering
             if (!open) return;
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && !dragging && !Pulling) Find();
             GUI.skin = HighLogic.Skin;
-            window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + (inside ? InsideHigh : 0) : High;
+            window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + Below : High + Extra;
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition);
             DrawHandles(overWindow || dragging);
@@ -241,9 +245,11 @@ namespace KerbachEngineering
                 DrawStations(92, 156, 236, Pad, 120);
                 DrawNumbers(Pad, 150);
                 DrawSwitches(Pad, 322);
-                inside = GUI.Toggle(new Rect(Pad, 350, RightWide, 25), inside, "Hollow and fuel", GUI.skin.button);
-                if (inside) DrawInside(Pad, 380);
-                Help(inside ? 378 + InsideHigh : 378, "Drag the arrows and corners on the part. Click a ring to pick it.");
+                float halfway = (RightWide - 6) / 2;
+                if (HasBay && GUI.Toggle(new Rect(Pad, 350, halfway, 25), doors, "Doors", GUI.skin.button) != doors) { doors = !doors; inside = false; typing.Clear(); }
+                if (GUI.Toggle(HasBay ? new Rect(Pad + halfway + 6, 350, halfway, 25) : new Rect(Pad, 350, RightWide, 25), inside, HasBay ? "Wall and ends" : "Hollow and fuel", GUI.skin.button) != inside) { inside = !inside; doors = false; }
+                if (HasBay && doors) DrawBay(Pad, 380); else if (inside) DrawInside(Pad, 380);
+                Help(378 + Below, "Drag the arrows and corners on the part. Click a ring to pick it.");
                 GUI.DragWindow();
                 return;
             }
@@ -273,15 +279,26 @@ namespace KerbachEngineering
 
             // outlines to start from
             y += Row + 6;
+            if (shelf == 3 && !HasBay) shelf = 0;
+            if (HasBay)
+            {
+                if (GUI.Toggle(new Rect(Right, y, 66, 25), shelf == 0, new GUIContent("Shapes", "Ready-made outlines to start from"), GUI.skin.button)) shelf = 0;
+                if (GUI.Toggle(new Rect(Right + 70, y, 86, 25), shelf == 1, new GUIContent("My shapes", "Outlines you saved"), GUI.skin.button)) shelf = 1;
+                if (GUI.Toggle(new Rect(Right + 160, y, 104, 25), shelf == 2, new GUIContent("Wall, ends", "The wall's thickness, and whether the ends are open"), GUI.skin.button)) shelf = 2;
+                if (GUI.Toggle(new Rect(Right + 268, y, RightWide - 268, 25), shelf == 3, new GUIContent("Doors", "The opening and its doors"), GUI.skin.button)) { if (shelf != 3) typing.Clear(); shelf = 3; }
+            }
+            else
+            {
             if (GUI.Toggle(new Rect(Right, y, 106, 25), shelf == 0, new GUIContent("Shapes", "Ready-made outlines to start from"), GUI.skin.button)) shelf = 0;
             if (GUI.Toggle(new Rect(Right + 110, y, 90, 25), shelf == 1, new GUIContent("My shapes", "Outlines you saved"), GUI.skin.button)) shelf = 1;
             if (GUI.Toggle(new Rect(Right + 204, y, RightWide - 204, 25), shelf == 2, new GUIContent("Hollow and fuel", "Opens the part up, or makes it a fuel tank"), GUI.skin.button)) shelf = 2;
+            }
             y += Row + 2;
-            if (shelf == 0) DrawPresets(y); else if (shelf == 1) DrawSaved(y); else DrawInside(Right, y);
+            if (shelf == 0) DrawPresets(y); else if (shelf == 1) DrawSaved(y); else if (shelf == 2) DrawInside(Right, y); else DrawBay(Right, y);
 
-            snap = GUI.Toggle(new Rect(Right + 216, 632, 116, 25), snap, new GUIContent("Snap to grid", "Corners dragged in this window jump in steps of 5 %"));
-            DrawSwitches(Right, 632);
-            Help(660, "Drag a corner to move it, click the line to add one, right-click one to remove it.");
+            snap = GUI.Toggle(new Rect(Right + 216, 632 + Extra, 116, 25), snap, new GUIContent("Snap to grid", "Corners dragged in this window jump in steps of 5 %"));
+            DrawSwitches(Right, 632 + Extra);
+            Help(660 + Extra, "Drag a corner to move it, click the line to add one, right-click one to remove it.");
             GUI.DragWindow();
         }
 
@@ -388,8 +405,8 @@ namespace KerbachEngineering
         static void DrawInside(float x, float y)
         {
             const float row = 26;
-            bool hollow = GUI.Toggle(new Rect(x, y, 82, 25), target.hollow, new GUIContent("Hollow", "Open inside, with a wall of the thickness on the right"));
-            if (hollow != target.hollow) { target.hollow = hollow; target.Edited(); }
+            bool hollow = HasBay || GUI.Toggle(new Rect(x, y, 82, 25), target.hollow, new GUIContent("Hollow", "Open inside, with a wall of the thickness on the right"));
+            if (!HasBay && hollow != target.hollow) { target.hollow = hollow; target.Edited(); }
             if (hollow)
             {
                 if (Number(x + 84, y, RightWide - 84, "Wall", "Thickness of the wall. It gets thinner by itself where there is no room for it", ref target.wall, .01f, .5f, .005f, .01f, "m")) target.Edited();
@@ -398,6 +415,7 @@ namespace KerbachEngineering
                 if (rear != target.openRear || front != target.openFront) { target.openRear = rear; target.openFront = front; target.Edited(); }
             }
             else y += row;
+            if (HasBay) return;                             // no fuel in a bay
             y += row;
             bool tank = GUI.Toggle(new Rect(x, y, 100, 25), target.tank, new GUIContent("Fuel tank", hollow ? "The fuel goes into the wall" : "The fuel goes into the inside of the part"));
             if (tank != target.tank) { target.tank = tank; target.Edited(); }
@@ -412,6 +430,44 @@ namespace KerbachEngineering
                 if (Number(x, y, RightWide - 92, fuel.title, fuel.hint, ref share, 0, 100, 0, 1, "%")) target.SetShare(fuel.name, share / 100);
                 GUI.Label(new Rect(x + RightWide - 84, y, 90, 25), (litres * target.Share(fuel.name)).ToString("#,0", Plain) + " L");
             }
+        }
+
+        static readonly string[] Kinds = { "Two doors", "One door, hinged right", "One door, hinged left", "Ramp, hinged in front", "Ramp, hinged behind" };
+
+        // the opening of a cargo or bomb bay, and its doors
+        static void DrawBay(float x, float y)
+        {
+            const float row = 26;
+            KerbachBayDoors bay = target.Bay;
+            float around = Mathf.Max(.1f, target.Around), length = target.length;
+            if (GUI.Toggle(new Rect(x, y, 60, 25), Mathf.Abs(bay.place) < .001f, new GUIContent("Belly", "Opens downwards"), GUI.skin.button) && Mathf.Abs(bay.place) >= .001f) { bay.place = 0; target.Edited(); }
+            if (GUI.Toggle(new Rect(x + 62, y, 46, 25), Mathf.Abs(bay.place - .5f) < .001f, new GUIContent("Top", "Opens upwards"), GUI.skin.button) && Mathf.Abs(bay.place - .5f) >= .001f) { bay.place = .5f; target.Edited(); }
+            float turned = bay.place * 360;
+            if (Number(x + 112, y, RightWide - 112, "Turned", "Where the opening is: 0 on the belly, 90 on one side, 180 on top, 270 on the other side", ref turned, 0, 355, 0, 5, "\u00b0")) { bay.place = Mathf.Repeat(turned / 360, 1); target.Edited(); }
+            y += row;
+            float wide = bay.width * around, rear = bay.rear * length, front = bay.front * length;
+            if (Number(x, y, RightWide, "Opening", "Width of the opening, measured along the skin", ref wide, .1f, around * .75f, .1f, .025f, "m")) { bay.width = Mathf.Clamp(wide / around, .01f, .75f); target.Edited(); }
+            y += row;
+            if (Number(x, y, RightWide, "Behind", "How much of the length stays closed behind the doors", ref rear, .03f, Mathf.Max(.05f, length - front - .1f), .03f, .025f, "m")) { bay.rear = Mathf.Clamp(rear / length, 0, .9f); target.Edited(); }
+            y += row;
+            if (Number(x, y, RightWide, "In front", "How much of the length stays closed in front of the doors", ref front, .03f, Mathf.Max(.05f, length - rear - .1f), .03f, .025f, "m")) { bay.front = Mathf.Clamp(front / length, 0, .9f); target.Edited(); }
+            y += row;
+            int kind = Mathf.Clamp(bay.kind, 0, Kinds.Length - 1);
+            if (Button(x, y, 26, "<", "Another kind of door")) { bay.kind = (kind + Kinds.Length - 1) % Kinds.Length; target.Edited(); }
+            GUI.Label(new Rect(x + 32, y, 150, 25), Kinds[kind]);
+            if (Button(x + 184, y, 26, ">", "Another kind of door")) { bay.kind = (kind + 1) % Kinds.Length; target.Edited(); }
+            if (kind < Bay.RampFront)
+            {
+                if (Button(x + 218, y, 26, "-", "Fewer doors one behind the other") && bay.rows > 1) { bay.rows--; target.Edited(); }
+                GUI.Label(new Rect(x + 250, y, 54, 25), new GUIContent(bay.rows + " in line", "Several short doors one behind the other follow a curved part better than one long one"));
+                if (Button(x + RightWide - 26, y, 26, "+", "More doors one behind the other") && bay.rows < 6) { bay.rows++; target.Edited(); }
+            }
+            y += row;
+            if (Number(x, y, RightWide, "Opens to", "How far the doors swing", ref bay.opens, 20, 170, 5, 5, "\u00b0")) target.Edited();
+            y += row;
+            float seconds = bay.seconds;
+            if (Number(x, y, RightWide - 96, "Takes", "Time to open or close. BDArmory lets go of a bomb 2 seconds after it opens the bay, so keep a bomb bay under that", ref seconds, .5f, 10, .2f, .1f, "s")) { bay.SetSeconds(seconds); target.Edited(); }
+            if (Button(x + RightWide - 90, y, 90, bay.IsMoving ? "Moving" : bay.IsOpen ? "Close" : "Open", "Opens or closes the doors here in the hangar")) bay.Toggle();
         }
 
         static void Copy(int from)

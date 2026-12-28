@@ -69,6 +69,8 @@ namespace KerbachEngineering
         bool isBuilt;
         List<Vector2[]> side = new List<Vector2[]>();
         float skinArea;                                     // 0 until measured
+        float around;                                       // metres round the part, the mean of its outlines
+        public float Around { get { MeasureOnce(); return around; } }
         float settleTime;
         bool settling, leads;
 
@@ -121,13 +123,19 @@ namespace KerbachEngineering
             cuts = string.Join("|", text.ToArray());
         }
 
+        KerbachBayDoors bay;
+        /// <summary>The doors of a cargo or bomb bay, or null on a plain fuselage.</summary>
+        public KerbachBayDoors Bay { get { return bay ?? (bay = part.Modules.GetModule<KerbachBayDoors>()); } }
+
         SectionSize Wanted
         {
             get
             {
+                bool isOpen = hollow || Bay != null;          // a bay is always hollow
                 var copy = new List<Station>();
                 foreach (Station s in Stations) copy.Add(s.Clone());
-                var size = new SectionSize { length = length, smooth = smooth, stations = copy, wall = hollow ? Mathf.Clamp(wall, .005f, 2) : 0, openRear = openRear, openFront = openFront };
+                var size = new SectionSize { length = length, smooth = smooth, stations = copy, wall = isOpen ? Mathf.Clamp(wall, .005f, 2) : 0, openRear = openRear, openFront = openFront };
+                if (Bay != null) size.bay = Bay.Wanted(size.wall);
                 size.LimitRake();                           // only in the copy: a part made short for a moment gets its rake back
                 return size;
             }
@@ -159,7 +167,7 @@ namespace KerbachEngineering
         [KSPEvent(guiActiveEditor = true, guiName = "Shape...", groupName = Group, groupDisplayName = GroupTitle)]
         public void EditShape() { ProfileEditor.Open(this); }
 
-        public bool IsSideways { get { return Stations.Exists(s => s.side != 0); } }
+        public bool IsSideways { get { return Stations.Exists(s => s.side != 0) || Bay != null && Bay.IsSideways; } }
         public string WeightText { get { return weightText; } }
         public int StationCount { get { return Stations.Count; } }
         /// <summary>A copy of an end or cut, with the rake it really has: less than was set if the part has become too short for that.</summary>
@@ -222,6 +230,7 @@ namespace KerbachEngineering
                 module.length = length; module.frontRake = frontRake; module.rearRake = rearRake; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
                 module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.shaped = shaped;
                 module.hollow = hollow; module.wall = wall; module.openRear = openRear; module.openFront = openFront; module.tank = tank; module.fuels = fuels; module.stations = null;
+                if (Bay != null && module.Bay != null) module.Bay.Copy(Bay, part.symMethod == SymmetryMethod.Mirror);
                 module.frontUp = frontUp; module.rearUp = rearUp;
                 float hand = part.symMethod == SymmetryMethod.Mirror ? -1 : 1;             // on the other side of the craft, sideways is the other way
                 module.frontSide = hand * frontSide; module.rearSide = hand * rearSide;
@@ -305,7 +314,7 @@ namespace KerbachEngineering
         void Rebuild(bool coarse = false)
         {
             Body body = Wanted.Build(coarse);
-            skinArea = body.skinArea; inside = body.inside;
+            Weigh(body);
             side = body.side;
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
@@ -339,6 +348,7 @@ namespace KerbachEngineering
             }
 
             SectionSize now = Wanted;
+            if (Bay != null) Bay.Show(body.doors, now.Middle((Bay.rear + 1 - Bay.front) / 2), now.Reach);
             SetNode(part.FindAttachNode("top"), End(now, true), Mathf.Min(now.Front.width, now.Front.height));
             SetNode(part.FindAttachNode("bottom"), End(now, false), Mathf.Min(now.Rear.width, now.Rear.height));
             if (part.srfAttachNode != null)
@@ -430,6 +440,8 @@ namespace KerbachEngineering
 
         // KSP's own drag and floating work from a "drag cube", made from the model as it was when the game loaded: make it again for this shape.
         // Not needed in the editor. Ferram Aerospace measures the meshes by itself when a flight starts, after this module has built them.
+        public void MeasureDrag() { StartCoroutine(DragCube()); }
+
         IEnumerator DragCube()
         {
             yield return null;
@@ -444,7 +456,15 @@ namespace KerbachEngineering
         {
             if (skinArea > 0) return;
             Body body = Wanted.Build(true);
+            Weigh(body);
+        }
+
+        // doors are heavier and dearer than the skin they take the place of
+        void Weigh(Body body)
+        {
             skinArea = body.skinArea; inside = body.inside;
+            around = body.Around;
+            if (Bay != null) foreach (Door door in body.doors) skinArea += door.area * Bay.doorWeight;
         }
 
         float SkinArea { get { MeasureOnce(); return skinArea; } }
