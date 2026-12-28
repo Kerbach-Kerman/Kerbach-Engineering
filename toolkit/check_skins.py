@@ -1,9 +1,9 @@
-"""Checks KerbachEngineering_Skins.cfg against the files and the other recolor files. Usage: python check_skins.py GameData/KerbachEngineering"""
+"""Checks KerbachEngineering_Skins.cfg and KerbachEngineering_Skins_Weapons.cfg against the files and the other recolor files. Usage: python check_skins.py GameData/KerbachEngineering"""
 import sys, re, os, glob
-d = sys.argv[1]; t = open(d+'/KerbachEngineering_Skins.cfg').read(); rest = ''.join(open(f).read() for f in glob.glob(d+'/*Recolor*.cfg')); bad = []
+d = sys.argv[1]; t = ''.join(open(f).read() for f in glob.glob(d+'/KerbachEngineering_Skins*.cfg')); rest = ''.join(open(f).read() for f in glob.glob(d+'/*Recolor*.cfg')); bad = []
 if t.count('{') != t.count('}'): bad.append('braces')
 for x in set(re.findall(r'texture = \w+,(\S+)', t)): os.path.exists(f'{d}/../{x}.png') or bad.append('no picture '+x)
-names = lambda s, w: re.findall(w+r'[^{]*\{\s*name = (\S+)', s)
+names = lambda s, w: re.findall(w+r'[^{\n]*\n?\{\s*name = (\S+)', s)
 for w in ('KSP_TEXTURE_SET', 'KSP_COLOR_PRESET'):
     n = names(t, w)+names(rest, w); bad += [f'{w} twice: {x}' for x in {x for x in n if n.count(x) > 1}]
 sets, colors = set(names(t, 'KSP_TEXTURE_SET')), set(names(t+rest, 'KSP_COLOR_PRESET'))
