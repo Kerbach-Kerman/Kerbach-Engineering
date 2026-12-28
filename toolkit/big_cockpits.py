@@ -43,12 +43,18 @@ class Nose:
         for l in loops: i = [add(q) for q in l]; edges += list(zip(i, i[1:]+i[:1]))
         for v, end in p.crease:
             i = [add((u, v)) for u in p.us if u <= end]; edges += list(zip(i, i[1:]))
+        if p.name == 'body':                             # the first rows lie much closer together than their points: hold each ring together, or the net jumps over it
+            for u in p.us[1:]:
+                if u < .16: i = [add((u, v)) for v in p.vs]; edges += list(zip(i, i[1:]))
         lines = [c.exterior for c, _ in cuts]
         for u in p.us[1:-1]:
             for v in p.vs[1:-1]:
                 q = Point(u, v)
                 if not any(l.distance(q) < .022 for l in lines) and not any(abs(v-c) < .01 and u <= e for c, e in p.crease): add((u, v))
         vs, _, tris, _, _, _ = geometry.delaunay_2d_cdt([V(q) for q in pts], edges, [], 0, 1e-5); X = [p.at(*q) for q in vs]; N = [p.normal(*q) for q in vs]
+        if p.name == 'body':                             # the front edge of the net is one point, the tip
+            tip = [i for i, q in enumerate(vs) if q[0] < 1e-6]; c = np.mean([X[i] for i in tip], axis=0)*(1, 0, 1)
+            for i in tip: X[i], N[i] = c, np.array((-1., 0, 0))
         kind = lambda t: next((k for c, k in cuts if c.contains(Point(sum(vs[i][0] for i in t)/3, sum(vs[i][1] for i in t)/3))), 'skin')
         joint = [c.exterior for c, k in cuts if k == 'opening']+([shapes.box(0, 0, p.U, 2*p.W).exterior] if p.name != 'body' else [])                       # where patches meet, the lining comes out to the skin, so that no light gets in
         deep = [.001 if any(j.distance(Point(*q)) < .004 for j in joint) else DEEP for q in vs]
@@ -64,8 +70,8 @@ class Nose:
                 else: luv = [s.uv('inner', *q) for q in share]
                 s.lining.face([at(X[i]-N[i]*deep[i], m) for i in t], luv, -to(n, m))
         if p.name != 'body':                             # frame bars inside along the patch's edges, which also close the joints
-            for l in ([(0, v) for v in np.linspace(0, p.W, 9)], [(p.U, v) for v in np.linspace(0, p.W, 9)], [(u, 0) for u in np.linspace(0, p.U, 13)]):
-                q = [p.at(*c)-p.normal(*c)*.016 for c in l]; [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], .013, 5) for m in (1, -1)]
+            for l in ([(0, v) for v in np.linspace(.035, p.W-.035*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.035, p.W-.035*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(.035, p.U-.035, 13)]):      # short of the corners, where they would show
+                q = [p.at(*c)-p.normal(*c)*.016 for c in l if p.at(*c)[0] < s.L-.02]; len(q) > 1 and [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], .013, 5) for m in (1, -1)]
         for c, k in cuts:                                # edges of windows, from the skin to the lining
             if k == 'opening': continue
             l = ring(c); P = s.sw('plain')
@@ -273,4 +279,4 @@ def interior(out, id, root, objs, crew):
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
     build(sys.argv[1], sys.argv[2], 'iva' in sys.argv[3:])
-    if 'iva' not in sys.argv[3:]: subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True)
+    if 'iva' not in sys.argv[3:]: subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True); subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew_fit.py'), *sys.argv[1:3]], check=True)      # and the places of the kerbals seen from outside
