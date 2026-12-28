@@ -1207,6 +1207,12 @@ namespace KerbachEngineering.Shapes
             if (wall <= 0) return ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse);
             Body outer = ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse, true);
             Body inner = ShapeBuilder.Section(length, at, ShapeBuilder.Inset(profiles, wall), smooth, rake, isOffset ? offset : null, coarse, true);
+            if (bay != null && bay.atEnd)
+            {
+                ShapeBuilder.Hollow(outer, inner, true, openFront, rake[0], rake[n - 1], coarse);
+                ShapeBuilder.EndDoors(outer, inner, bay, wall, rake[0], length);
+                return outer;
+            }
             if (bay != null) ShapeBuilder.Open(outer, inner, bay, length);
             return ShapeBuilder.Hollow(outer, inner, openRear, openFront, rake[0], rake[n - 1], coarse);
         }
