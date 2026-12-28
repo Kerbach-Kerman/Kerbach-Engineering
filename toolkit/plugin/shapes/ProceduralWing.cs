@@ -1,0 +1,356 @@
+// A wing drawn in the editor: ribs from root to tip, each with its own chord, place, height, twist and airfoil. Rebuilds its mesh, keeps attached parts on
+// its skin, and gives the flight models their numbers: Ferram Aerospace's wing module (found by name only, so the mod loads without it) or KSP's own.
+// The shape itself is in WingBuilder.cs and Airfoil.cs, the window in WingEditor.cs.
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using KerbachEngineering.Shapes;
+using UnityEngine;
+
+namespace KerbachEngineering
+{
+    public class KerbachProceduralWing : PartModule, IPartMassModifier, IPartCostModifier
+    {
+        const string Group = "kerbachShape", GroupTitle = "Shape";
+        public const int MaxCuts = 8;
+        public const float MostSpan = 40, MostChord = 20, MostOffset = 30, MostTwist = 30;
+
+        [KSPField(isPersistant = true)] public float span = 3;              // root to tip, metres
+        [KSPField(isPersistant = true)] public string ribs = "";            // WingStation.ToString of each, from the root, with ; between
+        [KSPField(isPersistant = true)] public string notches = "";         // room for control surfaces: WingNotch.ToString of each, with ; between
+        [KSPField(isPersistant = true)] public bool smooth;                 // curves through the ribs instead of straight stretches
+        [KSPField(isPersistant = true)] public bool roundTip = true;
+        [KSPField(isPersistant = true)] public bool oneFoil = true;         // every rib has the same airfoil (but its own thickness)
+        [KSPField(isPersistant = true)] public float strength = 1;          // times the weight; Ferram lets a heavier wing bear more
+
+        [KSPField(guiActiveEditor = true, guiName = "Weight", groupName = Group, groupDisplayName = GroupTitle)]
+        public string weightText = "";
+
+        // set in the .cfg
+        [KSPField] public float skinMass = .0135f;                          // t per m2 of skin (top and bottom), spars and ribs included
+        [KSPField] public float skinCost = 45f;                             // funds per m2 of skin
+
+        List<WingStation> stations;
+        Mesh skinMesh, endsMesh;
+        readonly List<MeshCollider> colliders = new List<MeshCollider>();   // one for each stretch
+        readonly List<Mesh> hullMeshes = new List<Mesh>();
+        WingShape built;                                                    // what the meshes show now
+        WingBody body;
+        float skinArea, settleTime;
+        bool settling, leads;
+
+        List<WingStation> Stations
+        {
+            get
+            {
+                if (stations != null) return stations;
+                stations = new List<WingStation>();
+                foreach (string text in ribs.Split(';'))
+                {
+                    WingStation rib = WingStation.Parse(text);
+                    if (rib != null && stations.Count < MaxCuts + 2) stations.Add(rib);
+                }
+                if (stations.Count < 2) stations = Plain();
+                Tidy();
+                return stations;
+            }
+        }
+
+        // the shape of a new part, as in tests/WingTests.cs
+        static List<WingStation> Plain()
+        {
+            Airfoil foil = Airfoil.Naca("2412");
+            return new List<WingStation> { new WingStation { at = 0, chord = 1.6f, foil = foil, thickness = .12f }, new WingStation { at = 1, chord = 1, back = .15f, foil = foil.Clone(), thickness = .12f } };
+        }
+
+        // sizes within bounds, the root's middle on the attachment point, and every cut between its neighbours with a little room
+        void Tidy()
+        {
+            span = Mathf.Clamp(span, .1f, MostSpan); strength = Mathf.Clamp(strength, .1f, 5);
+            int n = stations.Count;
+            stations[0].at = 0; stations[n - 1].at = 1;
+            float room = Mathf.Min(Mathf.Max(.01f, .03f / span), .5f / n), back = stations[0].back, up = stations[0].up;
+            for (int i = 0; i < n; i++)
+            {
+                WingStation s = stations[i];
+                s.chord = Mathf.Clamp(s.chord, WingShape.LeastChord, MostChord); s.thickness = Mathf.Clamp(s.thickness, WingShape.LeastThickness, .5f);
+                s.back = Mathf.Clamp(s.back - back, -MostOffset, MostOffset); s.up = Mathf.Clamp(s.up - up, -MostOffset, MostOffset); s.twist = Mathf.Clamp(s.twist, -MostTwist, MostTwist);
+                if (i > 0 && i < n - 1) s.at = Mathf.Clamp(s.at, stations[i - 1].at + room, 1 - room * (n - 1 - i));
+            }
+        }
+
+        void Store()
+        {
+            var text = new List<string>();
+            foreach (WingStation s in stations) text.Add(s.ToString());
+            ribs = string.Join(";", text.ToArray());
+        }
+
+        WingShape Wanted
+        {
+            get
+            {
+                var shape = new WingShape { span = span, smooth = smooth, roundTip = roundTip, notches = WingNotch.ParseAll(notches) };
+                foreach (WingStation s in Stations) shape.stations.Add(s.Clone());
+                return shape;
+            }
+        }
+
+        public override void OnStart(StartState state)
+        {
+            Rebuild();
+            StartCoroutine(Started());
+        }
+
+        // when every module is up: Ferram works out its own numbers from the ones set in Rebuild; in flight KSP gets a drag cube of this shape
+        IEnumerator Started()
+        {
+            yield return null;
+            yield return null;
+            TellFerram(true);
+            if (!HighLogic.LoadedSceneIsFlight) yield break;
+            while (!FlightGlobals.ready) yield return null;
+            DragCube cube = DragCubeSystem.Instance.RenderProceduralDragCube(part);
+            part.DragCubes.ClearCubes();
+            part.DragCubes.Cubes.Add(cube);
+            part.DragCubes.ResetCubeWeights();
+        }
+
+        void OnDestroy()
+        {
+            WingEditor.Lost(this);
+            Destroy(skinMesh); Destroy(endsMesh);
+            foreach (Mesh mesh in hullMeshes) Destroy(mesh);
+        }
+
+        [KSPEvent(guiActiveEditor = true, guiName = "Shape...", groupName = Group, groupDisplayName = GroupTitle)]
+        public void EditShape() { WingEditor.Open(this); }
+
+        // ---- for the window
+
+        public string WeightText { get { return weightText; } }
+        public int StationCount { get { return Stations.Count; } }
+        public WingStation GetStation(int index) { return Stations[Mathf.Clamp(index, 0, Stations.Count - 1)].Clone(); }
+        /// <summary>The shape as it stands on the craft now.</summary>
+        public WingShape Shape { get { return built; } }
+        public WingBody Body { get { return body; } }
+        public bool IsShown { get { return built != null && part != null && Frame != null; } }
+        /// <summary>The frame of the mesh. On a mirrored copy KSP turns this one upside down, so that the airfoil's top stays on top.</summary>
+        public Transform Frame { get { return part.FindModelTransform("Skin"); } }
+
+        public void SetStation(int index, WingStation station)
+        {
+            List<WingStation> all = Stations;
+            all[index] = station.Clone();
+            if (oneFoil) foreach (WingStation s in all) s.foil = station.foil.Clone();
+            float shift = index == 0 ? station.back : 0;                    // a root that was pulled at one edge: its middle is the attachment point
+            Edited(true, shift);
+        }
+
+        /// <summary>A new rib at this share of the span, shaped as the wing is there. Returns its number, or -1 if there are as many as allowed.</summary>
+        public int AddCut(float at)
+        {
+            if (Stations.Count - 2 >= MaxCuts || at <= 0 || at >= 1) return -1;
+            WingShape shape = Wanted.Ready();
+            WingStation rib = shape.Rib(at);
+            int next = stations.FindIndex(s => s.at > at);
+            WingStation before = stations[next - 1], after = stations[next];
+            rib.foil = (at - before.at < after.at - at ? before : after).foil.Clone();
+            rib.thickness = before.thickness + (after.thickness - before.thickness) * (at - before.at) / (after.at - before.at);
+            stations.Insert(next, rib);
+            Edited();
+            return next;
+        }
+
+        public void RemoveCut(int index)
+        {
+            if (index <= 0 || index >= Stations.Count - 1) return;
+            stations.RemoveAt(index);
+            Edited();
+        }
+
+        /// <summary>A whole new row of ribs, as from a ready-made outline.</summary>
+        public void SetStations(List<WingStation> all) { stations = all; Edited(); }
+
+        /// <summary>After the window changed something: rebuild, and the part's copies in symmetry follow. shift: how far the root's middle moved back
+        /// along the part; the part goes there, so that the rest of the wing stays in its place on the craft.</summary>
+        public void Edited(bool copies = true, float shift = 0)
+        {
+            List<WingStation> all = Stations;
+            Tidy();
+            Store();
+            WingShape old = built;
+            Rebuild();
+            if (shift != 0)
+            {
+                part.transform.position -= part.transform.up * shift;
+                part.attPos0 = part.transform.localPosition;
+            }
+            if (old != null) MoveAttached(old, built);
+            settleTime = .3f;                                               // wait until the hand rests: measuring the shape for the drag is slow
+            leads |= copies;
+            if (!settling) StartCoroutine(Settle());
+            if (!copies) return;
+            foreach (Part twin in part.symmetryCounterparts)
+            {
+                var module = twin.Modules.GetModule<KerbachProceduralWing>();
+                if (module == null) continue;
+                module.span = span; module.ribs = ribs; module.smooth = smooth; module.roundTip = roundTip; module.oneFoil = oneFoil; module.strength = strength; module.notches = notches;
+                module.stations = null;
+                module.Edited(false, shift);
+            }
+        }
+
+        void Rebuild()
+        {
+            built = Wanted;
+            body = built.Build();
+            skinArea = body.skinArea;
+            Show("Skin", body.skin, ref skinMesh);
+            Show("Ends", body.ends, ref endsMesh);
+            Collide();
+
+            Vector3 hand = part.mirrorVector;                               // these belong to the part, not to its model
+            part.CoMOffset = Vector3.Scale(body.skinCentre, hand);
+            part.CoLOffset = part.CoPOffset = Vector3.Scale(body.quarter, hand);
+            part.breakingForce = part.breakingTorque = Mathf.Max(100, 150 * body.area * strength);
+            var lifting = part.Modules.GetModule<ModuleLiftingSurface>();
+            if (lifting != null) lifting.deflectionLiftCoeff = body.area / 3.52f;       // KSP's own wings: 1 for 3.52 m2
+            TellFerram(false);
+            weightText = Mass.ToString("F3") + " t";
+            part.UpdateMass();
+        }
+
+        void Collide()
+        {
+            // a copy of the part (symmetry, Alt-drag) arrives with the shapes its original had
+            if (colliders.Count == 0)
+                foreach (Transform t in part.FindModelTransforms("Hull"))
+                    if (t.GetComponent<MeshCollider>() != null) colliders.Add(t.GetComponent<MeshCollider>());
+            while (colliders.Count > 0 && colliders.Count < body.hulls.Count)
+            {
+                GameObject copy = Instantiate(colliders[0].gameObject, colliders[0].transform.parent, false);
+                copy.name = "Hull";
+                colliders.Add(copy.GetComponent<MeshCollider>());
+            }
+            while (colliders.Count > Mathf.Max(1, body.hulls.Count))
+            {
+                Destroy(colliders[colliders.Count - 1].gameObject);
+                colliders.RemoveAt(colliders.Count - 1);
+            }
+            for (int i = 0; i < colliders.Count && i < body.hulls.Count; i++)
+            {
+                if (hullMeshes.Count <= i) hullMeshes.Add(new Mesh { name = "KerbachHull" });
+                Mesh mesh = hullMeshes[i];
+                mesh.Clear();
+                mesh.SetVertices(body.hulls[i].vertices);
+                mesh.SetTriangles(body.hulls[i].triangles, 0);
+                mesh.RecalculateBounds();
+                colliders[i].sharedMesh = null;
+                colliders[i].convex = true;
+                colliders[i].sharedMesh = mesh;
+            }
+        }
+
+        void Show(string name, MeshData data, ref Mesh mesh)
+        {
+            Transform t = part.FindModelTransform(name);
+            MeshFilter filter = t == null ? null : t.GetComponent<MeshFilter>();
+            if (filter == null) { Debug.LogError("[KerbachShapes] " + part.name + " has no mesh called " + name); return; }
+            if (mesh == null) mesh = new Mesh { name = "Kerbach" + name };          // one per part: the model's own mesh is shared by all copies
+            Fill(mesh, data);
+            filter.sharedMesh = mesh;
+        }
+
+        internal static void Fill(Mesh mesh, MeshData data)
+        {
+            mesh.Clear();
+            mesh.SetVertices(data.vertices);
+            mesh.SetNormals(data.normals);
+            mesh.SetTangents(data.tangents);
+            mesh.SetUVs(0, data.uv);
+            mesh.SetTriangles(data.triangles, 0);
+            mesh.RecalculateBounds();
+        }
+
+        // parts on the wing keep their share of its span and chord, and stay on its skin
+        void MoveAttached(WingShape old, WingShape now)
+        {
+            Transform frame = Frame;
+            foreach (Part child in part.children)
+            {
+                AttachNode node = child.FindAttachNodeByPart(part) ?? child.srfAttachNode;
+                if (node == null) continue;
+                Vector3 at = frame.InverseTransformPoint(child.transform.TransformPoint(node.position));
+                child.transform.position += frame.TransformVector(old.Move(at, now) - at);
+                child.attPos0 = child.transform.localPosition;
+            }
+        }
+
+        // ---- Ferram Aerospace. Its wing is a plain tapered one: it gets the numbers of the one with this wing's span, area and centre
+
+        void TellFerram(bool workOut)
+        {
+            if (body == null) return;
+            PartModule wing = Ferram(part);
+            if (wing == null) return;
+            double chord = body.MeanChord(span);
+            Set(wing, "b_2", (double)span); Set(wing, "b_2_actual", (double)span);
+            Set(wing, "MAC", chord); Set(wing, "MAC_actual", chord);
+            Set(wing, "TaperRatio", (double)body.taper); Set(wing, "MidChordSweep", (double)body.sweep);
+            Set(wing, "massMultiplier", strength);                          // only for what it bears: the weight is this module's (massOverride = 0)
+            if (workOut) Call(wing, "StartInitialization");
+        }
+
+        internal static PartModule Ferram(Part part)
+        {
+            foreach (string name in new[] { "FARControllableSurface", "FARWingAerodynamicModel" }) if (part.Modules.Contains(name)) return part.Modules[name];
+            return null;
+        }
+
+        internal static void Set(PartModule module, string field, object value)
+        {
+            FieldInfo info = module.GetType().GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.FlattenHierarchy);
+            if (info == null) Debug.LogWarning("[KerbachShapes] this Ferram has no " + field);
+            else info.SetValue(module, value);
+        }
+
+        internal static void Call(PartModule module, string method)
+        {
+            MethodInfo info = module.GetType().GetMethod(method, System.Type.EmptyTypes);
+            if (info == null) { Debug.LogWarning("[KerbachShapes] this Ferram has no " + method); return; }
+            try { info.Invoke(module, null); }
+            catch (System.Exception e) { Debug.LogException(e.InnerException ?? e); }
+        }
+
+        // once the hand rests: Ferram measures the shape again, and everything that listens hears that the craft changed
+        IEnumerator Settle()
+        {
+            settling = true;
+            while (settleTime > 0 || leads && Input.GetMouseButton(0))      // one drag, however long, is one step to undo
+            {
+                settleTime -= Time.unscaledDeltaTime;
+                yield return null;
+            }
+            settling = false;
+            if (EditorLogic.RootPart != null)
+            {
+                TellFerram(true);
+                part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver);
+            }
+            bool lead = leads;
+            leads = false;
+            if (!lead || EditorLogic.fetch == null) yield break;            // the part that was changed speaks for its symmetry copies
+            if (EditorLogic.SelectedPart == null && EditorLogic.fetch.ship.parts.Contains(part)) EditorLogic.fetch.SetBackup();
+            else GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
+        }
+
+        float SkinArea { get { return skinArea > 0 ? skinArea : skinArea = Wanted.Build().skinArea; } }
+        float Mass { get { return SkinArea * skinMass * strength; } }
+
+        public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return Mass - defaultMass; }
+        public ModifierChangeWhen GetModuleMassChangeWhen() { return HighLogic.LoadedSceneIsEditor ? ModifierChangeWhen.CONSTANTLY : ModifierChangeWhen.FIXED; }
+        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return SkinArea * skinCost - defaultCost; }
+        public ModifierChangeWhen GetModuleCostChangeWhen() { return GetModuleMassChangeWhen(); }
+    }
+}

@@ -20,7 +20,7 @@ namespace KerbachEngineering
 
     public static class ShapeTools
     {
-        static readonly ShapeTool[] All = { new FuselageTool() };
+        static readonly ShapeTool[] All = { new FuselageTool(), new WingTool() };
         static ShapeTool last;
 
         public static bool IsOpen { get { return System.Array.Exists(All, t => t.IsOpen); } }
