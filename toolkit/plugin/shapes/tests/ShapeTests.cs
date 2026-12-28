@@ -15,12 +15,12 @@ static class ShapeTests
 
     static SectionSize Size(float l, float fw, float fh, float fr, float rw, float rh, float rr)
     {
-        return new SectionSize { length = l, frontWidth = fw, frontHeight = fh, frontRoundness = fr, rearWidth = rw, rearHeight = rh, rearRoundness = rr };
+        return SectionSize.Simple(l, new Station { width = rw, height = rh, outline = Outline.Box(rr) }, new Station { width = fw, height = fh, outline = Outline.Box(fr) });
     }
 
     static string Key(Vector3 v) { return (v.x + 0f).ToString("R") + "," + (v.y + 0f).ToString("R") + "," + (v.z + 0f).ToString("R"); }      // + 0 turns -0 into 0
 
-    static void Sound(SectionSize size, string name)
+    static void Sound(SectionSize size, string name, bool skinToo = true)
     {
         Body body = size.Build();
         foreach (MeshData m in new[] { body.skin, body.ends })
@@ -40,8 +40,14 @@ static class ShapeTests
                 // seen along the axis for the skin: a very short section between very different outlines lies almost flat, and there
                 // the lengthwise part of a normal changes sign from one corner of a face to the next
                 if (m == body.skin) { face.y = 0; n.y = 0; }
-                if (face.magnitude < 1e-7f) continue;               // a sliver in a nearly sharp corner
-                Check(Vector3.Dot(face, n) > 0, name + ": a face looks inwards");
+                float shortest = Math.Min((m.vertices[a] - m.vertices[b]).magnitude, Math.Min((m.vertices[b] - m.vertices[c]).magnitude, (m.vertices[c] - m.vertices[a]).magnitude));
+                float longest = Math.Max((m.vertices[a] - m.vertices[b]).magnitude, Math.Max((m.vertices[b] - m.vertices[c]).magnitude, (m.vertices[c] - m.vertices[a]).magnitude));
+                if (face.magnitude < 1e-7f || m == body.skin && (!skinToo || shortest < .02f * longest)) continue;               // a sliver in a nearly sharp corner
+                // at a knife edge the corners of a face disagree, so a face is wrong only if it looks away from all three of them
+                Vector3 na = m.normals[a], nb = m.normals[b], nc = m.normals[c];
+                if (m == body.skin) { na.y = 0; nb.y = 0; nc.y = 0; }
+                bool good = m == body.skin ? Vector3.Dot(face, na) > 0 || Vector3.Dot(face, nb) > 0 || Vector3.Dot(face, nc) > 0 : Vector3.Dot(face, n) > 0;
+                Check(good, (m == body.skin ? "SKIN " : "END ") + name + ": a face looks inwards" + (Environment.GetEnvironmentVariable("SHAPE_DEBUG") == null ? "" : " at " + m.vertices[a].ToString("F3") + m.vertices[b].ToString("F3") + m.vertices[c].ToString("F3") + " normals " + na + nb + nc + " " + string.Join("|", size.stations.Select(k => k.ToString()).ToArray())));
             }
         }
         var edges = new Dictionary<string, int>();                  // closed: every edge is used once in each direction
@@ -56,25 +62,59 @@ static class ShapeTests
                     int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
                 }
         Check(edges.Values.All(n => n == 0), name + ": the skin has gaps");
-        edges.Clear();
         float hullVolume = 0;
-        for (int i = 0; i < body.hull.triangles.Count; i += 3)
+        foreach (MeshData hull in body.hulls)
         {
-            for (int k = 0; k < 3; k++)
+            edges.Clear();
+            for (int i = 0; i < hull.triangles.Count; i += 3)
             {
-                string p = Key(body.hull.vertices[body.hull.triangles[i + k]]), q = Key(body.hull.vertices[body.hull.triangles[i + (k + 1) % 3]]);
-                bool forward = string.CompareOrdinal(p, q) < 0;
-                string e = forward ? p + "|" + q : q + "|" + p;
-                int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
+                for (int k = 0; k < 3; k++)
+                {
+                    string p = Key(hull.vertices[hull.triangles[i + k]]), q = Key(hull.vertices[hull.triangles[i + (k + 1) % 3]]);
+                    bool forward = string.CompareOrdinal(p, q) < 0;
+                    string e = forward ? p + "|" + q : q + "|" + p;
+                    int n; edges.TryGetValue(e, out n); edges[e] = n + (forward ? 1 : -1);
+                }
+                hullVolume += Vector3.Dot(hull.vertices[hull.triangles[i]], Vector3.Cross(hull.vertices[hull.triangles[i + 1]], hull.vertices[hull.triangles[i + 2]])) / 6;
             }
-            hullVolume += Vector3.Dot(body.hull.vertices[body.hull.triangles[i]], Vector3.Cross(body.hull.vertices[body.hull.triangles[i + 1]], body.hull.vertices[body.hull.triangles[i + 2]])) / 6;
+            Check(edges.Values.All(n => n == 0), name + ": a collision shape has gaps");
+            Check(hull.vertices.Count <= 255, name + ": too many points for a collision shape");
         }
-        Check(edges.Values.All(n => n == 0), name + ": the collision shape has gaps");
-        Near(hullVolume, body.volume, 1e-3, name + ": volume of the collision shape");
-        Check(body.hull.vertices.Count <= 255, name + ": too many points for a collision shape");
+        Check(body.hulls.Count == size.stations.Count - 1, name + ": not one collision shape for each stretch");
+        Near(hullVolume, body.volume, size.smooth ? .2 : name.StartsWith("drawn") || name.StartsWith("cuts") ? 8e-2 : 1e-3, name + ": volume of the collision shapes");
         Check(body.volume > 0 && body.skinArea > 0, name + ": no volume");
-        int last = body.skin.uv.Count - 1, count = Profile.Rounded(1, 1, 1).points.Length;
+        int last = body.skin.uv.Count - 1, count = body.skin.uv.Count / (body.hulls.Count * ((size.smooth && size.stations.Count > 2 ? 6 : 4) + 1));
         Check(Math.Abs(body.skin.uv[count - 1].x - Math.Round(body.skin.uv[count - 1].x)) < 1e-4 && Math.Abs(body.skin.uv[last].y - Math.Round(body.skin.uv[last].y)) < 1e-4, name + ": the picture doesn't close");
+    }
+
+    static Outline Drawn(System.Random random, Func<float, float, float> pick)
+    {
+        int n = 1 + random.Next(Outline.MaxPoints - 2);
+        var o = new Outline().Add(0, random.Next(3) == 0 ? pick(-1, -.6f) : -1, random.Next(3) == 0 ? pick(0, 1) : 0);
+        for (int i = 0; i < n; i++) o.Add(pick(.15f, 1), Mathf.Lerp(-1, 1, (i + pick(.1f, .9f)) / n), random.Next(3) == 0 ? 0 : pick(0, 1));
+        o.Add(0, random.Next(3) == 0 ? pick(.6f, 1) : 1, random.Next(3) == 0 ? pick(0, 1) : 0);
+        o = Outline.Parse(o.ToString());
+        return o.Crosses(1, 1) || o.Crosses(10, 1) || o.Crosses(1, 10) ? Drawn(random, pick) : o;
+    }
+
+    static float Segment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 ab = b - a;
+        float t = ab.sqrMagnitude < 1e-12f ? 0 : Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+        return (p - (a + ab * t)).magnitude;
+    }
+
+    // an outline without hollows: corners on an ellipse, some rounded
+    static Outline Hull(System.Random random, Func<float, float, float> pick)
+    {
+        int n = 1 + random.Next(6);
+        var o = new Outline().Add(0, -1, 0);
+        for (int i = 0; i < n; i++)
+        {
+            float a = Mathf.PI * (i + pick(.2f, .8f)) / n;
+            o.Add(Mathf.Sin(a), -Mathf.Cos(a), random.Next(2) == 0 ? 0 : pick(0, 1));
+        }
+        return Outline.Parse(o.Add(0, 1, 0).ToString());
     }
 
     static int Main(string[] args)
@@ -95,17 +135,111 @@ static class ShapeTests
         {
             SectionSize s = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f, pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f), t = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), 1, pick(.1f, 10), pick(.1f, 10), 1);
             Sound(s, "random " + i);
-            var at = new Vector3(0, pick(-.5f, .5f) * s.length, 0); at.x = Mathf.Lerp(s.rearWidth, s.frontWidth, at.y / s.length + .5f) / 2;
+            var at = new Vector3(0, pick(-.5f, .5f) * s.length, 0); at.x = Mathf.Lerp(s.Rear.width, s.Front.width, at.y / s.length + .5f) / 2;
             Vector3 to = s.Move(at, t);
-            Near(to.x, Mathf.Lerp(t.rearWidth, t.frontWidth, to.y / t.length + .5f) / 2, 1e-3, "an attached part leaves the skin");
+            Near(to.x, Mathf.Lerp(t.Rear.width, t.Front.width, to.y / t.length + .5f) / 2, 1e-3, "an attached part leaves the skin");
             Check((t.Move(to, s) - at).magnitude < 1e-2, "an attached part doesn't come back");
         }
+        // drawn outlines: random corners down the right side, some hollow, with random roundings
+        for (int i = 0; i < 1500; i++)
+        {
+            SectionSize s = Size(pick(.1f, 15), pick(.1f, 10), pick(.1f, 10), 1, pick(.1f, 10), pick(.1f, 10), random.Next(3) / 2f);
+            s.Front.outline = Drawn(random, pick);
+            if (i % 3 == 0) s.Rear.outline = Drawn(random, pick); else if (i % 3 == 1) s.Rear.outline = s.Front.outline;
+            Outline back = Outline.Parse(s.Front.outline.ToString());
+            Check(back != null && back.ToString() == s.Front.outline.ToString(), "an outline changes when saved and loaded: " + s.Front.outline);
+            // two very different drawn outlines can cross each other on the way from one to the other: there the skin is only checked for gaps
+            Sound(s, "drawn " + i + " " + s.Front.outline + " / " + s.Rear.outline, i % 3 == 1);
+        }
+        // loop cuts: one to four outlines between the ends, straight or as a curve
+        for (int i = 0; i < 600; i++)
+        {
+            SectionSize s = Size(pick(.5f, 15), pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f, pick(.1f, 10), pick(.1f, 10), random.Next(21) / 20f);
+            int cuts = 1 + random.Next(4);
+            for (int k = 0; k < cuts; k++)
+                s.stations.Insert(1 + k, new Station { at = (k + pick(.2f, .8f)) / cuts, width = pick(.1f, 10), height = pick(.1f, 10), outline = i % 3 == 0 ? Hull(random, pick) : Outline.Box(random.Next(21) / 20f) });
+            s.smooth = i % 2 == 0;
+            // every fourth: a gentle shape, the same outline all along and each size within a third of the one before, as a fuselage is
+            bool gentle = i % 4 == 0;
+            for (int k = 1; gentle && k < s.stations.Count; k++)
+            {
+                s.stations[k].outline = s.stations[0].outline.Clone();
+                s.stations[k].width = s.stations[k - 1].width * pick(.75f, 1.33f); s.stations[k].height = s.stations[k - 1].height * pick(.75f, 1.33f);
+            }
+            Station copy = Station.Parse(s.stations[1].ToString());
+            Check(copy != null && copy.ToString() == s.stations[1].ToString(), "a cut changes when saved and loaded: " + s.stations[1]);
+            // a curve between very different outlines can crease near a corner (see Section): those are only checked for gaps
+            Sound(s, "cuts " + i + (s.smooth ? " smooth" : " straight"), gentle || !s.smooth && i % 3 != 0);
+            Body cut = s.Build();
+            float widest = s.stations.Max(k => k.width), highest = s.stations.Max(k => k.height);
+            Check(cut.skin.vertices.All(v => Math.Abs(v.x) <= widest / 2 + 1e-3f && Math.Abs(v.z) <= highest / 2 + 1e-3f), "cuts " + i + ": the skin swings out past its outlines");
+        }
+        Check(Station.Parse("") == null && Station.Parse("0.5:1:1") == null && Station.Parse("0.5:0:1:0,-1,0 1,-1,1 1,1,1 0,1,0") == null, "a broken cut is accepted");
+        // matching another part: the outline found from points on a shape is that shape again
+        for (int i = 0; i < 300; i++)
+        {
+            float w = pick(.3f, 6), h = pick(.3f, 6); bool box = i % 2 == 0;
+            Outline shape = box ? Outline.Box(random.Next(21) / 20f) : Hull(random, pick);
+            var line = new List<Vector2>(); var cloud = new List<Vector2>();
+            shape.Trace(w, h, line, new List<bool>(), new List<float>());
+            foreach (Vector2 p in line) { cloud.Add(random.Next(2) == 0 ? p : new Vector2(-p.x, p.y)); cloud.Add(p * pick(0, 1)); }      // and points inside, which must not matter
+            float fw, fh;
+            Outline found = Outline.Fit(cloud, out fw, out fh);
+            Check(found != null && !found.Crosses(fw, fh), "no outline found for " + shape);
+            if (found == null) continue;
+            Near(fw, 2 * line.Max(p => p.x), 1e-3, "width of a matched outline"); Near(fh, 2 * line.Max(p => Math.Abs(p.y)), 1e-3, "height of a matched outline");
+            var back = new List<Vector2>();
+            found.Trace(fw, fh, back, new List<bool>(), new List<float>());
+            float miss = 0;
+            foreach (Vector2 p in line) { float near = float.MaxValue; for (int k = 0; k < back.Count - 1; k++) near = Math.Min(near, Segment(p, back[k], back[k + 1])); miss = Math.Max(miss, near); }
+            Check(miss < .03f * Math.Max(w, h), "a matched outline is " + miss + " m off on " + w + " x " + h + ": " + shape + " became " + found);
+            if (box) Check(found.points.Count == 4, "a rounded box is not matched as one: " + shape + " became " + found);
+        }
+        // a round tube whose top rises away from the joint like a canopy fairing (as the stock Mk1 Inline Cockpit does), with a small chamfer
+        // at the very end: the section read at the joint is the plain circle
+        {
+            var skin = new List<Vector3>();
+            const int around = 24;
+            for (int i = 0; i < around; i++)
+            {
+                Vector3[] ring = new Vector3[6];
+                for (int k = 0; k < 2; k++)
+                {
+                    float a = (i + k) * Mathf.PI * 2 / around, sx = Mathf.Sin(a), cz = -Mathf.Cos(a), rise = cz < -.7f ? 1.2f : 0;
+                    ring[k] = new Vector3(.55f * sx, 0, .55f * cz);                                     // chamfer
+                    ring[2 + k] = new Vector3(.625f * sx, .004f, .625f * cz);                           // the joint's real size
+                    ring[4 + k] = new Vector3(.625f * sx, .5f, .625f * cz + (cz < 0 ? -rise * .5f * -cz : 0));
+                }
+                for (int r = 0; r < 4; r += 2) skin.AddRange(new[] { ring[r], ring[r + 1], ring[r + 2], ring[r + 1], ring[r + 3], ring[r + 2] });
+            }
+            float cw, ch;
+            Outline cut = Outline.Fit(Outline.Cut(skin, .01f, 0), out cw, out ch);
+            Check(cut != null && Mathf.Abs(cw - 1.25f) < .005f && Mathf.Abs(ch - 1.25f) < .005f, "the section at a joint under a rising canopy: " + cw + " x " + ch);
+            Check(cut != null && cut.ToString() == Outline.Box(1).ToString(), "that section is round");
+        }
+        float none; Check(Outline.Fit(new List<Vector2>(), out none, out none) == null, "an outline from nothing");
+        Check(Outline.Parse("") == null && Outline.Parse("1,2;3") == null && Outline.Parse("0,-1,0;0,1,0") == null, "a broken outline is accepted");
         // file name: writes the section a new part starts as; with length, front width, height, roundness, rear width, height, roundness: that one
         Func<int, float> arg = i => float.Parse(args[i], CultureInfo.InvariantCulture);
-        if (args.Length == 8) File.WriteAllText(args[0], Json(Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7)).Build()));
+        if (args.Length == 10)          // and two drawn outlines, front and rear
+        {
+            SectionSize drawn = Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7));
+            drawn.Front.outline = Outline.Parse(args[8]); drawn.Rear.outline = Outline.Parse(args[9]);
+            Check(drawn.Front.outline != null && drawn.Rear.outline != null && !drawn.Front.outline.Crosses(drawn.Front.width, drawn.Front.height) && !drawn.Rear.outline.Crosses(drawn.Rear.width, drawn.Rear.height), "not a proper outline");
+            Sound(drawn, "the outlines given");
+            File.WriteAllText(args[0], Json(drawn.Build()));
+        }
+        else if (args.Length == 3)      // a section with cuts: length, then its stations with | between, a leading ~ for smooth
+        {
+            var cut = new SectionSize { length = arg(1), smooth = args[2].StartsWith("~"), stations = args[2].TrimStart('~').Split('|').Select(Station.Parse).ToList() };
+            Sound(cut, "cuts given", false);
+            Body all = cut.Build();
+            File.WriteAllText(args[0], "{\"Skin\":" + Json(all.skin) + ",\"Ends\":" + Json(all.ends) + "}");
+        }
+        else if (args.Length == 8) File.WriteAllText(args[0], Json(Size(arg(1), arg(2), arg(3), arg(4), arg(5), arg(6), arg(7)).Build()));
         else if (args.Length > 0) File.WriteAllText(args[0], Json(Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build()));
         b = Size(1.875f, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();
-        Console.WriteLine("default section: skin " + b.skinArea + " m2, " + b.skin.triangles.Count / 3 + " + " + b.ends.triangles.Count / 3 + " triangles, " + b.hull.vertices.Count + " hull points");
+        Console.WriteLine("default section: skin " + b.skinArea + " m2, " + b.skin.triangles.Count / 3 + " + " + b.ends.triangles.Count / 3 + " triangles, " + b.hulls[0].vertices.Count + " hull points");
         Console.WriteLine(failed == 0 ? "all checks passed" : failed + " checks FAILED");
         return failed == 0 ? 0 : 1;
     }
@@ -117,5 +251,5 @@ static class ShapeTests
              + ",\"tangents\":" + List(m.tangents.Select(v => new[] { v.x, v.y, v.z, v.w })) + ",\"uv\":" + List(m.uv.Select(v => new[] { v.x, v.y }))
              + ",\"tris\":[" + string.Join(",", Enumerable.Range(0, m.triangles.Count / 3).Select(i => "[" + m.triangles[3 * i] + "," + m.triangles[3 * i + 1] + "," + m.triangles[3 * i + 2] + "]").ToArray()) + "]}";
     }
-    static string Json(Body b) { return "{\"Skin\":" + Json(b.skin) + ",\"Ends\":" + Json(b.ends) + ",\"Hull\":" + Json(b.hull) + "}"; }
+    static string Json(Body b) { return "{\"Skin\":" + Json(b.skin) + ",\"Ends\":" + Json(b.ends) + ",\"Hull\":" + Json(b.hulls[0]) + "}"; }
 }

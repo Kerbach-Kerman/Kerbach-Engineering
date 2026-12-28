@@ -6,6 +6,6 @@ M=$1; OUT=$2; HERE=$(dirname "$0"); T=$(mktemp -d)
 cp "$M/UnityEngine.CoreModule.dll" "$M/UnityEngine.SharedInternalsModule.dll" "$T"
 mcs -optimize+ -out:"$T/tests.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/tests/ShapeTests.cs"
 mono "$T/tests.exe" "$T/default.json"
-set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule UnityEngine.UI; do set -- "$@" "-r:$M/$l.dll"; done
-mcs -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachShapes.dll" "$@" "$HERE/ShapeBuilder.cs" "$HERE/ProceduralFuselage.cs"
+set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule UnityEngine.UI UnityEngine.IMGUIModule; do set -- "$@" "-r:$M/$l.dll"; done
+mcs -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachShapes.dll" "$@" "$HERE/ShapeBuilder.cs" "$HERE/ProceduralFuselage.cs" "$HERE/ProfileEditor.cs"
 cp "$T/default.json" "$OUT/default.json"; rm -r "$T"
