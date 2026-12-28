@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**221 parts** so far. Click a heading to open its list.
+**222 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -114,7 +114,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Cockpits</b> (50)</summary>
+<summary><b>Cockpits</b> (51)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -139,6 +139,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Henschel Hs 123 Cockpit | Germany | WWII, to 1942 | The pilot's office of the Hs 123, a dive bomber that was meant to retire in 1937 and was still being asked for in 1943. |
 | Ilyushin Il-2 Cockpit | USSR | WWII, to 1942 | The pilot's end of the Il-2 Sturmovik, first version with one seat. |
 | Junkers Ju 87 B Stuka Cockpit | Germany | WWII, to 1942 | The long glasshouse of the Ju 87 B Stuka, with the pilot in front and the gunner looking back over the tail. |
+| Junkers Ju 88 A Cockpit | Germany | WWII, to 1942 | The crowded nose of the Ju 88 A, from the beetle's eye of flat panes at its tip to the bulkhead behind the radio racks. |
 | Lioré et Olivier LeO 451 Cockpit | France | WWII, to 1942 | The nose of the LeO 451, France's fastest bomber of 1940: narrow, tall and slim as a fish. |
 | Martin B-26 Marauder Cockpit | USA | WWII, to 1942 | The round nose of the B-26B, from its clear tip to the bulkhead behind the pilots: two pilots side by side under glazed hatches, and ahead of them, down in the nose, the bombardier behind his sight. |
 | Messerschmitt Bf 109 G Cockpit | Germany | WWII, to 1942 | The pilot's office of the Bf 109 G-6: narrow and deep, under a heavy framed hood of flat panes that swings open to the side. |
