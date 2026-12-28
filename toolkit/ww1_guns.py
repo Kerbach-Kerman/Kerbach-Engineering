@@ -152,5 +152,5 @@ def config3(g, here):
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
-    if len(sys.argv) > 2: g = next(g for g in GUNS3 if g.id == sys.argv[2]); print('==', g.id); (fixed3 if g.port else flexible3)(g, sys.argv[1]); open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged(config3(g, os.path.dirname(os.path.abspath(__file__)))))
+    if len(sys.argv) > 2: g = next(g for g in GUNS3 if g.id == sys.argv[2]); print('==', g.id); (fixed3 if g.port else flexible3)(g, sys.argv[1]); open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged((snap if g.id.endswith('_turret') else str)(config3(g, os.path.dirname(os.path.abspath(__file__))))))
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], g.id], check=True) for g in GUNS3]

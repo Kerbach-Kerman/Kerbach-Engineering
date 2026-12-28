@@ -9,3 +9,8 @@ one('/tmp/w/v_b17g_40.jpg',4.885,'/tmp/s/b_low.png',1011.6,485.6,218.7,'/tmp/w/o
 one('/tmp/w/v_b17g_50.jpg',4.885,'/tmp/s/b_sec.png',632*1.6185,215*1.6185,218.7,'/tmp/w/o2.jpg',mid=0)
 one('/tmp/w/v_tu2_40.jpg',3.83,'/tmp/s/t_side.png',37,352,157.6,'/tmp/w/o3.jpg')
 one('/tmp/w/v_tu2_50.jpg',3.83,'/tmp/s/t_top.png',62,417,157.6,'/tmp/w/o4.jpg',mid=0)
+one('/tmp/w/v_pe2_40.jpg',4.95,'/tmp/s/PE2-1.TIF',30,730,108,'/tmp/w/o5.jpg')
+one('/tmp/w/v_pe2_50.jpg',4.95,'/tmp/s/PE2-1.TIF',1092,389.8,108,'/tmp/w/o6.jpg',mid=0)
+# Lancaster: lanc-3.jpg, its nose cut out (20,205,400,400 and 20,30,400,140) and enlarged five times
+one('/tmp/w/v_lancaster_40.jpg',6.334,'/tmp/s/lanc_side.png',62,622,272.5,'/tmp/w/o5.jpg')
+one('/tmp/w/v_lancaster_50.jpg',6.334,'/tmp/s/lanc_top.png',62,238,272.5,'/tmp/w/o6.jpg',mid=0)

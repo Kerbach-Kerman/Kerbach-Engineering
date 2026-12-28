@@ -2,6 +2,7 @@
 from big_shapes import *
 
 # ---- Boeing B-17G. A. Granger's 1:72 sheets, 218.7 points a metre by their own scale bar; reference line = the fuselage's circle centre. Built without cheek guns, chin and top turret
+CHIN = (1.27, -.945, .47)                               # empty mount for a chin turret: x, height of its flat underside, radius
 def shape():
     L = 4.885; X = (0, .02, .08, .15, .25, .5, .79, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 4.0, L); T = {}
     T['top'], T['bot'], T['half'] = tab(X, (.08, .20, .31, .37, .44, .59, .705, .775, .855, .925, .98, 1.025, 1.105, 1.155, 1.18, 1.19, 1.19), (.08, -.03, -.10, -.16, -.25, -.46, -.70, -.785, -.87, -.935, -.985, -1.025, -1.085, -1.125, -1.155, -1.165, -1.165), (0, .13, .235, .305, .395, .56, .715, .80, .875, .94, .985, 1.03, 1.105, 1.15, 1.175, 1.18, 1.18))
@@ -27,7 +28,7 @@ def shape():
         k = (zc-1.425)/.15; rows.append([(xc+(xe-xc)*y/.612, y, 1.435-.010*(1-y/.612)*(1-k)+(z-1.435)*k) for y, z in arc])
     roof = net('roof', rows, 9, 9, windows=[('top', ((3.60, .25), (4.04, .25), (4.04, .54), (3.82, .54)), .04, 'glass')], lines=[('top', ((3.60, 0), (L, 0)), 1), ('top', ((4.2, 0), (4.2, .6)), 2)], smooth=True)
     stand(b, screen, 'top', True); stand(b, side, 'top')
-    return dict(L=L, body=b, patches=[screen, side, roof], sill=sill, foot=foot, top=top, rear=[tuple(p[1:]) for p in H(L)]+list(arc[1:]), node=0., dome=(2.03, .225, 1.085, 1.215))
+    return dict(L=L, body=b, patches=[screen, side, roof], sill=sill, foot=foot, top=top, rear=[tuple(p[1:]) for p in H(L)]+list(arc[1:]), node=0., dome=(2.03, .225, 1.085, 1.215), spots=[('chin', CHIN[0], CHIN[1], (0, -1), 1)])
 
 
 def furnish(s):
@@ -67,8 +68,12 @@ def outside(s, P):
     q = s.q; L = s.L
     s.fr.tube(P('metal'), [(3.06, 0, 1.165), (3.32, 0, 1.43)], .013, 6); v = s.body.crease[0][0]; e = [tuple(s.body.at(x, v)) for x in np.linspace(.13, .775, 12)]
     s.fr.tube(P('metal'), [(x, -y, z) for x, y, z in e[::-1]]+e, .007, 6)
+    # flat round mount under the nose, closed, where the G has its chin turret: a turret of the mod snaps on there
+    c, z, r = CHIN; n = 48; at = [(math.cos(2*math.pi*i/n), math.sin(2*math.pi*i/n)) for i in range(n)]; ring = lambda k, h: [(c+k*a, k*b, h) for a, b in at]; low, flat, high = ring(r, z+.015), ring(r-.015, z), [(x, y, max(z+.015, float(s.body.at(*s.body.find('bottom', (x, y)))[2])+.006)) for x, y, _ in ring(r, 0)]        # it ends just inside the skin
+    for i in range(n):
+        j = (i+1) % n; o = (at[i][0]+at[j][0], at[i][1]+at[j][1], 0); s.fr.sheet(P('plain'), [high[i], high[j], low[j], low[i]], o); s.fr.sheet(P('metal'), [low[i], low[j], flat[j], flat[i]], (o[0], o[1], -2)); s.fr.sheet(P('metal'), [flat[i], flat[j], (c, 0, z)], (0, 0, -1))
 
 # what the .cfg needs; weight and cost are estimates. hatch = (x, up) of the way in on the left, lamps = (x, side, up, reach), wall = color of the lining
 CREW = dict(title='Boeing B-17G Flying Fortress Cockpit', kg=1150, cost=780, entry=5200, size='size2', hatch=(3.95, .75), lamps=((3.95, 0, 1.40, 1.9), (1.5, 0, .55, 2.0)),
   tags='b-17 b17 flying fortress boeing wright cyclone heavy bomber american usaaf eighth air force cockpit nose canopy pilot command',
-  text="The nose of the B-17G, from its clear tip to the bulkhead behind the pilots: flight deck for two, and below it the bombardier behind his flat aiming pane and the navigator's table under the astrodome. This is a Fortress without cheek guns and chin turret, so the windows are clean; any turret can be put on the belly. The rear end is the real fuselage with the cabin roof running on.", crew='Room for four kerbals: two pilots, a bombardier and a navigator.', wall=(88, 98, 68))
+  text="The nose of the B-17G, from its clear tip to the bulkhead behind the pilots: flight deck for two, and below it the bombardier behind his flat aiming pane and the navigator's table under the astrodome. This is a Fortress without cheek guns and chin turret, so the windows are clean; a turret snaps onto the round mount under the nose. The rear end is the real fuselage with the cabin roof running on.", crew='Room for four kerbals: two pilots, a bombardier and a navigator.', wall=(88, 98, 68))

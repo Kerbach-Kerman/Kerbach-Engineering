@@ -83,7 +83,7 @@ NOSES = {id: (lambda id=id: nose(id).shape()) for id in _ids()}
 # ---- places on a cockpit's own picture: the body's half skin (belly left, crown right, nose at the top), the patches beside it, the inside's lining, plain materials
 SIZE = 2048
 def layout(q):
-    b = q['body']; o = q.get('port'); s = min(1340/b.W, 2024/b.U) if not o else min(1340/max(b.W, o.W), 1996/2/b.U); r = dict(body=(10, 10, b.W*s, b.U*s)); r.update(dict(port=(10, 38+b.U*s, o.W*s, o.U*s)) if o else {}); wide = max(b.W, o.W if o else 0); x0 = 10+wide*s+18; x, y, h = x0, 10, 0
+    b = q['body']; o = q.get('port'); s = min(q.get('room', 1340)/b.W, 2024/b.U) if not o else min(1340/max(b.W, o.W), 1996/2/b.U); r = dict(body=(10, 10, b.W*s, b.U*s)); r.update(dict(port=(10, 38+b.U*s, o.W*s, o.U*s)) if o else {}); wide = max(b.W, o.W if o else 0); x0 = 10+wide*s+18; x, y, h = x0, 10, 0
     items = [(p.name, p.W*s, p.U*s) for p in q['patches']]+[('lining', b.W*95, b.U*95), ('back', 300, 300)]+[(n, 120, 120) for n in ('plain', 'metal', 'dark', 'inner')]
     for n, w, t in sorted(items, key=lambda i: -i[2]):
         if x+w > SIZE-10: x, y, h = x0, y+h+18, 0

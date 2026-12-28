@@ -178,5 +178,5 @@ if __name__ == '__main__':                              # the .mu add-on can onl
         elif g.id == 'mg15_turret': w1.flexible3(g, out)
         elif g.id == 'shkas_turret': w2.DRAW['shkas'] = DRAW4['shkas']._replace(body=lambda m: bodySh(m, True)); turret(g, out)      # with the frame and wooden handle
         else: fixed(g, out)
-        open(f'{out}/{g.id}.cfg', 'w').write(tagged(config4(g, os.path.dirname(os.path.abspath(__file__)))))
+        open(f'{out}/{g.id}.cfg', 'w').write(tagged((snap if g.id.endswith('_turret') else str)(config4(g, os.path.dirname(os.path.abspath(__file__))))))
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], g.id], check=True) for g in GUNS4]
