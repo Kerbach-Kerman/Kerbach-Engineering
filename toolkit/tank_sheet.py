@@ -14,10 +14,7 @@ def paint4():
         for k, im in q.items(): IM[k].paste(im, ((R4[n][0]-5)*K, (R4[n][1]-5)*K))
     x, y, w, h = base('barrel', 'barrel')                # unrolled barrel, muzzle to the left
     for i in range(0, w, 22): v = int(rng.integers(121, 136)); D['hi'].rectangle([(x+i)*K, (y-5)*K, (x+i+10)*K, (y+h+5)*K], fill=v)
-    x, y, w, h = base('brake', 'barrel')                 # muzzle brake: two windows on each side (v = 0 and .5)
-    for v in (0, .5, 1):
-        for a, b in ((.17, .43), (.55, .80)):
-            q = (x+w*a, max(y-5, y+h*(v-.125)), x+w*b, min(y+h+5, y+h*(v+.125))); D['hi'].rounded_rectangle([(q[0]-3)*K, (q[1]-3)*K, (q[2]+3)*K, (q[3]+3)*K], 9*K, fill=180); fill('rounded_rectangle', q, 'hole', 40, 7)
+    x, y, w, h = base('brake', 'barrel')                 # muzzle brake; its openings are real, see brake() in tank_guns.py
     for u in (.10, .49, .88): fill('rectangle', (x+w*u, y-5, x+w*u+5, y+h+5), 'barrel', 175)
     x, y, w, h = base('cylinder', 'barrel')              # recoil cylinder, bore evacuator: bands and bolts
     for u in (.03, .90): fill('rectangle', (x+w*u, y-5, x+w*u+14, y+h+5), 'iron', 185); [bolt(x+w*u+7, y+h*(i+.5)/6, 3, 'steel') for i in range(6)]

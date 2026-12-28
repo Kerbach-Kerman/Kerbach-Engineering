@@ -23,6 +23,18 @@ class S4(S):
         """Box with a painted picture on its sides, top and back."""
         s.blk(side, x0, x1, y0, y1, w, z, own=True, end=back, skip='tf'); s.face([s.p(x, z+q, y1) for x, q in ((x0, -w), (x1, -w), (x1, w), (x0, w))], [s.at(top, *q) for q in ((.02, .02), (.98, .02), (.98, .98), (.02, .98))], V((0, 1, 0)))
         s.face([s.p(x0, z+q, y) for q, y in ((-w, y0), (w, y0), (w, y1), (-w, y1))], [s.at(front, *q) for q in ((.06, .94), (.94, .94), (.94, .06), (.06, .06))], V((0, 0, 1)))
+    def brake(s, pts, seg=10):
+        """Muzzle brake with two real openings on each side, one behind the other, so one can see through. They lie in its straight piece, pts[1] to pts[2]."""
+        (x1, r1), (x2, r2) = pts[1:3]; L = pts[-1][0]; web = .17*(x2-x1); a, b = (x1+x2-web)/2, (x1+x2+web)/2; r = lambda x: r1+(r2-r1)*(x-x1)/(x2-x1); t = [2*math.pi*j/seg for j in range(seg+1)]
+        P = lambda x, r_, j: s.p(x, r_*math.cos(t[j]), r_*math.sin(t[j])); uv = lambda x, j: s.at('brake', x/L, .02+.96*j/seg); side = [j for j in range(seg) if abs(math.cos(t[j]+math.pi/seg)) > .8]     # these faces are open
+        def ring(x0, r0, x3, r3, js):
+            for j in js: s.quad([P(x0, r0, j), P(x3, r3, j), P(x3, r3, j+1), P(x0, r0, j+1)], [uv(x0, j), uv(x3, j), uv(x3, j+1), uv(x0, j+1)])
+        for (x0, r0), (x3, r3) in zip(pts, pts[1:]):
+            if x0 != x1: ring(x0, r0, x3, r3, range(seg))
+        ring(x1, r1, x2, r2, [j for j in range(seg) if j not in side]); ring(a, r(a), b, r(b), side)
+        e = min(j for j in range(seg) if j not in side); h, w = math.sin(t[e]), math.cos(t[e])                        # corner of the opening, as shares of the radius
+        for q in (1, -1): s.face([s.p(x, z*w*r(x), q*h*r(x)) for x, z in ((x1, -1), (x1, 1), (x2, 1), (x2, -1))], [s.at('castplate', *c) for c in ((.1, .1), (.1, .9), (.9, .9), (.9, .1))], V((0, -q, 0)))
+        for x, out in ((x1, -1), (a, 1), (b, -1), (x2, 1)): s.face([s.p(x, z*r(x), y*r(x)) for z, y in ((1, 0), (w, h), (-w, h), (-1, 0), (-w, -h), (w, -h))], [s.at('disc', .5+.48*z, .5-.48*y) for z, y in ((1, 0), (w, h), (-w, h), (-1, 0), (-w, -h), (w, -h))], V((0, 0, out)))      # walls with the hole for the shell
 
 # kg = gun with its cradle, mount = my estimate for what carries it, shield = my estimate; low, high = elevation limits; turn = degrees a second; ready = rounds at the gun
 # barrel = [(x, radius)], first point the muzzle, last where the breech starts; brake = where the muzzle brake ends or None; swell = (x0, x1, radius) of a bore evacuator
@@ -120,7 +132,7 @@ def build(g, out, empty_mount=None):
     # the gun
     m = S4(2*P); pts = g.barrel; b = g.brake
     if b:
-        i = max(j for j, (x, _) in enumerate(pts) if x <= b); m.cap('disc', 0, pts[0][1], n, k=.21*pts[0][1]/g.bore); m.tube('brake', pts[:i+1], n); m.tube('barrel', pts[i:], n)
+        i = max(j for j, (x, _) in enumerate(pts) if x <= b); m.cap('disc', 0, pts[0][1], n, k=.21*pts[0][1]/g.bore); m.brake(pts[:i+1], n); m.tube('barrel', pts[i:], n)
     else: m.cap('disc', 0, pts[0][1], n, k=min(.5, .21*pts[0][1]/g.bore)); m.tube('barrel', pts, n)
     if g.swell: a, e, r = g.swell; r0 = next(q0[1] for q0, q1 in zip(pts, pts[1:]) if q0[0] <= a <= q1[0]); m.tube('cylinder', [(a-.05, r0*.98), (a, r), (e, r), (e+.05, r0*1.08)], n)
     m.crate('breech', 'breechtop', 'breechback', BX0, BX1, BB, BT, BW)
