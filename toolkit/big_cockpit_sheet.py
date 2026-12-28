@@ -7,8 +7,7 @@ import big_shapes as shapes
 
 def paint(out, id):
     from turret_sheet import fill, seam, bolt, save, D, K, np
-    import re
-    q = shapes.NOSES[id](); r, s = shapes.layout(q); src = open(os.path.dirname(os.path.abspath(__file__))+'/big_cockpits.py').read(); wall = tuple(map(int, re.search(id+r"=dict\(title.*?wall=\(([\d, ]+)\)", src, re.S)[1].split(',')))      # color of the lining, from CREWS
+    q = shapes.NOSES[id](); r, s = shapes.layout(q); wall = shapes.nose(id).CREW['wall']      # color of the lining, from CREWS
     def rivet(x, y, r_=1.0): D['hi'].ellipse([(x-r_)*K, (y-r_)*K, (x+r_)*K, (y+r_)*K], fill=150); D['col'].ellipse([(x-r_)*K, (y-r_)*K, (x+r_)*K, (y+r_)*K], fill=(194, 196, 199))
     def rivets(l, side=0, gap=8.5):
         d = np.r_[0, np.cumsum([np.hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(l, l[1:])])]
