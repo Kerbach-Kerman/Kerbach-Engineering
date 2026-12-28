@@ -18,6 +18,7 @@ namespace KerbachEngineering
         static List<GunInfo> guns = new List<GunInfo>();
         static GunInfo wanted;                              // clicked; exchanged in the next Update, outside the drawing
         static Rect window = new Rect(140, 80, Wide, High);
+        static Vector2 put;                                 // where PartsList.Beside left it
         static Vector2 scroll;
         static float looked = -1;
 
@@ -26,6 +27,7 @@ namespace KerbachEngineering
         /// <summary>Opens the window for this mount or gun. Null: the one shown last, or the first on the craft.</summary>
         public static void Open(Part part)
         {
+            PartsList.Beside(ref window, ref put);
             open = true; message = "";
             if (part == null) { Find(true); return; }
             Turn(part);

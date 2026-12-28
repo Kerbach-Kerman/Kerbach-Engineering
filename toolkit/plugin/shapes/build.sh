@@ -15,6 +15,6 @@ for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/tests.exe" "$T/default$p.json" > "$
 # after the others, so that no more run at once than most computers have cores
 for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/bay.exe" $([ $p != 1 ] || echo "$T") > "$T/log1$p" 2>&1 < /dev/null || touch "$T/failed") & done; wait
 sort -u "$T"/log*; [ ! -e "$T/failed" ]; mv "$T/default1.json" "$T/default.json"
-set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule UnityEngine.UI UnityEngine.IMGUIModule UnityEngine.TextRenderingModule UnityEngine.AnimationModule UnityEngine.InputLegacyModule; do set -- "$@" "-r:$M/$l.dll"; done
+set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule UnityEngine.UI UnityEngine.UIModule UnityEngine.IMGUIModule UnityEngine.TextRenderingModule UnityEngine.AnimationModule UnityEngine.InputLegacyModule; do set -- "$@" "-r:$M/$l.dll"; done
 mcs -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachShapes.dll" "$@" "$HERE"/*.cs "$HERE"/../ui/*.cs
 cp "$T/cargo_bay.json" "$T/bomb_bay.json" "$T/rear_door.json" "$T/default.json" "$T/wing.json" "$T/control.json" "$OUT"; rm -r "$T"

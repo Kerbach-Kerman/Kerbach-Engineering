@@ -39,6 +39,7 @@ namespace KerbachEngineering
         static Outline outline { get { return current.outline; } set { current.outline = value; } }
         static int selected = -1;
         static Rect window = new Rect(120, 120, Wide, High);
+        static Vector2 put;                                 // where PartsList.Beside left it
         static string message = "";
         internal static readonly Dictionary<string, string> typing = new Dictionary<string, string>();       // number boxes being typed in
         static Vector2 scroll;
@@ -69,6 +70,7 @@ namespace KerbachEngineering
         /// <summary>Opens the window for this part, or turns it to this part if it is open.</summary>
         public static void Open(KerbachProceduralFuselage module)
         {
+            PartsList.Beside(ref window, ref put);
             open = true;
             Load();
             if (module == null || module == target) return;
@@ -79,6 +81,7 @@ namespace KerbachEngineering
         /// <summary>From the toolbar: the part shown last if it is still there, else the first on the craft.</summary>
         public static void OpenAny()
         {
+            PartsList.Beside(ref window, ref put);
             open = true;
             Load();
             if (target == null) { Find(); if (target == null && all.Count > 0) Open(all[0]); }

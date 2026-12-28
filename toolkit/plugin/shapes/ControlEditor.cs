@@ -27,6 +27,7 @@ namespace KerbachEngineering
         static KerbachProceduralControl target;
         static bool open, handles = true, alike = true;         // alike: the same depth at both ends
         static Rect window = new Rect(120, 100, Wide, High);
+        static Vector2 put;                                 // where PartsList.Beside left it
 
         enum Grab { None, Inner, Outer, Whole }
         static Grab dragging, pulled, hover;                    // in the window; on the wing
@@ -40,6 +41,7 @@ namespace KerbachEngineering
 
         public static void Open(KerbachProceduralControl module)
         {
+            PartsList.Beside(ref window, ref put);
             open = true;
             if (module == null || module == target) return;
             target = module; dragging = pulled = hover = Grab.None;
