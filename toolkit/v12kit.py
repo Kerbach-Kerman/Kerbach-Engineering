@@ -98,5 +98,7 @@ class V12:
             m.pipe('iron', [f(e.x0+.03, o, h), f(e.x1+.02, o, h)], rail, 7, 1)
             for x in e.cyl: m.pipe('iron', [f(x-.075, o, h), f(x-.070, e.wide+.028, e.port-.05), f(x-.055, e.wide-.005, e.port+.012)], .0065, 5, 2)
 
-def own_mat(name, shader, tex):                          # like radial_mat, with the engine's own picture
-    m = radial_mat(name, shader); m.mumatprop.texture.properties[0].tex = tex; return m
+def own_mat(name, shader, tex, bumps=False):              # like radial_mat, with the engine's own picture, and its _NRM too if bumps
+    m = radial_mat(name, shader); T = m.mumatprop.texture.properties; T[0].tex = tex
+    if bumps: i = T.add(); i.name, i.tex, i.type = '_BumpMap', tex+'_NRM', 1
+    return m
