@@ -339,7 +339,7 @@ COCKPITS['me163'] = nose('Messerschmitt Me 163 B Komet Cockpit', 'ww2late', 'de'
   rivets=([(.45, .29), (.45, -.29)], [(1.4, .40), (1.4, .2)], [(2.2, .38), (2.2, .32)], [(2.65, .72), (2.65, .40)], [(3.05, .62), (3.05, .37)]),
   studs=((1.21, -.37), (1.57, -.37), (2.52, .43), (2.80, .43), (2.95, .42), (3.22, .42), (2.75, .33)), caps=((2.25, .74), (1.57, -.36)),
   bits=(('nose',), ('oxidizer',), ('grip',), ('spine',), ('windmill', .055, .185), ('port', 1.70, .04, .10, .030), ('dark', ((2.075, .45), (2.075, .735), (2.10, .755), (2.20, .72), (2.32, .62), (2.385, .50), (2.375, .455), (2.35, .44), (2.09, .435))),
-   ('keel', (.86, .10, .05, -.50), (.93, .16, .08, -.575), (1.10, .24, .11, -.665), (1.35, .30, .125, -.77), (1.65, .31, .130, -.825), (2.20, .31, .130, -.850), (2.68, .30, .125, -.860), (2.88, .27, .10, -.785), (3.15, .21, .07, -.715), (3.38, .10, .04, -.59))),
+   ('keel', (.86, .10, .05, -.50), (.93, .16, .08, -.575), (1.10, .24, .11, -.665), (1.35, .30, .125, -.77), (1.65, .31, .130, -.825), (2.20, .31, .130, -.850), (2.70, .30, .125, -.865), (2.88, .27, .115, -.805), (3.15, .20, .09, -.742), (3.40, .15, .083, -.701))),
   panel=1.09, eye=(1.66, .650), kg=480, fuel=608, cost=330, tags='me163 me 163 messerschmitt komet walter hwk 109-509 rocket fighter interceptor german luftwaffe nose cockpit canopy pilot command', wall='grey',
   text="The whole front of the Me 163 B Komet: a barrel with a clear blown hood, a little propeller on the nose that drives the generator, and the landing skid's housing under the belly. The great tank right behind the seat holds 1.35 tonnes of propellant, liquid fuel and oxidizer in the right mixture for the rocket. An HWK 109-509 with its Komet tail attaches straight to its back.")
 PARTS = list(COCKPITS)
@@ -681,6 +681,7 @@ def keel(k, id, fr, I):
     for i in range(len(R)-1):
         for j in range(n-1): q = [R[i][j], R[i+1][j], R[i+1][j+1], R[i][j+1]]; c = sum(q, V((0, 0, 0)))/4; fr.face(q, [sw(.1+.8*(i+e)/len(R), .1+.8*(j+d)/n) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((c.x, c.y-fr.at(0, 0, I[4][3]+.14 if ('nose',) not in k.bits else (outline(k, I[i][0])[0][1]+.06+I[i][3])/2).y, 0)))
     fr.face(R[0], [sw(.1+.8*j/n, .5) for j in range(n)], V((0, 0, 1)))
+    if ('nose',) in k.bits: fr.face(R[-1], [sw(.1+.8*j/n, .5) for j in range(n)], V((0, 0, -1)))
 def windows(k, id, fr, gl, off):
     sw = lambda u, v: uv(id, 'plain', u, v); E, _, bays = k.window; X = sorted({e[0] for e in E}|set(bays))
     def skin_at(p): x, y, z = fr.L/2-p.z, p.x, -p.y; a = math.atan2(z, y); q = skin_r(radii(k, max(x, E[0][0])), a)-.006; return fr.at(x, q*math.cos(a), q*math.sin(a))
