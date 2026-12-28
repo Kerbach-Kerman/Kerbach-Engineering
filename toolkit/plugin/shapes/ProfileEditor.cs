@@ -13,7 +13,7 @@ namespace KerbachEngineering
     {
         const string Lock = "KerbachProfileEditor";
         const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad, SmallHigh = 392;
-        static readonly System.Globalization.CultureInfo Plain = System.Globalization.CultureInfo.InvariantCulture;
+        internal static readonly System.Globalization.CultureInfo Plain = System.Globalization.CultureInfo.InvariantCulture;
 
         // name, outline: ready-made shapes to start from
         static readonly string[,] Presets =
@@ -40,7 +40,7 @@ namespace KerbachEngineering
         static int selected = -1;
         static Rect window = new Rect(120, 120, Wide, High);
         static string message = "";
-        static readonly Dictionary<string, string> typing = new Dictionary<string, string>();       // number boxes being typed in
+        internal static readonly Dictionary<string, string> typing = new Dictionary<string, string>();       // number boxes being typed in
         static Vector2 scroll;
         static string saveName = "";
         static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own
@@ -192,10 +192,10 @@ namespace KerbachEngineering
 
         static string Name(int index) { return index == 0 ? "Rear end" : index == target.StationCount - 1 ? "Front end" : "Cut " + index; }
 
-        static bool Button(float x, float y, float width, string text, string hint = "") { return GUI.Button(new Rect(x, y, width, 25), new GUIContent(text, hint)); }
+        internal static bool Button(float x, float y, float width, string text, string hint = "") { return GUI.Button(new Rect(x, y, width, 25), new GUIContent(text, hint)); }
 
         // a slider with a box to type the exact number in; true if the number changed. floor: the smallest number that may be typed
-        static bool Number(float x, float y, float width, string label, string hint, ref float value, float least, float most, float floor, float step, string unit)
+        internal static bool Number(float x, float y, float width, string label, string hint, ref float value, float least, float most, float floor, float step, string unit)
         {
             GUI.Label(new Rect(x, y, 62, 25), new GUIContent(label, hint));
             float now = value;
@@ -618,7 +618,7 @@ namespace KerbachEngineering
             return edge + 1;
         }
 
-        static float Distance(Vector2 p, Vector2 a, Vector2 b)
+        internal static float Distance(Vector2 p, Vector2 a, Vector2 b)
         {
             Vector2 ab = b - a;
             float t = ab.sqrMagnitude < 1e-9f ? 0 : Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
@@ -637,7 +637,7 @@ namespace KerbachEngineering
                 }
         }
 
-        static Texture2D White
+        internal static Texture2D White
         {
             get
             {
@@ -646,7 +646,7 @@ namespace KerbachEngineering
             }
         }
 
-        static void Line(Vector2 a, Vector2 b, Color color, float width)
+        internal static void Line(Vector2 a, Vector2 b, Color color, float width)
         {
             Matrix4x4 matrix = GUI.matrix;
             Color old = GUI.color;

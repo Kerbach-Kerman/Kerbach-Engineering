@@ -81,7 +81,7 @@ namespace KerbachEngineering
             else if (e.type == EventType.Repaint) Paint(camera, e.mousePosition);
         }
 
-        static bool OverGameWindow { get { return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); } }
+        internal static bool OverGameWindow { get { return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); } }
 
         // works out where everything is on the screen now
         static void Place(Camera camera)
@@ -250,7 +250,7 @@ namespace KerbachEngineering
             return flat >= .01f;
         }
 
-        static float Step(float value, float step) { return Mathf.Round(value / step) * step; }
+        internal static float Step(float value, float step) { return Mathf.Round(value / step) * step; }
 
         static void Pull(Camera camera)
         {
@@ -361,7 +361,7 @@ namespace KerbachEngineering
             GUI.Label(new Rect(place.x + 6, place.y + 1, place.width, 24), text);
         }
 
-        static void Square(Vector2 at, float r, Color color)
+        internal static void Square(Vector2 at, float r, Color color)
         {
             Color old = GUI.color;
             GUI.color = color;
