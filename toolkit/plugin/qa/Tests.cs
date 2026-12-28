@@ -16,6 +16,8 @@ namespace KerbachQA
             switch (node.GetValue("type"))
             {
                 case "parts": return Parts(node, result, report, alive);
+                case "stand": return FlightTests.Stand(node, result, report, alive);
+                case "engines": return FlightTests.Engines(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }
@@ -24,11 +26,8 @@ namespace KerbachQA
         // part = pattern with * (several allowed); looks = false for the first look only
         static IEnumerator Parts(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
-            string pattern = "^(" + string.Join("|", node.GetValues("part")
-                .Select(p => Regex.Escape(p.Replace('_', '.')).Replace("\\*", ".*")).ToArray()) + ")$";
-            List<AvailablePart> parts = PartLoader.LoadedPartsList
-                .Where(p => p.partPrefab != null && Regex.IsMatch(p.name.Replace('_', '.'), pattern)).OrderBy(p => p.name).ToList();
-            if (parts.Count == 0) throw new Exception("no loaded part matches " + pattern);
+            List<AvailablePart> parts = Matching(node);
+            yield return Scenes.Editor();
             summary.Notes.Add(parts.Count + " parts");
             bool allLooks = node.GetValue("looks") != "false";
 
@@ -75,11 +74,28 @@ namespace KerbachQA
                 }
                 sheet.Save(Path.Combine(report.Folder, info.name + ".jpg"));
                 result.Pictures.Add(info.name + ".jpg");
-                foreach (string e in report.ErrorsSince(errors).Distinct().Take(10))
-                    if (e.Contains(", ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
+                LogProblems(report, errors, result);
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
             }
+        }
+
+        // The loaded parts whose name fits one of the test's "part" patterns.
+        public static List<AvailablePart> Matching(ConfigNode node)
+        {
+            string pattern = "^(" + string.Join("|", node.GetValues("part")
+                .Select(p => Regex.Escape(p.Replace('_', '.')).Replace("\\*", ".*")).ToArray()) + ")$";
+            List<AvailablePart> parts = PartLoader.LoadedPartsList
+                .Where(p => p.partPrefab != null && Regex.IsMatch(p.name.Replace('_', '.'), pattern)).OrderBy(p => p.name).ToList();
+            if (parts.Count == 0) throw new Exception("no loaded part matches " + pattern);
+            return parts;
+        }
+
+        // Errors in the log since a test began: ours and every exception fail it, others are noted.
+        public static void LogProblems(Report report, int since, Report.Result result)
+        {
+            foreach (string e in report.ErrorsSince(since).Distinct().Take(10))
+                if (e.Contains(", ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
         }
 
         static bool Loaded(AvailablePart info)
