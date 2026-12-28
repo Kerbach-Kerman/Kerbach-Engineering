@@ -10,6 +10,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | ProceduralFuselage.cs, FuselageTank.cs | The part's module `KerbachProceduralFuselage` (one class in two files): saved fields, rebuild, attached parts, match, weight, cost; hollow settings and fuel |
 | BayBuilder.cs, BayDoors.cs | Cargo and bomb bays: BayBuilder is the mathematics (the opening, the doors and their hinges, a second part of `ShapeBuilder`), BayDoors the module `KerbachBayDoors` (settings, movement), on the same part as the fuselage's module |
 | ProfileEditor.cs, ShapeHandles.cs | The Shape window (one class in two files): the window, and the arrows, rings and balls on the part |
+| FuelMix.cs | SHARED by fuselage and wing: the fuels (`Fuel.All`), the shares they get of a tank, the part's resources, filling for the craft's engines |
 | SolidHandles.cs | SHARED: draws KSP-like arrows, double arrows and balls. Knows nothing about fuselages |
 | ShapeTools.cs, ShapeButton.cs | SHARED: list of windows (a new kind of part adds its ShapeTool here), toolbar button |
 | Airfoil.cs, WingBuilder.cs, ControlBuilder.cs | Mathematics of wing and control surface, testable without KSP: airfoils (nodes, NACA four and five digit, .dat files); ribs to skin, tip, collision shapes, area, sweep; the surface that fills a notch in the wing. See "How wings work" |
@@ -35,8 +36,9 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 | Skin between outlines | `Outline.Matched` (which point goes to which), `ShapeBuilder.Section`; `SectionSize.LimitRake` keeps leaning ends apart |
 | Collision and surface attach | `ShapeBuilder.Hulls`, `Pieces`, `Sinks`, `Depth`; how fine: `Fine` |
 | Hollow | `ShapeBuilder.Inset` (inner outline), `Hollow`, `Rim`, `Walls`, `Lid`; window `DrawInside` |
+| Doors at the rear end | EndDoorBuilder.cs: `EndDoors` (which doors, by `EndKind`), `EndDoor` (thickness, slant, frame), `Ribs`; window `DrawEndDoors`; `atEnd` in rear_door.cfg |
 | Bays | BayBuilder.cs: `Open` (cuts skin, lining and collision walls), `MakeDoor` (thickness, frame, ribs, hinge), constants Gap, Post, Rib; window `DrawBay`; module `KerbachBayDoors` |
-| Fuel | FuselageTank.cs: table `Fuels`, `FillTank`, `FillForEngines`; `tankUse`, `tankMass`, `tankCost` in fuselage.cfg |
+| Fuel | FuelMix.cs: table `Fuel.All`, `Fill`, `ForEngines`; `tankUse`, `tankMass`, `tankCost` in fuselage.cfg |
 | Weight, cost, drag, undo | `Mass`, `GetModuleCost`, `DragCube`, `Settle` (runs once a change has come to rest) |
 
 ## How the fuselage works
@@ -56,6 +58,7 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 - A door turns about one straight line, moved out to the outermost point of its edge, so that it never cuts into the skin. On a part that curves along its length several short doors (`rows`) fit better than one.
 - KSP's ModuleAnimateGeneric opens and closes. Its animation (`kerbachBay`, made by the plugin, moves nothing) is only a clock; `KerbachBayDoors` turns the doors by it. Stay with that module and the words Open and Close: BDArmory opens a bay only through it, by those words, waits 2 seconds and then fires, so doors should take less. It knows a bay by ModuleCargoBay, whose DeployModuleIndex must stay the animation module's place in the .cfg.
 - ModuleCargoBay shields what is inside from the wind. An end that is open counts as closed only with something attached to it (`nodeOuterForeID`, set at start). When the doors stop, the part is measured again for Ferram and for KSP's drag.
+- Doors at the rear end (`atEnd` in the .cfg, `EndDoorBuilder.cs`): the end shows the wall's edge, and every door is a piece of the lining's outline between straight cuts, flat in the end's plane whatever its rake, 4 mm smaller, hinged on its outside at its outermost point. Seen square to the plane its inside is nowhere larger than its outside, so it can't rub on the way. `Narrows` makes the inside smaller where a rake or a part that widens to the rear leans the lining into it. Outline, inside and frame keep their corners in step, so the sides close; knots in outlines moved inwards are taken out (`Untangle`), and a door too narrow for frame and ribs gets thinner, at last a plain board. `kind` is an `EndKind` there, `width` the share of the end's height that opens. The rear node stays for a tail, but does not close the bay; the front node links it to a cargo bay in front (stock KSP then wants the doors of both closed).
 - Doors wear the skin's material (`Paint`), so the recolor file doesn't list them. They weigh and cost 1.5 times plain skin (`doorWeight`).
 
 ## Where to change what in wings and control surfaces
@@ -68,6 +71,7 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 | Limits | ProceduralWing.cs: `MostSpan`, `MostChord`, `MostOffset`, `MostTwist` |
 | Shape between ribs, tip, trailing edge | WingBuilder.cs: `Rib` (a rib anywhere), `Point`, `Build`, `Skin`, `Tip`, `Tail`; collision `Tube`; area, sweep, centre of lift `Measure` |
 | Lift, weight, cost | `Rebuild` in both modules; `skinMass`, `skinCost` in wing.cfg and control.cfg; Ferram: `TellFerram` and KerbachEngineering_Ferram.cfg |
+| Fuel in the wing | room between the spars: `Tank`, `TankRear`, `FrontSpar`, `RearSpar` in WingBuilder.cs; `Balance` (centre of mass, moves as fuel burns) in ProceduralWing.cs; window `DrawFuel`; `tankUse`, `tankMass`, `tankCost` in wing.cfg; the fuels: FuelMix.cs |
 | Where a surface sits and how it follows its wing | ProceduralControl.cs: `Land` (put on), `Follow` (wing resized), `Refit` and `Pose` (shape and place), `Room` and `Limit` (space next to others), `Slide` |
 | Shape of a surface, gap, nose | ControlBuilder.cs: `Build`, `Axis`, `Ring`, constants Gap, Nose |
 | The surface's window | ControlEditor.cs: `Window`, `DrawPlan`, `DrawHandles`; pitch, yaw, roll `Steer`, flap `Flap` in ProceduralControl.cs |
@@ -80,6 +84,7 @@ A new saved setting: `[KSPField(isPersistant = true)]`, and copy it to the symme
 - `mirrorRefAxis = 0, 0, -1` in wing.cfg keeps the camber the right way up on the other side of the craft: KSP then flips the model itself, so leave it in. The control surface must NOT have it, or it would turn the wrong way: on a mirrored wing the plugin builds its mirror image (`flipped`).
 - A control surface's numbers are shares of the wing it sits on (from, to, inner, outer). The wing asks its children for the room they need and leaves it out of its own skin (`WingNotch`, `MakeRoom`). Every frame in the editor the surface checks that it still fits, so symmetry, undo and picking the wing up need no special care.
 - The surface's axes: x along the hinge, z square to the WING, not to the line from hinge to tail. KSP takes lift along the part's z, and its lift marker flies at only 1 degree: when z followed a cambered airfoil's tail, the rudder of a cambered fin at rest tilted the arrow by 4.6 degrees.
+- The tank lies between 15 and 65 % of the chord, from the root out to `tankReach` of the span, and ends in front of control surfaces. Its size follows every change to the wing; a tank that was half full stays half full.
 - The hinge is a straight line, so a surface across a bend in height rubs when it turns: one on each side of the bend. Everything that moves is under obj_ctrlSrf.
 - Neither KSP's own lift nor Ferram's uses the airfoil, the twist or bends in height; they are looks only. KSP: `deflectionLiftCoeff` = area / 3.52. Ferram: the .cfg patch swaps the lift module (NEEDS[ferramGraph], because an empty Ferram folder already counts as Ferram), the plugin fills in span, chord, taper and sweep by reflection and starts it again; a surface is a plain rectangle hung from its front edge (nonSideAttach = 1).
 - Models: `shape_part.py wing.json Shapes/wing.mu` and the same for control; the .json files come from build.sh. Saved airfoils: PluginData/airfoils.cfg; coordinate files are read from PluginData/airfoils/*.dat.

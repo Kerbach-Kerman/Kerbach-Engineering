@@ -279,7 +279,9 @@ COCKPITS['camel'] = Cockpit('Sopwith Camel F.1 Cockpit', 'ww1', 'uk', 1.3275, so
   pit=dict(roll=.017, sight=None, cover=True, board='wood', dials=(('rpm', -.15, -.115, .058), ('compass', 0, -.085, .05), ('airspeed', .15, -.115, .058), ('altimeter', .02, -.205, .05), ('oilpress', .185, -.225, .036), ('clock', -.215, -.225, .034), ('switches', -.14, -.05, -.235, -.19), ('card', -.055, .0, -.315, -.265))))
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
-PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95'.split()
+PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95 p59'
+PLACES += '  me163 mig15 f86d hunter  fw190 f4u typhoon sbd  p51 albatros dh4 bristolf2b  bulldog p12e i16 hs123  gladiator he51 hurricane fury  ju87 il2 seafury beaufighter'      # reserved for the KoI batches (2026-12-28); a cockpit under another id goes at the end
+PLACES = PLACES.split()
 
 # ---- pictures
 def tile(id): i = PLACES.index(id); return i//PER+1, 4+(i % 2)*(TILE+8), 4+(i % PER)//2*(TILE+8)
