@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 LINE = (118, 120, 124); out, id = sys.argv[1:3]; c = mc.Cowl(id); G = c.spec; PX = c.PX
 # engine enamel, castings, lettering, blade front and back, tip, number of blades, stencil on the blade
 FINISH = dict(am38=((25, 26, 28), (128, 141, 144), (196, 199, 198), (30, 31, 33), (30, 31, 33), (196, 160, 50), 3, 'PROPELLER DWG NO 38|DIA 3.4 M'),
+ am42=((25, 26, 28), (128, 141, 144), (196, 199, 198), (30, 31, 33), (30, 31, 33), (196, 160, 50), 3, 'PROPELLER DWG NO 42|DIA 3.6 M'),
  merlin3=((26, 27, 29), (150, 152, 155), (176, 44, 34), (32, 33, 34), (32, 33, 34), (214, 170, 48), 3, 'PROPELLER DWG NO 3|DIA 10 FT 9 IN'),
  jumo211=((32, 33, 35), (126, 131, 134), (190, 192, 194), (52, 60, 52), (52, 60, 52), (52, 60, 52), 3, 'PROPELLER DWG NO 211|DIA 3.4 M'),
  bmw6=((30, 31, 33), (152, 154, 156), (196, 199, 198), (150, 152, 154), (40, 41, 43), (150, 152, 154), 2, 'PROPELLER DWG NO 6|DIA 3.1 M'),
