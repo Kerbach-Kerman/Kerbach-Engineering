@@ -12,7 +12,7 @@ namespace KerbachEngineering
     public static class ProfileEditor
     {
         const string Lock = "KerbachProfileEditor";
-        const float Grip = 9, Wide = 700, High = 634, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad;
+        const float Grip = 9, Wide = 700, High = 690, Pad = 12, Row = 28, Right = 356, RightWide = Wide - Right - Pad;
         static readonly System.Globalization.CultureInfo Plain = System.Globalization.CultureInfo.InvariantCulture;
 
         // name, outline: ready-made shapes to start from
@@ -45,6 +45,9 @@ namespace KerbachEngineering
         static string saveName = "";
         static int shelf;                                   // 0 = ready-made shapes, 1 = the player's own
         static float sideScale;                             // pixels per metre in the side view, held still while something is dragged there
+        static Vector2 dragFrom;                            // where the drag began
+        static int dragWay;                                 // 0 = not clear yet, 1 = up and down, 2 = along the part
+        static float dragUp;                                // how far up it was then
         static int sideGrip;                                // what is dragged there: -1 the top, 1 the belly, 0 the whole cut
         static List<KeyValuePair<string, string>> saved;
         static List<KerbachProceduralFuselage> all = new List<KerbachProceduralFuselage>();         // on this craft, one of each symmetry group
@@ -154,12 +157,12 @@ namespace KerbachEngineering
             current = target.GetStation(station); selected = -1; message = ""; typing.Clear();
         }
 
-        // hands the changed end or cut back, and takes over what the part made of its place and its rake
+        // hands the changed end or cut back, and takes over what the part made of its place, rake and offset
         static void Apply()
         {
             target.SetStation(station, current);
             Station now = target.GetStation(station);
-            current.at = now.at; current.rake = now.rake;
+            current.at = now.at; current.rake = now.rake; current.side = now.side; current.up = now.up;
         }
 
         static void Lean(float degrees)
@@ -252,15 +255,15 @@ namespace KerbachEngineering
 
             // its outline
             y = 234;
-            DrawCanvas(new Rect(Pad, y, 332, 332));
+            DrawCanvas(new Rect(Pad, y, 332, 388));
             if (selected >= 0 && selected < outline.points.Count)
             {
-                GUI.Label(new Rect(Pad, 572, 130, 25), "Corner rounding");
-                float held = outline.rounding[selected], slid = GUI.HorizontalSlider(new Rect(Pad + 126, 579, 150, 14), held, 0, 1);
-                GUI.Label(new Rect(Pad + 284, 572, 56, 25), Mathf.RoundToInt(slid * 100) + " %");
+                GUI.Label(new Rect(Pad, 628, 130, 25), "Corner rounding");
+                float held = outline.rounding[selected], slid = GUI.HorizontalSlider(new Rect(Pad + 126, 635, 150, 14), held, 0, 1);
+                GUI.Label(new Rect(Pad + 284, 628, 56, 25), Mathf.RoundToInt(slid * 100) + " %");
                 if (slid != held) { outline.rounding[selected] = Mathf.Round(slid * 20) / 20; Apply(); }
             }
-            else GUI.Label(new Rect(Pad, 572, 332, 25), "Click a corner to round it.");
+            else GUI.Label(new Rect(Pad, 628, 332, 25), "Click a corner to round it.");
 
             // its place, size and lean
             if (isCut)
@@ -277,6 +280,10 @@ namespace KerbachEngineering
             y += Row;
             float rake = current.rake;
             if (Number(Right, y, RightWide, "Rake", "Leans it: above 0 the top goes forward, below 0 it goes back", ref rake, -SectionSize.MaxRake, SectionSize.MaxRake, -SectionSize.MaxRake, 1, "\u00b0")) Lean(rake);
+            y += Row;
+            if (Number(Right, y, RightWide, "Up", "Moves its middle up, or down below 0. Something attached to an end goes along", ref current.up, -5, 5, -KerbachProceduralFuselage.MaxOffset, .025f, "m")) Apply();
+            y += Row;
+            if (Number(Right, y, RightWide, "Sideways", "Moves its middle to one side, or below 0 to the other", ref current.side, -5, 5, -KerbachProceduralFuselage.MaxOffset, .025f, "m")) Apply();
             y += Row + 2;
             float half = (RightWide - 6) / 2;
             if (station > 0 && Button(Right, y, half, "Copy " + Name(station - 1), "Takes the outline and size of the one behind this")) Copy(station - 1);
@@ -290,13 +297,13 @@ namespace KerbachEngineering
             if (shelf == 0) DrawPresets(y); else DrawSaved(y);
 
             // one line of help
-            snap = GUI.Toggle(new Rect(Right, 576, RightWide, 25), snap, new GUIContent("Snap corners to the grid", "Dragged corners jump in steps of 5 %"));
+            snap = GUI.Toggle(new Rect(Right, 632, RightWide, 25), snap, new GUIContent("Snap corners to the grid", "Dragged corners jump in steps of 5 %"));
             bool crosses = outline.Crosses(current.width, current.height);
             string help = crosses ? "The outline crosses itself. Move a corner until it doesn't." : GUI.tooltip != "" ? GUI.tooltip : message != "" ? message
                 : "Drag a corner to move it, click the line to add one, right-click one to remove it.";
             Color old = GUI.contentColor;
             if (crosses) GUI.contentColor = new Color(1, .4f, .3f);
-            GUI.Label(new Rect(Pad, 604, Wide - 2 * Pad, 24), help);
+            GUI.Label(new Rect(Pad, 660, Wide - 2 * Pad, 24), help);
             GUI.contentColor = old;
             GUI.DragWindow();
         }
@@ -355,15 +362,15 @@ namespace KerbachEngineering
                 float far = target.length / 2, high = .05f;
                 foreach (Vector2[] ring in side)
                     foreach (Vector2 p in ring) { far = Mathf.Max(far, Mathf.Abs(p.x)); high = Mathf.Max(high, Mathf.Abs(p.y)); }
-                for (int i = 0; i < count; i++) high = Mathf.Max(high, target.GetStation(i).height / 2);
+                for (int i = 0; i < count; i++) { Station s = target.GetStation(i); high = Mathf.Max(high, Mathf.Abs(s.up) + s.height / 2); }
                 sideScale = Mathf.Min((canvas.width - 120) / 2 / far, (canvas.height - 26) / 2 / high);
             }
             Vector2 middle = canvas.center;
             float scale = sideScale;
             // the line of an end or cut: its top (-1) or its belly (1)
-            System.Func<Station, int, Vector2> tip = (s, which) => middle + new Vector2((s.at - .5f) * target.length - which * Mathf.Tan(s.rake * Mathf.Deg2Rad) * s.height / 2, which * s.height / 2) * scale;
+            System.Func<Station, int, Vector2> tip = (s, which) => middle + new Vector2((s.at - .5f) * target.length - which * Mathf.Tan(s.rake * Mathf.Deg2Rad) * s.height / 2, which * s.height / 2 - s.up) * scale;
 
-            GUI.Box(canvas, new GUIContent("", "Click an end or a cut to pick it. Drag a cut along the part, or a yellow square to lean it."));
+            GUI.Box(canvas, new GUIContent("", "Click an end or a cut to pick it. Drag it up or down, a cut also along the part, or a yellow square to lean it."));
             Event e = Event.current;
             int control = GUIUtility.GetControlID(FocusType.Passive);
             switch (e.GetTypeForControl(control))
@@ -385,7 +392,7 @@ namespace KerbachEngineering
                         }
                         if (nearest >= 0) { if (nearest != station) Show(nearest); grabbed = true; }
                     }
-                    if (grabbed) { dragging = true; GUIUtility.hotControl = control; }
+                    if (grabbed) { dragging = true; dragFrom = e.mousePosition; dragWay = 0; dragUp = current.up; GUIUtility.hotControl = control; }
                     e.Use();
                     break;
                 case EventType.MouseDrag:
@@ -395,6 +402,16 @@ namespace KerbachEngineering
                         float forward = e.mousePosition.x - middle.x - (current.at - .5f) * target.length * scale;
                         float lean = Mathf.Clamp(Mathf.Round(Mathf.Atan2(-sideGrip * forward, current.height / 2 * scale) * Mathf.Rad2Deg), -SectionSize.MaxRake, SectionSize.MaxRake);
                         if (lean != current.rake) { typing.Remove("Rake"); Lean(lean); }
+                    }
+                    else if (dragWay == 0)                      // decides by the first few pixels whether it goes up and down or along
+                    {
+                        Vector2 moved = e.mousePosition - dragFrom;
+                        if (moved.magnitude > 5) dragWay = Mathf.Abs(moved.y) > Mathf.Abs(moved.x) ? 1 : 2;
+                    }
+                    else if (dragWay == 1)
+                    {
+                        float up = Mathf.Clamp(Mathf.Round((dragUp - (e.mousePosition.y - dragFrom.y) / scale) * 40) / 40, -KerbachProceduralFuselage.MaxOffset, KerbachProceduralFuselage.MaxOffset);
+                        if (Mathf.Abs(up - current.up) > 1e-4f) { typing.Remove("Up"); current.up = up; Apply(); }
                     }
                     else if (station > 0 && station < count - 1)
                     {
@@ -438,7 +455,10 @@ namespace KerbachEngineering
             GUI.Box(canvas, GUIContent.none);
             Station neighbour = target.GetStation(station == 0 ? 1 : station - 1);
             Vector2 size = new Vector2(current.width, current.height), other = new Vector2(neighbour.width, neighbour.height);
-            float scale = (canvas.width - 30) / Mathf.Max(size.x, size.y, other.x, other.y);          // pixels per metre: both ends fit
+            Vector2 apart = neighbour.Offset - current.Offset;
+            // pixels per metre: this outline in the middle, and the neighbour where it stands from here, up to twice as far out as this one reaches
+            float wide = Mathf.Max(size.x, Mathf.Min(other.x + 2 * Mathf.Abs(apart.x), 2 * size.x), other.x), tall = Mathf.Max(size.y, Mathf.Min(other.y + 2 * Mathf.Abs(apart.y), 2 * size.y), other.y);
+            float scale = Mathf.Min((canvas.width - 30) / wide, (canvas.height - 30) / tall);
             Vector2 middle = canvas.center;
             System.Func<Vector2, Vector2> toScreen = p => middle + new Vector2(p.x * size.x / 2, p.y * size.y / 2) * scale;
             System.Func<Vector2, Vector2> toOutline = p => new Vector2((p.x - middle.x) / scale / (size.x / 2), (p.y - middle.y) / scale / (size.y / 2));
@@ -485,7 +505,7 @@ namespace KerbachEngineering
                         Line(toScreen(new Vector2(i / 10f, -1)), toScreen(new Vector2(i / 10f, 1)), new Color(1, 1, 1, i == 0 ? .25f : .08f), 1);
                         Line(toScreen(new Vector2(-1, i / 10f)), toScreen(new Vector2(1, i / 10f)), new Color(1, 1, 1, i == 0 ? .25f : .08f), 1);
                     }
-                    Trace(neighbour.outline, other, middle, scale, new Color(.45f, .7f, 1, .45f), 1.5f);
+                    Trace(neighbour.outline, other, middle + apart * scale, scale, new Color(.45f, .7f, 1, .45f), 1.5f, canvas);
                     for (int i = 0; i < outline.points.Count - 1; i++)
                         Line(toScreen(outline.points[i]), toScreen(outline.points[i + 1]), new Color(1, .8f, .2f, .35f), 1);
                     Trace(outline, size, middle, scale, Color.white, 2);
@@ -533,15 +553,16 @@ namespace KerbachEngineering
             return (p - (a + ab * t)).magnitude;
         }
 
-        static void Trace(Outline o, Vector2 size, Vector2 middle, float scale, Color color, float width)
+        static void Trace(Outline o, Vector2 size, Vector2 middle, float scale, Color color, float width, Rect? within = null)
         {
             var line = new List<Vector2>();
             o.Trace(size.x, size.y, line, new List<bool>(), new List<float>());
             for (int i = 0; i < line.Count - 1; i++)
-            {
-                Line(middle + line[i] * scale, middle + line[i + 1] * scale, color, width);
-                Line(middle + new Vector2(-line[i].x, line[i].y) * scale, middle + new Vector2(-line[i + 1].x, line[i + 1].y) * scale, color, width);
-            }
+                foreach (int hand in new[] { 1, -1 })
+                {
+                    Vector2 a = middle + new Vector2(hand * line[i].x, line[i].y) * scale, b = middle + new Vector2(hand * line[i + 1].x, line[i + 1].y) * scale;
+                    if (within == null || within.Value.Contains(a) && within.Value.Contains(b)) Line(a, b, color, width);
+                }
         }
 
         static Texture2D White

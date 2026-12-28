@@ -45,7 +45,14 @@ namespace KerbachEngineering
 
         void Follow(ConstructionEventType what, Part part)
         {
-            if (!ProfileEditor.IsOpen || part == null) return;
+            if (part == null) return;
+            // a new mirrored copy arrives with the same sideways offsets as its original: turn them round
+            if (what == ConstructionEventType.PartAttached && part.symMethod == SymmetryMethod.Mirror && part.symmetryCounterparts.Count > 0)
+            {
+                var placed = part.Modules.GetModule<KerbachProceduralFuselage>();
+                if (placed != null && placed.IsSideways) placed.Edited();
+            }
+            if (!ProfileEditor.IsOpen) return;
             if (what != ConstructionEventType.PartPicked && what != ConstructionEventType.PartAttached && what != ConstructionEventType.PartDropped) return;
             var module = part.Modules.GetModule<KerbachProceduralFuselage>();
             if (module != null) ProfileEditor.Open(module);
