@@ -16,7 +16,7 @@ for f in sorted(os.listdir(P)):
     cfg = open(f'{P}/{f}').read(); assert cfg.count('{') == cfg.count('}'); one = lambda k, s=cfg: re.search(rf'(?m)^\s*{k} = (.+?)\s*$', s).group(1)
     mu, t = tree(f'{P}/{one("model").split("/")[-1]}.mu'); rack, up = t['rockets'][0]; n = int(one('maxAmount')); names = sorted(c.transform.name for c in rack.children)
     assert names == sorted(f'rocket_{i+1}' for i in range(n)) and still(rack) and one('fireTransformName') == 'rockets' and one('name = ModuleWeapon\n\t\tshortName')
-    lit = [k for k, l in t.items() for o, _ in l if hasattr(o, 'renderer')]; assert t['Posts'][0][1] == 'rocket_1' and sorted(lit) == sorted(names+['Posts']) and all(k.endswith('Hull') or k.startswith('PostHull') for k, l in t.items() for o, _ in l if hasattr(o, 'collider'))          # nothing visible stays behind
+    lit = [k for k, l in t.items() for o, _ in l if hasattr(o, 'renderer')]; pod = 'Pod' in t; assert (t['Pod'][0][1] == mu.obj.transform.name if pod else t['Posts'][0][1] == 'rocket_1') and sorted(lit) == sorted(names+['Pod' if pod else 'Posts']) and all(k.endswith('Hull') or k.startswith('PostHull') for k, l in t.items() for o, _ in l if hasattr(o, 'collider'))          # nothing visible stays behind, except a real launcher (Pod)
     parts = cfg.split('\nROCKET\n')[1:]; assert parts and sorted(one('name', s) for s in parts) == sorted(x.strip() for x in one('bulletType').split(';'))
     assert one('ammoName') == re.search(r'RESOURCE\n\t\{\n\t\tname = (.+)', cfg).group(1) == re.search(r'RESOURCE_DEFINITION:NEEDS\[BDArmory\]\n\{\n\tname = (.+)', cfg).group(1)
     for s in parts:
