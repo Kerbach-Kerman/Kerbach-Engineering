@@ -67,7 +67,8 @@ def places(sheet, S):
         t = open(f).read(); mu = f[:-4]+'.mu'
         if not os.path.exists(mu) or sheet.encode() not in open(mu, 'rb').read(): continue
         pit = 'kerbachCockpit_' in t; j = re.search(r'^\s*joint = (.*)', t, re.M) or re.search(r'^\tnode_stack_'+('top' if pit else 'bottom')+' = (.*)', t, re.M)
-        _, jy, jz = [float(q) for q in j[1].split('//')[0].split(',')[:3]]
+        if j is None: j = re.search(r'^\tnode_stack_bottom = (.*)', t, re.M); jy, jz = -float(j[1].split(',')[1]), 0.      # the nose of a bomber has no front node: from its tip
+        else: _, jy, jz = [float(q) for q in j[1].split('//')[0].split(',')[:3]]
         for name, tex, v, u, tri in meshes(Mu().read(mu)):
             if tex != sheet or name == 'Canopy': continue                               # frames of a canopy share one swatch
             p = np.stack([jy-v[:, 2], np.abs(v[:, 0]), (jz-v[:, 1]) if pit else (v[:, 1]+jz)], 1); q = np.stack([u[:, 0]*S, (1-u[:, 1])*S], 1)-.5

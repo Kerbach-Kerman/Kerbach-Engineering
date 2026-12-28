@@ -1,6 +1,6 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
-Views: front, rear, side (true side view, to lay over a drawing), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes).
+Views: front, rear, side (true side view, to lay over a drawing), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes; a third number = another seat, as 2 or 3).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,7 +34,7 @@ views = sys.argv[4:]
 box = lambda o: [f(v.co[i] for v in o.data.vertices) for i in range(3) for f in (min, max)]
 for n in ('Office', 'Canopy'): a, b = box(found['out'+n+'_mesh']), box(found['in'+n+'_mesh']); assert max(abs(p-q) for p, q in zip(a, b)) < .002, ('the interior is not where the outside shows it', n, a, b)
 seat, eyes = found['inSeat'], found['inEyes']; head, look = seat.to_3x3()@V((0, 0, 1)), seat.to_3x3()@V((0, 1, 0)); assert head.y < -.99 and look.z > .99, 'the seat is turned wrongly'; print('interior and seat are in place')
-sk = box(found['outSkin_mesh']); L = sk[5]-sk[4]
+sk = box(found['outSkin_mesh']); L = -2*sk[4]      # the rear end; a glazed nose reaches further forward than its skin
 if views[0].startswith('engine:'):
     _, n, back, z, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(z), L/2-float(back)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 at = lambda x, y, z: V((y, -z, L/2-x))
@@ -54,5 +54,5 @@ for i, v in enumerate(views):
     elif n == 'top': cam.data.ortho_scale = L*1.12; aim(at(L/2, 0, 5), at(L/2, 0, 0), V((1, 0, 0)))
     elif n == 'photo': cam.data.lens = a[6]; aim(at(*a[:3]), at(*a[3:6]))
     else:
-        cam.data.lens = 18; y, t = map(math.radians, a or (0, 0)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(eyes.translation, eyes.translation+Matrix.Rotation(t, 3, r)@f)
+        cam.data.lens = 18; k = str(int(a[2])) if len(a) > 2 else ''; eyes = found['inEyes'+k]; aft = found['inSeat'+k].to_3x3()@V((0, 1, 0)); y, t = map(math.radians, a[:2] or (0, 0)); y += math.pi*(aft.z < 0); p.location = eyes.translation+V((0, -.02, .2 if aft.z > 0 else -.2)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(eyes.translation, eyes.translation+Matrix.Rotation(t, 3, r)@f)
     S.render.filepath = f'{out}{i}.jpg'; bpy.ops.render.render(write_still=True)
