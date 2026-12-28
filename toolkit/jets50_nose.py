@@ -70,7 +70,7 @@ def noses(Cockpit):
        (p((281, 511), (292, 511), (292, 526), (281, 526), (281, 511)), 0), (p((299, 617), (328, 617), (328, 638), (299, 638)), 0), (p((376, 612), (408, 612)), 0), (p((376, 612), (376, 646), (408, 646)), 0), (p((492, 515), (500, 515), (500, 537), (492, 537), (492, 515)), 0), (p((539, 504), (565, 504), (565, 518), (539, 518), (539, 504)), 0),
        (p((478, 565), (478, 601)), 1), (p((505, 570), (522, 570), (522, 594), (505, 594), (505, 570)), 0), (p((605, 570), (630, 570), (630, 583), (605, 583), (605, 570)), 0), (p((615, 611), (641, 611), (641, 633), (615, 633), (615, 611)), 0), (p((700, 563), (700, 596), (762, 600)), 1), (p((813, 442), (813, 476), (850, 476)), 1), (p((850, 442), (850, 491), (955, 491)), 1)),
       (p((250, 480), (250, 640)), p((355, 470), (355, 650)), p((470, 450), (470, 655)), p((590, 440), (590, 655)), p((655, 435), (655, 655)), p((820, 500), (820, 655)), p((888, 500), (888, 655)), p((232, 590), (690, 590)), p((545, 535), (735, 535))),
-      tuple(p((212, 500), (212, 540), (212, 480), (218, 560))), (), (('grip',), ('spine',)), 3.17, (3.74, .960), 900, 500, 420,
+      tuple(p((212, 500), (212, 540), (212, 480), (218, 560))), (), (('nose',), ('grip',), ('spine',)), 3.17, (3.74, .960), 900, 500, 420,
       'f-86 f86 f-86d sabre dog north american j47 fighter interceptor radar american usaf nose intake cockpit canopy pilot command',
       "The nose of the F-86D Sabre Dog: a black-box radar under the round nose cone, the air intake as a chin below it, and one very busy pilot behind. The forward fuel tank behind the seat comes with it. The rear end is the Sabre's own fuselage: attach the General Electric J47 in its cowled look, and the two make a whole aircraft without wings.",
       'grey', cuts=a+b, mouth=dict(lip=F_LIP, back=.75, area=.20))
@@ -84,7 +84,7 @@ def noses(Cockpit):
        (p((95, 497), (125, 524), (240, 526), (425, 534), (522, 552)), 1), (p((527, 558), (780, 556)), 1), (p((431, 450), (436, 432), (455, 422), (500, 416), (620, 413), (780, 424)), 1), (p((431, 450), (436, 468), (455, 480), (500, 488), (640, 493), (780, 486)), 1), (p((490, 488), (490, 530), (517, 530), (517, 488)), 1),
        (p((640, 335), (650, 340), (702, 340), (707, 334)), 0)),
       (p((165, 380), (165, 522)), p((250, 382), (250, 524)), p((335, 382), (335, 528)), p((420, 380), (420, 530)), p((610, 365), (610, 410)), p((695, 365), (695, 415)), p((610, 500), (610, 555)), p((695, 498), (695, 555))),
-      tuple(p((573, 344), (628, 367), (628, 534))), (), (('grip',), ('glassbrow',), ('mast', 2.99, .20, -.12), ('pack', (.27, .24, .20, -.470), (.32, .27, .22, -.545), (.42, .30, .23, -.590), (.62, .32, .24, -.638), (.90, .32, .24, -.665), (1.37, .31, .22, -.682), (1.80, .26, .17, -.688), (2.30, .18, .10, -.688))),
+      tuple(p((573, 344), (628, 367), (628, 534))), (), (('nose',), ('grip',), ('glassbrow',), ('mast', 2.99, .20, -.12), ('pack', (.27, .24, .20, -.470), (.32, .27, .22, -.545), (.42, .30, .23, -.590), (.62, .32, .24, -.638), (.90, .32, .24, -.665), (1.37, .31, .22, -.682), (1.80, .26, .17, -.688), (2.30, .18, .10, -.688))),
       1.76, (2.18, .820), 750, 780, 400,
       'mig mig-15 mig15 mig-17 mikoyan gurevich fagot fresco klimov rd-45 vk-1 fighter soviet russian vvs nose intake cockpit canopy pilot command',
       "The nose of the MiG-15: one big round intake split in the middle, the housing of the cannons under the chin, and a small, hard seat between the air ducts. The main fuel tank behind the pilot comes with it. The guns are left to you. The rear end is the MiG's own round fuselage: attach the RD-45F in its cowled look, or the VK-1F for the longer tail of a MiG-17.",
@@ -99,7 +99,7 @@ def noses(Cockpit):
        (p((148, 330), (160, 327), (200, 327), (235, 334), (245, 340), (235, 342), (190, 340), (155, 335), (148, 330)), 0), (p((122, 343), (135, 338), (170, 341), (197, 347), (190, 351), (150, 348), (122, 343)), 0),
        (p((108, 272), (121, 272), (121, 279), (108, 279), (108, 272)), 0), (p((135, 267), (151, 267), (151, 283), (135, 283), (135, 267)), 0), (p((283, 308), (295, 308), (295, 318), (283, 318), (283, 308)), 0)),
       (p((120, 262), (120, 322)), p((200, 252), (200, 322)), p((290, 238), (290, 303)), p((345, 238), (345, 325)), p((400, 238), (400, 325)), p((460, 235), (460, 330)), p((90, 293), (240, 293)), p((255, 290), (515, 290)), p((275, 335), (275, 355)), p((400, 340), (400, 358))),
-      tuple(p((115, 326), (260, 342), (421, 284), (378, 295))), (), (('grip',), ('spine',), ('glassbrow',)), 2.46, (2.96, .800), 800, 0, 420,
+      tuple(p((115, 326), (260, 342), (421, 284), (378, 295))), (), (('nose',), ('grip',), ('spine',), ('glassbrow',)), 2.46, (2.96, .800), 800, 0, 420,
       'hawker hunter f.6 avon fighter british raf nose cockpit canopy pilot command',
       "The nose of the Hawker Hunter: a clean pointed cone, a thick curved windscreen and a hood that slides back over the spine. The troughs for its four cannons are marked under the floor; the guns are left to you. The air intakes sit in the wing roots, so put your own there. The rear end is the Hunter's own fuselage: a stretch of procedural fuselage carries it on to the Rolls-Royce Avon in its cowled look.",
       'grey', cuts=c, mouth=dict())

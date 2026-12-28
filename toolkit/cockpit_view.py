@@ -1,6 +1,7 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
-Views: front, rear, side (true side view, to lay over a drawing), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes).
+aft:NAME:Y:UP:HIDE+HIDE does the same for an engine behind the cockpit (the y of its upper node, and the height of the cockpit's rear attach point in the cockpit's own measures).
+Views: front, rear, side (true side view, to lay over a drawing), top, wide:x0,x1 (a true side view from x0 to x1, for a cockpit with its engine), photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +38,8 @@ seat, eyes = found['inSeat'], found['inEyes']; head, look = seat.to_3x3()@V((0, 
 sk = box(found['outSkin_mesh']); L = sk[5]-sk[4]
 if views[0].startswith('engine:'):
     _, n, back, z, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(z), L/2-float(back)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
+if views[0].startswith('aft:'):
+    _, n, front, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), -L/2-float(front)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 at = lambda x, y, z: V((y, -z, L/2-x))
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.clip_start = .02
 def aim(p, t, up=V((0, -1, 0))): f = (t-p).normalized(); r = f.cross(up).normalized(); cam.matrix_world = Matrix.Translation(p)@Matrix((r, r.cross(f), -f)).transposed().to_4x4()
@@ -52,6 +55,7 @@ for i, v in enumerate(views):
     elif n == 'rear': cam.data.lens = 50; aim(at(L+2.0, -2.7, 1.75), at(L*.5, 0, .12))
     elif n == 'side': cam.data.ortho_scale = L*1.12; aim(at(L/2, -5, .1), at(L/2, 0, .1))
     elif n == 'top': cam.data.ortho_scale = L*1.12; aim(at(L/2, 0, 5), at(L/2, 0, 0), V((1, 0, 0)))
+    elif n == 'wide': cam.data.type = 'ORTHO'; cam.data.ortho_scale = a[1]-a[0]; S.render.resolution_x, S.render.resolution_y = 1800, 600; m = (a[0]+a[1])/2; aim(at(m, -5, .1), at(m, 0, .1))
     elif n == 'photo': cam.data.lens = a[6]; aim(at(*a[:3]), at(*a[3:6]))
     else:
         cam.data.lens = 18; y, t = map(math.radians, a or (0, 0)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(eyes.translation, eyes.translation+Matrix.Rotation(t, 3, r)@f)
