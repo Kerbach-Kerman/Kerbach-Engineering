@@ -108,29 +108,45 @@ namespace KerbachQA
             }
         }
 
-        // part = pattern. Each engine alone, held in place, all its propellants kept full, run at full throttle in every mode.
+        // part = pattern: each engine alone, all its propellants kept full.
+        // pair = nose part, engine: the engine behind the nose, and its air comes from the intakes alone.
+        // Held in place and run at full throttle in every mode.
         public static IEnumerator Engines(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
-            float limit = Number(node, "seconds", 40);
-            List<AvailablePart> engines = Tests.Matching(node).Where(p => p.partPrefab.FindModuleImplementing<ModuleEngines>() != null).ToList();
-            if (engines.Count == 0) throw new Exception("no engine matches");
-            summary.Notes.Add(engines.Count + " engines");
-            foreach (AvailablePart info in engines)
+            float limit = Number(node, "seconds", 60);
+            var runs = new List<KeyValuePair<string, AvailablePart[]>>();
+            if (node.HasValue("part"))
+                foreach (AvailablePart p in Tests.Matching(node))
+                    if (p.partPrefab.FindModuleImplementing<ModuleEngines>() != null)
+                        runs.Add(new KeyValuePair<string, AvailablePart[]>(p.name, new[] { p }));
+            foreach (string pair in node.GetValues("pair"))
+            {
+                AvailablePart[] parts = pair.Split(',').Select(n => PartLoader.getPartInfoByName(n.Trim().Replace('_', '.'))).ToArray();
+                if (parts.Length != 2 || parts.Contains(null)) summary.Fail("no such pair: " + pair);
+                else runs.Add(new KeyValuePair<string, AvailablePart[]>(parts[1].name + " behind " + parts[0].name, parts));
+            }
+            if (runs.Count == 0) throw new Exception("no engine matches");
+            foreach (var run in runs)
             {
                 alive();
-                Report.Result result = report.Add("runs: " + info.name);
+                bool ownAir = run.Value.Length == 2;
+                Report.Result result = report.Add("runs: " + run.Key);
                 float began = Time.realtimeSinceStartup;
                 int errors = report.ErrorCount;
                 string file = Path.Combine(report.Folder, "engine.craft");
-                Tests.OnePartCraft(info).Save(file);
+                (ownAir ? Tests.PairCraft(run.Value[0], run.Value[1]) : Tests.OnePartCraft(run.Value[0])).Save(file);
                 yield return Scenes.Runway(file);
-                Part part = FlightGlobals.ActiveVessel.rootPart;
-                part.rb.constraints = RigidbodyConstraints.FreezeAll;
+                Vessel vessel = FlightGlobals.ActiveVessel;
+                if (vessel.parts.Count != run.Value.Length) { result.Fail("only " + vessel.parts.Count + " of the parts are there"); continue; }
+                foreach (Part p in vessel.parts) p.rb.constraints = RigidbodyConstraints.FreezeAll;
+                Part part = vessel.parts.First(p => p.FindModuleImplementing<ModuleEngines>() != null);
+                TimeWarp.fetch.Mode = TimeWarp.Modes.LOW;
+                TimeWarp.SetRate(3, true, false);   // four times as fast, physics included
 
                 List<ModuleEngines> modes = part.FindModulesImplementing<ModuleEngines>();
                 var switcher = part.FindModuleImplementing<MultiModeEngine>();
                 foreach (string fuel in modes.SelectMany(m => m.propellants).Select(p => p.name).Distinct())
-                    if (!part.Resources.Contains(fuel))
+                    if (!part.Resources.Contains(fuel) && !(ownAir && fuel == "IntakeAir"))
                     {
                         var tank = new ConfigNode("RESOURCE");
                         tank.AddValue("name", fuel);
@@ -148,34 +164,45 @@ namespace KerbachQA
                     }
                     ModuleEngines engine = switcher == null ? modes[0] : modes.First(m => m.engineID ==
                         (switcher.runningPrimary ? switcher.primaryEngineID : switcher.secondaryEngineID));
-                    yield return RunEngine(part, engine, limit, result, alive);
+                    yield return RunEngine(part, engine, ownAir, limit, result, alive);
                     if (part == null) break;
                 }
-                yield return Screen(report, result, "engine_" + info.name);
+                if (ownAir && vessel != null)
+                    foreach (Part p in vessel.parts)
+                        foreach (ModuleResourceIntake intake in p.FindModulesImplementing<ModuleResourceIntake>())
+                            result.Notes.Add(string.Format("intake of {0}: {1}, {2:0.000} units of air a second", p.partInfo.name,
+                                intake.intakeEnabled ? "open" : "closed", intake.airFlow));
+                yield return Screen(report, result, "engine_" + run.Key);
+                TimeWarp.SetRate(0, true, false);
                 Tests.LogProblems(report, errors, result);
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
             }
         }
 
-        static IEnumerator RunEngine(Part part, ModuleEngines engine, float limit, Report.Result result, Action alive)
+        static IEnumerator RunEngine(Part part, ModuleEngines engine, bool ownAir, float limit, Report.Result result, Action alive)
         {
             engine.independentThrottle = true;
             engine.independentThrottlePercentage = 100;
             if (!engine.EngineIgnited) engine.Activate();
-            float began = Time.time, last = -1, steadySince = Time.time;
-            while (Time.time - began < limit)
+            // steady: within 0.2% of what it was three seconds ago
+            float began = Time.time, mark = Time.time, markThrust = -1;
+            bool steady = false;
+            while (!steady && Time.time - began < limit)
             {
                 alive();
                 if (part == null || part.State == PartStates.DEAD) { result.Fail(engine.engineID + ": the engine exploded"); yield break; }
                 foreach (Propellant p in engine.propellants)
                 {
                     PartResource tank = part.Resources.Get(p.id);
-                    if (tank != null) tank.amount = tank.maxAmount;
+                    if (tank != null && !(ownAir && p.name == "IntakeAir")) tank.amount = tank.maxAmount;
                 }
-                if (Mathf.Abs(engine.finalThrust - last) > 0.0005f * engine.maxThrust) steadySince = Time.time;
-                last = engine.finalThrust;
-                if (Time.time - began > 5 && Time.time - steadySince > 2) break;
+                if (Time.time - mark >= 3)
+                {
+                    steady = engine.finalThrust > 0 && Mathf.Abs(engine.finalThrust - markThrust) < 0.002f * engine.maxThrust;
+                    mark = Time.time;
+                    markThrust = engine.finalThrust;
+                }
                 yield return new WaitForFixedUpdate();
             }
             // what the .cfg promises here: full thrust, changed by the curves for air density and for standing still
@@ -185,8 +212,8 @@ namespace KerbachQA
             float isp = engine.atmosphereCurve.Evaluate((float)(part.staticPressureAtm));
             float promised = engine.maxThrust * flow * isp / engine.atmosphereCurve.Evaluate(0);
             string name = engine.engineID + ": ";
-            result.Notes.Add(name + string.Format("{0:0.00} kN of {1:0.00} promised standing still (maxThrust {2:0.00}), {3:0} kg of propellant an hour, steady after {4:0.0} s",
-                engine.finalThrust, promised, engine.maxThrust, engine.requestedMassFlow * 3600000, steadySince - began));
+            result.Notes.Add(name + string.Format("{0:0.00} kN of {1:0.00} promised standing still (maxThrust {2:0.00}), {3:0} kg of propellant an hour, {4} after {5:0} s",
+                engine.finalThrust, promised, engine.maxThrust, engine.requestedMassFlow * 3600000, steady ? "steady" : "still changing", Time.time - began));
             if (!engine.EngineIgnited) result.Fail(name + "did not start");
             else if (engine.flameout) result.Fail(name + "flamed out: " + engine.statusL2);
             else if (Mathf.Abs(engine.finalThrust - promised) > 0.05f * promised)
@@ -195,10 +222,16 @@ namespace KerbachQA
 
         static IEnumerator Screen(Report report, Report.Result result, string name)
         {
+            Vessel vessel = FlightGlobals.ActiveVessel;
+            if (vessel != null && FlightCamera.fetch != null)
+                FlightCamera.fetch.SetDistanceImmediate(Mathf.Max(4, vessel.vesselSize.magnitude * 1.6f));
+            GameEvents.onHideUI.Fire();
+            for (int i = 0; i < 5; i++) yield return null;
             yield return new WaitForEndOfFrame();
             foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '-');
             Photo.Screen(Path.Combine(report.Folder, name + ".jpg"));
             result.Pictures.Add(name + ".jpg");
+            GameEvents.onShowUI.Fire();
         }
 
         static void Call(PartModule module, string method)

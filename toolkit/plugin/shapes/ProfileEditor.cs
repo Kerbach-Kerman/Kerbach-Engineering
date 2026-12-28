@@ -167,7 +167,7 @@ namespace KerbachEngineering
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition);
             DrawHandles(overWindow || dragging);
-            window = GUI.Window(0x4B455348, window, Window, "Fuselage Shape");
+            window = GUI.Window(0x4B455348, window, Window, "");
             // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
             if (overWindow || dragging || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
@@ -227,7 +227,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
-            WindowStyle.Header();
+            WindowStyle.Header("Fuselage Shape");
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
             {

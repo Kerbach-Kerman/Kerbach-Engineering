@@ -63,7 +63,7 @@ namespace KerbachEngineering
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition), busy = dragging != Grab.None;
             DrawHandles(overWindow || busy);
-            window = GUI.Window(0x4B455843, window, Window, "Control Surface");
+            window = GUI.Window(0x4B455843, window, Window, "");
             if (overWindow || busy || pulled != Grab.None || hover != Grab.None) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
         }
@@ -73,7 +73,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
-            WindowStyle.Header();
+            WindowStyle.Header("Control Surface");
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             KerbachProceduralWing wing = target == null ? null : target.Wing;
             if (wing == null || target.Body == null)

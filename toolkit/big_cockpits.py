@@ -71,7 +71,7 @@ class Nose:
                 s.lining.face([at(X[i]-N[i]*deep[i], m) for i in t], luv, -to(n, m))
         if p.name != 'body':                             # frame bars inside along the patch's edges, which also close the joints
             short = getattr(p, 'short', .018)               # a patch whose front corners meet others at a sharp angle sets more
-            for l in ([(0, v) for v in np.linspace(short, p.W-short*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.018, p.W-.018*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(short, p.U-.018, 13)]):      # short of the corners, where they would show
+            for l in [[(0, v) for v in np.linspace(short, p.W-short*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.018, p.W-.018*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(short, p.U-.018, 13)]][:0 if p.name in s.q.get('apart', ()) else 3]:      # short of the corners, where they would show
                 for deep_, r, n in ((.027, .017, 6), (.012, .0096, 6)):      # the thick one shows, the thin one behind it shuts the last slit
                     q = [p.at(*c)-p.normal(*c)*deep_ for c in l if p.at(*c)[0] < s.L-.02]; len(q) > 1 and [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], r, n) for m in (1, -1)]
         for c, k in cuts:                                # edges of windows, from the skin to the lining
@@ -123,6 +123,7 @@ class Crews(dict):                                      # id -> CREW of noses/<i
     def __missing__(s, id): m = shapes.nose(id); s[id] = dict(m.CREW, furnish=m.furnish, outside=getattr(m, 'outside', None)); return s[id]
 CREWS = Crews()
 
+# shape() may return spots: empty places for the mod's own turrets, (name, x, up, direction out of the skin as (back, up), node size)
 CFG = '''// A bomber's cockpit of Kerbach Engineering. Written by toolkit/big_cockpits.py; change the tables there, not this file.
 PART
 {{
@@ -134,7 +135,7 @@ PART
 		model = KerbachEngineering/Parts/cockpit_{id}
 	}}
 	rescaleFactor = 1
-	node_stack_bottom = 0.0, -{h:.4f}, {back:.3f}, 0.0, -1.0, 0.0, {node}
+	node_stack_bottom = 0.0, -{h:.4f}, {back:.3f}, 0.0, -1.0, 0.0, {node}{spots}
 	attachRules = 1,0,1,1,0
 	TechRequired = aviation
 	entryCost = {entry}
@@ -168,7 +169,7 @@ PART
 '''
 def config(id, n):
     k = CREWS[id]; q = shapes.NOSES[id](); rest = open(os.path.dirname(os.path.abspath(__file__))+'/cockpits.py').read(); rest = rest[rest.index('	MODULE\n	{{\n		name = ModuleScienceExperiment'):rest.index('{intake}')]      # crew report, storage and battery are the same as in the small cockpits
-    return tagged(CFG.format(id=id, h=q['L']/2, back=-q['node']+0., node=2 if k['size'] == 'size2' else 1, mass=k['kg']/1000, n=n, **{a: k[a] for a in 'entry cost title text crew tags size'.split()})+rest.replace('{{', '{').replace('}}', '}').replace('amount = 50', f'amount = {50*n}').replace('maxAmount = 50', f'maxAmount = {50*n}')+'}\n')
+    return tagged(CFG.format(id=id, h=q['L']/2, back=-q['node']+0., spots=''.join(f'\n\tnode_stack_{n} = 0.0, {q["L"]/2-x:.4f}, {-z+0.:.3f}, 0.0, {-d[0]+0.:.1f}, {-d[1]+0.:.1f}, {size}' for n, x, z, d, size in q.get('spots', ())), node=2 if k['size'] == 'size2' else 1, mass=k['kg']/1000, n=n, **{a: k[a] for a in 'entry cost title text crew tags size'.split()})+rest.replace('{{', '{').replace('}}', '}').replace('amount = 50', f'amount = {50*n}').replace('maxAmount = 50', f'maxAmount = {50*n}')+'}\n')
 
 def build(out, id, iva):
     k = CREWS[id]; s = Nose(id); q = s.q; root, _ = start('cockpit_'+id); tex = 'kerbach_nose_'+id; b = s.off; L = s.L
@@ -192,10 +193,12 @@ def build(out, id, iva):
     skin, frames, panes, inside, lining = s.skin.obj('Skin', mat, root, 33), s.fr.obj('Canopy', mat, root, 40), s.gl.obj('Glass', glass, root, 50), b.obj('Office', of, root, 40), s.lining.obj('Lining', mat, root, 45)
     tri = [len(o.data.polygons) for o in (skin, frames, panes, inside, lining)]; print(id, 'skin, frames, glass, furniture, lining', tri, sum(tri), 'triangles'); assert sum(tri) < 22000
     if iva: [bpy.data.objects.remove(o) for o in (skin, panes)]; return interior(out, id, root, (frames, inside, lining), crew)
-    X = lambda a, c, n: [a+(c-a)*i/(n-1) for i in range(n)]; cut = .30*L; pts = lambda x, m: [b.at(x, e*p[1], p[2]) for p in (s.body.at(x, v) for v in np.linspace(0, s.body.W, m)) for e in (1, -1)]
+    X = lambda a, c, n: [a+(c-a)*i/(n-1) for i in range(n)]; cut = q.get('cut', .30*L); pts = lambda x, m: [b.at(x, e*p[1], p[2]) for p in (s.body.at(x, v) for v in np.linspace(0, s.body.W, m)) for e in (1, -1)]
     x1 = q['foot'][0][0]; under = lambda x: [p for p in pts(x, 11) if x <= x1 or -p.y <= q['foot'][-1][2]+.02]
-    hull(skin, 'NoseHull', [p for x in (.0, .03*L, .08*L, .16*L, cut) for p in pts(x, 9)], 0); hull(skin, 'SkinHull', [p for x in (cut, (cut+x1)/2, x1, L) for p in under(x)], 0)
-    hull(frames, 'CanopyHull', [b.at(p[0], m*p[1], p[2]) for n in q['patches'] for p in n.P[::30, ::12].reshape(-1, 3) for m in (1, -1)], 0)
+    cut, up = q.get('deck', (cut, 99))                    # a nose with an open deck: (where it ends, its height); the front hull stops there, so a turret can stand on it
+    hull(skin, 'NoseHull', [p for x in (.0, .03*L, .08*L, .16*L, cut) for p in pts(x, 9) if -p.y < up+.001]+([b.at(x, y, up) for x in (.10, cut) for y in (-.3, .3)] if up < 99 else []), 0); hull(skin, 'SkinHull', [p for x in (cut, (cut+x1)/2, x1, L) for p in under(x)], 0)
+    own = q.get('apart', ())                              # patches that line an empty turret spot get no hull and no bars, so that the spot stays free
+    hull(frames, 'CanopyHull', [b.at(p[0], m*p[1], p[2]) for n in q['patches'] if n.name not in own for p in n.P[::30, ::12].reshape(-1, 3) for m in (1, -1)], 0)
     ex, z = k['hatch']; side = s.wide(ex, z)+DEEP; d, u = V((1, 0, 0)), V((0, -1, 0))                                        # way in and out on the left; see cockpits.py
     for t in ('Airlock', 'Ladder'):
         e = empty(t.lower(), b.at(ex, -side-.20, z-.05), 0, root); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = t, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.60, .45, .50)

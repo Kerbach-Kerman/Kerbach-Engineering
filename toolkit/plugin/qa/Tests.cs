@@ -88,11 +88,11 @@ namespace KerbachQA
             return parts;
         }
 
-        // Errors in the log since a test began: ours and every exception fail it, others are noted.
+        // Log lines since a test began: our errors and every exception fail it; warnings and other mods' errors are noted.
         public static void LogProblems(Report report, int since, Report.Result result)
         {
             foreach (string e in report.ErrorsSince(since).Distinct().Take(10))
-                if (e.Contains(", ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
+                if (e.StartsWith("[Error, ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
         }
 
         // Puts one part into the hangar and gives it time to settle.
@@ -115,23 +115,53 @@ namespace KerbachQA
 
         public static ConfigNode OnePartCraft(AvailablePart info)
         {
+            ConfigNode craft = Craft();
+            AddPart(craft, info, 1, new Vector3(0, 10, 0));
+            return craft;
+        }
+
+        // The second part below the first, joined at the first's bottom node and the second's top node.
+        public static ConfigNode PairCraft(AvailablePart upper, AvailablePart lower)
+        {
+            AttachNode bottom = upper.partPrefab.FindAttachNode("bottom"), top = lower.partPrefab.FindAttachNode("top");
+            if (bottom == null || top == null) throw new Exception(upper.name + " and " + lower.name + " have no nodes to join");
+            ConfigNode craft = Craft();
+            var above = new Vector3(0, 10, 0);
+            ConfigNode first = AddPart(craft, upper, 1, above);
+            ConfigNode second = AddPart(craft, lower, 2, above + bottom.position - top.position);
+            first.AddValue("link", Id(lower, 2));
+            first.AddValue("attN", "bottom," + Id(lower, 2));
+            second.AddValue("attN", "top," + Id(upper, 1));
+            return craft;
+        }
+
+        static string Id(AvailablePart info, int number) { return info.name + "_" + (4290000000u + number); }
+
+        static ConfigNode Craft()
+        {
             var craft = new ConfigNode();
             craft.AddValue("ship", "KerbachQA");
             craft.AddValue("version", Versioning.GetVersionString());
             craft.AddValue("description", "");
             craft.AddValue("type", "SPH");
             craft.AddValue("size", "1,1,1");
+            return craft;
+        }
+
+        static ConfigNode AddPart(ConfigNode craft, AvailablePart info, int number, Vector3 at)
+        {
             ConfigNode part = craft.AddNode("PART");
+            string position = KSPUtil.WriteVector(at);
             string[] values = {
-                "part", info.name + "_4290000001", "partName", "Part", "persistentId", "4290000001",
-                "pos", "0,10,0", "attPos", "0,0,0", "attPos0", "0,10,0",
+                "part", Id(info, number), "partName", "Part", "persistentId", (4290000000u + number).ToString(),
+                "pos", position, "attPos", "0,0,0", "attPos0", position,
                 "rot", "0,0,0,1", "attRot", "0,0,0,1", "attRot0", "0,0,0,1", "mir", "1,1,1",
                 "symMethod", "Mirror", "autostrutMode", "Off", "rigidAttachment", "False",
                 "istg", "0", "resPri", "0", "dstg", "0", "sidx", "-1", "sqor", "-1", "sepI", "-1",
                 "attm", "0", "modCost", "0", "modMass", "0", "modSize", "0,0,0" };
             for (int i = 0; i < values.Length; i += 2) part.AddValue(values[i], values[i + 1]);
             foreach (string n in new[] { "EVENTS", "ACTIONS", "PARTDATA" }) part.AddNode(n);
-            return craft;
+            return part;
         }
     }
 

@@ -7,6 +7,9 @@ from gunkit import *
 from strategy_tags import tagged
 from gun_bands import SIZE, RECT, VIEW, SKIN
 from collections import namedtuple
+def snap(t):
+    """A turret or flexible mount also snaps onto the empty turret spot of a cockpit: a node at the same point as its surface attachment."""
+    a, b = 'node_attach = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0\n', 'attachRules = 0,1,0,0,1'; assert t.count(a) == t.count(b) == 1; return t.replace(a, a+'\tnode_stack_bottom = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1\n').replace(b, 'attachRules = 1,1,0,0,1')
 Gun = namedtuple('Gun', 'id title short length plate port foot attach kg port_kg rpm spread effective range ammo shells case heat sound cost tags text')
 # plate = where the aircraft's skin meets the gun port; port = shroud stations (x, half width, top, bottom); foot = underside of the mounts; attach = x of the bare gun's attach point
 # kg = real gun plus my estimate for its mounts; spread, effective range and heat (about 9 seconds of steady fire) are my choices
@@ -389,5 +392,5 @@ if __name__ == '__main__':                              # the .mu add-on can onl
     import subprocess
     if len(sys.argv) > 2:
         g = next(g for g in GUNS if g.id == sys.argv[2]); print('==', g.id); (fixed if g.port else turret)(g, sys.argv[1])
-        if g.title: open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged(config(g, os.path.dirname(os.path.abspath(__file__)))))
+        if g.title: open(f'{sys.argv[1]}/{g.id}.cfg', 'w').write(tagged((snap if g.id.endswith('_turret') else str)(config(g, os.path.dirname(os.path.abspath(__file__))))))
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], g.id], check=True) for g in GUNS]
