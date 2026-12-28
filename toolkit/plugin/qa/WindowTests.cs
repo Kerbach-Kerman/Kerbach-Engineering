@@ -16,6 +16,7 @@ namespace KerbachQA
     {
         // screen = own: at the size of the player's own screen instead of the small test window
         // open = part, class with a static Open that takes the part or one of its modules
+        // open = part, class, path of a craft: the same on the first such part of that craft (only read)
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
             bool own = node.GetValue("screen") == "own";
@@ -34,9 +35,20 @@ namespace KerbachQA
                 int errors = report.ErrorCount;
                 AvailablePart info = PartLoader.getPartInfoByName(words[0].Replace('_', '.'));
                 if (info == null) { result.Fail("no such part"); continue; }
-                yield return Tests.LoadAlone(info, report, result);
+                if (words.Length < 3) yield return Tests.LoadAlone(info, report, result);
+                else
+                {
+                    // KSP's craft files write the root part first
+                    ConfigNode craft = ConfigNode.Load(Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), words[2]));
+                    if (craft == null) { result.Fail("no such craft: " + words[2]); continue; }
+                    string first = craft.GetNode("PART").GetValue("part");
+                    AvailablePart root = PartLoader.getPartInfoByName(first.Substring(0, first.LastIndexOf('_')).Replace('_', '.'));
+                    if (root == null) { result.Fail("the craft starts with an unknown part: " + first); continue; }
+                    yield return Tests.Load(craft, root, craft.GetNodes("PART").Length, report, result);
+                }
                 if (result.Problems.Count > 0) continue;
-                Part part = EditorLogic.fetch.ship.parts[0];
+                Part part = EditorLogic.fetch.ship.parts.FirstOrDefault(p => p.partInfo.name == info.name);
+                if (part == null) { result.Fail("the craft has no such part"); continue; }
 
                 Type window = Find(words[1]);
                 MethodInfo open = window == null ? null : window.GetMethods(BindingFlags.Public | BindingFlags.Static)
