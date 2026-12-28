@@ -46,6 +46,16 @@ static class WingTests
         return volume;
     }
 
+    static void Faces(MeshData m, string name)
+    {
+        for (int i = 0; i < m.triangles.Count; i += 3)
+        {
+            int a = m.triangles[i], b = m.triangles[i + 1], c = m.triangles[i + 2];
+            Vector3 face = Vector3.Cross(m.vertices[b] - m.vertices[a], m.vertices[c] - m.vertices[a]);
+            if (face.magnitude > 2e-7f) Check(Vector3.Dot(face, m.normals[a]) > 0 || Vector3.Dot(face, m.normals[b]) > 0 || Vector3.Dot(face, m.normals[c]) > 0, name + ": a face looks inwards at " + m.vertices[a].ToString("F3"));
+        }
+    }
+
     static WingBody Sound(WingShape wing, string name, bool closed = true)
     {
         WingBody body = wing.Build();
@@ -136,11 +146,11 @@ static class WingTests
         // notches: the cut leaves a closed wing and takes its area
         WingShape wing = Wing(4, false, true, Rib(0, 2, 0, "2412"), Rib(.4f, 1.8f, .1f, "2412", .2f), Rib(1, 1, .5f, "2409", .1f, -2));
         double whole = wing.Build().area;
-        foreach (WingNotch[] cuts in new[] { new[] { new WingNotch { from = .5f, to = .9f, hinge = .75f } }, new[] { new WingNotch { from = .1f, to = .5f, hinge = .7f }, new WingNotch { from = .5f, to = 1, hinge = .8f } }, new[] { new WingNotch { from = 0, to = 1, hinge = .6f } } })
+        foreach (WingNotch[] cuts in new[] { new[] { new WingNotch { from = .5f, to = .9f, hinge = .75f, outer = .8f } }, new[] { new WingNotch { from = .1f, to = .5f, hinge = .7f }, new WingNotch { from = .5f, to = 1, hinge = .8f } }, new[] { new WingNotch { from = 0, to = 1, hinge = .6f } } })
         {
             wing.notches = cuts.ToList();
             body = Sound(wing, "notches " + string.Join(";", cuts.Select(c => c.ToString()).ToArray()), false);
-            double cut = 0; foreach (WingNotch n in cuts) for (int i = 0; i < 200; i++) { float s = n.from + (n.to - n.from) * (i + .5f) / 200; cut += wing.Rib(s).chord * (1 - n.hinge) * (n.to - n.from) * 4 / 200; }
+            double cut = 0; foreach (WingNotch n in cuts) for (int i = 0; i < 200; i++) { float s = n.from + (n.to - n.from) * (i + .5f) / 200; cut += wing.Rib(s).chord * (1 - wing.HingeAt(n, s)) * (n.to - n.from) * 4 / 200; }
             Near(body.area, whole - cut, .003, "area with notches");
         }
         Check(WingNotch.ParseAll(string.Join(";", wing.notches.Select(n => n.ToString()).ToArray())).Count == 1 && WingNotch.ParseAll("").Count == 0, "notch text");
@@ -159,6 +169,37 @@ static class WingTests
             Check((other.Move(q, one) - p).magnitude < .006f, "not back where it was at " + s + " " + x);
         }
 
+        // control surfaces: closed, clear of the wing also when deflected a little, hung on their own x axis, and the wing's mirror image on the other side
+        foreach (bool smooth in new[] { false, true }) foreach (bool flip in new[] { false, true })
+        {
+            WingShape bent = Wing(5, smooth, true, Rib(0, 2, 0, "2415"), Rib(.45f, 1.7f, .1f, "2412", .05f, -1), Rib(1, 1, .5f, "2409", .5f, -3));
+            foreach (WingNotch n in new[] { new WingNotch { from = .5f, to = .95f, hinge = .75f, outer = .7f }, new WingNotch { from = .05f, to = .4f, hinge = .8f }, new WingNotch { from = .2f, to = 1, hinge = .7f } })
+            {
+                bent.notches = new List<WingNotch> { n };
+                Sound(bent, "wing with a surface", false);
+                ControlBody flap = ControlBuilder.Build(bent.Ready(), n, flip);
+                string name = "surface " + n + (smooth ? " smooth" : "") + (flip ? " mirrored" : "");
+                double volume = Volume(new[] { flap.skin, flap.ends }, out open);
+                Check(volume > 0 && open == 0, name + ": open or inside out, " + open + ", " + volume);
+                Faces(flap.skin, name); Faces(flap.ends, name);
+                double held = 0;
+                foreach (MeshData hull in flap.hulls) { double v = Volume(new[] { hull }, out open); held += v; Check(v > 0 && open == 0, name + ": collision shape " + v + ", " + open); }
+                Check(held > .9 * volume && held < 1.1 * volume, name + ": collision shapes hold " + held + " of " + volume);
+                Check(Math.Abs(flap.skin.vertices.Max(v => v.x) + flap.skin.vertices.Min(v => v.x)) < .12f && Math.Abs(flap.length - 5 * (n.to - n.from)) < .4f, name + ": not centred on its hinge");
+                Check(flap.skin.vertices.Min(v => v.y) < -.15f && flap.skin.vertices.Max(v => v.y) < .12f, name + ": hinge not in front");
+                Vector3 across = Vector3.Cross(flap.x, flap.y) - flap.z;
+                Check(across.magnitude < 1e-4f && flap.z.z > .9f && flap.y.y > .8f, name + ": its frame");
+                double cutOut = 0; for (int i = 0; i < 200; i++) { float s = n.from + (n.to - n.from) * (i + .5f) / 200; cutOut += bent.Rib(s).chord * (1 - bent.HingeAt(n, s)) * (n.to - n.from) * 5 / 200; }
+                Check(flap.area < cutOut && flap.area > .85 * cutOut, name + ": fills " + flap.area + " of " + cutOut);
+                // on the wing: its tail lies on the wing's own trailing edge, and nothing of it reaches in front of the hinge line
+                foreach (Vector3 v in flap.skin.vertices)
+                {
+                    Vector3 on = flap.origin + flap.x * (flip ? -v.x : v.x) + flap.y * v.y + flap.z * v.z; float s = on.x / 5; WingStation rib = bent.Rib(s);
+                    Check((rib.Front - on.y) / rib.chord > bent.HingeAt(n, s) - .002f && on.y > rib.Rear - .003f, name + ": out of its room at " + on.ToString("F3"));
+                }
+            }
+        }
+
         // random wings
         var random = new System.Random(5);
         Func<double, double, float> any = (a, b) => (float)(a + (b - a) * random.NextDouble());
@@ -173,12 +214,18 @@ static class WingTests
 
         if (args.Length > 0)
         {
+            Func<Vector3, string> v3 = v => string.Format(CultureInfo.InvariantCulture, "[{0:R},{1:R},{2:R}]", v.x, v.y, v.z);
             body = Sound(Wing(3, false, true, Rib(0, 1.6f, 0, "2412"), Rib(1, 1, .15f, "2412")), "default");
             Console.WriteLine("default wing: skin {0:0.######} m2, area {1:0.####} m2, taper {2:0.####}, sweep {3:0.###}, {4} + {5} triangles, {6} hull points", body.skinArea, body.area, body.taper, body.sweep, body.skin.triangles.Count / 3, body.ends.triangles.Count / 3, body.hulls[0].vertices.Count);
-            Func<Vector3, string> v3 = v => string.Format(CultureInfo.InvariantCulture, "[{0:R},{1:R},{2:R}]", v.x, v.y, v.z);
             Func<MeshData, string> mesh = m => "{\"verts\":[" + string.Join(",", m.vertices.Select(v3).ToArray()) + "],\"normals\":[" + string.Join(",", m.normals.Select(v3).ToArray()) + "],\"tangents\":[" + string.Join(",", m.tangents.Select(t => string.Format(CultureInfo.InvariantCulture, "[{0:R},{1:R},{2:R},{3:R}]", t.x, t.y, t.z, t.w)).ToArray())
                 + "],\"uv\":[" + string.Join(",", m.uv.Select(t => string.Format(CultureInfo.InvariantCulture, "[{0:R},{1:R}]", t.x, t.y)).ToArray()) + "],\"tris\":[" + string.Join(",", Enumerable.Range(0, m.triangles.Count / 3).Select(t => "[" + m.triangles[3 * t] + "," + m.triangles[3 * t + 1] + "," + m.triangles[3 * t + 2] + "]").ToArray()) + "]}";
             File.WriteAllText(args[0], "{\"Skin\":" + mesh(body.skin) + ",\"Ends\":" + mesh(body.ends) + ",\"Hull\":" + mesh(body.hulls[0]) + "}");
+            if (args.Length > 1)                                        // and the default control surface
+            {
+                ControlBody flap = ControlBuilder.Build(Wing(3, false, true, Rib(0, 1.6f, 0, "2412"), Rib(1, 1, .15f, "2412")).Ready(), new WingNotch { from = .5f, to = .9f, hinge = .75f }, false);
+                Console.WriteLine("default control surface: skin {0:0.######} m2, area {1:0.####} m2, length {2:0.####}, {3} + {4} triangles", flap.skinArea, flap.area, flap.length, flap.skin.triangles.Count / 3, flap.ends.triangles.Count / 3);
+                File.WriteAllText(args[1], "{\"Skin\":" + mesh(flap.skin) + ",\"Ends\":" + mesh(flap.ends) + ",\"Hull\":" + mesh(flap.hulls[0]) + "}");
+            }
         }
         Console.WriteLine(failed == 0 ? "all wing checks passed" : failed + " wing checks failed");
         return failed == 0 ? 0 : 1;

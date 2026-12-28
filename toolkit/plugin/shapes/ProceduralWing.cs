@@ -57,7 +57,7 @@ namespace KerbachEngineering
         }
 
         // the shape of a new part, as in tests/WingTests.cs
-        static List<WingStation> Plain()
+        internal static List<WingStation> Plain()
         {
             Airfoil foil = Airfoil.Naca("2412");
             return new List<WingStation> { new WingStation { at = 0, chord = 1.6f, foil = foil, thickness = .12f }, new WingStation { at = 1, chord = 1, back = .15f, foil = foil.Clone(), thickness = .12f } };
@@ -179,7 +179,10 @@ namespace KerbachEngineering
             List<WingStation> all = Stations;
             Tidy();
             Store();
-            WingShape old = built;
+            WingShape old = built, plain = Wanted.Ready();
+            List<KerbachProceduralControl> fitted = Controls();
+            foreach (KerbachProceduralControl control in fitted) control.Follow(plain);
+            notches = Notches(fitted);
             Rebuild();
             if (shift != 0)
             {
@@ -187,6 +190,7 @@ namespace KerbachEngineering
                 part.attPos0 = part.transform.localPosition;
             }
             if (old != null) MoveAttached(old, built);
+            foreach (KerbachProceduralControl control in fitted) control.Refit();
             settleTime = .3f;                                               // wait until the hand rests: measuring the shape for the drag is slow
             leads |= copies;
             if (!settling) StartCoroutine(Settle());
@@ -195,11 +199,45 @@ namespace KerbachEngineering
             {
                 var module = twin.Modules.GetModule<KerbachProceduralWing>();
                 if (module == null) continue;
-                module.span = span; module.ribs = ribs; module.smooth = smooth; module.roundTip = roundTip; module.oneFoil = oneFoil; module.strength = strength; module.notches = notches;
+                module.span = span; module.ribs = ribs; module.smooth = smooth; module.roundTip = roundTip; module.oneFoil = oneFoil; module.strength = strength;
                 module.stations = null;
                 module.Edited(false, shift);
             }
         }
+
+        // ---- control surfaces in its trailing edge (ProceduralControl.cs). They tell the wing which room they need; the wing leaves it free
+
+        internal List<KerbachProceduralControl> Controls()
+        {
+            var fitted = new List<KerbachProceduralControl>();
+            foreach (Part child in part.children)
+            {
+                var control = child == null ? null : child.Modules.GetModule<KerbachProceduralControl>();
+                if (control != null && control.onWing) fitted.Add(control);
+            }
+            fitted.Sort((a, b) => a.from.CompareTo(b.from));
+            return fitted;
+        }
+
+        static string Notches(List<KerbachProceduralControl> fitted)
+        {
+            var text = new List<string>();
+            foreach (KerbachProceduralControl control in fitted) text.Add(control.Notch.ToString());
+            return string.Join(";", text.ToArray());
+        }
+
+        /// <summary>Opens and closes room in the trailing edge as control surfaces come, change and go.</summary>
+        internal void MakeRoom()
+        {
+            string wanted = Notches(Controls());
+            if (wanted == notches || built == null) return;
+            notches = wanted;
+            Rebuild();
+            settleTime = .3f;
+            if (!settling) StartCoroutine(Settle());
+        }
+
+        void Update() { if (HighLogic.LoadedSceneIsEditor) MakeRoom(); }
 
         void Rebuild()
         {
@@ -221,30 +259,32 @@ namespace KerbachEngineering
             part.UpdateMass();
         }
 
-        void Collide()
+        void Collide() { Collide(part, body.hulls, colliders, hullMeshes); }
+
+        internal static void Collide(Part part, List<MeshData> hulls, List<MeshCollider> colliders, List<Mesh> hullMeshes)
         {
             // a copy of the part (symmetry, Alt-drag) arrives with the shapes its original had
             if (colliders.Count == 0)
                 foreach (Transform t in part.FindModelTransforms("Hull"))
                     if (t.GetComponent<MeshCollider>() != null) colliders.Add(t.GetComponent<MeshCollider>());
-            while (colliders.Count > 0 && colliders.Count < body.hulls.Count)
+            while (colliders.Count > 0 && colliders.Count < hulls.Count)
             {
                 GameObject copy = Instantiate(colliders[0].gameObject, colliders[0].transform.parent, false);
                 copy.name = "Hull";
                 colliders.Add(copy.GetComponent<MeshCollider>());
             }
-            while (colliders.Count > Mathf.Max(1, body.hulls.Count))
+            while (colliders.Count > Mathf.Max(1, hulls.Count))
             {
                 Destroy(colliders[colliders.Count - 1].gameObject);
                 colliders.RemoveAt(colliders.Count - 1);
             }
-            for (int i = 0; i < colliders.Count && i < body.hulls.Count; i++)
+            for (int i = 0; i < colliders.Count && i < hulls.Count; i++)
             {
                 if (hullMeshes.Count <= i) hullMeshes.Add(new Mesh { name = "KerbachHull" });
                 Mesh mesh = hullMeshes[i];
                 mesh.Clear();
-                mesh.SetVertices(body.hulls[i].vertices);
-                mesh.SetTriangles(body.hulls[i].triangles, 0);
+                mesh.SetVertices(hulls[i].vertices);
+                mesh.SetTriangles(hulls[i].triangles, 0);
                 mesh.RecalculateBounds();
                 colliders[i].sharedMesh = null;
                 colliders[i].convex = true;
@@ -252,7 +292,9 @@ namespace KerbachEngineering
             }
         }
 
-        void Show(string name, MeshData data, ref Mesh mesh)
+        void Show(string name, MeshData data, ref Mesh mesh) { Show(part, name, data, ref mesh); }
+
+        internal static void Show(Part part, string name, MeshData data, ref Mesh mesh)
         {
             Transform t = part.FindModelTransform(name);
             MeshFilter filter = t == null ? null : t.GetComponent<MeshFilter>();
@@ -279,6 +321,8 @@ namespace KerbachEngineering
             Transform frame = Frame;
             foreach (Part child in part.children)
             {
+                var control = child.Modules.GetModule<KerbachProceduralControl>();
+                if (control != null && control.onWing) continue;                    // it fits itself
                 AttachNode node = child.FindAttachNodeByPart(part) ?? child.srfAttachNode;
                 if (node == null) continue;
                 Vector3 at = frame.InverseTransformPoint(child.transform.TransformPoint(node.position));

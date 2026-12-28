@@ -44,13 +44,15 @@ namespace KerbachEngineering.Shapes
         }
     }
 
-    /// <summary>A stretch of the trailing edge that is left out, for a control surface to sit in.</summary>
+    /// <summary>A stretch of the trailing edge that is left out, for a control surface to sit in. In front of it the wing ends along a straight line.</summary>
     public struct WingNotch
     {
         public float from, to;                                  // shares of the span
-        public float hinge;                                     // share of the chord where the wing ends there
+        public float hinge, outer;                              // shares of the chord where the wing ends, at from and at to; outer 0 = as hinge
 
-        public override string ToString() { return string.Format(CultureInfo.InvariantCulture, "{0:0.#####},{1:0.#####},{2:0.#####}", from, to, hinge); }
+        public float Outer { get { return outer > 0 ? outer : hinge; } }
+
+        public override string ToString() { return string.Format(CultureInfo.InvariantCulture, "{0:0.#####},{1:0.#####},{2:0.#####},{3:0.#####}", from, to, hinge, Outer); }
 
         public static List<WingNotch> ParseAll(string text)
         {
@@ -58,9 +60,10 @@ namespace KerbachEngineering.Shapes
             foreach (string one in (text ?? "").Split(';'))
             {
                 string[] n = one.Split(',');
-                float a, b, c;
-                if (n.Length == 3 && float.TryParse(n[0], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && float.TryParse(n[1], NumberStyles.Float, CultureInfo.InvariantCulture, out b)
-                    && float.TryParse(n[2], NumberStyles.Float, CultureInfo.InvariantCulture, out c) && a >= 0 && b <= 1 && b > a && c > .05f && c < .99f) all.Add(new WingNotch { from = a, to = b, hinge = c });
+                var f = new float[4];
+                bool good = n.Length == 4;
+                for (int i = 0; good && i < 4; i++) good = float.TryParse(n[i], NumberStyles.Float, CultureInfo.InvariantCulture, out f[i]);
+                if (good && f[0] >= 0 && f[1] <= 1 && f[1] > f[0] && f[2] > .05f && f[2] < .99f && f[3] > .05f && f[3] < .99f) all.Add(new WingNotch { from = f[0], to = f[1], hinge = f[2], outer = f[3] });
             }
             return all;
         }
@@ -111,7 +114,6 @@ namespace KerbachEngineering.Shapes
                 foreach (Airfoil.Side side in new[] { s.foil.top, s.foil.bottom })
                     for (int i = 1; i < side.nodes.Count - 1; i++) if (side.sharp[i]) Put(sharp, side.nodes[i].x);
             }
-            foreach (WingNotch notch in notches) Put(spots, notch.hinge);
             foreach (float x in sharp) Put(spots, x);
             for (int i = 0; i <= Columns; i++)
             {
@@ -199,40 +201,52 @@ namespace KerbachEngineering.Shapes
         /// <summary>A point of the part: share of the span, share of the chord, height over the chord line as a share of the chord.</summary>
         public Vector3 Point(float s, float x, float height) { return Place(Rib(s), span, x, height); }
 
-        // once round a rib: from the tail (or the hinge) along the top to the nose and back along the bottom
-        Vector3[] Ring(float s, int last)
+        // once round a rib: from the tail along the top to the nose and back along the bottom. With a notch the last point is on its hinge line
+        Vector3[] Ring(float s, int last, WingNotch? cut)
         {
-            s = Mathf.Clamp01(s);
             WingStation rib = Rib(s);
+            s = Mathf.Clamp01(s);
             int i = Stretch(s);
             var ring = new Vector3[2 * last + 1];
             for (int j = 0; j <= last; j++)
             {
-                ring[last - j] = Place(rib, span, places[j], j == 0 ? 0 : Value(4 + j, s, i));
-                if (j > 0) ring[last + j] = Place(rib, span, places[j], Value(4 + places.Length + j, s, i));
+                bool end = cut != null && j == last;
+                float x = end ? HingeAt(cut.Value, s) : places[j];
+                ring[last - j] = Place(rib, span, x, j == 0 ? 0 : end ? Height(s, x, true) : Value(4 + j, s, i));
+                if (j > 0) ring[last + j] = Place(rib, span, x, end ? Height(s, x, false) : Value(4 + places.Length + j, s, i));
             }
             return ring;
         }
 
-        int Column(float hinge)
+        /// <summary>Share of the chord at which the wing ends in front of a control surface: on the straight line between the notch's two ends.</summary>
+        public float HingeAt(WingNotch notch, float s)
         {
-            int best = places.Length - 1;
-            for (int j = 0; j < places.Length; j++) if (Mathf.Abs(places[j] - hinge) < Mathf.Abs(places[best] - hinge)) best = j;
-            return best;
+            WingStation a = Rib(notch.from), b = Rib(notch.to), rib = Rib(s);
+            float ya = a.Front - a.chord * notch.hinge, yb = b.Front - b.chord * notch.Outer, y = ya + (yb - ya) * (s - notch.from) / (notch.to - notch.from);
+            return Mathf.Clamp((rib.Front - y) / rib.chord, .05f, .995f);
         }
 
-        // where the skin ends on this stretch: the tail, or the hinge of a notch over it
-        int Last(float s)
+        // the notch over this place, if there is one
+        WingNotch? Cut(float s)
         {
-            foreach (WingNotch notch in notches) if (s > notch.from && s < notch.to) return Column(notch.hinge);
-            return places.Length - 1;
+            foreach (WingNotch notch in notches) if (s > notch.from && s < notch.to) return notch;
+            return null;
         }
 
-        public float ChordShare(float s)
+        // how many places along the chord lie well in front of the hinge line everywhere
+        int Last(WingNotch? cut)
         {
-            foreach (WingNotch notch in notches) if (s > notch.from && s < notch.to) return notch.hinge;
-            return 1;
+            if (cut == null) return places.Length - 1;
+            WingNotch notch = cut.Value;
+            float least = 1;
+            for (int k = 0; k <= 24; k++) least = Mathf.Min(least, HingeAt(notch, notch.from + (notch.to - notch.from) * k / 24));
+            foreach (float s in at) if (s > notch.from && s < notch.to) least = Mathf.Min(least, HingeAt(notch, s));
+            int last = 1;
+            while (last < places.Length - 1 && places[last] < least - .01f) last++;
+            return last;
         }
+
+        public float ChordShare(float s) { WingNotch? cut = Cut(s); return cut == null ? 1 : HingeAt(cut.Value, s); }
 
         List<float> Breaks()
         {
@@ -247,32 +261,45 @@ namespace KerbachEngineering.Shapes
             Ready();
             var body = new WingBody();
             List<float> breaks = Breaks();
-            int lastBefore = 0;
+            WingNotch? cutBefore = null;
             for (int b = 0; b + 1 < breaks.Count; b++)
             {
                 float from = breaks[b], to = breaks[b + 1];
-                int last = Last((from + to) / 2), parts = smooth ? SmoothRings : 3;
+                WingNotch? cut = Cut((from + to) / 2);
+                int last = Last(cut), parts = smooth ? SmoothRings : 3;
                 var rings = new List<Vector3[]>();
-                for (int k = 0; k <= parts; k++) rings.Add(Ring(k == parts ? to : from + (to - from) * k / parts, last));
+                for (int k = 0; k <= parts; k++) rings.Add(Ring(k == parts ? to : from + (to - from) * k / parts, last, cut));
                 // for the curve of the skin over the end of a stretch: how it goes on there
-                Vector3[] before = smooth && b > 0 ? Ring(from - .002f, last) : null, after = smooth && b + 2 < breaks.Count ? Ring(to + .002f, last) : null;
-                Skin(body.skin, rings, before, after, last);
+                Vector3[] before = smooth && b > 0 ? Ring(from - .002f, last, cut) : null, after = smooth && b + 2 < breaks.Count ? Ring(to + .002f, last, cut) : null;
+                Skin(body.skin, rings, before, after, j => j == 0 ? sharpNose : corner[j]);
                 Tail(body.ends, rings);
                 // the ribs that a notch lays bare, and the root
                 if (b == 0) Rib(body.ends, rings[0], 0, last, -1);
-                else if (last != lastBefore) Rib(body.ends, Ring(from, Mathf.Max(last, lastBefore)), Mathf.Min(last, lastBefore), Mathf.Max(last, lastBefore), last > lastBefore ? -1 : 1);
+                else Bare(body.ends, from, cutBefore == null ? 1 : HingeAt(cutBefore.Value, from), cut == null ? 1 : HingeAt(cut.Value, from));
                 if (b + 2 == breaks.Count) Tip(body, rings[parts], rings[parts - 1], last);
-                body.hulls.Add(Hull(from, to, last));
-                lastBefore = last;
+                body.hulls.Add(Hull(from, to, last, cut));
+                cutBefore = cut;
             }
             Measure(body, breaks);
             return body;
         }
 
-        // the skin over some ribs, smooth except along sharp nodes
-        void Skin(MeshData mesh, List<Vector3[]> rings, Vector3[] before, Vector3[] after, int last)
+        // where the wing is longer on one side of a rib than on the other: the piece of that rib in between
+        void Bare(MeshData mesh, float s, float before, float after)
         {
-            int count = 2 * last + 1;
+            if (Mathf.Abs(before - after) < 1e-4f) return;
+            float from = Mathf.Min(before, after), to = Mathf.Max(before, after);
+            var xs = new List<float> { from };
+            foreach (float x in places) if (x > from + 1e-4f && x < to - 1e-4f) xs.Add(x);
+            xs.Add(to);
+            for (int j = 0; j + 1 < xs.Count; j++)
+                Flat(mesh, Point(s, xs[j], Height(s, xs[j], true)), Point(s, xs[j + 1], Height(s, xs[j + 1], true)), Point(s, xs[j + 1], Height(s, xs[j + 1], false)), Point(s, xs[j], Height(s, xs[j], false)), after > before ? Vector3.left : Vector3.right);
+        }
+
+        // the skin over some ribs, smooth except where split says so (counted from the nose, on either side)
+        internal static void Skin(MeshData mesh, List<Vector3[]> rings, Vector3[] before, Vector3[] after, System.Predicate<int> sharp)
+        {
+            int count = rings[0].Length, last = count / 2;
             var lefts = new int[rings.Count, count]; var rights = new int[rings.Count, count];
             for (int k = 0; k < rings.Count; k++)
             {
@@ -283,7 +310,7 @@ namespace KerbachEngineering.Shapes
                     if (span.sqrMagnitude < 1e-6f) span = Vector3.right;
                     Vector3 a = c > 0 ? Way(ring[c - 1], ring[c]) : Vector3.zero, b = c + 1 < count ? Way(ring[c], ring[c + 1]) : Vector3.zero;
                     int j = Mathf.Abs(c - last);
-                    bool split = c > 0 && c + 1 < count && (j == 0 ? sharpNose : corner[j]);
+                    bool split = c > 0 && c + 1 < count && sharp(j);
                     lefts[k, c] = Corner(mesh, ring[c], split || b == Vector3.zero ? a : a + b, span);
                     rights[k, c] = split ? Corner(mesh, ring[c], b, span) : lefts[k, c];
                 }
@@ -315,7 +342,7 @@ namespace KerbachEngineering.Shapes
         }
 
         // the blunt end behind: a thick trailing edge, or the wall in front of a control surface
-        static void Tail(MeshData mesh, List<Vector3[]> rings)
+        internal static void Tail(MeshData mesh, List<Vector3[]> rings)
         {
             int end = rings[0].Length - 1;
             for (int k = 0; k + 1 < rings.Count; k++)
@@ -338,7 +365,7 @@ namespace KerbachEngineering.Shapes
         }
 
         // a rib as a flat plate, between two places along the chord
-        static void Rib(MeshData mesh, Vector3[] ring, int from, int to, int hand)
+        internal static void Rib(MeshData mesh, Vector3[] ring, int from, int to, int hand)
         {
             int nose = ring.Length / 2;
             for (int j = from; j < to; j++) Flat(mesh, ring[nose - j], ring[nose - j - 1], ring[nose + j + 1], ring[nose + j], new Vector3(hand, 0, 0));
@@ -361,23 +388,33 @@ namespace KerbachEngineering.Shapes
                 }
                 rings.Add(ring);
             }
-            Skin(body.skin, rings, before, null, last);
+            Skin(body.skin, rings, before, null, j => j == 0 ? sharpNose : corner[j]);
             Tail(body.ends, rings);
         }
 
         // a coarse closed copy of one stretch. KSP wraps it in a shape without hollows
-        MeshData Hull(float from, float to, int last)
+        MeshData Hull(float from, float to, int last, WingNotch? cut)
         {
-            var mesh = new MeshData();
             var picked = new List<int> { 0 };
             for (int j = 1; j < last; j++) if (j == 2 || j % 3 == 1 && j > 2 && last - j > 1) picked.Add(j);
             picked.Add(last);
-            int parts = smooth ? 2 : 1, count = 2 * picked.Count - 1, n = picked.Count - 1;
+            int parts = smooth ? 2 : 1, n = picked.Count - 1;
+            var rings = new List<Vector3[]>();
             for (int k = 0; k <= parts; k++)
             {
-                Vector3[] ring = Ring(from + (to - from) * k / parts, last);
-                for (int c = 0; c < count; c++) mesh.vertices.Add(ring[c <= n ? last - picked[n - c] : last + picked[c - n]]);
+                Vector3[] ring = Ring(from + (to - from) * k / parts, last, cut), few = new Vector3[2 * n + 1];
+                for (int c = 0; c < few.Length; c++) few[c] = ring[c <= n ? last - picked[n - c] : last + picked[c - n]];
+                rings.Add(few);
             }
+            return Tube(rings);
+        }
+
+        // closed, positions and faces only
+        internal static MeshData Tube(List<Vector3[]> rings)
+        {
+            var mesh = new MeshData();
+            int parts = rings.Count - 1, count = rings[0].Length, n = count / 2;
+            foreach (Vector3[] ring in rings) mesh.vertices.AddRange(ring);
             for (int k = 0; k < parts; k++)
                 for (int c = 0; c < count; c++)
                 {
