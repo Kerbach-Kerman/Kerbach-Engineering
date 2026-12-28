@@ -70,7 +70,7 @@ class Nose:
                 else: luv = [s.uv('inner', *q) for q in share]
                 s.lining.face([at(X[i]-N[i]*deep[i], m) for i in t], luv, -to(n, m))
         if p.name != 'body':                             # frame bars inside along the patch's edges, which also close the joints
-            for l in ([(0, v) for v in np.linspace(.018, p.W-.018*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.018, p.W-.018*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(.018, p.U-.018, 13)]):      # short of the corners, where they would show
+            for l in [[(0, v) for v in np.linspace(.018, p.W-.018*(p.at(0, p.W)[1] > .02), 9)], [(p.U, v) for v in np.linspace(.018, p.W-.018*(p.at(p.U, p.W)[1] > .02), 9)], [(u, 0) for u in np.linspace(.018, p.U-.018, 13)]][:1 if p.name in s.q.get('apart', ()) else 3]:      # short of the corners, where they would show
                 for deep_, r, n in ((.027, .017, 6), (.012, .0096, 6)):      # the thick one shows, the thin one behind it shuts the last slit
                     q = [p.at(*c)-p.normal(*c)*deep_ for c in l if p.at(*c)[0] < s.L-.02]; len(q) > 1 and [s.lining.tube(s.sw('inner'), [(c[0], m*c[1], c[2]) for c in q], r, n) for m in (1, -1)]
         for c, k in cuts:                                # edges of windows, from the skin to the lining
@@ -194,7 +194,8 @@ def build(out, id, iva):
     X = lambda a, c, n: [a+(c-a)*i/(n-1) for i in range(n)]; cut = .30*L; pts = lambda x, m: [b.at(x, e*p[1], p[2]) for p in (s.body.at(x, v) for v in np.linspace(0, s.body.W, m)) for e in (1, -1)]
     x1 = q['foot'][0][0]; under = lambda x: [p for p in pts(x, 11) if x <= x1 or -p.y <= q['foot'][-1][2]+.02]
     hull(skin, 'NoseHull', [p for x in (.0, .03*L, .08*L, .16*L, cut) for p in pts(x, 9)], 0); hull(skin, 'SkinHull', [p for x in (cut, (cut+x1)/2, x1, L) for p in under(x)], 0)
-    hull(frames, 'CanopyHull', [b.at(p[0], m*p[1], p[2]) for n in q['patches'] for p in n.P[::30, ::12].reshape(-1, 3) for m in (1, -1)], 0)
+    own = q.get('apart', ())                              # patches that stand by themselves, such as a nose turret, get a hull of their own (and bars only along their foot)
+    for h, ns in [('CanopyHull', [n for n in q['patches'] if n.name not in own])]+[(n.name.title()+'Hull', [n]) for n in q['patches'] if n.name in own]: hull(frames, h, [b.at(p[0], m*p[1], p[2]) for n in ns for p in n.P[::30, ::12].reshape(-1, 3) for m in (1, -1)], 0)
     ex, z = k['hatch']; side = s.wide(ex, z)+DEEP; d, u = V((1, 0, 0)), V((0, -1, 0))                                        # way in and out on the left; see cockpits.py
     for t in ('Airlock', 'Ladder'):
         e = empty(t.lower(), b.at(ex, -side-.20, z-.05), 0, root); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = t, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.60, .45, .50)
