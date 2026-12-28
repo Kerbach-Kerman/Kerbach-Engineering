@@ -105,6 +105,8 @@ namespace KerbachEngineering.Shapes
         readonly Vector3 up, forward, side, outward;    // side is to the right of forward
         Vector3 hinge, along, across, foot;             // folding axis; the folded leg on the surface, and what is square to it; where the wheels' leg ends
         float swing, twist, hub, gap, spacing, upper, offset, brace, link, tilt, rock;                 // rock: how far a beam with wheels turns against the leg, to lie along the surface
+        Vector3 cantAxis = Vector3.right, stowed;       // a wheel that lies flat turns level on the end of its leg over the last part of the way, whatever the leg's lean,
+        float cant;                                     // and one beside its leg slides along the axle until it lies just inside the skin
         Vector3 braceHigh, linkUp, linkDown, elbow;
         float braceLow;
         readonly bool links, braces;
@@ -190,6 +192,18 @@ namespace KerbachEngineering.Shapes
                     else if (!flips && lying && deep < 0) offset = -offset;
                 }
                 rock = -size.turn * Mathf.Deg2Rad;
+                cant = 0; stowed = Vector3.zero;
+                if (lying)
+                {
+                    Turn lies = Folded(1);
+                    Vector3 axle2 = lies.On(side), plumb = Vector3.up * (axle2.y < 0 ? -1 : 1), round = Vector3.Cross(axle2, plumb);
+                    if (round.sqrMagnitude > 1e-8f) { cantAxis = lies.Back(round.normalized); cant = Mathf.Acos(Mathf.Clamp(Mathf.Abs(axle2.y), 0, 1)); }
+                    if (beside)
+                    {
+                        Vector3 at = pivot + lies.On(foot + Cant(1).On(side * offset) - pivot);
+                        stowed = lies.Back(Vector3.up * (proud + Mathf.Max(hub, size.width / 2) - at.y));
+                    }
+                }
                 if (size.axles > 1 && !lying)
                 {
                     Vector3 beam = Folded(1).On(forward), level2 = new Vector3(beam.x, 0, beam.z);
@@ -202,7 +216,7 @@ namespace KerbachEngineering.Shapes
                 Wheels();
                 float lowest = float.MaxValue;
                 Turn all = Folded(1);
-                Vector3 pin = all.On(side);
+                Vector3 pin = all.On(Cant(1).On(side));
                 foreach (Vector3 c in wheels)
                     lowest = Mathf.Min(lowest, (pivot + all.On(Rocked(c, 1) - pivot)).y - size.tire / 2 * Mathf.Sqrt(Mathf.Max(0, 1 - pin.y * pin.y)) - Mathf.Max(hub, size.width / 2) * Mathf.Abs(pin.y));
                 if (size.axles > 1)                         // and the truck between or beside them
@@ -227,7 +241,12 @@ namespace KerbachEngineering.Shapes
         }
 
         // a wheel's place on the unfolded leg after the beam that holds it has rocked
-        Vector3 Rocked(Vector3 wheel, float folded) { return foot + Turn.Round(side, rock * folded).On(wheel - foot); }
+        Vector3 Rocked(Vector3 wheel, float folded) { return foot + stowed * Late(folded) + Cant(folded).After(Turn.Round(side, rock * folded)).On(wheel - foot); }
+
+        Turn Cant(float folded) { return cant == 0 || folded <= 0 ? Turn.None : Turn.Round(cantAxis, cant * Late(folded)); }
+
+        // the last part of the folding, when the wheel is on its way into the surface
+        static float Late(float folded) { float x = Mathf.Clamp01((folded - .65f) / .35f); return x * x * (3 - 2 * x); }
 
         /// <summary>The leg's turn from folded out (0) to folded in (1).</summary>
         Turn Folded(float share)
@@ -253,11 +272,12 @@ namespace KerbachEngineering.Shapes
             Vector3 low = pivot + turn.On(foot + push - pivot);
             places.Add(new Place { name = "Lower", at = low, turn = steered });
             places.Add(new Place { name = "LowerSkin", at = low, turn = steered });
-            Turn beam = steered.After(Turn.Round(side, rock * folded));
-            if (size.axles > 1) places.Add(new Place { name = "Bogie", at = low, turn = beam });
-            Turn spun = steered.After(Turn.Look(forward, up)).After(Turn.Round(Vector3.right, roll * Mathf.Deg2Rad));
+            Turn level = steered.After(Cant(folded)), beam = level.After(Turn.Round(side, rock * folded));
+            Vector3 hubs = low + turn.On(stowed * Late(folded));
+            if (size.axles > 1) places.Add(new Place { name = "Bogie", at = hubs, turn = beam });
+            Turn spun = level.After(Turn.Look(forward, up)).After(Turn.Round(Vector3.right, roll * Mathf.Deg2Rad));
             for (int i = 0; i < wheels.Count; i++)
-                places.Add(new Place { name = "Wheel" + i, at = low + beam.On(wheels[i] - foot), turn = spun });
+                places.Add(new Place { name = "Wheel" + i, at = hubs + beam.On(wheels[i] - foot), turn = spun });
             places.Add(new Place { name = "Ground", at = pivot + turn.On(middle + push - pivot), turn = turn.After(Turn.Look(forward, up)) });
             if (braces)
             {
@@ -296,9 +316,9 @@ namespace KerbachEngineering.Shapes
             cost = 40 + 600 * mass;
             centre = (middle * wheelMass + (pivot + way * leg * .45f) * (legs + skin)) / mass;
             Turn all = Folded(1);
-            inside = 0;
-            if (!size.folds) return;
-            Vector3 pin = all.On(side);
+            inside = pivot.y + 1.2f * radius;
+            if (!size.folds) { inside = 0; return; }
+            Vector3 pin = all.On(Cant(1).On(side));
             foreach (Vector3 c in wheels)
                 inside = Mathf.Max(inside, (pivot + all.On(Rocked(c, 1) - pivot)).y + d / 2 * Mathf.Sqrt(Mathf.Max(0, 1 - pin.y * pin.y)) + w / 2 * Mathf.Abs(pin.y));
         }
@@ -388,7 +408,7 @@ namespace KerbachEngineering.Shapes
                 {
                     Rod(low, way * -1.5f * k, way * .6f * k, 1.05f * k, 1.05f * k, forward, Steel);
                     if (size.abreast == 2) Rod(low, side * gap, -side * gap, pin, pin, forward, Dark);
-                    else Rod(low, Vector3.zero, side * offset, pin, pin, forward, Dark);
+                    else Rod(low, Vector3.zero, side * (offset - Mathf.Sign(offset) * .8f * hub), pin, pin, forward, Dark);          // no further than the wheel's near face, as it slides
                 }
                 foreach (string name in new[] { "LinkA", "LinkB" }) Bar(Add(name), link, .75f * k, .22f * k, Steel);
                 if (braces) foreach (string name in new[] { "BraceA", "BraceB" }) Rod(Add(name), Vector3.zero, Vector3.forward * brace, .42f * k, .42f * k, Vector3.up, Steel);
@@ -423,7 +443,7 @@ namespace KerbachEngineering.Shapes
         void Outline(List<float> at, List<Vector2> edges, float margin, bool all)
         {
             Turn turn = Folded(1);
-            Vector3 pin = turn.On(side);
+            Vector3 pin = turn.On(Cant(1).On(side));
             float r = size.tire / 2 * 1.03f, strip = size.cover == 0 ? Mathf.Max(.035f, 1.7f * radius) : Mathf.Max(.05f, 2.3f * radius, .17f * size.tire);
             float first = float.MaxValue, last = 0;
             var spots = new List<Vector2>();

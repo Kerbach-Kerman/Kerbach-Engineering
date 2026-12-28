@@ -69,12 +69,28 @@ static class GearTests
             Vector3 want = (s.fold == GearSize.In ? Vector3.left * s.hand : s.fold == GearSize.Out ? Vector3.right * s.hand : s.fold == GearSize.Forward ? Vector3.forward : Vector3.back) * Mathf.Sign(s.forward.z);
             Check(Vector3.Dot(way, want) > .75f, name + " folds the wrong way: " + way);
             bool lying = s.fold < 2 || s.flat;
-            Check(lying ? Mathf.Abs(folded["Wheel0"].turn.x.y) > .85f : Mathf.Abs(folded["Wheel0"].turn.x.y) < .1f, name + " wheel lies " + folded["Wheel0"].turn.x);
+            Check(lying ? Mathf.Abs(folded["Wheel0"].turn.x.y) > .9999f : Mathf.Abs(folded["Wheel0"].turn.x.y) < .1f, name + " wheel lies " + folded["Wheel0"].turn.x);
+            // one wheel beside its leg takes no more depth than its own width or the leg, however the leg leans
+            if (lying && s.Wheels == 1 && s.style == GearSize.Strut) Check(g.inside < Mathf.Max(s.width * 1.7f + .07f, g.pivot.y + 1.5f * g.radius), name + " needs " + g.inside + " for a tire of " + s.width);
+            // no piece jumps while it folds
+            var last = g.Pose(0, 0, 0, 0).ToDictionary(p => p.name);
+            for (int step = 1; step <= 50; step++)
+            {
+                var now = g.Pose(step / 50f, 0, 0, 0).ToDictionary(p => p.name);
+                Check((now["Wheel0"].at - last["Wheel0"].at).magnitude < .15f * (s.height + 2 * s.tire + s.width), name + " wheel jumps at " + step);
+                last = now;
+            }
             // the truck: turned by what was asked, or level again and, if asked, upside down
             if (s.axles > 1)
             {
                 Vector3 row = (folded["Wheel0"].at - folded["Wheel" + (s.Wheels - s.abreast)].at).normalized;
-                if (lying) Check(Vector3.Dot(row, folded["Lower"].turn.On(s.forward * Mathf.Cos(s.turn * Mathf.Deg2Rad) + s.up * Mathf.Sin(s.turn * Mathf.Deg2Rad))) > .999f, name + " truck turned by " + s.turn);
+                if (lying)
+                {
+                    // turned on the leg, and then levelled with its axles upright by the shortest way
+                    Vector3 axle = folded["Lower"].turn.On(side), plumb = Vector3.up * Mathf.Sign(axle.y), round = Vector3.Cross(axle, plumb), on = folded["Lower"].turn.On(s.forward * Mathf.Cos(s.turn * Mathf.Deg2Rad) + s.up * Mathf.Sin(s.turn * Mathf.Deg2Rad));
+                    if (round.magnitude > 1e-4f) on = Turn.Round(round.normalized, Mathf.Asin(Mathf.Clamp01(round.magnitude))).On(on);
+                    Check(Vector3.Dot(row, on) > .999f && Mathf.Abs(row.y) < .01f, name + " truck turned by " + s.turn + ": " + row + on);
+                }
                 else Check(Mathf.Abs(row.y) < .15f && Mathf.Abs(folded["Bogie"].turn.On(s.up).y) > .9f && folded["Bogie"].turn.On(s.up).y < 0 == s.turn > 90, name + " truck level: " + row + folded["Bogie"].turn.On(s.up));
             }
             // braces and links reach what they hold

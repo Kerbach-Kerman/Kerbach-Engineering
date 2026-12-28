@@ -68,13 +68,95 @@ namespace KerbachEngineering
             get { return preview; }
             set
             {
-                preview = value;
+                preview = value; playing = -1;
                 foreach (Part twin in part.symmetryCounterparts)
                 {
                     var module = twin.Modules.GetModule<KerbachLandingGear>();
-                    if (module != null) module.preview = value;
+                    if (module != null) { module.preview = value; module.playing = -1; }
                 }
             }
+        }
+
+        // ---- folding in the editor: KSP jumps from out to in there, so the way between is played here
+        float playing = -1, playTo, wasFold = -1, started;
+
+        /// <summary>What KSP has it at, which is how a launch starts: 0 out, 1 in.</summary>
+        float SetFold
+        {
+            get
+            {
+                if (!folds) return 0;
+                if (deployment == null) deployment = part.Modules.GetModule<ModuleWheelDeployment>();
+                if (deployment == null || string.IsNullOrEmpty(deployment.stateString)) return 0;
+                float x = Mathf.Clamp01(1 - deployment.Position);
+                return x < .011f ? 0 : x > .989f ? 1 : x * x * (3 - 2 * x);         // KSP calls it done within a hundredth
+            }
+        }
+
+        /// <summary>It is folded, or on its way there.</summary>
+        public bool GoingIn { get { return playing >= 0 ? playTo > .5f : Folded > .5f; } }
+
+        /// <summary>The window's button: plays the whole movement, on the copies in symmetry too. Only shown here; a gear that was folded with the part's own
+        /// button is really put out again, so that what one sees is what is launched.</summary>
+        public void PlayFold()
+        {
+            float to = GoingIn ? 0 : 1;
+            bool set = to == 0 && SetFold > .5f && deployment != null;
+            Play(Folded, to);
+            foreach (Part twin in part.symmetryCounterparts)
+            {
+                var module = twin.Modules.GetModule<KerbachLandingGear>();
+                if (module != null) module.Play(module.Folded, to);
+            }
+            if (set) deployment.EventToggle();
+        }
+
+        public void StopPlaying() { playing = -1; Preview = -1; }
+
+        void Play(float from, float to)
+        {
+            // the place on the clock at which the smooth movement is as far as now
+            float low = 0, high = 1;
+            for (int i = 0; i < 20; i++) { float mid = (low + high) / 2; if (mid * mid * (3 - 2 * mid) < from) low = mid; else high = mid; }
+            playing = (low + high) / 2; playTo = to; preview = from;
+        }
+
+        void PlayOn()
+        {
+            float now = SetFold;
+            if (Time.unscaledTime - started < 1) wasFold = now;                 // a craft that is being loaded
+            else if (wasFold >= 0 && Mathf.Abs(now - wasFold) > .5f)
+            {
+                // folded with the part's own button or an action group
+                float from = Folded == now && preview < 0 ? wasFold : Folded, to = now > .5f ? 1 : 0;
+                if (playing < 0 || playTo != to) Play(from, to);
+                wasFold = now;
+            }
+            if (playing < 0) return;
+            playing = Mathf.MoveTowards(playing, playTo, Mathf.Min(Time.unscaledDeltaTime, .1f) / Mathf.Clamp(seconds, .5f, 60));
+            preview = playing * playing * (3 - 2 * playing);
+            if (playing != playTo) return;
+            playing = -1; preview = SetFold == playTo ? -1 : playTo;
+            if (preview < 0) Later(false);                                      // Ferram measures it anew
+        }
+
+        /// <summary>How thick what it hangs on is where the wheels lie when folded, straight in; -1 if there is nothing to measure.</summary>
+        public float Room()
+        {
+            if (!folds || part.parent == null) return -1;
+            float room = -1;
+            Vector3 up = part.transform.up;
+            foreach (GearShape.Place place in Shape.Pose(1, 0, 0, 0))
+            {
+                if (!place.name.StartsWith("Wheel")) continue;
+                Vector3 at = part.transform.TransformPoint(new Vector3(place.at.x, 0, place.at.z));
+                float here = 0;
+                RaycastHit hit;
+                foreach (Collider c in part.parent.FindModelComponents<Collider>())
+                    if (c.enabled && !c.isTrigger && c.Raycast(new Ray(at + up * 6, -up), out hit, 6)) here = Mathf.Max(here, 6 - hit.distance);
+                room = room < 0 ? here : Mathf.Min(room, here);
+            }
+            return room;
         }
 
         GearSize Wanted
@@ -131,6 +213,7 @@ namespace KerbachEngineering
         public override void OnStart(StartState state)
         {
             base.OnStart(state);
+            started = Time.unscaledTime;
             shape = null;
             if (HighLogic.LoadedSceneIsEditor) Orient();
             Rebuild();
@@ -247,17 +330,14 @@ namespace KerbachEngineering
             {
                 if (!folds) return 0;
                 if (HighLogic.LoadedSceneIsEditor && preview >= 0) return preview;
-                if (deployment == null) deployment = part.Modules.GetModule<ModuleWheelDeployment>();
-                if (deployment == null || string.IsNullOrEmpty(deployment.stateString)) return 0;
-                float x = Mathf.Clamp01(1 - deployment.Position);
-                return x < .011f ? 0 : x > .989f ? 1 : x * x * (3 - 2 * x);         // KSP calls it done within a hundredth
+                return SetFold;
             }
         }
 
         void LateUpdate()
         {
             if (!built) return;
-            if (HighLogic.LoadedSceneIsFlight) Read(); else squeeze = 0;
+            if (HighLogic.LoadedSceneIsFlight) Read(); else { squeeze = 0; if (HighLogic.LoadedSceneIsEditor && folds) PlayOn(); }
             Pose();
         }
 

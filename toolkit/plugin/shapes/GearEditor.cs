@@ -42,7 +42,7 @@ namespace KerbachEngineering
             open = true;
             if (module == null && target == null) { Find(); if (target == null && all.Count > 0) module = all[0]; }
             if (module == null || module == target) return;
-            if (target != null) target.Preview = -1;
+            if (target != null) target.StopPlaying();
             ProfileEditor.typing.Clear();
             target = module; craftId = module.part.craftID; message = "";
             LetGo();
@@ -54,7 +54,7 @@ namespace KerbachEngineering
         public static void Close()
         {
             open = false;
-            if (target != null) target.Preview = -1;
+            if (target != null) target.StopPlaying();
             LetGo();
             ProfileEditor.typing.Clear();
             InputLockManager.RemoveControlLock(Lock);
@@ -131,7 +131,20 @@ namespace KerbachEngineering
         static readonly string[] WheelHints = { "One wheel", "Two wheels side by side", "Two wheels one behind the other", "Two pairs of wheels", "Three pairs of wheels" };
         static readonly int[] Abreast = { 1, 2, 1, 2, 2 }, Axles = { 1, 1, 2, 2, 3 };
 
-        static float High() { return target.folds ? 738 + Row : target.style == GearSize.Struts ? 710 : 654; }
+        static float room = -1, roomTime;
+        // what it hangs on may be too thin for the folded wheel
+        static string Room()
+        {
+            if (Time.unscaledTime - roomTime > .5f || Time.unscaledTime < roomTime) { roomTime = Time.unscaledTime; room = target.Room(); }
+            string need = target.Shape.inside.ToString("0.00", ProfileEditor.Plain), has = room.ToString("0.00", ProfileEditor.Plain);
+            if (room < .01f) return target.weightText + ", needs " + need + " m depth";
+            return room < target.Shape.inside - .005f ? "Too thin here: " + has + " of " + need + " m" : target.weightText + ", needs " + need + " of " + has + " m";
+        }
+
+        // a truck that lies flat can turn to any angle; a standing one only over
+        static bool TruckNumber(GearSize size) { return size.axles > 1 && size.Lies; }
+
+        static float High() { return target.folds ? 738 + (TruckNumber(target.Shape.size) ? 2 : 1) * Row : target.style == GearSize.Struts ? 710 : 654; }
 
         static void Window(int id)
         {
@@ -158,7 +171,7 @@ namespace KerbachEngineering
                 if (turn != 0) { Open(all[(Mathf.Max(which, 0) + turn + all.Count) % all.Count]); return; }
             }
             else GUI.Label(new Rect(Pad, y, 180, 25), which < 0 ? "Not attached yet" : "");
-            GUI.Label(new Rect(Pad + 210, y, Inner - 210, 25), target.weightText + (target.folds ? ", needs " + target.Shape.inside.ToString("0.00", ProfileEditor.Plain) + " m depth" : ""));
+            GUI.Label(new Rect(Pad + 190, y, Inner - 190, 25), new GUIContent(target.folds ? Room() : target.weightText, target.folds ? "How deep the folded gear reaches in, and how thick the part is where the wheel goes" : null));
 
             // ready-made gears
             y += Row + 2;
@@ -218,25 +231,26 @@ namespace KerbachEngineering
                 now = Choose(y, size.fold, new[] { "Folds in", "Out", "Forward", "Back" }, new[] { "Towards the middle of the craft", "Towards the wing tip", null, null });
                 if (now != size.fold) { size.fold = now; changed = true; }
                 y += Row;
-                bool can = size.fold >= 2 && !(size.axles == 2 && size.abreast == 1);
+                if (ProfileEditor.Button(Pad, y, 130, target.GoingIn ? "Extend" : "Retract", "Plays the whole movement at its real speed, here only: the craft still starts with the gear out")) target.PlayFold();
+                GUI.Label(new Rect(Pad + 138, y, 50, 25), new GUIContent("Show", "Pull it to any point of the movement, here only"));
+                float held = target.Folded, slid = GUI.HorizontalSlider(new Rect(Pad + 190, y + 7, Inner - 190, 14), held, 0, 1);
+                if (Mathf.Abs(slid - held) > 1e-4f) target.Preview = slid < .02f ? 0 : slid;
+                y += Row;
+                bool can = size.fold >= 2 && !(size.axles == 2 && size.abreast == 1), number = TruckNumber(size);
                 GUI.enabled = can;
-                on = GUI.Toggle(new Rect(Pad, y, 130, 25), size.fold < 2 || size.flat, new GUIContent("Turn wheel flat", "Folding forward or back, the wheel turns to lie flat in the wing"));
+                on = GUI.Toggle(new Rect(Pad, y, 190, 25), size.fold < 2 || size.flat, new GUIContent("Turn wheel flat", "Folding forward or back, the wheel turns to lie flat in the wing"));
                 GUI.enabled = true;
                 if (can && on != size.flat) { size.flat = on; changed = true; }
-                GUI.Label(new Rect(Pad + 138, y, 50, 25), new GUIContent("Show", "Shows it folding, here only"));
-                float held = Mathf.Max(0, target.Preview), slid = GUI.HorizontalSlider(new Rect(Pad + 190, y + 7, Inner - 190, 14), held, 0, 1);
-                if (slid != held) target.Preview = slid < .02f ? -1 : slid;
-                y += Row;
                 // several axles: the truck turns too, as on airliners
-                if (size.axles > 1 && size.Lies) changed |= ProfileEditor.Number(Pad, y, Inner, "Truck", "Degrees the truck with the wheels turns while it folds, as on airliners. 90 lays it along the leg, a minus turns it the other way", ref size.turn, -180, 180, -180, 5, "\u00b0");
-                else
+                if (!number)
                 {
                     GUI.enabled = size.axles > 1;
-                    on = GUI.Toggle(new Rect(Pad, y, Inner, 25), size.turn > 90, new GUIContent("Truck turns over", "With wheels behind one another: the truck turns upside down while it folds, as on airliners that fold it back into a pod"));
+                    on = GUI.Toggle(new Rect(Pad + 200, y, Inner - 200, 25), size.turn > 90, new GUIContent("Truck turns over", "With wheels behind one another: the truck turns upside down while it folds, as on airliners that fold it back into a pod"));
                     GUI.enabled = true;
                     if (size.axles > 1 && on != size.turn > 90) { size.turn = on ? 180 : 0; changed = true; }
                 }
                 y += Row;
+                if (number) { changed |= ProfileEditor.Number(Pad, y, Inner, "Truck", "Degrees the truck with the wheels turns while it folds, as on airliners. 90 lays it along the leg, a minus turns it the other way", ref size.turn, -180, 180, -180, 5, "\u00b0"); y += Row; }
                 rest |= ProfileEditor.Number(Pad, y, Inner, "Time", "Seconds it takes to fold", ref target.seconds, 1, 20, .5f, .5f, "s"); y += Row;
             }
             else if (size.style == GearSize.Struts)
@@ -278,7 +292,7 @@ namespace KerbachEngineering
 
         static string LoadText(float rating)
         {
-            if (!loadKnown) return "What it carries shows with three wheels on.";
+            if (!loadKnown) return "Its load shows with three wheels on.";
             if (tips) return "<color=#ff7755>The craft tips over on these wheels.</color>";
             string text = "Carries " + load.ToString("0.0#", ProfileEditor.Plain) + " t on this craft";
             return load > rating ? "<color=#ff7755>" + text + ": too much</color>" : text;
