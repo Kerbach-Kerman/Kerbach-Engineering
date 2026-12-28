@@ -38,7 +38,7 @@ def again(p): p.__init__(p.name, p.P, p.U, p.W, p.us, p.vs, p.windows, p.lines, 
 # the gondola under the right half: middle, half width, belly, all along x
 GC = PchipInterpolator((.55, 1.1, 3.2), (.175, .23, .23)); GB = PchipInterpolator((.552, .575, .612, .976, 1.445, 1.825, 2.566, 2.98, 3.10, 3.15, 3.18), (-.445, -.53, -.585, -.916, -.98, -1.006, -.97, -.916, -.85, -.78, -.70))
 GW = lambda x: .35*(math.sqrt(max(1e-4, 1-((1.22-x)/.668)**2)) if x < 1.22 else 1 if x < 2.62 else math.sqrt(max(1e-4, 1-((x-2.62)/.561)**2)))
-SPOTS = [('front', .905, .855, (-.8, .6), 0, .115), ('back', 2.835, 1.045, (.5, .8), 1), ('belly', 3.185, -.70, (1, 0), 0, .23)]
+SPOTS = [('front', .905, .855, (-1, 0), 0, .115), ('back', 2.835, 1.045, (.94, .34), 1), ('belly', 3.185, -.70, (1, 0), 0, .23)]
 
 def shape():
     R, C = 241, 121; S = np.linspace(0, L, R); P = []; W = max(length(half(x)) for x in np.linspace(RING, L, 30)); r0 = even(RIM, C-1)

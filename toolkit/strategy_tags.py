@@ -44,6 +44,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
     turret='''
         kerbach_mg15_turret interwar de; kerbach_shkas_turret interwar ussr; kerbach_edl131_turret ww2late de; kerbach_b36_turret postwar us
         kerbach_ww1_lewis_turret ww1 uk; kerbach_ww1_parabellum_turret ww1 de
+        kerbach_anm2_ball interwar us; kerbach_browning303_ball interwar uk; kerbach_mg15_ball interwar de
         kerbach_anm2_turret interwar us; kerbach_browning303_turret interwar uk; kerbach_breda_turret interwar it
         kerbach_mg131_turret ww2early de; kerbach_ubt_turret ww2early ussr; kerbach_ho103_turret ww2early jp
         kerbach_twin50_turret ww2early us; kerbach_defiant_turret ww2early uk; kerbach_hdl151_turret ww2early de
