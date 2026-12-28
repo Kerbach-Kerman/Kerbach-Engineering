@@ -44,6 +44,15 @@ namespace KerbachQA
 
         static readonly Color32 Back = new Color32(96, 120, 150, 255);
 
+        // What the game shows. Call it after WaitForEndOfFrame.
+        public static void Screen(string file)
+        {
+            var picture = new Texture2D(UnityEngine.Screen.width, UnityEngine.Screen.height, TextureFormat.RGB24, false);
+            picture.ReadPixels(new Rect(0, 0, picture.width, picture.height), 0, 0);
+            File.WriteAllBytes(file, ImageConversion.EncodeToJPG(picture, 75));
+            Object.Destroy(picture);
+        }
+
         static Look Take(Part part, Texture2D sheet, int left, int bottom, int Width, int Height)
         {
             var look = new Look();

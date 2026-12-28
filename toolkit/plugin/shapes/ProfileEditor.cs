@@ -162,7 +162,7 @@ namespace KerbachEngineering
         {
             if (!open) return;
             if (Event.current.type == EventType.Layout && Time.realtimeSinceStartup - listed > .5f && !dragging && !Pulling) Find();
-            GUI.skin = HighLogic.Skin;
+            GUI.skin = WindowStyle.Skin;
             window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + Below : High + Extra;
             window.x = Mathf.Clamp(window.x, 60 - window.width, Screen.width - 60); window.y = Mathf.Clamp(window.y, 0, Mathf.Max(0, Screen.height - 60));
             bool overWindow = window.Contains(Event.current.mousePosition);
@@ -227,6 +227,7 @@ namespace KerbachEngineering
 
         static void Window(int id)
         {
+            WindowStyle.Header();
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
             {
@@ -235,7 +236,7 @@ namespace KerbachEngineering
                 GUI.DragWindow();
                 return;
             }
-            if (GUI.Button(new Rect(8, 5, 62, 22), new GUIContent(small ? "Full" : "Small", small ? "Shows the outline and the ready-made shapes too" : "Shows only the numbers"))) { small = !small; Save(); return; }
+            if (GUI.Button(new Rect(window.width - 98, 5, 62, 22), new GUIContent(small ? "Full" : "Small", small ? "Shows the outline and the ready-made shapes too" : "Shows only the numbers"))) { small = !small; Save(); return; }
 
             if (small)
             {
@@ -526,7 +527,7 @@ namespace KerbachEngineering
             for (int i = 0; i < Presets.GetLength(0); i++)
             {
                 var place = new Rect(Right + i % 4 * (w + 5), top + i / 4 * (h + 5), w, h);
-                if (GUI.Button(place, new GUIContent("", Presets[i, 0]))) Take(Presets[i, 1]);
+                if (GUI.Button(place, new GUIContent("", Presets[i, 0]), WindowStyle.Picture)) Take(Presets[i, 1]);
                 if (Event.current.type == EventType.Repaint) Trace(Outline.Parse(Presets[i, 1]), new Vector2(1, 1), place.center, h - 14, Color.white, 1.5f);
             }
         }
