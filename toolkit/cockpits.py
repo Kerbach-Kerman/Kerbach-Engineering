@@ -6,10 +6,11 @@ Measurements are metres: x = distance behind the front end, side = to the pilot'
 KSP takes a part's -Z for the roof of an aircraft (the navball rolls by it), so the roof is Unity -Z here. The engines were built the other way up, and bend their cowling to the front end (plugin/shapes/CowlFit.cs).
 Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
+import re
 from collections import namedtuple
 from strategy_tags import tagged
 import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri
-import seafury_shape as fury
+import seafury_shape as fury, beaufighter_shape as beau
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
@@ -30,6 +31,7 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # window = (x, up, up) lower and upper edge of glazing let into the skin on both sides of a metal spine, with (x, depth) of the hollow behind it: (edges, hollow, bays' x)
 # crest = (x, half width, up) up the rounded upper end of the flat front pane from brow to its top; above it the brow is glass too
 # curve = x of the bends of windscreen side panes that are not flat
+# ('nose',): the front end is the aircraft's own closed nose, so there is no attach point
 # ('armour', x): the plate behind the pilot stands there, under a bubble hood that runs on well behind it; a deck closes the opening behind the plate
 # pit = open cockpit, no hood: hood is then ((x of the opening's rear edge, ()),), brow, arch and tail None, sill the rim right round to the rear edge, and panes only the windscreen's (or None). A dictionary, any entry may be left out:
 #   roll = radius of the leather padding on the rim, start = x where it begins; arch = padded hoop behind the windscreen, (x, side, up) from its foot to the crown; sight = how far the gun sight stands (behind, above) its usual place; stick = how far the stick stands ahead of the eyes, if not .33;
@@ -285,6 +287,11 @@ COCKPITS['seafury'] = Cockpit('Hawker Sea Fury Cockpit', 'ww2late', 'uk', fury.L
   'sea fury hawker centaurus fleet air arm royal navy fighter british cockpit canopy pilot command',
   "The pilot's office of the Sea Fury: a flat armoured windscreen and a blown bubble hood, set high on a hump so that the pilot can look down over the big engine onto a carrier's deck. The main fuel tank sits between the engine and the instrument panel, as on the real aircraft. Both ends are the Sea Fury's own deep fuselage: attach a Centaurus, press its Match button, and the cowl runs straight into it.",
   'green', fury.REAL, curve=(1.10, 1.20))
+COCKPITS['beaufighter'] = Cockpit('Bristol Beaufighter Cockpit', 'ww2late', 'uk', beau.L, beau.BODY, beau.SILL,
+  (1.22, .170, .841), (1.66, .170, 1.236), ((1.66, .565, .645), (1.66, .365, 1.05), (1.66, .170, 1.236), (1.66, 0, 1.270)), beau.HOOD, None, beau.LINES, beau.RIVETS, beau.STUDS, (), (('nose',), ('spine',)), 1.40, (1.92, 1.00), 420, 0, 300,
+  'beaufighter beau bristol hercules raf coastal command night fighter strike twin nose british cockpit canopy pilot command',
+  "The whole nose of the Beaufighter, blunt and closed, with the pilot high up behind a flat armoured windscreen and a roomy glazed cabin. It has no engine in front of it: the two big Hercules hang on the wings beside it, a little ahead of the pilot. Put a wide fuselage behind it, and guns under its floor, where the real aircraft carried four cannons.",
+  'green', panes=beau.PANES)
 PARTS = list(COCKPITS)
 # Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
 PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95 p59'
@@ -729,7 +736,7 @@ def build(out, id):
     # a seat's view shows the same frames and furniture, so the interior is written from the same meshes
     skin, frames, panes_, inside = b.obj('Skin', mat, root, 40), fr.obj('Canopy', mat, root, 40), gl.obj('Glass', glass, root, 30), off.obj('Office', of, root, 40); tri = [len(o.data.polygons) for o in (skin, frames, panes_, inside)]; print(id, 'skin, frames, glass, inside', tri, sum(tri), 'triangles'); assert sum(tri) <= 9000
     if IVA: [bpy.data.objects.remove(o) for o in (skin, panes_)]; return interior(out, id, root, (frames, inside))
-    hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in k.body[::2 if len(k.body) > 10 else 1] for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
+    hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in k.body[::4 if len(k.body) > 16 else 2 if len(k.body) > 10 else 1] for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
     if k.pit:
         if k.panes: hull(frames, 'CanopyHull', [b.at(x, m*y, z) for p in k.panes for c in p[:-3] for x, y, z in c for m in (1, -1)], 0)
         if 'rest' in k.pit: hull(frames, 'RestHull', [b.at(x, m*w, z) for x, w, t in k.pit['rest'] for m in (1, -1) for z in (t, k.body[-1][3]-.02)], 0)
@@ -854,7 +861,7 @@ TANK = '''	RESOURCE
 '''
 def config(id):
     k = COCKPITS[id]; units = round(k.fuel/5)          # a unit of liquid fuel weighs 5 kg
-    e = k.body[-1]; return tagged(CFG.format(id=id, k=k, h=k.L/2, back=-(e[3]+e[4])/2, mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units) if units else ''))
+    e = k.body[-1]; form = CFG if ('nose',) not in k.bits else re.sub(r'\tnode_stack_top.*\n', '', CFG); return tagged(form.format(id=id, k=k, h=k.L/2, back=-(e[3]+e[4])/2, mass=k.kg/1000, cost=k.cost+round(units*.8), fuel=TANK.format(units) if units else ''))
 
 IVA = 'iva' in sys.argv[3:]
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run

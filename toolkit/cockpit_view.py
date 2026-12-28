@@ -1,6 +1,6 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
-Views: front, rear, side (true side view, to lay over a drawing), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes).
+Views: front, rear, side (true side view, to lay over a drawing; side:span,middle in metres to see an engine too), top, photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -50,7 +50,7 @@ for i, v in enumerate(views):
     for o in groups['in']: o.hide_render = not inside
     if n == 'front': cam.data.lens = 50; aim(at(-1.9, -2.9, 1.75), at(L*.5, 0, .12))
     elif n == 'rear': cam.data.lens = 50; aim(at(L+2.0, -2.7, 1.75), at(L*.5, 0, .12))
-    elif n == 'side': cam.data.ortho_scale = L*1.12; aim(at(L/2, -5, .1), at(L/2, 0, .1))
+    elif n == 'side': cam.data.ortho_scale = a[0] if a else L*1.12; m = a[1] if a else L/2; aim(at(m, -5, .1), at(m, 0, .1))
     elif n == 'top': cam.data.ortho_scale = L*1.12; aim(at(L/2, 0, 5), at(L/2, 0, 0), V((1, 0, 0)))
     elif n == 'photo': cam.data.lens = a[6]; aim(at(*a[:3]), at(*a[3:6]))
     else:

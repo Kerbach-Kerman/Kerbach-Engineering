@@ -33,7 +33,7 @@ B = [q for s, w in C.values() for q in faces(s, w, lambda p: (p[0], p[1]-top+J[1
 pts = [(*uni(cw@V(v)), *uni(cw.to_3x3()@V(n))) for v, n in zip(cs.verts, cs.normals)]
 t = tempfile.mkdtemp()
 for l in ('UnityEngine.CoreModule', 'UnityEngine.SharedInternalsModule'): shutil.copy(f'{managed}/{l}.dll', t)
-P = f'{H}/plugin/shapes'; subprocess.run(['mcs', '-optimize+', f'-out:{t}/bend.exe', f'-r:{t}/UnityEngine.CoreModule.dll', f'{P}/ShapeBuilder.cs', f'{P}/CowlFit.cs', f'{P}/tests/BendTool.cs'], check=True)
+P = f'{H}/plugin/shapes'; subprocess.run(['mcs', '-optimize+', f'-out:{t}/bend.exe', f'-r:{t}/UnityEngine.CoreModule.dll', f'{P}/ShapeBuilder.cs', f'{P}/BayBuilder.cs', f'{P}/EndDoorBuilder.cs', f'{P}/CowlFit.cs', f'{P}/tests/BendTool.cs'], check=True)
 txt = '\n'.join([' '.join(map(str, [get('sides'), get('under'), get('chin'), *J, belly[0], belly[2]]))]+[l for L in (A, B, pts) for l in [str(len(L))]+[' '.join(map(repr, p)) for p in L]])
 r = subprocess.run(['mono', f'{t}/bend.exe'], input=txt, text=True, capture_output=True); assert r.returncode == 0, r.stderr+r.stdout
 R = [list(map(float, l.split())) for l in r.stdout.split('\n') if l]; back = cw.inverted(); shutil.rmtree(t)

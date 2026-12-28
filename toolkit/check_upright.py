@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np
 from mathutils import Vector as V, Quaternion as Q, Matrix
 from io_object_mu.mu import Mu
-PAIRS = 'merlin:spitfire db605:bf109g v1710:p40e vk105:yak9 r1830:f4f ash82:la5fn sakae12:a6m2 a74:cr42 clerget9b:camel oberursel:dr1 hispano8be:spad13'
+PAIRS = 'merlin:spitfire db605:bf109g v1710:p40e vk105:yak9 r1830:f4f ash82:la5fn sakae12:a6m2 a74:cr42 clerget9b:camel oberursel:dr1 hispano8be:spad13 centaurus:seafury'
 num = lambda s: [float(v) for v in s.split('//')[0].split(',')]
 def turned(cfg):
     """The turn the .cfg gives the model, in Blender's axes (Z along the engine)."""
