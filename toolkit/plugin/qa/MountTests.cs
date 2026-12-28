@@ -12,18 +12,13 @@ namespace KerbachQA
     public static class MountTests
     {
         // on = cockpit; mount = its node, part, the part's node (several allowed)
+        // and after that, for a gun, where it should point: degrees from the nose, degrees from straight up
         // match = true also presses "Match cowl to the part behind" on every part that has the button
         public static IEnumerator Run(ConfigNode node, Report.Result result, Report report, Action alive)
         {
-            AvailablePart root = Find(node.GetValue("on"));
-            var mounts = new List<Tests.Mount>();
-            foreach (string line in node.GetValues("mount"))
-            {
-                string[] words = line.Split(',').Select(w => w.Trim()).ToArray();
-                if (words.Length != 3) throw new Exception("mount needs a node, a part and the part's node: " + line);
-                mounts.Add(new Tests.Mount { RootNode = words[0], Part = Find(words[1]), PartNode = words[2] });
-            }
-            ConfigNode craft = Tests.MountCraft(root, mounts);
+            AvailablePart root;
+            List<Tests.Mount> mounts;
+            ConfigNode craft = Craft(node, out root, out mounts);
             yield return Scenes.Editor();
             alive();
             int errors = report.ErrorCount;
@@ -51,8 +46,13 @@ namespace KerbachQA
                     Vector3.Angle(part.transform.up, nose), Vector3.Angle(part.transform.up, roof), Vector3.Angle(-part.transform.forward, roof)));
                 Transform barrel = part.FindModelTransform("fireTransform");
                 if (barrel != null)
-                    result.Notes.Add(name + string.Format("the guns point {0:0} degrees away from the nose and {1:0} from straight up",
-                        Vector3.Angle(barrel.forward, nose), Vector3.Angle(barrel.forward, roof)));
+                {
+                    float ahead = Vector3.Angle(barrel.forward, nose), above = Vector3.Angle(barrel.forward, roof);
+                    result.Notes.Add(name + string.Format("the guns point {0:0} degrees away from the nose and {1:0} from straight up", ahead, above));
+                    if (m.Aim != null && (Mathf.Abs(ahead - m.Aim[0]) > 4 || Mathf.Abs(above - m.Aim[1]) > 4))
+                        result.Fail(name + string.Format("the guns should point {0:0} degrees away from the nose and {1:0} from straight up", m.Aim[0], m.Aim[1]));
+                }
+                else if (m.Aim != null) result.Fail(name + "has no fireTransform");
                 if (node.GetValue("match") == "true") Match(cockpit, part, own, name, result);
             }
             for (int i = 0; i < 5; i++) yield return null;
@@ -67,6 +67,21 @@ namespace KerbachQA
             Photo.Views(parts, Path.Combine(report.Folder, file), views);
             result.Pictures.Add(file);
             Tests.LogProblems(report, errors, result);
+        }
+
+        // The cockpit with everything on its nodes, for this test and for FireTests.
+        public static ConfigNode Craft(ConfigNode node, out AvailablePart root, out List<Tests.Mount> mounts)
+        {
+            root = Find(node.GetValue("on"));
+            mounts = new List<Tests.Mount>();
+            foreach (string line in node.GetValues("mount"))
+            {
+                string[] words = line.Split(',').Select(w => w.Trim()).ToArray();
+                if (words.Length != 3 && words.Length != 5) throw new Exception("mount needs a node, a part and the part's node, and may give two angles: " + line);
+                mounts.Add(new Tests.Mount { RootNode = words[0], Part = Find(words[1]), PartNode = words[2],
+                    Aim = words.Length == 5 ? new[] { float.Parse(words[3]), float.Parse(words[4]) } : null });
+            }
+            return Tests.MountCraft(root, mounts);
         }
 
         static AvailablePart Find(string name)

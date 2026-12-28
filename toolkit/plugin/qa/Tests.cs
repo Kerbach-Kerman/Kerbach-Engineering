@@ -19,6 +19,7 @@ namespace KerbachQA
                 case "stand": return FlightTests.Stand(node, result, report, alive);
                 case "engines": return FlightTests.Engines(node, result, report, alive);
                 case "mount": return MountTests.Run(node, result, report, alive);
+                case "fire": return FireTests.Run(node, result, report, alive);
                 case "seats": return SeatTests.Run(node, result, report, alive);
                 case "flaps": return FlapTests.Run(node, result, report, alive);
                 case "windows": return WindowTests.Run(node, result, report, alive);
@@ -134,7 +135,7 @@ namespace KerbachQA
         }
 
         // One part to join to a root: the root's node, the part, the part's own node.
-        public class Mount { public string RootNode, PartNode; public AvailablePart Part; public Quaternion Turn; }
+        public class Mount { public string RootNode, PartNode; public AvailablePart Part; public Quaternion Turn; public float[] Aim; }
 
         // Each part turned as KSP's editor does when it snaps: the shortest turn that makes the two nodes face each other.
         public static ConfigNode MountCraft(AvailablePart root, List<Mount> mounts)
