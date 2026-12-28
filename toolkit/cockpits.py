@@ -1,7 +1,7 @@
 """Cockpits, one builder for all of them: a stretch of the real aircraft's fuselage, with a framed canopy of clear glass and a furnished cockpit under it.
 Usage: python cockpits.py OUTDIR [id]   writes cockpit_<id>.mu, cockpit_iva_<id>.mu (the same cockpit seen from the seat), cockpit_<id>.cfg and ../Spaces/cockpit_iva_<id>.cfg. OUTDIR is GameData/KerbachEngineering/Parts.
 Pictures come from cockpit_sheet.py: kerbach_cockpits<n>.png (skins, four a picture), kerbach_office.png (dials, leather, walls: shared by every cockpit) and kerbach_cockpit_glass.png.
-New cockpit = one COCKPITS line at the END (its place on the pictures follows from its position), and a line in strategy_tags.py.
+New cockpit = one COCKPITS line under its id from PLACES (which fixes its place on the pictures), and a line in strategy_tags.py.
 Measurements are metres: x = distance behind the front end, side = to the pilot's right, up = above the centre of the round front end.
 KSP takes a part's -Z for the roof of an aircraft (the navball rolls by it), so the roof is Unity -Z here. The engines were built the other way up, and bend their cowling to the front end (plugin/shapes/CowlFit.cs).
 Never move the ends of a finished cockpit: saved craft depend on them."""
@@ -41,9 +41,11 @@ COCKPITS = dict(
   "The pilot's office of the Spitfire Mk IX: flat armoured windscreen, blown sliding hood and the fixed glazing that runs into the spine. The fuel tank sits between the engine and the instrument panel, as on the real aircraft, and holds 85 gallons. Both ends are the Spitfire's own narrow, deep fuselage: attach a Merlin and press its Match button, and the cowl runs straight into it.",
   'green'))
 PARTS = list(COCKPITS)
+# Places on the pictures, four a picture, fixed for all planned cockpits: never reorder. Aircraft made at the same time stand on different pictures, so their threads don't overwrite each other's paint.
+PLACES = 'spitfire f4f camel p80  bf109g la5fn dr1 me262  p40e a6m2 spad13 ki43  yak9 cr42 nieuport17 d520  meteor kikka tu95'.split()
 
 # ---- pictures
-def tile(id): i = PARTS.index(id); return i//PER+1, 4+(i % 2)*(TILE+8), 4+(i % PER)//2*(TILE+8)
+def tile(id): i = PLACES.index(id); return i//PER+1, 4+(i % 2)*(TILE+8), 4+(i % PER)//2*(TILE+8)
 def rects(id):
     """Where the pieces of one cockpit lie on its picture: half the skin (belly to crown, true to scale), the two ends and plain paint for the frames."""
     k = COCKPITS[id]; n, x, y = tile(id); s = scale(k)
