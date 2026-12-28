@@ -8,6 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
+import a6m2_shape as zero
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
 NS, NT, NH = 16, 6, 11                                  # faces from belly to sill, from sill to crown, round half a hood
 # body = (x, half width, height of the widest place, top, bottom, roundness below, roundness above: 2 = oval, more = boxier, less = peaked) per station.
@@ -17,9 +18,9 @@ NS, NT, NH = 16, 6, 11                                  # faces from belly to si
 # hood = hoops of the sliding part: (x at the sill, x at the top, half width at the sill, up there, greatest half width, up there, top, roundness); the first one, (x, how far behind, how far outside), follows the windscreen's hoop so that no gap opens between them; a short one, (x, how far outside), follows the spine's outline like the glazing behind it
 # tail = (from x, to x) of fixed rear glazing that follows the body's outline, or None
 # lines = panel joints on the skin: (points [(x, up)], rivets: 0 none, 1 one side, 2 both); rivets = rows of rivets alone; studs = fasteners (x, up); caps = (x, up) of filler caps
-# bits = ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height) on the spine, ('rail', x, x) under the hood, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
+# bits = ('mirror',) on the windscreen, ('glassbrow',) glass instead of metal above the windscreen's panes, ('scoop', (x, half width, bottom) ...) a radiator housing under the belly, open in front, ('mast', x, height, how far its top leans forward or nothing) on the spine, ('brace',) a narrow turnover brace in place of the back armour, ('breeches', side, up) two machine guns reaching into the cockpit, ('rail', x, x) under the hood, ('spine',) closes a solid spine's front behind the hood, ('keel', (x, half width at the belly, half width below, bottom) ...) a closed fairing under the belly
 # cuts = measured sections in place of the ovals, or None: (x, 25 points (half width, up) from the belly over the lower corner, the 5th, to the crown). body then only gives the overall sizes. With it, a sill point may be (x, None, up): the skin's own width at that height.
-# panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
+# panes = a hood of flat panes instead of foot, brow, arch, hood and tail: (curves of (x, side, up) for one side or right across, frame widths as in pane(), glass or not, mirrored to the left or not, faces along a curve or nothing). foot[0] and hood[-1][0] are still where the panel's hood starts and where the back armour stands; hood hoops are then (x, ((side, up), ...)).
 # bits for these: ('bulge', reach) the rear halves of the bumps over the gun breeches, whose front halves are on the engine's cowl (BULGE)
 # panel = x of the instrument panel; eye = (x, up) of the pilot's eyes; kg = empty weight, fuel = kg of fuel in the real tank of this stretch (0 = none), both my estimates unless noted
 # real, window, crest and curve are for shapes that ovals don't fit, and may be left out:
@@ -161,6 +162,21 @@ COCKPITS = dict(
    (((1.416, .085, .905), (1.416, .045, .916), (1.416, 0, .919)), ((1.590, .100, .962), (1.589, .052, .975), (1.588, 0, .979)), (.012, .045, .020, 0), True, 'across'),
    (((1.280, .110, .753), (1.2801, .1099, .7531)), ((1.35, .150, .745), (1.35, .0973, .833)), ((1.45, .205, .727), (1.442, .160, .835), (1.416, .085, .905)), ((1.55, .250, .701), (1.535, .195, .840), (1.505, .0925, .934)), ((1.625, .273, .667), (1.610, .225, .830), (1.590, .100, .962)), (.004, .040, .026, .014), True, 'both')),
   dict(roll=.017, start=1.64, arch=((1.632, .256, .672), (1.622, .248, .760), (1.614, .218, .840), (1.606, .165, .905), (1.599, .095, .950), (1.595, 0, .966)), sight=(.10, -.075), rest=((2.165, .100, .893), (2.30, .104, .872), (2.45, .100, .843), (2.62, .086, .802), (2.80, .060, .750), (2.95, .032, .705), (3.04, .008, .682)))),
+ # A6M2 Model 21: measured in a6m2_shape.py. Height 0 is the Sakae's propeller line.
+ a6m2=Cockpit('Mitsubishi A6M2 Zero Cockpit', 'ww2early', 'jp', 2.77, zero.BODY, zero.SILL,
+  (.345, .130, .703), (.685, .120, .938), ((.836, .348, .563), (.836, .200, .934), (.836, 0, 1.040)),
+  tuple((h[0][0][0], tuple(q[1:] for q in h[0]+h[1][1:])) for h in zero.HOOD), (1.562, 2.75),
+  (([(.012, .640), (.012, -.550)], 2), ([(.012, .550), (.225, .550)], 1), ([(.225, .672), (.225, .530), (.250, .504), (.500, .504), (.532, .535), (.532, .690)], 1), ([(.665, .560), (.665, -.100)], 2), ([(1.463, .565), (1.463, -.150)], 2), ([(2.565, .660), (2.565, -.480)], 2),
+   ([(.012, .060), (2.77, .060)], 1), ([(1.829, .060), (1.829, -.220)], 1), ([(2.565, .384), (2.77, .384)], 1), ([(2.565, -.217), (2.77, -.217)], 1),
+   ([(0, -.300), (.15, -.215), (.35, -.150), (.60, -.115), (.90, -.105), (1.20, -.125), (1.50, -.175), (1.80, -.245), (2.10, -.320), (2.35, -.375), (2.565, -.400), (2.77, -.412)], 0),
+   ([(.38, .333), (.38, .372), (.40, .392), (.49, .392), (.51, .372), (.51, .333), (.49, .313), (.40, .313), (.38, .333)], 0), ([(1.78, .338), (1.78, .376), (1.80, .396), (1.93, .396), (1.95, .376), (1.95, .338), (1.93, .318), (1.80, .318), (1.78, .338)], 0), ([(1.345, .560), (1.345, .500), (1.435, .500), (1.435, .560)], 0),
+   ([(.35, -.150), (.35, -.560)], 2), ([(1.20, -.125), (1.20, -.540)], 2), ([(2.10, -.320), (2.10, -.510)], 2)),
+  tuple([(x, .53), (x, -.10)] for x in (.12, .34, .56, .86, 1.06, 1.27, 1.65, 2.02, 2.20, 2.38))+tuple([(.03, u), (2.76, u)] for u in (.46, .27, .17))+tuple([(2.58, u), (2.76, u)] for u in (.56, .30, -.05, -.12))+([(.70, .535), (2.30, .545)], [(1.50, -.03), (2.55, -.05)], [(.05, -.42), (2.55, -.47)], [(2.67, .62), (2.67, -.47)]),
+  ((2.00, .504), (2.67, .504), (.30, .600), (.45, .610), (.05, .30), (.05, -.10))+tuple((x, u-.022) for x, u in ((.08, -.25), (.22, -.187), (.45, -.135), (.75, -.108), (1.05, -.113), (1.35, -.148), (1.65, -.210), (1.95, -.283), (2.22, -.348), (2.46, -.388), (2.67, -.406))),
+  (), (('brace',), ('breeches', .185, .600), ('mast', 2.385, .84, .12), *zero.bars()), .72, (1.24, .870), 215, 104, 230,
+  'a6m a6m2 zero reisen zeke mitsubishi nakajima sakae fighter japanese navy cockpit canopy pilot command',
+  "The pilot's office of the A6M2 Zero: a long hood of many small panes with a clear view all round, and the breeches of two machine guns beside the instrument panel. There is no armour anywhere; the designers were proud of the weight they saved. The fuel tank between engine and panel holds 145 litres. Both ends are the Zero's own slim fuselage: attach a Sakae 12, press its Match button, and the cowl runs straight into it.",
+  'green', None, None, None, None, zero.CUTS, zero.panes()),
  # F4F-4: sections, panel lines, wheel wells and canopy off Jumpei Temma's sheets (1/48, 246 points a metre), checked against the Duet table (width 1.39, 1.39; height 1.72). Height 0 is the propeller line.
  # The R-1830 ends 1.387 m behind its cowl's lip, .52 m ahead of the real firewall, so this part starts there and brings the bay over the wheels with it.
  f4f=Cockpit('Grumman F4F Wildcat Cockpit', 'ww2early', 'us', 2.271,
@@ -361,9 +377,11 @@ def flat_panes(k, id, fr, gl, off):
         if p == 'rear':                                  # from the hood's last hoop to the slanted frame, which follows the edge of the skin
             x0, x1 = k.tail; h = full([b.at(x0, y, z) for y, z in k.hood[-1][1]]); X = [s[0] for s in k.sill if s[0] > x0+.001]; r = full([b.at(x0, *k.hood[-1][1][0])]+[b.at(x, *edge(k, x)) for x in X]+[b.at(x1+.004, 0, upat(k, x1+.004, 0)+.002)])
             at = [0, .16]+[.16+.68*i/14 for i in range(1, 14)]+[.84, 1]; A, B_ = resample(h, at), resample(r, at); pane(fr, gl, inn, [A, [(u+v)/2 for u, v in zip(A, B_)], B_], (.022, .062, .02, .02), b.at((x0+x1)/2, 0, .3), sw, 16); continue
+        steps = None
+        if isinstance(p[-1], int): *p, steps = p         # faces along each curve
         *C, m, glass, how = p; c = [[b.at(*q) for q in w] for w in C]; mid = b.at((C[0][0][0]+C[-1][0][0])/2, 0, .25)
-        if how == 'across': pane(fr, gl if glass else None, inn, [full(w) for w in c], (m[0], m[1], m[2], m[2]), mid, sw, 6, solid=not glass)
-        else: [pane(fr, gl if glass else None, inn, [[V((e*q.x, q.y, q.z)) for q in w] for w in c], m, mid, sw, 2, solid=not glass) for e in (1, -1)]
+        if how in ('across', 'top'): pane(fr, gl if glass else None, inn, [full(w) for w in c], (m[0], m[1], m[2], m[2]), mid, sw, 2*steps if steps else 6, solid=not glass)
+        else: [pane(fr, gl if glass else None, inn, [[V((e*q.x, q.y, q.z)) for q in w] for w in c], m, mid, sw, steps or 2, solid=not glass) for e in (1, -1)]
 
 # The bumps over the breeches of the Bf 109 G's two heavy machine guns: distance from the thrust line to their crest at the firewall, every 5 degrees from 27.5 to 87.5 up from the horizontal, and to the skin under it.
 BULGE = ((.436, .437), (.480, .451), (.533, .468), (.570, .488), (.601, .512), (.629, .539), (.658, .569), (.684, .602), (.700, .631), (.701, .651), (.683, .662), (.669, .667), (.667, .667))
@@ -524,21 +542,29 @@ def inner(k, b):
     b.block(col, q, q+.022, -w, w, zs-.05, zs+.50, lean=.075); b.block(S('leather'), q-.028, q, -w+.03, w-.03, zs+.05, zs+.47, lean=.070, skip='k')
     for m in (1, -1): b.block(S('belt'), q-.034, q-.028, m*.085-.021, m*.085+.021, zs+.12, zs+.505, lean=.064, skip='k')
     # armour and head rest in front of the rear glazing
-    y, z = edge(k, xk); ht = min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
-    if k.pit: o = [(y-.014, z) for y, z in outline(k, xk)[:NS+1] if z > fl]; o += [(o[-1][0]*(1-i/4), upat(k, k.sill[-1][0], o[-1][0]*(1-i/4))-.006) for i in range(1, 5)]; pl = o+[(-y, z) for y, z in o[-2::-1]]       # a wall across the fuselage
-    for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
-    if not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
+    if ('brace',) in k.bits:                                                                                                            # no plate: a bulkhead up to the sill and a narrow turnover brace with a small pad
+        y, z = edge(k, xk); pl = [(y-.012, fl), (y-.012, z-.01), (-y+.012, z-.01), (-y+.012, fl)]; [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
+        for m in (1, -1): b.tube(S('steel'), [(xk-.012, m*.150, z-.02), (xk-.012, m*.090, ez+.02), (xk-.012, m*.045, ez+.10), (xk-.012, 0, ez+.115)], .014, 6); b.tube(S('steel'), [(xk+.30, m*.11, z-.02), (xk, m*.060, ez+.08)], .010, 6)
+        b.block(S('leather'), xk-.060, xk-.022, -.075, .075, ez-.06, ez+.03); b.block(S('steel'), xk+.10, xk+.34, -.13, .13, z-.02, z+.09)
+    else:
+        y, z = edge(k, xk); ht = min([q for q in k.body if q[0] > xk][1][3]-.05, ez+.05); pl = [(y-.012, fl), (y-.012, z), (.165, z+(ht-z)*.55), (.125, ht), (-.125, ht), (-.165, z+(ht-z)*.55), (-y+.012, z), (-y+.012, fl)]
+        if k.pit: o = [(y-.014, z) for y, z in outline(k, xk)[:NS+1] if z > fl]; o += [(o[-1][0]*(1-i/4), upat(k, k.sill[-1][0], o[-1][0]*(1-i/4))-.006) for i in range(1, 5)]; pl = o+[(-y, z) for y, z in o[-2::-1]]       # a wall across the fuselage
+        for x, o_ in ((xk, -1), (xk+.012, 1)): b.sheet(wall if o_ > 0 else S('steel') if False else wall, [(x, *p) for p in pl], (o_, 0, 0))
+        if not k.pit: b.block(S('leather'), xk-.055, xk, -.085, .085, ez-.095, ez+.045); b.block(S('steel'), xk+.02, xk+.06, -.12, -.04, z+.05, z+.13); b.block(S('steel'), xk+.02, xk+.06, .04, .12, z+.05, z+.13)      # oxygen or radio behind it
+    for q_ in k.bits:                                                                                                                   # rear ends of the machine guns, either side of the sight
+        if q_[0] == 'breeches':
+            for m in (1, -1): y, z = m*q_[1], q_[2]; b.block(S('black'), xp-.16, xp+.075, y-.030, y+.030, z-.040, z+.045); b.block(S('steel'), xp+.075, xp+.105, y-.016, y+.016, z-.012, z+.020); b.tube(S('steel'), [(xp+.02, y+m*.030, z+.01), (xp+.02, y+m*.062, z+.012)], .008, 6)
     if k.window:                                                                                                                       # the spine's front, scooped on both sides
         x1 = k.window[0][0][0]; s = hollow(k, x1+.002); s += [p for p in outline(k, x1+.002)[NS+NT-1:]]; b.sheet(wall, [(x1+.002, y, z_-.003) for y, z_ in s+[(-y, z_) for y, z_ in s[-2::-1]]], (-1, 0, 0))
     if k.tail:                                                                                                                         # shelf under the rear glazing
         x1 = k.sill[-1][0]
         if k.panes:                                                                                                                    # level shelf, and the skin's inside from there up to the slanted frame
-            z = edge(k, xk)[1]-.012; X = [xk+(x1-.02-xk)*i/6 for i in range(7)]; c = [[b.at(x, y, u) for y, u in (lambda p: [on_cut(p, find(p, z+(max(z, edge(k, x)[1])-z)*j/4, 1)) for j in range(5)])([(q[0]-t*.6, q[1]) for q in cut_at(k, x)])] for x in X]
+            z = edge(k, xk)[1]-.012; x2_ = x1-(.15 if ('brace',) in k.bits else .02); X = [xk+(x2_-xk)*i/6 for i in range(7)]; c = [[b.at(x, y, u) for y, u in (lambda p: [on_cut(p, find(p, z+(max(z, edge(k, x)[1])-z)*j/4, 1)) for j in range(5)])([(q[0]-t*.6, q[1]) for q in cut_at(k, x)])] for x in X]
             for p, r_, x_, x2 in zip(c, c[1:], X, X[1:]):
                 b.sheet(wall, [(x_, -p[0].x, z), (x2, -r_[0].x, z), (x2, r_[0].x, z), (x_, p[0].x, z)], (0, 0, 1))
                 for j in range(4):
                     for m in (1, -1): b.face([V((m*v.x, v.y, v.z)) for v in (p[j], r_[j], r_[j+1], p[j+1])], [office(k.wall, .1+.2*e, .1+.2*d) for e, d in ((0, 0), (1, 0), (1, 1), (0, 1))], V((-m, 0, 0)))
-            q = [(v.x, -v.y) for v in c[-1]]; b.sheet(wall, [(x1-.02, y, u) for y, u in q+[(-y, u) for y, u in q[::-1]]], (-1, 0, 0))
+            q = [(v.x, -v.y) for v in c[-1]]; b.sheet(wall, [(x2_, y, u) for y, u in q+[(-y, u) for y, u in q[::-1]]], (-1, 0, 0))
         else:
             c = [(x, *edge(k, x)) for x in [xk+(x1-xk)*i/3 for i in range(4)]]
             for p, r_ in zip(c, c[1:]): b.sheet(wall, [(p[0], -p[1], p[2]-.012), (r_[0], -r_[1], r_[2]-.012), (r_[0], r_[1], r_[2]-.012), (p[0], p[1], p[2]-.012)], (0, 0, 1))
@@ -584,10 +610,10 @@ def build(out, id):
         if bit[0] == 'bar':                                                                                # frame bar along the hood, or round it, on the measured hoops
             for m in (1, -1): fr.tube(P('plain'), [(x, m*y, z) for x, y, z in bit[1]], .010, 6)
         if bit[0] == 'mast':
-            x, h = bit[1:]; z = upat(k, x, 0)-.01
+            x, h, *lean = bit[1:]; z = upat(k, x, 0)-.01; tilt = lambda u: (u-z)/h*(lean[0] if lean else 0)
             for (z0, w0, t0), (z1, w1, t1) in zip(((z, .055, .014), (z+h*.95, .024, .007)), ((z+h*.95, .024, .007), (z+h, .006, .003))):
                 for m in (1, -1):
-                    for a, c in ((-1, 0), (0, 1)): e = lambda w, t, u: (u*w, m*t*(1-abs(u))); (p0, q0), (p1, q1), (p2, q2), (p3, q3) = e(w0, t0, a), e(w0, t0, c), e(w1, t1, c), e(w1, t1, a); fr.sheet(P('plain'), [(x+p0, q0, z0), (x+p1, q1, z0), (x+p2, q2, z1), (x+p3, q3, z1)], (a+c, m*3, 0))
+                    for a, c in ((-1, 0), (0, 1)): e = lambda w, t, u: (u*w, m*t*(1-abs(u))); (p0, q0), (p1, q1), (p2, q2), (p3, q3) = e(w0, t0, a), e(w0, t0, c), e(w1, t1, c), e(w1, t1, a); fr.sheet(P('plain'), [(x+p0-tilt(z0), q0, z0), (x+p1-tilt(z0), q1, z0), (x+p2-tilt(z1), q2, z1), (x+p3-tilt(z1), q3, z1)], (a+c, m*3, 0))
         if bit[0] == 'scoop': scoop(k, id, b, fr, bit[1:])
         if bit[0] == 'spine': spine(k, id, fr, off)
         if bit[0] == 'keel': keel(k, id, fr, bit[1:])
@@ -598,7 +624,7 @@ def build(out, id):
     # a seat's view shows the same frames and furniture, so the interior is written from the same meshes
     skin, frames, panes_, inside = b.obj('Skin', mat, root, 40), fr.obj('Canopy', mat, root, 40), gl.obj('Glass', glass, root, 30), off.obj('Office', of, root, 40); tri = [len(o.data.polygons) for o in (skin, frames, panes_, inside)]; print(id, 'skin, frames, glass, inside', tri, sum(tri), 'triangles'); assert sum(tri) <= 9000
     if IVA: [bpy.data.objects.remove(o) for o in (skin, panes_)]; return interior(out, id, root, (frames, inside))
-    hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in k.body for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
+    hull(skin, 'SkinHull', [b.at(s_[0], m*y, z) for s_ in k.body[::2 if len(k.body) > 10 else 1] for y, z in outline(k, s_[0])[::2] for m in (1, -1) if not opened(k, s_[0]) or z <= edge(k, s_[0])[1]+1e-6], 0)
     if k.pit:
         if k.panes: hull(frames, 'CanopyHull', [b.at(x, m*y, z) for p in k.panes for c in p[:-3] for x, y, z in c for m in (1, -1)], 0)
         if 'rest' in k.pit: hull(frames, 'RestHull', [b.at(x, m*w, z) for x, w, t in k.pit['rest'] for m in (1, -1) for z in (t, k.body[-1][3]-.02)], 0)
