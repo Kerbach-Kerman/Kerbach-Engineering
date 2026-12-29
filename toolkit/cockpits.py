@@ -1142,6 +1142,10 @@ PART
 	{{
 		name = ModuleWingCommander
 	}}
+	MODULE:NEEDS[BDArmory]
+	{{
+		name = BDModulePilotAI
+	}}
 	RESOURCE
 	{{
 		name = ElectricCharge
