@@ -52,6 +52,16 @@ static class FittingTests
         return s;
     }
 
+    // does a line of this length from a point go through a triangle?
+    static bool Crosses(Vector3 from, Vector3 way, float far, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 e = b - a, f = c - a, p = Vector3.Cross(way, f); float det = Vector3.Dot(e, p);
+        if (Mathf.Abs(det) < 1e-9f) return false;
+        Vector3 t = from - a; float u = Vector3.Dot(t, p) / det; if (u < 0 || u > 1) return false;
+        Vector3 q = Vector3.Cross(t, e); float v = Vector3.Dot(way, q) / det; if (v < 0 || u + v > 1) return false;
+        float at = Vector3.Dot(f, q) / det; return at > 0 && at < far;
+    }
+
     static int Against(MeshData m, Body body, out float far)
     {
         int against = 0; far = 0;
@@ -153,6 +163,27 @@ static class FittingTests
             float over = b.plain.mesh.vertices.Where(v => new Vector2(v.x, v.y - s.middle.y).magnitude < .55f && v.z < 0).Select(v => Vector3.Dot(v - s.mountAt, s.mountWay)).DefaultIfEmpty(-1).Max();
             Check(over < 0, "the skin comes through a turret spot's floor by " + over);
         }
+        // every turret with a ring stands in its fairing: the wall of its collar, 17 cm deep, comes through the skin nowhere, and no gap is left round it
+        foreach (float collar in new[] { .50f, .56f, .625f, .63f, .64f, .72f })
+            foreach (float wide in new[] { 1.3f, 1.7f, 2.4f })
+                foreach (float end in new[] { 1, .7f })
+                {
+                    Fitting t = Fitting.New(2); t.mount = 1; t.length = t.height = ShapeBuilder.SpotFor(collar);
+                    Body b = Part(null, 5, wide * end, wide * end, wide, wide, 0, t).Build(); Spot s = b.spots[0]; string name = "collar of " + collar + " m on a fuselage of " + wide + " m, rear " + end;
+                    if (!s.fits) { if (collar < wide * .45f) Check(false, name + ": no room"); continue; }
+                    float gap = b.inner.vertices.Max(v => Vector3.ProjectOnPlane(v - s.mountAt, s.mountWay).magnitude) - collar;
+                    Check(gap < .001f, name + ": a gap of " + gap);
+                    int through = 0;
+                    for (int i = 0; i < 72; i++)
+                        foreach (float deep in new[] { .006f, .05f, .10f, .144f, .175f })
+                        {
+                            float a = i * 5 * Mathf.Deg2Rad; Vector3 along = Vector3.ProjectOnPlane(Vector3.up, s.mountWay).normalized, foot = s.mountAt - s.mountWay * deep;
+                            Vector3 across = along * Mathf.Cos(a) + Vector3.Cross(along, s.mountWay) * Mathf.Sin(a);
+                            for (int k = 0; k < b.skin.triangles.Count; k += 3)
+                                if (Crosses(foot + across * (collar - .1f), across, .1f, b.skin.vertices[b.skin.triangles[k]], b.skin.vertices[b.skin.triangles[k + 1]], b.skin.vertices[b.skin.triangles[k + 2]])) { through++; break; }
+                        }
+                    if (collar < wide * (1 + end) / 2 * .6f) Check(through == 0, name + ": comes through at " + through + " of 360 places");
+                }
         // no room: left out, and said so; two in one place: the first stays
         Check(!Part(null, 1, 1, 1, 1, 1, 0, Fitting.New(2)).Build().spots[0].fits, "a turret spot longer than its part");
         Body two = Sound(Part(null, 4, 1.5f, 1.5f, 1.5f, 1.5f, 0, new Fitting(), new Fitting { at = .55f }, new Fitting { at = .8f }), "two in one place", 2);
@@ -192,6 +223,11 @@ static class FittingTests
         Fitting dome = Fitting.New(1); dome.place = .5f; dome.at = .72f; dome.length = 1.1f; dome.height = .75f; dome.rise = .38f; dome.slim = true; dome.bars = 3;
         Fitting metal = Fitting.New(1); metal.glass = false; metal.slim = true; metal.at = .3f; metal.length = 1.2f; metal.height = .4f; metal.rise = .16f; metal.both = true;
         Write(folder + "/b.json", Part(null, 6, 1.1f, 1.3f, 1.6f, 1.8f, .05f, dome, metal, new Fitting { count = 3, at = .72f, length = .55f, height = .4f, round = .35f, gap = .14f, both = true, place = .28f, bars = 1 }, new Fitting { place = 0, at = .7f, length = 1.2f, height = .6f, bars = 3, rails = 1, round = .3f }).Build());
+        // turret spots as wide as the MV-3, the Delta and the Bristol make them, and one for the Sperry ball
+        var row = new List<Fitting>(); float[] collars = { .50f, .63f, .72f, .625f };
+        for (int i = 0; i < 4; i++) { Fitting spot = Fitting.New(Fitting.Turret); spot.at = .875f - .25f * i; spot.length = spot.height = ShapeBuilder.SpotFor(collars[i]); row.Add(spot); }
+        Fitting.Number(row);
+        Write(folder + "/e.json", Part(null, 8, 1.7f, 1.7f, 1.7f, 1.7f, 0, row.ToArray()).Build());
         // the part as it comes from the parts list, with what the window's buttons add
         Fitting small = Fitting.New(Fitting.Turret), eye = Fitting.New(Fitting.Blister); eye.gun = eye.both = true; eye.place = .25f;
         var one = new List<Fitting> { small, eye }; Fitting.Number(one);

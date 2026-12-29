@@ -640,6 +640,11 @@ namespace KerbachEngineering.Shapes
             Real(mesh, first, first + 1, first + 2); Real(mesh, first, first + 2, first + 3);
         }
 
+        /// <summary>The turret spot that fits a turret with a collar of this radius: its ring lies just under the collar's edge, so that no gap shows and the collar's wall
+        /// (it reaches 17 cm down, for turrets that stand on bare skin) stays inside the fairing.</summary>
+        public static float SpotFor(float collar) { return 2 * (collar - .01f); }
+        const float Collared = .185f;                           // how far down the fairing leaves room for that wall
+
         // a level ring on a fairing that rises from the skin, with a floor for the turret's foot
         static float Turret(Body body, MeshData skin, Fitted fit, Vector3[] foot)
         {
@@ -663,7 +668,14 @@ namespace KerbachEngineering.Shapes
             for (int s = 1; s < 5; s++)
             {
                 float t = s / 5f;
-                rise.Add(Each(foot, i => { Vector3 up = shoulder[i] - foot[i]; return foot[i] + (up - n * Vector3.Dot(up, n)) * t + n * Vector3.Dot(up, n) * (t + .35f * t * (1 - t)); }));
+                rise.Add(Each(foot, i =>
+                {
+                    Vector3 up = shoulder[i] - foot[i]; float drop = Vector3.Dot(up, n); up -= n * drop;
+                    if (Vector3.ProjectOnPlane(foot[i] - on.c, n).sqrMagnitude > (r + track) * (r + track)) return foot[i] + up * t + n * drop * (t + .35f * t * (1 - t));
+                    // the foot is narrower than the ring: straight down past the turret's collar, and only then in to the foot
+                    float wall = Mathf.Min(Collared, drop * .97f), deep = s > 2 ? wall * (5 - s) / 2 : Mathf.Lerp(drop, wall, s / 3f);
+                    return foot[i] + up * (s > 2 ? 1 : s / 3f) + n * (drop - deep);
+                }));
             }
             rise.Add(shoulder);
             Sheet(skin, on, rise, false);

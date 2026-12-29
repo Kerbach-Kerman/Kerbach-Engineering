@@ -15,7 +15,7 @@ class B(S):
 
 R, HALF = .559, .410                                    # the real ball is 44 inches across; half its width between the flat sides
 LAT = math.asin(HALF/R)
-PANES = ((33, 50, 5, 21, 4), (61, 100, 4, 27, 0), (109, 133, 4, 27, 0))     # windows, two by two: from and to in degrees round the ball (0 ahead, 90 away from the aircraft), from and to in degrees sideways, slope
+PANES = ((33, 50, 5, 21, 4), (61, 100, 4, 27, 0), (109, 133, 4, 27, 0), (24, 60, 27, 42, 0))     # windows, two by two: from and to in degrees round the ball (0 ahead, 90 away from the aircraft), from and to in degrees sideways, slope
 Ball = namedtuple('Ball', 'title short kg rounds rpm cost tags text pitch_speed yaw_speed')
 BALLS = dict(twin50_turret=Ball('Sperry Ball Turret', 'Sperry Ball', 400, 1000, 1600, 900, 'sperry ball turret browning m2 50cal 12.7mm machinegun american b17 b24 belly ww2 kerbach',
     "The ball under the belly of the B-17, with two .50 caliber guns. It turns all the way round and swings from level to straight out, but it can not aim back at the aircraft it hangs from. There is room for one kerbal, who climbs in at the back; the guns also fire without one. It holds 1,000 rounds and also draws from other .50 cal ammunition boxes. Works on the belly, the back or the nose. Needs a supply of .50 cal ammunition.", 30, 45))      # kg is my estimate, without ammunition; speeds from the 1944 handbook
@@ -77,7 +77,7 @@ def sperry(out, id='twin50_turret'):
             b.face([b.p(X, q*G+r_*p, r_*z) for r_, p, z in ((.044, p0, q0), (.044, p1, q1), (.026, p1, q1), (.026, p0, q0))], [b.at('metal', *z) for z in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 0, 1)))
     O = [y.make('SperryRing', skin, yaw, AIM), b.make('SperryBall', skin, pitch, AIM), g.make('Cowl', mat, pitch, AIM)]
     import turret_iva as inner, glazing                  # what stands in the ball; as built the gunner's head is towards the aircraft, and KerbachCrew.dll turns GunnerSeat over when the turret sits on top of one
-    man = empty('GunnerSeat', (0, 0, 0), 0, pitch); man.rotation_euler = (0, math.pi, 0); br, fit, _ = inner.furniture(inner.INTERIORS['sperry']); O += [w_.make('BallGlass', glazing.glass(), O[1], AIM), br.make('Breech', mat, man, AIM), fit.make('Fittings', inner.paint(), man, AIM)]; print(id, 'total', sum(len(o.data.polygons) for o in O), 'triangles')
+    man = empty('GunnerSeat', (0, 0, 0), 0, pitch); man.rotation_euler = (0, math.pi, 0); br, fit, _, chair = inner.furniture(inner.INTERIORS['sperry']); O += [w_.make('BallGlass', glazing.glass(), O[1], AIM), br.make('Breech', mat, man, AIM), fit.make('Fittings', inner.paint(), man, AIM), chair.make('GunnerChair', inner.paint(), man, AIM)]; print(id, 'total', sum(len(o.data.polygons) for o in O), 'triangles')
     circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]
     hull(O[0], 'RingHull', [AIM@V((.615*p, h, .615*q)) for h in (-.10, .02) for p, q in circle], 0)
     pt = lambda t, a: b.p(P-R*math.cos(a)*math.cos(t), R*math.sin(a), R*math.cos(a)*math.sin(t))

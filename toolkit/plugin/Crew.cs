@@ -18,8 +18,8 @@ namespace KerbachEngineering
     /// <summary>Where a cockpit's kerbals sit, in the part's own axes. Read once per interior.</summary>
     class CrewSeats
     {
-        public struct Seat { public Vector3 eyes; public Quaternion turn; public string on; }     // on = the part's transform that he turns with, or null for the part itself
-        public const string Prefix = "kerbachCockpit_", Turret = "kerbachTurret_", Gunner = "GunnerSeat";
+        public struct Seat { public Vector3 eyes; public Quaternion turn; public string on; public Vector3 top; }     // top = how much further up and ahead he and his chair sit in a ball turret on top of an aircraft; on = the part's transform that he turns with, or null for the part itself
+        public const string Prefix = "kerbachCockpit_", Turret = "kerbachTurret_", Gunner = "GunnerSeat", Chair = "GunnerChair";
         static readonly Vector2 Usual = new Vector2(-0.18f, 0.08f);                     // when the interior doesn't say: right for a tight closed hood
         static readonly Quaternion Hang = Quaternion.Euler(90f, 180f, 0f);              // how KSP hangs an interior in its part (InternalModel.OnUpdate)
         static readonly Dictionary<string, List<Seat>> known = new Dictionary<string, List<Seat>>();
@@ -44,9 +44,11 @@ namespace KerbachEngineering
             if (config != null && name.StartsWith(Turret))
             {
                 string[] at = (config.GetValue("kerbachCrewAt") ?? "").Split(',');
-                float side, high, front;
+                string[] above = (config.GetValue("kerbachCrewTop") ?? "").Split(',');
+                float side, high, front, more, fore;
+                Vector3 top = above.Length == 2 && Number(above[0], out more) && Number(above[1], out fore) ? new Vector3(0f, more, fore) : Vector3.zero;
                 if (at.Length == 4 && Number(at[1], out side) && Number(at[2], out high) && Number(at[3], out front))
-                    seats.Add(new Seat { eyes = new Vector3(-side, high, front), turn = Quaternion.identity, on = at[0].Trim() });      // + is left in the turrets' tables
+                    seats.Add(new Seat { eyes = new Vector3(-side, high, front), turn = Quaternion.identity, on = at[0].Trim(), top = top });      // + is left in the turrets' tables
                 return seats;                                                           // none without that line: an older turret has painted windows
             }
             if (inside == null || config == null) { Debug.LogWarning("[KerbachCrew] no interior " + name); return seats; }
@@ -365,6 +367,7 @@ namespace KerbachEngineering
         readonly Dictionary<Part, List<CrewFigure>> crews = new Dictionary<Part, List<CrewFigure>>();
         readonly List<Part> gone = new List<Part>();
         readonly HashSet<Part> turned = new HashSet<Part>();                            // ball turrets whose gunner's seat has been put the right way up
+        readonly HashSet<Part> above = new HashSet<Part>();                             // those of them that sit on top of their aircraft
         readonly HashSet<ProtoCrewMember> failed = new HashSet<ProtoCrewMember>();
         float next;
 
@@ -396,20 +399,25 @@ namespace KerbachEngineering
                 if (part == null) continue;
                 List<CrewSeats.Seat> seats = CrewSeats.Of(part);
                 if (seats == null) continue;
-                if (seats[0].on == CrewSeats.Gunner && turned.Add(part)) TurnOver(part);
+                if (seats[0].on == CrewSeats.Gunner && turned.Add(part)) if (TurnOver(part, seats[0].top)) above.Add(part);
                 Seat(part, seats);
             }
             gone.Clear();
             foreach (Part part in crews.Keys) if (part == null || part.State == PartStates.DEAD) gone.Add(part);
             foreach (Part part in gone) { foreach (CrewFigure f in crews[part]) f.Remove(); crews.Remove(part); }
-            turned.RemoveWhere(p => p == null);
+            turned.RemoveWhere(p => p == null); above.RemoveWhere(p => p == null);
         }
 
-        /// <summary>The same rule as in TurretView.cs: on top of an aircraft the gunner sits with his head away from it.</summary>
-        static void TurnOver(Part part)
+        /// <summary>The same rule as in TurretView.cs: on top of an aircraft the gunner sits with his head away from it. There he has more room above him,
+        /// so his chair moves up, and he with it.</summary>
+        static bool TurnOver(Part part, Vector3 top)
         {
             Transform seat = part.FindModelTransform(CrewSeats.Gunner), craft = part.vessel.ReferenceTransform;
-            if (seat != null && craft != null && Vector3.Dot(part.transform.up, -craft.forward) > 0.3f) seat.localRotation *= Quaternion.Euler(0f, 0f, 180f);
+            if (seat != null && craft != null && Vector3.Dot(part.transform.up, -craft.forward) > 0.3f) seat.localRotation *= Quaternion.Euler(0f, 0f, 180f); else return false;
+            Transform chair = part.FindModelTransform(CrewSeats.Chair);
+            if (chair == null) return false;                                            // an older model: its chair can't move
+            chair.localPosition += top;
+            return true;
         }
 
         void Seat(Part part, List<CrewSeats.Seat> seats)
@@ -434,7 +442,9 @@ namespace KerbachEngineering
             for (int i = 0; i < sits.Length; i++)
             {
                 if (sits[i] == null || seats[i].turn.w == 0f && seats[i].turn.x == 0f && seats[i].turn.y == 0f && seats[i].turn.z == 0f || failed.Contains(sits[i])) continue;
-                CrewFigure f = CrewFigure.Make(part, sits[i], i, seats[i]);
+                CrewSeats.Seat seat = seats[i];
+                if (above.Contains(part)) seat.eyes += seat.top;
+                CrewFigure f = CrewFigure.Make(part, sits[i], i, seat);
                 if (f == null) { failed.Add(sits[i]); continue; }
                 figures.Add(f);
                 Debug.Log("[KerbachCrew] " + sits[i].name + " sits in " + part.partInfo.title);

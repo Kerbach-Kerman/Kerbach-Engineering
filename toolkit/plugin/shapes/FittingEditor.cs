@@ -82,7 +82,7 @@ namespace KerbachEngineering
             y += row;
             if (now.kind == Fitting.Turret)
             {
-                changed |= Number(x, y, RightWide, "Across", "The width of its ring. Most of our turrets need 0.9 to 1.3 m", ref now.length, .3f, 2.5f, .1f, .025f, "m"); y += row;
+                changed |= Number(x, y, RightWide, "Across", "The width of its ring. A turret put on it sets this by itself", ref now.length, .3f, 2.5f, .1f, .025f, "m"); y += row;
                 changed |= Number(x, y, RightWide, "Raised", "How far the ring stands off the skin", ref now.rise, 0, .6f, 0, .01f, "m"); y += row;
                 changed |= Number(x, y, RightWide, "Tilt", "Leans the turret forward, or back below 0", ref now.tilt, -30, 30, -45, 1, "\u00b0");
             }

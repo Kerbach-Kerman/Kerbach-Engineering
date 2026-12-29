@@ -40,7 +40,12 @@ namespace KerbachQA
             AttachNode front = body.FindAttachNode("top");
             Tests.Snap(craft, cockpit, "top", front.position, front.orientation, "bottom");
             string file = Path.Combine(report.Folder, "turrets.craft");
-            craft.Save(file);
+            // once through the hangar, where every spot takes the width of its turret
+            yield return Tests.Load(craft, info, turrets.Count + 2, report, summary);
+            if (summary.Problems.Count > 0) yield break;
+            yield return ShapeTests.Settle(alive);
+            Fairings(turrets.Count, report);
+            EditorLogic.fetch.ship.SaveShip().Save(file);
 
             int lines = report.CrewLines.Count;
             yield return Scenes.Runway(file, turrets.Count + 8, true);
@@ -71,7 +76,7 @@ namespace KerbachQA
             string sheet = "turrets_" + standing[0].partInfo.name + ".jpg";
             Photo.Views(new List<Part> { root }, Path.Combine(report.Folder, sheet), standing.SelectMany(p => Views(root, p)).ToList());
             summary.Pictures.Add(sheet);
-            summary.Notes.Add("pictures, three for each: from the front right, the right side, from behind on the left; " + string.Join(", ", standing.Select(p => p.partInfo.name).ToArray()));
+            summary.Notes.Add("pictures, four for each: from the front right, the right side, from behind on the left, from ahead; " + string.Join(", ", standing.Select(p => p.partInfo.name).ToArray()));
 
             // guns to the side, away from each other
             Action aside = () => { foreach (Part p in standing) { Transform yaw = p == null ? null : p.FindModelTransform("yawTransform"); if (yaw != null) yaw.localRotation = Quaternion.Euler(0, 90, 0); } };
@@ -101,6 +106,26 @@ namespace KerbachQA
                 results[p].Seconds = Time.realtimeSinceStartup - began;
             }
             report.Write();
+        }
+
+        // Is the ring of each turret spot just inside its turret's collar? Wider leaves a green gap, narrower lets the collar through the fairing.
+        static void Fairings(int count, Report report)
+        {
+            Part body = EditorLogic.fetch.ship.parts[0];
+            PartModule shape = Reach.Module(body, "KerbachProceduralFuselage");
+            string[] spots = ((string)Reach.Get(shape, "fittings")).Split('|');
+            for (int i = 0; i < count; i++)
+            {
+                AttachNode at = body.FindAttachNode("mount" + (i + 1));
+                Report.Result result = report.Add("fairing on mount" + (i + 1) + ": " + (at.attachedPart == null ? "nothing" : at.attachedPart.partInfo.name));
+                if (at.attachedPart == null) { result.Fail("no turret hangs there"); continue; }
+                Transform t = at.attachedPart.FindModelTransform("TurretRing") ?? at.attachedPart.FindModelTransform("SperryRing") ?? at.attachedPart.FindModelTransform("Core");
+                float collar = t.GetComponent<MeshFilter>().sharedMesh.bounds.extents.x, ring = float.Parse(spots[i].Split(',')[3], System.Globalization.CultureInfo.InvariantCulture) / 2;
+                float off = (at.attachedPart.transform.position - body.transform.TransformPoint(at.position)).magnitude;
+                result.Notes.Add("collar " + collar.ToString("0.000") + " m, ring " + ring.ToString("0.000") + " m, turret " + off.ToString("0.000") + " m from its point");
+                if (ring > collar || ring < collar - .02f) result.Fail("the ring's radius is " + ring.ToString("0.000") + " m, the collar's " + collar.ToString("0.000") + " m");
+                if (off > .01f) result.Fail("the turret stands " + off.ToString("0.000") + " m off its point");
+            }
         }
 
         static void Look(Part p, bool under, Vessel vessel, Report report, int lines, Dictionary<Part, Transform> heads, Dictionary<Part, Vector3> before, Report.Result result)
@@ -152,7 +177,7 @@ namespace KerbachQA
         {
             Vector3 at = root.transform.InverseTransformPoint(turret.transform.position + turret.transform.up * 0.35f);
             float up = at.z > 0 ? 0.35f : -0.35f;
-            return new[] { new Vector3(0.8f, 0.7f, up), new Vector3(1, 0, up / 3), new Vector3(-0.7f, -0.8f, up) }.Select(d => new Photo.View { From = d, At = at, Distance = 3 }).ToArray();
+            return new[] { new Vector3(0.8f, 0.7f, up), new Vector3(1, 0, up / 3), new Vector3(-0.7f, -0.8f, up), new Vector3(0.15f, 1, up * 0.6f) }.Select(d => new Photo.View { From = d, At = at, Distance = 3 }).ToArray();
         }
 
         static AvailablePart Find(string name)

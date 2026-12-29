@@ -50,9 +50,78 @@ namespace KerbachEngineering
         {
             foreach (Fitting f in Fitted) f.Tidy();
             bool enough = Fitting.Number(Fitted);
+            FitTurrets();
             fittings = Fitting.Join(Fitted);
             Edited();
             return enough;
+        }
+
+        // ---- a turret spot takes the width of the turret on it: too narrow and the turret's collar comes through the fairing, too wide and a gap shows round it
+
+        // the collar of our turrets by the name of its mesh, and what was found on a part
+        static readonly string[] Collars = { "TurretRing", "SperryRing", "Core" };
+        readonly Dictionary<Part, MeshFilter> collars = new Dictionary<Part, MeshFilter>();
+
+        // 0 for whatever has no collar of a turret's size, such as an open gun mount
+        float CollarOf(Part turret)
+        {
+            if (turret == null || turret.partInfo == null || !turret.partInfo.name.EndsWith("turret")) return 0;
+            MeshFilter found;
+            if (!collars.TryGetValue(turret, out found) || found == null)
+            {
+                found = null;
+                foreach (string name in Collars)
+                {
+                    Transform t = found == null ? turret.FindModelTransform(name) : null;
+                    if (t != null) found = t.GetComponent<MeshFilter>();
+                }
+                if (found == null || found.sharedMesh == null) return 0;
+                collars[turret] = found;
+            }
+            Vector3 size = found.sharedMesh.bounds.extents;
+            float radius = Mathf.Max(size.x, Mathf.Max(size.y, size.z)) * Mathf.Abs(found.transform.lossyScale.x / part.transform.lossyScale.x);       // TweakScale's size too
+            return radius < .3f ? 0 : radius;
+        }
+
+        // the widest on this part and its copies in symmetry, so that all agree
+        float CollarOn(int index)
+        {
+            float widest = 0;
+            var all = new List<Part> { part }; all.AddRange(part.symmetryCounterparts);
+            foreach (Part p in all)
+            {
+                var module = p == null ? null : p.Modules.GetModule<KerbachProceduralFuselage>();
+                if (module == null || index >= module.Fitted.Count) continue;
+                Fitting f = module.Fitted[index];
+                foreach (int mount in new[] { f.mount, f.mirrorMount })
+                {
+                    AttachNode node = mount > 0 ? p.FindAttachNode("mount" + mount) : null;
+                    if (node != null) widest = Mathf.Max(widest, CollarOf(node.attachedPart));
+                }
+            }
+            return widest;
+        }
+
+        bool FitTurrets()
+        {
+            bool changed = false;
+            for (int i = 0; i < Fitted.Count; i++)
+            {
+                if (Fitted[i].kind != Fitting.Turret) continue;
+                float collar = CollarOn(i); if (collar == 0) continue;
+                float wide = ShapeBuilder.SpotFor(collar);
+                if (Mathf.Abs(Fitted[i].length - wide) < .002f) continue;
+                Fitted[i].length = wide; Fitted[i].Tidy(); changed = true;
+            }
+            return changed;
+        }
+
+        // in the editor: did a turret come, or change its size? No undo step of its own: undoing it would only bring it back
+        void WatchTurrets()
+        {
+            if (!FitTurrets()) return;
+            fittings = Fitting.Join(Fitted);
+            Edited(false);
         }
 
         // on the other side of the craft, left and right change places

@@ -18,6 +18,7 @@ Interior = namedtuple('Interior', 'r half panes front muzzle guns')
 INTERIORS = dict(sperry=Interior(R, HALF, PANES, .192, 1.130, (('anm2', .305, 0), ('anm2', -.305, 0))))
 GUNNER = (0, .05, -.02)                                 # the eyes of the kerbal seen from outside: side, up, ahead, from the ball's middle; up is towards the aircraft
 SIT = GUNNER[1]-.405
+ON_TOP = (.15, .11)                                     # on top of an aircraft his head points away from it, where there is room: he and his chair (mesh GunnerChair) sit this much further up and ahead, or his face would be behind the ball's solid front
 EYE, SIGHT = (-.10, .04), (.40, -.10)                   # (ahead of the ball's middle, up) of the kerbal's eyes and of the gunsight's housing
 
 def material(name, shader, tex, bump=None, cut=None):
@@ -45,9 +46,10 @@ def furniture(k):
     for q in (1, -1): n.blk('dark', sx-.004, sx+.004, sy, ey+.060, .004, q*.056, own=True, skip='b')
     n.blk('dark', sx-.004, sx+.004, ey+.060, ey+.068, .060, own=True); z = I(L); z.face([z.p(sx, a, ey+u) for a, u in ((-.052, -.052), (.052, -.052), (.052, .052), (-.052, .052))], [z.at('reticle', *q) for q in ((0, 1), (1, 1), (1, 0), (0, 0))], V((0, 0, -1)))
     for q in (1, -1): n.blk('dark', sx+.006, sx+.034, sy-.170, sy-.040, .014, q*.125, own=True)                                                                                           # control handles, hanging from the same bar
-    n.slab('pad', [(P+.300, -.330), (P+.345, -.330), (P+.390, .200), (P+.345, .200)], .150, own=True)                                                                                           # backrest
-    n.blk('green', P+.08, P+.27, SIT-.03, SIT-.012, .150, own=True); n.blk('pad', P+.085, P+.265, SIT-.012, SIT, .140, own=True)      # what the kerbal seen from outside sits on
-    return g, n, z
+    c = I(L)                                                                                                                                                                                    # the chair, a mesh of its own
+    c.slab('pad', [(P+.300, -.330), (P+.345, -.330), (P+.390, .200), (P+.345, .200)], .150, own=True)                                                                                           # backrest
+    c.blk('green', P+.08, P+.27, SIT-.03, SIT-.012, .150, own=True); c.blk('pad', P+.085, P+.265, SIT-.012, SIT, .140, own=True)      # what the kerbal seen from outside sits on
+    return g, n, z, c
 
 def interior(out, name):
     k = INTERIORS[name]; P, L = k.muzzle, 2*k.muzzle; root, guns = begin('turret_iva_'+name); shell = paint()
@@ -55,8 +57,8 @@ def interior(out, name):
     rx, rz = M(((1, 0, 0), (0, 0, -1), (0, 1, 0))), M(((-1, 0, 0), (0, -1, 0), (0, 0, 1))); sw = M(((1, 0, 0), (0, 0, 1), (0, 1, 0))); rest = (sw@(rx@rz)@sw).inverted()
     pivot = empty('TurretPivot', (0, 0, 0), 0, root); pivot.rotation_euler = (rest@M.Rotation(math.pi, 3, 'Z')).to_euler(); pivot.location = rest@V((0, 0, .120))
     man = empty('Gunner', (0, 0, 0), 0, pivot); man.rotation_euler = (0, math.pi, 0)                       # head towards the aircraft
-    b = B(L); globe(b, inside=True); g, n, z = furniture(k)
-    from cockpits import shader; O = [b.make('Shell', shader('kerbach_turrets', 'KSP/Bumped Specular', 'kerbach_turrets'), pivot, AIM), g.make('Breeches', guns, man, AIM), n.make('Fittings', shell, man, AIM), z.make('Reticle', material('kerbach_turret_reticle', 'KSP/Alpha/Unlit Transparent', 'kerbach_turret_iva'), man, AIM)]      # the ring glows by itself
+    b = B(L); globe(b, inside=True); g, n, z, c = furniture(k)
+    from cockpits import shader; O = [b.make('Shell', shader('kerbach_turrets', 'KSP/Bumped Specular', 'kerbach_turrets'), pivot, AIM), g.make('Breeches', guns, man, AIM), n.make('Fittings', shell, man, AIM), c.make('Chair', shell, man, AIM), z.make('Reticle', material('kerbach_turret_reticle', 'KSP/Alpha/Unlit Transparent', 'kerbach_turret_iva'), man, AIM)]      # the ring glows by itself
     eyes = empty('Eyes', (0, EYE[0], EYE[1]), 0, man); seat = empty('Seat', (0, EYE[0]-.02, EYE[1]-.42), 0, man)
     l = bpy.data.lights.new('Lamp', 'POINT'); l.color = (1, .93, .80); l.energy = 600; l.use_custom_distance = True; l.cutoff_distance = 1.2
     for i in range(32): l.mulightprop.cullingMask[i] = i in (16, 20)                                                                                                                   # kerbals and interiors only
@@ -73,6 +75,7 @@ INTERNAL
 		model = KerbachEngineering/Parts/turret_iva_{name}
 	}}
 	kerbachCrewAt = GunnerSeat, {GUNNER[0]:.3f}, {GUNNER[1]:.3f}, {GUNNER[2]:.3f}
+	kerbachCrewTop = {ON_TOP[0]:.3f}, {ON_TOP[1]:.3f}
 	MODULE
 	{{
 		name = InternalSeat

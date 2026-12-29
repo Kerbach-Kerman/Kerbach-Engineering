@@ -28,11 +28,11 @@ def kerbal(at):
     B = [(.17*math.sin(math.pi*j/n)*math.cos(2*math.pi*i/n), -.09+.13*math.sin(math.pi*j/n)*math.sin(2*math.pi*i/n), -.33+.19*math.cos(math.pi*j/n)) for j in range(n+1) for i in range(n)]; add('Body', [at@V(p) for p in B], [t for j in range(n) for i in range(n) for p, q in [(j*n+i, j*n+(i+1) % n)] for t in ((p, q, q+n), (p, q+n, p+n))], plain('cloth', (.30, .25, .15)))
     for x in (-.062, .062): bpy.ops.mesh.primitive_uv_sphere_add(radius=.042, location=at@V((x, .012, .0))); bpy.context.object.data.materials.append(plain('eye', (.9, .9, .9), .2)); bpy.context.object.data.shade_smooth(); bpy.ops.mesh.primitive_uv_sphere_add(radius=.016, location=at@V((x, .046, .0))); bpy.context.object.data.materials.append(plain('pupil', (.01, .01, .01), .2))
 def scene(id, yaw, pitch, hide, cam_at, belly=False):
-    bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; mu = Mu().read(f'{d}/{id}.mu'); mats, place = {}, {}
+    bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; mu = Mu().read(f'{d}/{id}.mu'); mats, place = {}, {}; name = re.search(r'name = kerbachTurret_(\w+)', open(f'{d}/{id}.cfg').read()); f = name and f'{d}/../Spaces/turret_iva_{name[1]}.cfg'; more = f and re.search(r'kerbachCrewTop = (.+)', open(f).read()); more = tuple(map(float, more[1].split(','))) if more else (0, 0)
     def walk(m, up):
         t = m.transform
         if t.name in hide: return
-        w = up@Matrix.Translation(t.localPosition)@Q(t.localRotation).to_matrix().to_4x4()@{'yawTransform': Matrix.Rotation(-math.radians(yaw), 4, 'Z'), 'pitchTransform': Matrix.Rotation(math.radians(pitch), 4, 'X')}.get(t.name, Matrix()); place[t.name] = w; mesh = getattr(m, 'shared_mesh', None)
+        w = up@Matrix.Translation(t.localPosition)@Q(t.localRotation).to_matrix().to_4x4()@{'yawTransform': Matrix.Rotation(-math.radians(yaw), 4, 'Z'), 'pitchTransform': Matrix.Rotation(math.radians(pitch), 4, 'X'), 'GunnerSeat': Matrix.Rotation(0 if DOWN else math.pi, 4, 'Y'), 'GunnerChair': Matrix.Translation((0, 0, 0) if DOWN else (0, more[1], more[0]))}.get(t.name, Matrix()); place[t.name] = w; mesh = getattr(m, 'shared_mesh', None)
         if mesh and hasattr(m, 'renderer') and not hasattr(m, 'collider'):
             q = mu.materials[m.renderer.materials[0]]; tex = mu.textures[q.textureProperties['_MainTex'].index].name.removesuffix('.png')
             if tex not in mats: mats[tex] = material(d, tex, q.shaderName)
@@ -40,8 +40,8 @@ def scene(id, yaw, pitch, hide, cam_at, belly=False):
             for l, k in zip(o.data.loops, u.data): k.uv = mesh.uvs[l.vertex_index][:2]
             o.data.normals_split_custom_set_from_vertices([V(n) for n in mesh.normals]); o.data.transform(w)
         for c in m.children: walk(c, w)
-    walk(mu.obj, Matrix()); name = re.search(r'name = kerbachTurret_(\w+)', open(f'{d}/{id}.cfg').read()); f = name and f'{d}/../Spaces/turret_iva_{name[1]}.cfg'; c = f and re.search(r'kerbachCrewAt = (\w+), (.+)', open(f).read())
-    if c: x, u, a = map(float, c[2].split(',')); kerbal(place[c[1]]@Matrix.Translation((-x, a, u)))
+    walk(mu.obj, Matrix()); c = f and re.search(r'kerbachCrewAt = (\w+), (.+)', open(f).read())
+    if c: x, u, a = map(float, c[2].split(',')); u, a = (u, a) if DOWN else (u+more[0], a+more[1]); kerbal(place[c[1]]@Matrix.Translation((-x, a, u)))
     n = 64; r = 1.05; add('Fuselage', [(r*math.sin(2*math.pi*i/n), y, r*math.cos(2*math.pi*i/n)-r) for y in (-3, 3) for i in range(n)], [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)], plain('skin', (.42, .43, .45), .45))
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; p = V(cam_at[:3]); t = V((0, 0 if len(cam_at) < 5 else cam_at[4], .20)); cam.data.lens = cam_at[3]; cam.data.clip_start = .02; f = (t-p).normalized(); s = f.cross(V((0, 0, -1 if DOWN else 1))).normalized(); cam.matrix_world = Matrix.Translation(p)@Matrix((s, s.cross(f), -f)).transposed().to_4x4()
     for e, v in ((2.3, (-.6, .5, 1.1)), (.6, (.8, -.6, .3))): l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .1; l.rotation_euler = V((v[0], v[1], v[2]*(-.15 if DOWN else 1))).normalized().to_track_quat('Z', 'Y').to_euler(); S.collection.objects.link(l)

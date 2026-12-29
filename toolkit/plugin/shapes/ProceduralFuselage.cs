@@ -394,7 +394,7 @@ namespace KerbachEngineering
         void LateUpdate()
         {
             if (!isBuilt) return;
-            if (HighLogic.LoadedSceneIsEditor) WatchEnds();
+            if (HighLogic.LoadedSceneIsEditor) { WatchEnds(); WatchTurrets(); }
             if (skinRenderer == null) { Transform t = part.FindModelTransform("Skin"); skinRenderer = t == null ? null : t.GetComponent<Renderer>(); }
             Material paint = skinRenderer == null ? null : skinRenderer.sharedMaterial;
             if (paint == null) return;
