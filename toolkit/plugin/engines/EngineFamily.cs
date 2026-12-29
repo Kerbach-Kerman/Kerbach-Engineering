@@ -47,10 +47,10 @@ namespace KerbachEngineering.Design
         {
             EngineDesign d = EngineDesign.Parse(design);
             Func<string, string, Row[], DesignTab> tab = (id, title, rows) => new DesignTab { id = id, title = title, rows = rows.ToList() };
-            const string Later = "Not built yet";
+            const string Later = "Not built yet", Closed = "The turning ring closes the front";
             var cooling = d.liquid == 0
                 ? Pick("cool", "Air flow", new Option("open", "Open front"), new Option("flaps", "Cooling flaps", null, Marker + "coolingFlaps"), new Option("fan", "Cooling fan", null, Marker + "coolingFan"))
-                : Pick("cool", "Radiator", new Option("ring", "Ring in front", null, Marker + "radiatorRing"), new Option("chin", "Under the chin", null, Marker + "radiatorChin"), new Option("away", "Elsewhere", "in a wing or the belly", Marker + "radiatorAway"));
+                : Pick("cool", "Radiator", new Option("ring", "Ring in front", null, Marker + "radiatorRing", d.HasFuselage ? Closed : null), new Option("chin", "Under the chin", null, Marker + "radiatorChin"), new Option("sides", "Both sides", null, Marker + "radiatorChin"), new Option("flat", "Flat front", "like a car's", null, d.HasFuselage ? Closed : null), new Option("pod", "Hanging pod", null, Marker + "radiatorChin"), new Option("away", "Elsewhere", "in a wing or the belly", Marker + "radiatorAway"));
             Func<string, string, string[], Row> list = (key, title, names) => Pick(key, title, names.Select((n, i) => new Option(i, n)).ToArray());
             Func<string, string, float, float, float, string, Row> share = (key, title, least, most, step, text) => Slide(key, title, least, most, step, text);
             Func<float, string> percent = v => "<b>" + N(v * 100) + " %</b>";
@@ -67,6 +67,28 @@ namespace KerbachEngineering.Design
             var more = new List<Row> { list("stacks", "Exhausts", EngineDesign.Stacks) };
             if (d.cover > 0) { more.Add(list("scoop", "Air scoops", EngineDesign.Scoops)); if (d.scoop > 0) more.Add(share("scoopsize", "Scoop size", .5f, 2.5f, .05f, percent(d.scoopsize))); more.Add(Pick("bumps", "Bumps", new Option(0, "None"), new Option(1, "Over each cylinder"))); }
             else more.Add(new Row { key = "none", title = "Scoops, bumps", text = Without });
+            var core = new List<Row>();
+            if (d.liquid == 0 || d.cool == "away") core.Add(new Row { key = "none", title = "", text = d.liquid == 0 ? "Cooled by air: choose Liquid in the tab Cooling" : "The radiator is elsewhere on the aircraft" });
+            else
+            {
+                bool ring = d.cool == "ring", flat = d.cool == "flat"; core.Add(list("radcore", "Core", EngineDesign.Cores)); core.Add(share("radsize", "Size", .5f, 2, .05f, percent(d.radsize)));
+                if (!ring) { core.Add(share("radwide", "Width", .5f, 2, .05f, percent(d.radwide) + " against height")); core.Add(share("radround", "Outline", 2, 5, .1f, "<b>" + (d.radround < 2.4f ? "Oval" : d.radround < 3.4f ? "Rounded" : "Boxy") + "</b>")); }
+                core.Add(share("radlong", ring ? "Depth" : "Length", .5f, 2, .05f, percent(d.radlong)));
+                if (!ring && !flat) core.Add(share("radplace", "Place", 0, 1, .05f, d.radplace < .05f ? "<b>As far forward as it can be</b>" : percent(d.radplace) + " of the way back"));
+                if (d.cover == 2 || !ring && !flat || d.radcore == 3) core.Add(share("radflap", d.radcore == 3 ? "Flaps, shutters" : "Flaps", 0, 1, .05f, d.radflap < .05f ? "<b>Shut</b>" : percent(d.radflap) + " open"));
+            }
+            // behind the cowling: a nacelle, or the fuselage look for a propeller in the middle
+            string closed = d.cover == 2 ? null : "Needs a closed cowling"; var body = new List<Row>();
+            if (d.at == "mid")
+            {
+                body.Add(Pick("midlook", "Look", new Option(0, "Engine", "drum and tail cone"), new Option(1, "Fuselage", "with a turning ring", PartName(d.layout, 1), closed)));
+                if (d.HasFuselage) body.AddRange(new[] { share("midring", "Ring width", .45f, 1.1f, .01f, percent(d.midring) + " of the cowling"), share("midlong", "Length", .3f, 3, .05f, "<b>" + N(d.midlong, 2) + " m</b>"), share("midrear", "Rear width", .4f, 1.3f, .01f, percent(d.midrear) + " of the ring") });
+            }
+            else
+            {
+                body.Add(Pick("nacelle", "Tail", new Option(0, "Stubby", "flat end"), new Option(1, "Stretcher", "straight nacelle", PartName(d.layout, 1), closed), new Option(2, "Sloucher", "tail rises to the wing", PartName(d.layout, 1), closed)));
+                if (d.HasNacelle) { body.Add(share("naclong", "Length", .4f, 2, .05f, "<b>" + N(EngineBuilder.NacelleLong * d.naclong * k, 2) + " m</b>")); if (d.nacelle == 2) body.Add(share("naclift", "Tail height", -1.5f, 1.5f, .05f, percent(d.naclift))); body.Add(share("nacround", "Bluntness", 1.3f, 4, .1f, "<b>" + (d.nacround < 1.8f ? "Pointed" : d.nacround < 2.8f ? "Round" : "Blunt") + "</b>")); }
+            }
             var spinner = new List<Row> { Pick("spin", "Spinner", new Option(0, "Hub only"), new Option(1, "Spinner")) };
             if (d.spin == 1) spinner.AddRange(new[] { share("spinwide", "Width", .8f, 2.6f, .05f, percent(d.spinwide)), share("spinlong", "Length", .2f, 2, .02f, percent(d.spinlong)), share("spinround", "Bluntness", 1, 3, .1f, "<b>" + (d.spinround < 1.3f ? "Cone" : d.spinround < 2.2f ? "Round" : "Blunt") + "</b>"),
                 list("spincolor", "Color", EngineDesign.Colors) });
@@ -94,7 +116,7 @@ namespace KerbachEngineering.Design
                     Pick("blades", "Blades", Enumerable.Range(1, 6).Select(n => new Option(n, n.ToString(), null, n == 2 ? null : Marker + "blades" + n)).ToArray()),
                     Pick("contra", "Propellers", new Option(0, "One"), new Option(1, "Two, contra-rotating", null, Marker + "contra")),
                     Slide("chord", "Blade width", .6f, 1.8f, .05f, percent(d.chord)) }),
-                tab("spin", "Spinner", spinner.ToArray()), tab("cowl", "Cowling", cowl.ToArray()), tab("shape", "Cowling shape", shape), tab("more", "Exhausts, scoops", more.ToArray()) };
+                tab("spin", "Spinner", spinner.ToArray()), tab("cowl", "Cowling", cowl.ToArray()), tab("shape", "Cowling shape", shape), tab("rad", "Radiator", core.ToArray()), tab("body", d.at == "mid" ? "Fuselage look" : "Nacelle", body.ToArray()), tab("more", "Exhausts, scoops", more.ToArray()) };
         }
 
         /// <summary>The parts that unlock what a design uses; for strategy mods, and saved with the craft.</summary>
@@ -113,7 +135,7 @@ namespace KerbachEngineering.Design
         {
             EngineDesign d = EngineDesign.Parse(design); EngineFigures f = d.Figures(); EngineMeasures m = EngineBuilder.Measure(d);
             return new List<Dial> { new Dial("Horsepower", Mathf.Round(f.horsepower / 5) * 5), new Dial("Hit points", Mathf.Round(f.hitPoints / 10) * 10), new Dial("Thrust", f.thrust, " kN", 1), new Dial("Weight", f.tonnes, " t", 2),
-                new Dial("Best height", f.best, " km", 1), new Dial("Top height", f.top, " km", 1), new Dial("Length", m.joint - Mathf.Min(m.front, m.tail == m.joint ? m.front : m.tail), " m", 2), new Dial("Cost", f.cost) };
+                new Dial("Best height", f.best, " km", 1), new Dial("Top height", f.top, " km", 1), new Dial("Length", (m.nacelle.Count > 0 ? m.nacelle[m.nacelle.Count - 1].x : m.joint) - Mathf.Min(m.front, m.tail == m.joint ? m.front : m.tail), " m", 2), new Dial("Cost", f.cost) };
         }
 
         public override string Note(string design) { return "Top height is for an average aircraft"; }
@@ -144,7 +166,8 @@ namespace KerbachEngineering.Design
                 for (float x = nose - 40; x > nose - d.shaft * 100 + 25; x -= 70) v.Box("drive", 0x6f7b70, x, -9, 9, 18);
                 float g = nose - d.shaft * 100; v.Shape("drive", 0x8f9b90, g - 2, -10, g + 6, -18, g + 24, -18, g + 32, -8, g + 32, 8, g + 24, 18, g + 6, 18, g - 2, 10);
             }
-            if (mid) { float x = hub - 17 * hs; v.Shape("drive", 0x8f9b90, x, -28 * hs, tail + 12, -36, tail, -36, tail, 36, tail + 12, 36, x, 28 * hs); }
+            if (d.HasFuselage) { float x = m.tailFrom * 100, a = m.ring * 100, z = m.tailWide * 100; v.Shape("body", Paint, x, -a, Mathf.Lerp(x, tail, .5f), -Mathf.Lerp(z, a, .71f), tail, -z, tail, z, Mathf.Lerp(x, tail, .5f), Mathf.Lerp(z, a, .71f), x, a); }
+            else if (mid) { float x = hub - 17 * hs; v.Shape("drive", 0x8f9b90, x, -28 * hs, tail + 12, -36, tail, -36, tail, 36, tail + 12, 36, x, 28 * hs); }
             // turbo: rust-red exhaust into the turbine, grey-blue air pipe back to the engine
             float tx = m.turbo * 100, ts = m.turboSize * 100, ty = R * .62f, tz = tx + ts * .5f;
             Action turbos = null;
@@ -179,9 +202,20 @@ namespace KerbachEngineering.Design
                 }
             }
             // cooling
-            float close = m.end * 100;
-            if (!air && d.cool == "chin") { v.Box("cool", Copper, -30 * k, R * .7f, 40 * k, R * .45f); for (int i = 1; i < 6; i++) v.Line("cool", 0x4b504a, -30 * k, R * (.7f + .45f * i / 6), 10 * k, R * (.7f + .45f * i / 6)); }
-            if (!air && d.cool == "ring") { v.Box("cool", Copper, -28 * k, -H + 4, 10 * k, 2 * H - 8); for (int i = 1; i < 16; i++) v.Line("cool", 0x4b504a, -28 * k, -H + 4 + (2 * H - 8) * i / 16, -18 * k, -H + 4 + (2 * H - 8) * i / 16); }
+            float close = m.end * 100; var sides = new List<Action>();
+            foreach (Duct u in m.ducts)
+            {
+                float q = d.cool == "sides" ? 0 : 1, x0 = u.x0 * 100, x1 = u.x1 * 100, y0 = (u.far * 100 - (u.half * 50)), y1 = u.far * 100, fl = u.flap * 100, turn = d.at == "front" ? 1 : -1; if (turn < 0) { float t = x0; x0 = x1; x1 = t; }
+                if (q == 0) { float h = u.half * 100, y = -h * .6f; sides.Add(() => { v.Shape("rad", Paint, x0, y - h * .9f, Mathf.Lerp(x0, x1, .3f), y - h, x1, y - h * .8f, x1, y + h * .8f, Mathf.Lerp(x0, x1, .3f), y + h, x0, y + h * .9f); v.Box("rad", Copper, Mathf.Min(x0, x0 + turn * 5), y - h * .8f, 5, h * 1.6f); v.Shape("rad", Shade, x1, y - h * .8f, x1 + turn * fl, y - h * .8f, x1 + turn * fl, y + h * .8f, x1, y + h * .8f); }); continue; }
+                bool pod = d.cool == "pod"; y0 = pod ? (m.cowl + u.gap) * 100 : at((x0 + x1) / 2) - 2; if (d.cover == 0) y0 = R + u.gap * 100; float deep = deeper((x0 + x1) / 2), size = y1 - y0, xc = Mathf.Lerp(x0, x1, .27f); y0 *= deep; y1 = y0 + size * deep;
+                if (pod) v.Shape("rad", Shade, Mathf.Lerp(x0, x1, .3f), y0 + size * .3f, Mathf.Lerp(x0, x1, .35f), y0 - u.gap * 130, Mathf.Lerp(x0, x1, .65f), y0 - u.gap * 130, Mathf.Lerp(x0, x1, .7f), y0 + size * .3f);
+                float end = pod ? y0 + size * .25f : y0; v.Shape("rad", Paint, x0, y0 + size * .05f, Mathf.Lerp(x0, x1, .3f), y0, x1, end, x1, y0 + size * (pod ? .75f : .55f), Mathf.Lerp(x0, x1, .3f), y1, x0, y0 + size * .92f);
+                v.Box("rad", Copper, Mathf.Min(xc, xc + turn * 8 * k), y0 + size * .06f, 8 * k, size * .88f); for (int i = 1; i < 6; i++) v.Line("rad", 0x4b504a, xc, y0 + size * (.06f + .88f * i / 6), xc + turn * 8 * k, y0 + size * (.06f + .88f * i / 6));
+                float open = Mathf.Lerp(-.1f, .6f, d.radflap) * fl, foot2 = y0 + size * (pod ? .75f : .55f); v.Shape("rad", 0xc9b27a, x1, foot2 - 2, x1 + turn * fl, foot2 - 2 + open, x1 + turn * fl, foot2 + 2 + open, x1, foot2 + 2);
+            }
+            if (!air && d.cool == "ring") { float rx = d.cover == 0 ? -36 * k : line[0].x + 4 * k, ro = d.cover == 0 ? R : m.mouth * 100; foreach (int q in new[] { -1, 1 }) { v.Shape("rad", Copper, rx, q * ro, rx + 10 * k, q * ro, rx + 10 * k, q * m.ringInner * 100, rx, q * m.ringInner * 100); for (int i = 1; i < 6; i++) { float y = q * Mathf.Lerp(m.ringInner * 100, ro, i / 6f); v.Line("rad", 0x4b504a, rx, y, rx + 10 * k, y); } } }
+            if (!air && d.cool == "flat") { float rx = d.cover == 0 ? -44 * k : line[0].x - m.flat * 100, ry = m.flatHalf.y * 100; v.Box("rad", 0xb8963e, rx, -ry, 12 * k, 2 * ry); v.Box("rad", Copper, rx + 2, -ry * .62f, 8 * k, ry * 1.55f); for (int i = 1; i < 14; i++) v.Line("rad", 0x4b504a, rx + 2, -ry * .62f + ry * 1.55f * i / 14, rx + 2 + 8 * k, -ry * .62f + ry * 1.55f * i / 14);
+                if (d.cover > 0) foreach (int q in new[] { -1, 1 }) v.Shape("rad", q < 0 ? Paint : Shade, rx + 12 * k, q * ry, rx + 12 * k, q * (ry - 5), line[Mathf.Min(6, line.Count - 1)].x, q * line[Mathf.Min(6, line.Count - 1)].y * .98f, line[Mathf.Min(6, line.Count - 1)].x, q * line[Mathf.Min(6, line.Count - 1)].y); }
             if (d.cool == "flaps") foreach (int q in new[] { -1, 1 }) v.Shape("cool", 0xc9b27a, rear, q * (H - 4), rear, q * H, rear + 22 * k, q * (H + 11), rear + 22 * k, q * (H + 7));
             if (d.cool == "open") v.Box("cool", Copper, -14 * k, -H * .7f, 3, H * 1.4f);
             if (d.cool == "fan") for (int i = -4; i <= 4; i++) v.Shape("cool", 0xd9c48c, -28 * k, i * H * .17f - 3, -18 * k, i * H * .17f + 1, -18 * k, i * H * .17f + 4, -28 * k, i * H * .17f);
@@ -193,7 +227,7 @@ namespace KerbachEngineering.Design
                     Func<Vector2, float, Vector2> on = (p, off) => new Vector2(p.x, q * (p.y - off) * (q > 0 ? deeper(p.x) : 1));
                     v.Add("shape", q < 0 ? Paint : Shade, line.Select(p => on(p, 0)).Concat(Enumerable.Reverse(line).Select(p => on(p, 5))).ToArray());
                     if (d.lip > 0) v.Add("cowl", Tints[d.lip], line.Take(6).Select(p => on(p, 0)).Concat(Enumerable.Reverse(line.Take(6)).Select(p => on(p, 5))).ToArray());
-                    if (d.scoop > 0 && (d.scoop == 3 || d.scoop == (q < 0 ? 1 : 2)) && !(q > 0 && d.cool == "chin"))
+                    if (d.scoop > 0 && (d.scoop == 3 || d.scoop == (q < 0 ? 1 : 2)) && !(q > 0 && (d.cool == "chin" || d.cool == "pod")))
                     {
                         float x0 = Mathf.Max(line[0].x + 10 * k, -36 * k), x1 = Mathf.Lerp(rear, d.cover == 1 ? rear : joint, Mathf.Clamp01(d.scoopsize - .7f)), tall = 8.5f * k * d.scoopsize;
                         v.Shape("more", Paint, x0, q * at(x0), x0 - 3, q * (at(x0) + tall), Mathf.Lerp(x0, x1, .4f), q * (at(Mathf.Lerp(x0, x1, .4f)) + tall * .9f), x1, q * at(x1));
@@ -203,6 +237,9 @@ namespace KerbachEngineering.Design
                 if (d.scoop == 4) v.Box("more", 0xd5d5cc, -30 * k, -6 * d.scoopsize, 50 * k, 12 * d.scoopsize);
                 if (d.cover == 2) { float cut = Mathf.Max(rear, joint - 14 * k); v.Shape("shape", 0xdcdcd3, cut, -at(cut), joint, -close, joint, close, cut, at(cut) * deeper(cut)); }
             }
+            foreach (Action side in sides) side();
+            // a nacelle's tail
+            if (m.nacelle.Count > 0) v.Add("body", Paint, m.nacelle.Select(p => new Vector2(p.x * 100, -(p.y + p.z) * 100)).Concat(Enumerable.Reverse(m.nacelle).Select(p => new Vector2(p.x * 100, (p.y - p.z) * 100))).ToArray());
             // exhausts
             if (d.turbo == 0)
             {
@@ -227,7 +264,8 @@ namespace KerbachEngineering.Design
                 if (d.blades == 1) v.Box("prop", 0x8f9b90, x - 6, 14 * hs, 12, 22 * hs);
             }
             int metalHub = d.spin > 0 ? Tints[d.spincolor] : Steel; string hubTab = d.spin > 0 ? "spin" : "prop"; float tip = m.front * 100, foot = hub2 + 13 * hs, sr = m.spinner.Count > 0 ? m.spinner[m.spinner.Count - 1] * 100 : 27 * hs;
-            if (mid) v.Box(hubTab, metalHub, hub - 15 * hs, -30 * hs, hub2 - hub + 30 * hs, 60 * hs);
+            if (d.HasFuselage) for (int n = 0; n <= d.contra; n++) { float a = m.ring * 100, h = m.ringHalf * 100, x = (n == 0 ? hub : hub2) - h; int tint = d.spin > 0 ? Tints[d.spincolor] : Shade; v.Box("body", tint, x + .5f, -a, 2 * h - 1, 2 * a); foreach (float y in new[] { -.75f, -.3f, .3f, .75f }) v.Line("body", 0x3a3f38, x, y * a, x + 2 * h, y * a); }
+            else if (mid) v.Box(hubTab, metalHub, hub - 15 * hs, -30 * hs, hub2 - hub + 30 * hs, 60 * hs);
             else if (d.spin == 1)
             {
                 var nosed = new List<Vector2>(); for (int i = 0; i < m.spinner.Count; i += 2) nosed.Add(new Vector2(hub + m.spinner[i] * 100, m.spinner[i + 1] * 100)); nosed.Add(new Vector2(foot, sr));
@@ -235,17 +273,19 @@ namespace KerbachEngineering.Design
             }
             else v.Shape("prop", Steel, foot, -13 * hs, hub - 12 * hs, -13 * hs, hub - 16 * hs, -10 * hs, tip + 6 * hs, -9 * hs, tip, -4 * hs, tip, 4 * hs, tip + 6 * hs, 9 * hs, hub - 16 * hs, 10 * hs, hub - 12 * hs, 13 * hs, foot, 13 * hs);
             // the joints other parts attach to
-            float ball = Mathf.Max(5, (joint - tip) * .022f); var joints = mid ? new[] { joint, tail } : new[] { joint };
-            foreach (float x in joints) { Piece p = v.Round("drive", Node, x + (x == joint ? 3 : -3), 0, ball); p.line = SketchView.Rgb(0x14361a); s.labels.Add(new SketchLabel("drive", "Attachment point", x + (x == joint ? 3 : -3), -ball)); }
+            float ball = Mathf.Max(5, (joint - tip) * .022f); float bolt = d.HasNacelle ? m.nacelle[m.nacelle.Count - 1].x * 100 : joint, rise = d.HasNacelle ? -m.nacelle[m.nacelle.Count - 1].z * 100 : 0; var joints = mid ? new[] { joint, tail } : new[] { bolt };
+            foreach (float x in joints) { Piece p = v.Round("drive", Node, x + (x == bolt ? 3 : -3), rise, ball); p.line = SketchView.Rgb(0x14361a); s.labels.Add(new SketchLabel("drive", "Attachment point", x + (x == bolt ? 3 : -3), rise - ball)); }
 
             if (d.shaft > 0) s.labels.Add(new SketchLabel("drive", "Shaft", nose - d.shaft * 50, -4));
             if (d.sup > 0) s.labels.Add(new SketchLabel("sup", "Supercharger", rear + 9 * k, -Mathf.Min(R * .5f, 26 * k)));
             if (d.turbo > 0) s.labels.Add(new SketchLabel("sup", "Turbo", tx, ty - ts * .6f));
             s.labels.Add(new SketchLabel("layout", "Layout", -20 * k, -r0 * .8f)); s.labels.Add(new SketchLabel("cyl", "Cylinders", 0, -R * .8f)); s.labels.Add(new SketchLabel("prop", "Propeller", hub, -Mathf.Min(pr, H) * .8f));
-            if (d.cool == "flaps") s.labels.Add(new SketchLabel("cool", "Cooling flaps", rear + 18 * k, -H - 8)); else if (d.cool != "away") s.labels.Add(new SketchLabel("cool", d.cool == "fan" ? "Cooling fan" : d.cool == "open" ? "Air flow" : "Radiator", d.cool == "open" ? -13 * k : -23 * k, d.cool == "chin" ? R * .8f : -H * .55f));
+            if (d.cool == "flaps") s.labels.Add(new SketchLabel("cool", "Cooling flaps", rear + 18 * k, -H - 8)); else if (air) s.labels.Add(new SketchLabel("cool", d.cool == "fan" ? "Cooling fan" : "Air flow", d.cool == "open" ? -13 * k : -23 * k, -H * .55f));
+            else if (d.cool != "away") s.labels.Add(m.ducts.Count > 0 ? new SketchLabel("rad", "Radiator", (m.ducts[0].x0 + m.ducts[0].x1) * 50, d.cool == "sides" ? -m.ducts[0].half * 60 : m.ducts[0].far * 92) : new SketchLabel("rad", "Radiator", d.cover == 0 ? -34 * k : line[0].x + 6 * k, -H * .55f));
+            if (d.HasNacelle) s.labels.Add(new SketchLabel("body", "Nacelle", joint + EngineBuilder.NacelleLong * d.naclong * k * 45, -close * .5f)); if (d.HasFuselage) s.labels.Add(new SketchLabel("body", "Turning ring", hub, -m.ring * 100));
             if (d.cover > 0) { s.labels.Add(new SketchLabel("cowl", "Cowling", last * .5f, -H + 2)); s.labels.Add(new SketchLabel("shape", "Shape", line[3].x, -line[3].y + 2)); }
-            if (d.spin > 0) s.labels.Add(new SketchLabel("spin", "Spinner", mid ? hub : hub - 14 * hs, -sr * .7f)); if (d.turbo == 0) s.labels.Add(new SketchLabel("more", "Exhausts", rear + 30 * k, d.stacks == 0 ? H : 10 * k)); if (d.scoop % 2 == 1 && d.cover > 0) s.labels.Add(new SketchLabel("more", "Scoop", -20 * k, -H - 6 * k));
-            float left = mid ? tail - 12 : tip - 6, high = Mathf.Max(H * (1 + d.deep), close) + 16 + (d.scoop > 0 ? 6 * k * d.scoopsize : 0); v.frame = Rect.MinMaxRect(left, -high, joint + ball + 6, high);
+            if (d.spin > 0 && !d.HasFuselage) s.labels.Add(new SketchLabel("spin", "Spinner", mid ? hub : hub - 14 * hs, -sr * .7f)); if (d.turbo == 0) s.labels.Add(new SketchLabel("more", "Exhausts", rear + 30 * k, d.stacks == 0 ? H : 10 * k)); if (d.scoop % 2 == 1 && d.cover > 0) s.labels.Add(new SketchLabel("more", "Scoop", -20 * k, -H - 6 * k));
+            float left = mid ? tail - 12 : tip - 6, high = Mathf.Max(H * (1 + d.deep), close) + 16 + (d.scoop > 0 ? 6 * k * d.scoopsize : 0); foreach (Duct u in m.ducts) if (d.cool != "sides") high = Mathf.Max(high, u.far * 100 * (1 + d.deep) + 10); foreach (Vector3 p in m.nacelle) high = Mathf.Max(high, (Mathf.Abs(p.z) + p.y) * 100 + 10); v.frame = Rect.MinMaxRect(left, -high, (d.HasNacelle ? m.nacelle[m.nacelle.Count - 1].x * 100 : joint) + ball + 6, high);
 
             if (d.at != "front")                                // the engine is built turned round: propeller behind, so to the right
             {
@@ -257,15 +297,21 @@ namespace KerbachEngineering.Design
             if (d.turbo > 0) foreach (int q in d.turbo == 2 ? new[] { -1, 1 } : new[] { 0 }) { w.Round("sup", Rust, q * R * .8f, H * .85f, 14); w.Round("sup", 0x2b1a14, q * R * .8f, H * .85f, 5); }
             for (int b = d.banks - 1; b >= 0; b--) for (int i = 0; i < d.per; i++) w.Spoke("cyl", air ? b > 0 ? 0x5f645e : Metal : b > 0 ? 0x56616a : Jacket, 0, 0, r0 * .6f, R, 360f / d.per * (i + (float)(d.banks - 1 - b) / d.banks), 8 * k, 10.5f * k);
             w.Round("layout", Case, 0, 0, r0 * .85f);
-            if (!air && d.cool == "chin") w.Box("cool", Copper, -22 * k, R * .7f, 44 * k, R * .45f);
-            if (!air && d.cool == "ring") w.Add("cool", Copper, SketchView.Circle(0, 0, H - 4, H - 4), SketchView.Circle(0, 0, H * .6f, H * .6f));
+            if (!air && d.cool == "ring") w.Add("rad", Copper, SketchView.Circle(0, 0, m.mouth > 0 ? m.mouth * 100 : R, m.mouth > 0 ? m.mouth * 100 : R), SketchView.Circle(0, 0, m.ringInner * 100, m.ringInner * 100));
             if (d.cool == "fan") for (int i = 0; i < 12; i++) w.Spoke("cool", 0xd9c48c, 0, 0, r0 * .8f, R * .72f, i * 30 + 8, 2, 4);
             if (d.cover > 0)
             {
                 Func<float, Vector2[]> round = r => { Vector2[] c = SketchView.Circle(0, 0, r, r); for (int i = 0; i < c.Length; i++) if (c[i].y > 0) c[i].y *= 1 + d.deep; return c; };
                 w.Add("shape", Paint, round(H), round(m.mouth * 100)).fill.a = 237; if (d.lip > 0) w.Add("cowl", Tints[d.lip], round(Mathf.Lerp(m.mouth * 100, H, .55f)), round(m.mouth * 100));
-                foreach (int q in new[] { -1, 1 }) if (d.scoop == 3 || d.scoop == (q < 0 ? 1 : 2)) w.Box("more", Shade, -12 * k * Mathf.Sqrt(d.scoopsize), q < 0 ? -H - 7 * k * d.scoopsize : H * (1 + d.deep) - 2, 24 * k * Mathf.Sqrt(d.scoopsize), 7 * k * d.scoopsize + 2);
+                foreach (int q in new[] { -1, 1 }) if ((d.scoop == 3 || d.scoop == (q < 0 ? 1 : 2)) && !(q > 0 && (d.cool == "chin" || d.cool == "pod"))) w.Box("more", Shade, -12 * k * Mathf.Sqrt(d.scoopsize), q < 0 ? -H - 7 * k * d.scoopsize : H * (1 + d.deep) - 2, 24 * k * Mathf.Sqrt(d.scoopsize), 7 * k * d.scoopsize + 2);
                 if (d.scoop == 4) foreach (int q in new[] { -1, 1 }) w.Box("more", Shade, q < 0 ? -H - 7 * k * d.scoopsize : H - 2, -12 * k, 7 * k * d.scoopsize + 2, 24 * k);
+            }
+            if (!air && d.cool == "flat") { Func<float, Vector2[]> plate = g => Enumerable.Range(0, 40).Select(i => { float a = Mathf.PI * i / 20, c = Mathf.Cos(a), e = Mathf.Sin(a); return new Vector2(m.flatHalf.x * 100 * g * Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 2 / d.radround), m.flatHalf.y * 100 * g * Mathf.Sign(e) * Mathf.Pow(Mathf.Abs(e), 2 / d.radround)); }).ToArray(); w.Add("rad", 0xb8963e, plate(1)); w.Add("rad", Copper, plate(.9f)); }
+            foreach (Duct u in m.ducts)
+            {
+                float deep = 1 + d.deep, y0 = (d.cover == 0 ? R : H) + (d.cool == "pod" ? u.gap * 100 : -6), y1 = u.far * 100, h = u.half * 100;
+                if (d.cool == "sides") { float x = u.a < 90 ? 1 : -1; w.Box("rad", Paint, x > 0 ? y0 : -y1, -h * 1.6f, y1 - y0, 2 * h); w.Box("rad", Copper, x > 0 ? y0 + 5 : -y1 + 3, -h * 1.6f + 3, y1 - y0 - 8, 2 * h - 6); }
+                else { if (d.cool == "pod") w.Box("rad", Shade, -4, y0 * deep - u.gap * 130, 8, u.gap * 150); w.Box("rad", Paint, -h, y0 * deep, 2 * h, (y1 - y0) * deep); w.Box("rad", Copper, -h + 3, y0 * deep + 5, 2 * h - 6, (y1 - y0) * deep - 8); }
             }
             for (int n = d.contra; n >= 0; n--)
             {
@@ -276,7 +322,7 @@ namespace KerbachEngineering.Design
                 }
                 if (d.blades == 1) w.Spoke("prop", 0x8f9b90, 0, 0, 8, 38 * hs, 180, 6, 8);
             }
-            w.Round(hubTab, metalHub, 0, 0, d.spin > 0 ? sr : 14 * hs);
+            if (d.HasFuselage) { w.Round("body", d.spin > 0 ? metalHub : Shade, 0, 0, m.ring * 100); w.Round("body", Paint, 0, 0, Mathf.Min(m.ring, m.tailWide) * 100 - 2); } else w.Round(hubTab, metalHub, 0, 0, d.spin > 0 ? sr : 14 * hs);
             float reach = Mathf.Max(pr, H * (1 + d.deep) + 16) + 2; w.frame = new Rect(-reach, -reach, 2 * reach, 2 * reach);
             return s;
         }

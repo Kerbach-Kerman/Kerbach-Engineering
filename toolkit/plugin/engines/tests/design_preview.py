@@ -1,5 +1,5 @@
 """Renders designed engines without KSP. Usage: python design_preview.py DUMP.json OUT.jpg [WIDTH HEIGHT COLUMNS]     (DUMP.json from DesignDump.cs)
-An entry "part:FILE:LOOK" on its own line of the environment variable BESIDE puts a finished engine first, for comparing. VIEW=rear, side or front (usual). BLUR=1 shows the disc."""
+An entry "part:FILE:LOOK" on its own line of the environment variable BESIDE puts a finished engine first, for comparing. VIEW=rear, side or front (usual). BLUR=1 shows the disc, NOPROP=1 leaves the propeller out."""
 import sys, os, json, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE+'/../../../showcase')
 import kit, bpy
@@ -10,7 +10,7 @@ def load(e):
     out = []; P = kit.PARTS
     mats = lambda n: kit.painted('kerbach_radial', P+'/kerbach_radial.png') if n in ('Cylinders', 'Blades', 'Blades2') else kit.painted('blur', P+'/kerbach_radial.png', clear='fade') if n.startswith('Blur') else kit.painted('kerbach', P+'/kerbach.png', P+'/kerbach_NRM.png')
     for n, m in e['meshes'].items():
-        if not m['v'] or n.startswith('Blades' if blur else 'Blur'): continue
+        if not m['v'] or 'NOPROP' in os.environ and n.startswith(('Bl', 'Hub')) or n.startswith('Blades' if blur else 'Blur'): continue
         q = [kit.ksp(a) for a in m['n']]; out.append(kit.mesh(n, [kit.ksp(a) for a in m['v']], q, m['uv'], [(a, c, b) for a, b, c in m['t']], mats(n)))
     return out
 jobs = [(l.split(':')) for l in os.environ.get('BESIDE', '').split('\n') if l]+D; pics = []

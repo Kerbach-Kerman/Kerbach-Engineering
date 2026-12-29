@@ -34,7 +34,7 @@ namespace KerbachEngineering.Design
         // cost, in funds. "times" = times the engine's own price, the rest is added
         public const float Base = 50, CostPerHorsepower = .11f, ExtraBankTimes = .2f, LiquidTimes = 1.2f;
         public static readonly float[] EraTimes = { 1.2f, 1.1f, 1, 1.15f, 1.5f }, SuperchargerTimes = { 1, 1.2f, 1.6f }, TurboTimes = { 1, 1.7f, 2.3f };
-        public static readonly Dictionary<string, float> Cooling = new Dictionary<string, float> { { "open", 0 }, { "flaps", 25 }, { "fan", 120 }, { "chin", 60 }, { "ring", 90 }, { "away", 140 } };
+        public static readonly Dictionary<string, float> Cooling = new Dictionary<string, float> { { "open", 0 }, { "flaps", 25 }, { "fan", 120 }, { "chin", 60 }, { "ring", 90 }, { "sides", 90 }, { "flat", 40 }, { "pod", 50 }, { "away", 140 } };
         public static readonly Dictionary<string, float> Place = new Dictionary<string, float> { { "front", 0 }, { "rear", 40 }, { "mid", 260 } };
         public const float BladeCost = 6, ContraTimes = 2, ContraGearbox = 350, ShaftCost = 90, ShaftMetreCost = 110, Spinner = 12, CowlCost = 15, CowlKg = 1;
         public const float CowlSquareMetre = 12;                                                // kg of cowling
@@ -58,6 +58,16 @@ namespace KerbachEngineering.Design
         public float wide = 1, rear = 1.035f, tail, deep;                       // roominess; width at the joint against that; metres longer than the engine needs; how much deeper below than above
         public int scoop, bumps, stacks, lip;                                   // see the tables below
         public float scoopsize = 1;
+        // the radiator of a liquid-cooled engine: size, width against height, length, 2 = oval to 5 = boxy, flaps shut to open, front to rear, picture of the core
+        public float radsize = 1, radwide = 1, radlong = 1, radround = 2.8f, radflap = .4f, radplace;
+        public int radcore;
+        public static readonly string[] Cores = { "Honeycomb", "Fins", "Mesh", "Shutters" };
+        // behind a closed cowling: a nacelle with a straight tail (1) or one that rises to the wing (2); its length, height and bluntness. For a propeller in the middle:
+        // the fuselage look, width of its turning ring against the cowling's, metres of fuselage behind the propeller, width at the tail's joint against the ring
+        public int nacelle, midlook;
+        public float naclong = 1, naclift = 1, nacround = 2.3f, midring = .92f, midlong = .9f, midrear = .85f;
+        public bool HasNacelle { get { return nacelle > 0 && cover == 2 && at != "mid"; } }
+        public bool HasFuselage { get { return midlook > 0 && cover == 2 && at == "mid"; } }
         // the spinner: width against the hub's, length against the hub's, 1 = a cone, 2 = an ellipse
         public float spinwide = 1, spinlong = .66f, spinround = 1.4f;
         public int spincolor;
@@ -150,11 +160,15 @@ namespace KerbachEngineering.Design
             boost = Within(boost, .5f, 2, .01f); chord = Within(chord, .6f, 1.8f, .05f);
             mouth = Within(mouth, .3f, .95f, .01f); reach = Within(reach, .2f, 1.6f, .01f); curve = Within(curve, .1f, 1.8f, .01f); round = Within(round, 1, 4, .1f); wide = Within(wide, 1, 1.5f, .01f);
             rear = Within(rear, .6f, 1.5f, .005f); tail = Within(tail, 0, 2, .05f); deep = Within(deep, 0, .7f, .01f); scoopsize = Within(scoopsize, .5f, 2.5f, .05f);
+            radsize = Within(radsize, .5f, 2, .05f); radwide = Within(radwide, .5f, 2, .05f); radlong = Within(radlong, .5f, 2, .05f); radround = Within(radround, 2, 5, .1f); radflap = Within(radflap, 0, 1, .05f); radplace = Within(radplace, 0, 1, .05f); radcore = Mathf.Clamp(radcore, 0, Cores.Length - 1);
             spinwide = Within(spinwide, .8f, 2.6f, .05f); spinlong = Within(spinlong, .2f, 2, .02f); spinround = Within(spinround, 1, 3, .1f);
             scoop = Mathf.Clamp(scoop, 0, Scoops.Length - 1); stacks = Mathf.Clamp(stacks, 0, Stacks.Length - 1); bumps = Mathf.Clamp(bumps, 0, 1); lip = Mathf.Clamp(lip, 0, Colors.Length - 1); spincolor = Mathf.Clamp(spincolor, 0, Colors.Length - 1);
-            string[] ways = liquid == 1 ? new[] { "ring", "chin", "away" } : new[] { "open", "flaps", "fan" };
+            string[] ways = liquid == 1 ? new[] { "ring", "chin", "sides", "flat", "pod", "away" } : new[] { "open", "flaps", "fan" };
             if (Array.IndexOf(ways, cool) < 0) cool = ways[0];
             if (at != "rear" && at != "mid") at = "front";
+            nacelle = Mathf.Clamp(nacelle, 0, 2); midlook = Mathf.Clamp(midlook, 0, 1); naclong = Within(naclong, .4f, 2, .05f); naclift = Within(naclift, -1.5f, 1.5f, .05f); nacround = Within(nacround, 1.3f, 4, .1f);
+            midring = Within(midring, .45f, 1.1f, .01f); midlong = Within(midlong, .3f, 3, .05f); midrear = Within(midrear, .4f, 1.3f, .01f);
+            if (HasFuselage && (cool == "ring" || cool == "flat")) cool = "chin";      // there is no mouth
         }
 
         static float Within(float v, float least, float most, float step) { return Mathf.Clamp((float)Math.Round(Mathf.Round(v / step) * (double)step, 3), least, most); }
@@ -176,8 +190,10 @@ namespace KerbachEngineering.Design
             f.full = Rough.FullHeight[0] + (Rough.FullHeight[sup] - Rough.FullHeight[0] + (turbo > 0 ? Rough.TurboHeight[sup] : 0)) * Mathf.Min(1, Mathf.Pow(f.horsepower / 300, .4f));
             f.thrust = .0645f * Mathf.Pow(f.used * dia, 2f / 3) * Rough.BladeThrust[blades] * (1 - .06f * Mathf.Abs(chord - 1)) * (contra == 1 ? Rough.ContraThrust : 1) * Mathf.Min(1, f.horsepower / f.least);
             float cowlKg = cover == 0 ? 0 : cover == 1 ? 6 + 28 * Size * Size : Rough.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * (1 + .5f * deep) * ((reach + .24f * (banks - 1) + .55f + .2f * sup) * Size + tail) * (1 + .08f * bumps) + (scoop == 0 ? 0 : (scoop > 2 ? 2 : 1) * 5 * scoopsize * Size);
+            if (HasNacelle) cowlKg += Rough.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * rear * EngineBuilder.NacelleLong * naclong * Size * .75f;
+            if (HasFuselage) cowlKg += Rough.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * midring * (midlong * (1 + midrear) / 2 + shaft * .97f + .4f);
             f.bare = Rough.PerLitre * Litres + Rough.PerHorsepower * f.horsepower + Rough.Mount + blades * (1 + contra) * Rough.Blade * dia * dia * (.5f + .5f * chord) + sup * Rough.SuperchargerStage + turbo * (Rough.Turbo + Rough.TurboPerHorsepower * f.horsepower)
-                + (shaft > 0 ? Rough.Shaft + Rough.ShaftMetre * shaft : 0) + (at == "mid" ? Rough.MiddleMount : 0) + (liquid == 1 ? Rough.Radiator + Rough.RadiatorPerHorsepower * f.horsepower : 0);
+                + (shaft > 0 ? Rough.Shaft + Rough.ShaftMetre * shaft : 0) + (at == "mid" ? Rough.MiddleMount : 0) + (liquid == 1 ? (Rough.Radiator + Rough.RadiatorPerHorsepower * f.horsepower) * (cool == "away" ? 1 : .6f + .4f * radsize) : 0);
             f.tonnes = f.bare + cowlKg / 1000;
             f.hitPoints = 1000 * f.bare * (liquid == 1 ? Rough.ToughLiquid : Rough.ToughAir) * (1 - Rough.TurboFrail * turbo) * (1 - Rough.ShaftFrail * shaft) / Mathf.Sqrt(boost) + Rough.ToughCowl * cowlKg;
             f.cost = (Rough.Base + f.horsepower * Rough.CostPerHorsepower) * Mathf.Max(1, boost) * Rough.EraTimes[era] * (1 + Rough.ExtraBankTimes * (banks - 1)) * Rough.SuperchargerTimes[sup] * Rough.TurboTimes[turbo] * (liquid == 1 ? Rough.LiquidTimes : 1)
