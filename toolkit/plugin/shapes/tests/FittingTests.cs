@@ -192,5 +192,10 @@ static class FittingTests
         Fitting dome = Fitting.New(1); dome.place = .5f; dome.at = .72f; dome.length = 1.1f; dome.height = .75f; dome.rise = .38f; dome.slim = true; dome.bars = 3;
         Fitting metal = Fitting.New(1); metal.glass = false; metal.slim = true; metal.at = .3f; metal.length = 1.2f; metal.height = .4f; metal.rise = .16f; metal.both = true;
         Write(folder + "/b.json", Part(null, 6, 1.1f, 1.3f, 1.6f, 1.8f, .05f, dome, metal, new Fitting { count = 3, at = .72f, length = .55f, height = .4f, round = .35f, gap = .14f, both = true, place = .28f, bars = 1 }, new Fitting { place = 0, at = .7f, length = 1.2f, height = .6f, bars = 3, rails = 1, round = .3f }).Build());
+        // the part as it comes from the parts list, with what the window's buttons add
+        Fitting small = Fitting.New(Fitting.Turret), eye = Fitting.New(Fitting.Blister); eye.gun = eye.both = true; eye.place = .25f;
+        var one = new List<Fitting> { small, eye }; Fitting.Number(one);
+        Write(folder + "/c.json", Part(null, 1.875f, 1.25f, 1.25f, 1.25f, 1.25f, 0, small).Build());
+        Write(folder + "/d.json", Part(null, 1.875f, 1.25f, 1.25f, 1.25f, 1.25f, 0, eye).Build());
     }
 }

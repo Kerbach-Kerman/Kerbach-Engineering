@@ -47,7 +47,7 @@ for n, f in enumerate(files):
         # the gun's up is the attachment point's way, its front the part's
         gun(g, base, Matrix.Translation(at)@Matrix((side, way, fore)).transposed().to_4x4())
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam
-high = 3.3*len(files); cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(scale, high); mid = -(len(files)-1)*1.65; cam.location = (0, -30, mid); cam.rotation_euler = (math.radians(90), 0, 0)
+high = 3.3*len(files)+.5; cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(scale, high); mid = -(len(files)-1)*1.65+.25; cam.location = (0, -30, mid); cam.rotation_euler = (math.radians(90), 0, 0)
 for rot, e in (((50, 0, -30), 2.3), ((110, 0, 30), 1.2)):
     l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); l.data.energy = e; l.rotation_euler = [math.radians(x) for x in rot]; sc.collection.objects.link(l)
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.45, .5, .56, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .7
