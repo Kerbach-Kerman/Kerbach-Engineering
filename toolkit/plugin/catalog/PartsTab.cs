@@ -22,6 +22,7 @@ namespace KerbachEngineering
         static readonly string[] EraPictures = { "era_ww1", "era_interwar", "era_ww2early", "era_ww2late", "era_postwar" };     // in the order of Catalog.Eras
 
         static Dictionary<string, Entry> entries;                           // our parts by name; the same until the game is restarted
+        public static bool[] UsedTypes { get; private set; }                // types without any part yet get no button
         readonly List<PartCategorizer.Category> buttons = new List<PartCategorizer.Category>();     // the five eras, then the tab with everything
 
         void Awake() { GameEvents.onGUIEditorToolbarReady.Add(Begin); }
@@ -58,6 +59,7 @@ namespace KerbachEngineering
             entries = new Dictionary<string, Entry>();
             foreach (AvailablePart part in PartLoader.LoadedPartsList)
                 if (part != null && part.manufacturer == Manufacturer) entries[part.name] = Catalog.Sort(part.name, part.tags);
+            UsedTypes = Catalog.Used(entries.Values);
             Debug.Log("[KerbachPartsTab] " + entries.Count + " parts sorted by era");
         }
 

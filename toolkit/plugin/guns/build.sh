@@ -7,5 +7,5 @@ cp "$M"/Assembly-CSharp.dll "$M"/UnityEngine*.dll "$T"
 mcs -codepage:utf8 -out:"$T/swap.exe" -r:"$T/Assembly-CSharp.dll" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/GunSwap.cs" "$HERE/tests/SwapTests.cs"
 mono "$T/swap.exe" < /dev/null
 set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.UI UnityEngine.UIModule UnityEngine.IMGUIModule UnityEngine.TextRenderingModule UnityEngine.AnimationModule UnityEngine.InputLegacyModule; do set -- "$@" "-r:$M/$l.dll"; done
-mcs -codepage:utf8 -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachGuns.dll" "$@" "$HERE"/*.cs "$HERE"/../ui/*.cs
+mcs -codepage:utf8 -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachGuns.dll" "$@" "$HERE"/*.cs "$HERE"/../catalog/Catalog.cs "$HERE"/../catalog/Choices.cs "$HERE"/../ui/*.cs
 rm -r "$T"

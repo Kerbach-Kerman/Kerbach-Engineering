@@ -1,4 +1,5 @@
 // What kind of part something is, and which era and country it belongs to, read from the fixed words in its tags (toolkit/strategy_tags.py).
+// The parts tab and the gun mount window (../guns) both sort with this and draw their buttons with Choices.cs, so a new type of part belongs here once.
 // Nothing in here needs KSP, so tests/CatalogTests.cs can sort the real parts without the game.
 using System;
 using System.Collections.Generic;
@@ -29,10 +30,18 @@ namespace KerbachEngineering
         public static readonly Choice[] Countries = {
             new Choice("ke_us", "USA"), new Choice("ke_uk", "Britain"), new Choice("ke_de", "Germany"), new Choice("ke_ussr", "USSR"), new Choice("ke_jp", "Japan"), new Choice("ke_it", "Italy"), new Choice("ke_fr", "France") };
 
-        const int Cockpits = 0, Propellers = 1, Jets = 2, Airframe = 3, Guns = 4, Turrets = 5, Tank = 6, Bombs = 7, Ammo = 8, Radars = 9;
+        const int Cockpits = 0, Propellers = 1, Jets = 2, Airframe = 3, Guns = 4, Turrets = 5, Tank = 6, Bombs = 7, Ammo = 8, Radars = 9, Artillery = 10, Flak = 11;
         // Bombs and rockets: torpedoes and missiles too. Short names, because the window's buttons are narrow.
         public static readonly string[] Types = {
-            "Cockpits", "Propeller engines", "Jets and rockets", "Airframe and gear", "Aircraft guns", "Turrets and mounts", "Tank guns", "Bombs and rockets", "Ammo", "Radars" };
+            "Cockpits", "Propeller engines", "Jets and rockets", "Airframe and gear", "Aircraft guns", "Turrets and mounts", "Tank guns", "Bombs and rockets", "Ammo", "Radars", "Artillery", "Anti-aircraft guns" };
+
+        /// <summary>The types that have any part at all. The others get no button, so a type can wait here for its first part.</summary>
+        public static bool[] Used(IEnumerable<Entry> entries)
+        {
+            var used = new bool[Types.Length];
+            foreach (Entry entry in entries) used[entry.type] = true;
+            return used;
+        }
 
         /// <summary>name and tags as in the part's .cfg; KSP writes a dot for each _ in a name, so only the front of it counts.</summary>
         public static Entry Sort(string name, string tags)
@@ -49,6 +58,8 @@ namespace KerbachEngineering
         {
             if (words.Contains("ke_cockpit")) return Cockpits;
             if (words.Contains("ke_engine")) return words.Contains("jet") || words.Contains("rocket") ? Jets : Propellers;
+            if (words.Contains("ke_artillery")) return Artillery;       // these two stand beside ke_gun or ke_turret
+            if (words.Contains("ke_antiair")) return Flak;
             if (words.Contains("ke_turret")) return Turrets;
             if (words.Contains("ke_gun")) return name.StartsWith("kerbachTank") ? Tank : Guns;
             if (words.Contains("ke_ammo")) return Ammo;

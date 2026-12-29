@@ -1,4 +1,5 @@
-// The window that chooses the gun on a mount: pictures and figures of every gun that fits, by country, and shield or bare. "Small" folds it to one line.
+// The window that chooses the gun on a mount: pictures and figures of every gun that fits, and shield or bare.
+// Sorted like the parts tab: era, type and country with the same buttons and rules (../catalog/Catalog.cs, Choices.cs). "Small" folds it to one line.
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -8,13 +9,16 @@ namespace KerbachEngineering
     public static class GunWindow
     {
         const string Lock = "KerbachGunWindow";
-        const float Wide = 600, Pad = 12, Inner = Wide - 2 * Pad, High = 640, Row = 80, PictureWide = 236, PictureHigh = 59;
+        const float Wide = 600, Pad = 12, Inner = Wide - 2 * Pad, High = 720, Row = 80, PictureWide = 236, PictureHigh = 59;
         static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
 
         static Part target;
         static uint craftId;                                // the target's, to find it again after an undo, which makes every part anew
         static bool open, small;
-        static string family = "", country = "", message = "";
+        static string family = "", country = "", message = "";       // country: a title in Catalog.Countries, or "" for all; the QA test sets it
+        static int era = Catalog.All, type = Catalog.All;
+        static bool older;
+        static bool[] types = new bool[Catalog.Types.Length];       // those that this family of guns has
         static List<GunInfo> guns = new List<GunInfo>();
         static GunInfo wanted;                              // clicked; exchanged in the next Update, outside the drawing
         const int Id = 0x4B45474D;
@@ -39,7 +43,23 @@ namespace KerbachEngineering
             target = part; craftId = part.craftID;
             family = GunRack.On(part).family;
             guns = GunRack.Guns(family);                    // again each time: another gun may have been unlocked
-            if (country != "" && !guns.Exists(g => g.country.Contains(country))) country = "";
+            types = Catalog.Used(guns.ConvertAll(g => g.entry));
+            if (Count(era, type, Country) == 0) All();       // the choices stay from mount to mount, but never leave an empty list
+        }
+
+        static int Country { get { return System.Array.FindIndex(Catalog.Countries, c => c.title == country); } }        // -1 is Catalog.All
+
+        static void All() { era = type = Catalog.All; country = ""; scroll = Vector2.zero; }
+
+        static bool Narrowed { get { return era != Catalog.All || type != Catalog.All || country != ""; } }
+
+        static List<GunInfo> Shown() { int land = Country; return guns.FindAll(g => Catalog.Fits(g.entry, era, type, land, older)); }
+
+        static int Count(int era, int type, int country)
+        {
+            int count = 0;
+            foreach (GunInfo gun in guns) if (Catalog.Fits(gun.entry, era, type, country, older)) count++;
+            return count;
         }
 
         public static void Close() { open = false; wanted = null; InputLockManager.RemoveControlLock(Lock); }
@@ -113,21 +133,31 @@ namespace KerbachEngineering
                 if (Pressed(new Rect(Wide - Pad - 90, y, 90, 25), look == "bare", "Bare")) GunRack.Look(target, "bare");
             }
             y += 32;
-            if (small) { GUI.Label(new Rect(Pad, y, Inner, 25), message != "" ? Warning(message) : now < 0 ? "" : Figures(guns[now])); GUI.DragWindow(); return; }
+            if (small) { GUI.Label(new Rect(Pad, y, Inner - (Narrowed ? 150 : 0), 25), message != "" ? Warning(message) : now < 0 ? "" : Figures(guns[now])); if (Narrowed) GUI.Label(new Rect(Wide - Pad - 140, y, 140, 25), "Among " + Shown().Count + " of " + guns.Count + " guns"); GUI.DragWindow(); return; }
 
-            // by country
-            var countries = new List<string> { "" };
-            foreach (string name in new[] { "USA", "Britain", "Germany", "USSR", "France", "Italy", "Japan" }) if (guns.Exists(g => g.country.Contains(name))) countries.Add(name);
-            float width = (Inner - 4 * (countries.Count - 1)) / countries.Count;
-            for (int i = 0; i < countries.Count; i++)
-                if (Pressed(new Rect(Pad + i * (width + 4), y, width, 25), country == countries[i], i == 0 ? "All" : countries[i])) { country = countries[i]; scroll = Vector2.zero; }
-            y += 32;
+            // the same choices as in the parts tab
+            List<GunInfo> shown = Shown();
+            GUI.Label(new Rect(Pad, y, 170, 25), "<b>" + (era == Catalog.All ? "All eras" : Catalog.Eras[era].title) + "</b>: " + (shown.Count == 1 ? "1 gun" : shown.Count + " guns"));
+            bool before = older;
+            older = GUI.Toggle(new Rect(Pad + 180, y, 280, 25), older, " Also show guns from earlier eras");
+            GUI.enabled = Narrowed;
+            if (GUI.Button(new Rect(Wide - Pad - 80, y, 80, 25), "Show all")) All();
+            GUI.enabled = true;
+            y += Choices.Step;
+            int wasEra = era, wasType = type, land = Country, wasLand = land;
+            era = Choices.Draw(Pad, ref y, Inner, "All eras", Choices.Titles(Catalog.Eras), null, 6, false, era, i => Count(i, type, land));
+            if (Choices.Buttons(types.Length, types) > 2) type = Choices.Draw(Pad, ref y, Inner, "All types", new List<string>(Catalog.Types), types, 4, true, type, i => Count(era, i, land));
+            land = Choices.Draw(Pad, ref y, Inner, "All", Choices.Titles(Catalog.Countries), null, 8, false, land, i => Count(era, type, i));
+            if (land != wasLand) country = land == Catalog.All ? "" : Catalog.Countries[land].title;
+            if (older != before || era != wasEra || type != wasType || land != wasLand) scroll = Vector2.zero;
+            y += 4;
 
-            List<GunInfo> shown = guns.FindAll(g => country == "" || g.country.Contains(country));
+            shown = Shown();
             var frame = new Rect(Pad, y, Inner, window.height - y - 40);
             scroll = GUI.BeginScrollView(frame, scroll, new Rect(0, 0, Inner - 22, shown.Count * Row));
             for (int i = 0; i < shown.Count; i++) DrawGun(shown[i], i * Row, Inner - 24, now >= 0 && shown[i] == guns[now]);
             GUI.EndScrollView();
+            if (shown.Count == 0) GUI.Label(new Rect(Pad, y, Inner, 25), "No gun fits these choices.");
             GUI.Label(new Rect(Pad, window.height - 34, Inner, 25), message != "" ? Warning(message) : "Click a gun to put it on the mount. Ctrl+Z brings the last one back.");
             GUI.DragWindow();
         }
@@ -142,11 +172,12 @@ namespace KerbachEngineering
             Texture2D sheet = Sheet(gun.pictures);
             if (sheet != null && gun.picture >= 0)
                 GUI.DrawTextureWithTexCoords(new Rect(8, y + (Row - 4 - PictureHigh) / 2, PictureWide, PictureHigh), sheet, new Rect(gun.picture % 2 * .5f, 1 - (gun.picture / 2 + 1f) / gun.pictureRows, .5f, 1f / gun.pictureRows));
+            if (mounted) GUI.contentColor = new Color(.12f, .13f, .11f);      // dark words on the yellow row
             float x = PictureWide + 18, w = width - x - 4;
             GUI.Label(new Rect(x, y + 3, w, 24), "<b>" + gun.title + "</b>");
             GUI.Label(new Rect(x, y + 25, w, 24), gun.blocked != null ? Warning(gun.blocked) : gun.country + " · " + gun.era + " · " + gun.shells);
             GUI.Label(new Rect(x, y + 47, w, 24), Figures(gun));
-            GUI.color = before;
+            GUI.color = before; GUI.contentColor = Color.white;
         }
 
         static string Figures(GunInfo gun)
@@ -159,14 +190,16 @@ namespace KerbachEngineering
         // a button that stays down while it is the chosen one; true when it is pressed anew
         static bool Pressed(Rect place, bool down, string text) { return GUI.Toggle(place, down, text, GUI.skin.button) && !down; }
 
-        // the next gun that can be had
+        // the next gun that can be had, among those that the choices show
         static void Step(int now, int way)
         {
-            int count = guns.Count;
-            for (int i = 1, at = now < 0 && way < 0 ? 0 : now; i <= count; i++)
+            List<GunInfo> shown = Shown();
+            int count = shown.Count, at = now < 0 ? -1 : shown.IndexOf(guns[now]);
+            if (at < 0 && way < 0) at = 0;
+            for (int i = 1; i <= count; i++)
             {
                 at = (at + way + count) % count;
-                if (guns[at].blocked == null) { if (at != now) wanted = guns[at]; return; }
+                if (shown[at].blocked == null) { if (now < 0 || shown[at] != guns[now]) wanted = shown[at]; return; }
             }
         }
 

@@ -33,10 +33,8 @@ namespace KerbachEngineering
         public string name, title, era = "", country = "", shells, boxes, pictures, blocked;    // blocked: why it can't be had now, or null
         public float caliber, rate, turns, low, high, tonnes, cost;
         public int rounds, picture, pictureRows;
+        public Entry entry = new Entry();               // era, type and countries, as the parts tab sorts them (../catalog)
         public AvailablePart part;
-
-        static readonly string[,] Eras = { { "ke_ww1", "WWI" }, { "ke_interwar", "Interwar" }, { "ke_ww2early", "WWII, early" }, { "ke_ww2late", "WWII, late" }, { "ke_postwar", "Postwar" } };
-        static readonly string[,] Countries = { { "ke_us", "USA" }, { "ke_uk", "Britain" }, { "ke_de", "Germany" }, { "ke_ussr", "USSR" }, { "ke_fr", "France" }, { "ke_it", "Italy" }, { "ke_jp", "Japan" } };
 
         public GunInfo() { }
         public GunInfo(AvailablePart part, KerbachGunMount mount)
@@ -44,8 +42,9 @@ namespace KerbachEngineering
             this.part = part; name = part.name; title = part.title; cost = part.cost; tonnes = part.partPrefab.mass;
             caliber = mount.caliber; shells = mount.shells; boxes = mount.boxes; pictures = mount.pictures; picture = mount.picture; pictureRows = mount.pictureRows;
             // the part's own field: in KSP (2026-12-28) partConfig gave no country
-            string[] words = (part.tags ?? "").Split(' ');
-            era = Words(Eras, words); country = Words(Countries, words);
+            entry = Catalog.Sort(part.name, part.tags);
+            era = entry.era < 0 ? "" : Catalog.Eras[entry.era].title;
+            country = string.Join(", ", entry.countries.Select(c => Catalog.Countries[c].title).ToArray());
             foreach (ConfigNode module in part.partConfig.GetNodes("MODULE"))
             {
                 string kind = module.GetValue("name");
@@ -56,13 +55,6 @@ namespace KerbachEngineering
             ConfigNode ammo = part.partConfig.GetNode("RESOURCE");
             if (ammo != null) ammo.TryGetValue("amount", ref amount);
             rounds = Mathf.RoundToInt(amount);
-        }
-
-        static string Words(string[,] table, string[] words)
-        {
-            var found = new List<string>();
-            for (int i = 0; i < table.GetLength(0); i++) if (words.Contains(table[i, 0])) found.Add(table[i, 1]);
-            return string.Join(", ", found.ToArray());
         }
     }
 

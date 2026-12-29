@@ -107,10 +107,15 @@ PARTS = {name: (era, country, role) for role, table in dict(
 for n, (e, c, r) in PARTS.items(): assert e in ERAS and set(c.split('+')) <= {*COUNTRIES, ''} and r in ROLES+['none'], n
 
 
+# a second word beside ke_gun or ke_turret, which moves a gun from Tank guns or Turrets to a type of its own in the parts tab and in the gun mount window: part name: 'artillery' or 'antiair'
+KINDS = {}
+for n, k in KINDS.items(): assert k in ('artillery', 'antiair') and PARTS[n][2] in ('gun', 'turret'), n
+
+
 def words(name):
     if name not in PARTS: raise SystemExit(f'{name} has no line in PARTS in strategy_tags.py: add its era, country and role there')
     era, country, role = PARTS[name]
-    return ' '.join('ke_'+w for w in (era, *country.split('+'), role) if w and w != 'none')
+    return ' '.join('ke_'+w for w in (era, *country.split('+'), role, KINDS.get(name)) if w and w != 'none')
 
 
 def tagged(text):
