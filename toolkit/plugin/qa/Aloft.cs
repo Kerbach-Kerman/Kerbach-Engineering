@@ -1,0 +1,56 @@
+// Takes a craft from the runway up into the air, level and heading east over the sea, and holds it there as if on a string.
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+
+namespace KerbachQA
+{
+    public static class Aloft
+    {
+        // free: parts that may move on their joints and fall, such as bombs
+        public static IEnumerator Lift(Vessel vessel, float height, float pitch, Func<Part, bool> free, Report.Result result, Action alive)
+        {
+            CelestialBody body = vessel.mainBody;
+            double latitude = vessel.latitude, longitude = vessel.longitude, from = vessel.altitude, east = 3000 / (body.Radius * Math.PI / 180);
+            const int steps = 150;
+            for (int i = 1; i <= steps; i++)
+            {
+                alive();
+                if (vessel == null || vessel.state == Vessel.State.DEAD) { result.Fail("test: the craft broke up on its way up"); yield break; }
+                double t = i / (double)steps;
+                vessel.IgnoreGForces(10);
+                vessel.SetRotation(Level(vessel, pitch));
+                vessel.SetPosition(body.GetWorldSurfacePosition(latitude, longitude + t * east, from + t * height));
+                Still(vessel);
+                yield return new WaitForFixedUpdate();
+            }
+            vessel.Landed = false;
+            foreach (Part p in vessel.parts) if (p.rb != null && (free == null || !free(p))) p.rb.constraints = RigidbodyConstraints.FreezeAll;
+            for (int i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
+            result.Notes.Add(string.Format("held {0:0} m up", vessel.altitude));
+        }
+
+        public static void Release(Vessel vessel, float speed)
+        {
+            foreach (Part p in vessel.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.None;
+            vessel.IgnoreGForces(20);
+            Still(vessel);
+            vessel.SetWorldVelocity(vessel.ReferenceTransform.up * speed);
+        }
+
+        static void Still(Vessel vessel)
+        {
+            vessel.SetWorldVelocity(Vector3d.zero);
+            foreach (Part p in vessel.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero;
+        }
+
+        // nose +y to the east and up by pitch degrees, roof -z up
+        static Quaternion Level(Vessel vessel, float pitch)
+        {
+            Vector3 up = vessel.upAxis, north = Vector3.ProjectOnPlane(vessel.mainBody.transform.up, up).normalized, east = Vector3.Cross(up, north);
+            float a = pitch * Mathf.Deg2Rad;
+            return Quaternion.LookRotation(-(up * Mathf.Cos(a) - east * Mathf.Sin(a)), east * Mathf.Cos(a) + up * Mathf.Sin(a));
+        }
+    }
+}

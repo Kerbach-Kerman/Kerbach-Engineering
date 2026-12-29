@@ -84,7 +84,7 @@ namespace KerbachQA
         }
 
         // The hinge is at the front edge, so the middle of what moves goes the way the trailing edge goes.
-        static Vector3 Middle(ModuleControlSurface surface, Transform root)
+        public static Vector3 Middle(ModuleControlSurface surface, Transform root)
         {
             Vector3 sum = Vector3.zero;
             int count = 0;

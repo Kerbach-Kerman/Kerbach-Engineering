@@ -79,6 +79,7 @@ namespace KerbachQA
                     yield return Shoot(report, result, "FilterWindow", errors);
                     FieldInfo shown = window.GetField("shown", BindingFlags.NonPublic | BindingFlags.Static);
                     if (shown != null && !(bool)shown.GetValue(null)) result.Fail("the window did not open with our tab");
+                    NoEmptyTypes((bool[])Reach.Static(tab, "UsedTypes"), result);
                 }
             }
             if (own)
@@ -86,6 +87,14 @@ namespace KerbachQA
                 Screen.SetResolution(1280, 720, false);
                 yield return new WaitForSecondsRealtime(2);
             }
+        }
+
+        // Artillery and anti-aircraft guns have no part yet, so neither window may have a button for them.
+        public static void NoEmptyTypes(bool[] used, Report.Result result)
+        {
+            var titles = (string[])Reach.Static(Find("Catalog"), "Types");
+            result.Notes.Add("type buttons: " + string.Join(", ", titles.Where((t, i) => used[i]).ToArray()));
+            foreach (string t in titles.Where((t, i) => used[i] && (t == "Artillery" || t == "Anti-aircraft guns"))) result.Fail("there is a button " + t);
         }
 
         // The window at each size, then at its normal size again. Every plugin has a Resize of its own.
