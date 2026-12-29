@@ -131,5 +131,25 @@ def save(out, name='kerbach_guns', recolor=True):
     import re
     for k, a in (('_DiffuseNorm', lum), ('_MetalNorm', metal), ('_SmoothnessNorm', shine)): t, c = re.subn(rf'(vector = {k},).*', rf'\g<1>{mean(a)}', t); assert c == 1
     open(out+f"/../KerbachEngineering_Recolor_{'Guns'+name[12:]}.cfg", 'w').write('// Recolor support for the guns, which have a picture of their own. Needs Textures Unlimited and Module Manager; ignored without them.\n// Main = painted skin, Second = bare metal, Detail = castings. The colors to pick from are in KerbachEngineering_Recolor.cfg. Written by gun_sheet.py.\n'+t)
+    if name == 'kerbach_guns': turret_shells(out)
+
+SHELLS = dict(kerbach_domes=('TurretRing', 'TurretDome', 'TurretDome2'), kerbach_turrets=('SperryRing', 'SperryBall'))      # the glazed turrets' own pictures and the meshes that wear them
+def turret_shells(out):
+    """Lets the guns' looks "Original" and "Recolorable" cover the shells of the glazed turrets, too. Same names as before, because saved aircraft store them; a gun without these meshes ignores them.
+    Run by gun_sheet.py, dome_sheet.py and turret_sheet.py; part_skins.py makes the other paints from it."""
+    import re, os
+    f = out+'/../KerbachEngineering_Recolor_Guns.cfg'
+    if not os.path.exists(f) or not all(os.path.exists(f'{out}/{n}_MASK.png') for n in SHELLS): return
+    t = open(f).read(); t = re.sub(r'\tMATERIAL\n\t\{(?:(?!\n\t\}).)*?Parts/(?:'+'|'.join(SHELLS)+r')\b.*?\n\t\}\n', '', t, flags=re.S); gun = re.findall(r'\tMATERIAL\n\t\{.*?\n\t\}\n', t, re.S); assert len(gun) == 2
+    for g in gun:
+        new = g
+        for n, meshes in SHELLS.items():
+            q = re.sub(r'(\t\tmesh = \w+\n)+', ''.join(f'\t\tmesh = {m}\n' for m in meshes), g).replace('Parts/kerbach_guns', 'Parts/'+n)
+            if '_MaskTex' in g:
+                i = Image.open(f'{out}/{n}_MASK.png').convert('RGB'); M = np.asarray(i, 'f4')/255; a, e = (np.asarray(Image.open(f'{out}/{n}{x}.png').convert('RGBA').resize(i.size, Image.BOX), 'f4')/255 for x in ('', '_MET'))
+                for k, v in (('_DiffuseNorm', a[..., :3]@np.array((.299, .587, .114), 'f4')), ('_MetalNorm', e[..., 0]), ('_SmoothnessNorm', a[..., 3])): q, c = re.subn(rf'(vector = {k},).*', lambda z: z[1]+','.join(f'{float((v*M[..., j]).sum()/max(1e-6, M[..., j].sum())):.3f}' for j in range(3)), q); assert c == 1
+            new += q
+        t = t.replace(g, new)
+    open(f, 'w').write(t)
 
 if __name__ == '__main__': paint(); save(sys.argv[1])

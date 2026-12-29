@@ -41,6 +41,13 @@ def space(P, size, seed):               # noise with blots of about this many me
     d, v = VOLUME[key]; return nd.map_coordinates(v, ((P-LOW)/d).T, order=2, mode='nearest').astype('f4')
 
 
+# turrets: recolor file, its set, name of their skins, parts, pictures that keep their look (guns)
+TURRETS = [('Guns', 'Kerbach_Gun', 'Kerbach_Turret', 'kerbach_defiant_turret|kerbach_hdl151_turret|kerbach_mv3_turret|kerbach_g4m_turret|kerbach_delta_turret|kerbach_bristol_turret|kerbach_pe8_turret|kerbach_edl131_turret|kerbach_twin50_turret', ('kerbach_guns',)),
+           ('Guns4', 'Kerbach_Gun4', 'Kerbach_RemoteTurret', 'kerbach_b36_turret', ())]
+# places used several times round a part (x, y, width, height in pixels of a 2048 or 4096 wide picture): the pattern there closes on itself, so no seam shows
+ROUND = dict(kerbach_domes=(4096, (12, 1892, 1800, 140)), kerbach_turrets=(2048, (12, 384, 900, 90)))
+
+
 def flat(shape, sy, sx, seed):          # noise on the picture, repeating both ways, blots of sy by sx pixels
     r = np.random.default_rng(seed); return norm(nd.gaussian_filter(r.standard_normal(shape).astype('f4'), (sy, sx), mode='wrap'))
 
@@ -57,15 +64,17 @@ def meshes(mu):
     return walk(mu.obj, Matrix())
 
 
-def places(sheet, S):
-    """Where each point of the picture lies on its part, S pixels a side: (S, S, 3) in metres from the joint, NaN where nothing is."""
+def places(sheet, S, W=None):
+    """Where each point of the picture lies on its part, S pixels high and W wide: (S, W, 3) in metres from the joint, NaN where nothing is."""
+    W = W or S
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import bpy
     from io_object_mu.mu import Mu
-    at = np.full((S, S, 3), np.nan, 'f4')
+    at = np.full((S, W, 3), np.nan, 'f4')
     for f in sorted(glob.glob(OUT+'/Parts/*.cfg')):
         t = open(f).read(); mu = f[:-4]+'.mu'
         if not os.path.exists(mu) or sheet.encode() not in open(mu, 'rb').read(): continue
+        if 'guns' in sheet and not any(re.search(r'^\s*name = ('+q[3]+r')\s', t, re.M) for q in TURRETS): continue      # guns that share a turret's picture get no skins
         pit = 'kerbachCockpit_' in t; j = re.search(r'^\s*joint = (.*)', t, re.M) or re.search(r'^\tnode_stack_'+('top' if pit else 'bottom')+' = (.*)', t, re.M)
         nose = not j                                                                    # a cockpit with a closed nose has no joint in front: count from its middle
         if nose: j = re.search(r'^\tnode_stack_bottom = (.*)', t, re.M)
@@ -73,13 +82,18 @@ def places(sheet, S):
         if nose: jy = 0
         for name, tex, v, u, tri in meshes(Mu().read(mu)):
             if tex != sheet or name == 'Canopy': continue                               # frames of a canopy share one swatch
-            p = np.stack([jy-v[:, 2], np.abs(v[:, 0]), (jz-v[:, 1]) if pit else (v[:, 1]+jz)], 1); q = np.stack([u[:, 0]*S, (1-u[:, 1])*S], 1)-.5
+            p = np.stack([jy-v[:, 2], np.abs(v[:, 0]), (jz-v[:, 1]) if pit else (v[:, 1]+jz)], 1); q = np.stack([u[:, 0]*W, (1-u[:, 1])*S], 1)-.5
             for a in tri:
-                A, V = q[a], p[a]; x0, y0 = np.maximum(np.floor(A.min(0)), 0).astype(int); x1, y1 = np.minimum(np.ceil(A.max(0)), S-1).astype(int)
+                A, V = q[a], p[a]; x0, y0 = np.maximum(np.floor(A.min(0)), 0).astype(int); x1, y1 = np.minimum(np.ceil(A.max(0)), (W-1, S-1)).astype(int)
                 e, g = A[1]-A[0], A[2]-A[0]; det = e[0]*g[1]-e[1]*g[0]
                 if abs(det) < 1e-6 or x1 < x0 or y1 < y0: continue
                 X, Y = np.meshgrid(np.arange(x0, x1+1), np.arange(y0, y1+1)); X_, Y_ = X-A[0, 0], Y-A[0, 1]; b = (X_*g[1]-Y_*g[0])/det; d = (e[0]*Y_-e[1]*X_)/det
                 ok = (b > -.02) & (d > -.02) & (b+d < 1.02); at[Y[ok], X[ok]] = V[0]+b[ok][:, None]*(V[1]-V[0])+d[ok][:, None]*(V[2]-V[0])
+    if sheet in ROUND:
+        w, box = ROUND[sheet]; x, y, w_, h_ = [round(v*W/w) for v in box]; a = np.arange(x-3, x+w_+3)-x; a = 2*np.pi*a/w_; r = 1.15/2/np.pi      # a quarter of the way round is about 1.15 m
+        ring = lambda z: np.stack([r*np.cos(a), .4+r*np.sin(a), np.full_like(a, z)], 1); half = lambda z: abs((space(ring(z), .26, 35) > 0).mean()-.5)
+        z0 = min(np.arange(-1.5, 1.5, .1), key=half)                                # where both colors of the camouflage come up
+        for j in range(-3, h_+3): at[y+j, x-3:x+w_+3] = ring(z0+.17*j/h_)
     return at
 
 
@@ -94,31 +108,34 @@ def lozenges(S, w):                     # uneven six-sided patches w pixels wide
 
 def paint(sheet, tex, mask, met):
     """Paints one picture. Returns, for each skin, the paint's mean brightness, metal and shine."""
-    a = np.asarray(Image.open(tex+'.png').convert('RGBA'), 'f4')/255; H = len(a); M = np.asarray(Image.open(mask+'.png').convert('RGB'), 'f4')/255; S = len(M); red = M[..., 0]
-    big = np.asarray(Image.fromarray((red*255).astype('u1')).resize((H, H), Image.BILINEAR), 'f4')/255; lum = a[..., :3]@np.array((.299, .587, .114), 'f4'); mean = (lum*big).sum()/big.sum()
+    a = np.asarray(Image.open(tex+'.png').convert('RGBA'), 'f4')/255; H, B = a.shape[:2]; M = np.asarray(Image.open(mask+'.png').convert('RGB'), 'f4')/255; S, C = M.shape[:2]; red = M[..., 0]
+    big = np.asarray(Image.fromarray((red*255).astype('u1')).resize((B, H), Image.BILINEAR), 'f4')/255; lum = a[..., :3]@np.array((.299, .587, .114), 'f4'); mean = (lum*big).sum()/big.sum()
     seed = zlib.crc32(sheet.encode()); shared = sheet == 'kerbach'; k = lum/mean; dark = nd.gaussian_filter(np.clip((1-k)*2.2-.18, 0, 1)*(big > .5), .8); r = np.random.default_rng(seed)
     # every sheet of metal between the seams gets a slightly different tone
     lab, n = nd.label((k > .86) & (big > .9)); size = np.bincount(lab.ravel(), minlength=n+1); tone = r.normal(size=n+1).astype('f4'); tone[size < 900] = 0; tone[0] = 0
     lab = lab*(size[lab] >= 900); near = nd.distance_transform_edt(lab == 0, return_distances=False, return_indices=True); lab = lab[near[0], near[1]]; T = tone[lab]
-    light = 1+.045*flat((H, H), 90, 90, seed+1)+.025*flat((H, H), 20, 20, seed+2)+.012*flat((H, H), 1, 1, seed+3)+.035*T+.09*step(flat((H, H), 110, 40, seed+4), .5, 2.4)
+    light = 1+.045*flat((H, B), 90, 90, seed+1)+.025*flat((H, B), 20, 20, seed+2)+.012*flat((H, B), 1, 1, seed+3)+.035*T+.09*step(flat((H, B), 110, 40, seed+4), .5, 2.4)
     # dirt gathers at the seams and is blown back, which is down the picture
-    kern = np.exp(-np.arange(400)/55.); src = dark*np.clip(.6+.7*flat((H, H), 5, 12, seed+5), 0, 2); trail = np.fft.irfft(np.fft.rfft(src, H+400, axis=0)*np.fft.rfft(kern/kern.sum(), H+400)[:, None], H+400, axis=0)[:H]
+    kern = np.exp(-np.arange(400)/55.); src = dark*np.clip(.6+.7*flat((H, B), 5, 12, seed+5), 0, 2); trail = np.fft.irfft(np.fft.rfft(src, H+400, axis=0)*np.fft.rfft(kern/kern.sum(), H+400)[:, None], H+400, axis=0)[:H]
     grime = np.clip(trail*7, 0, 1)*.20+np.clip(nd.gaussian_filter(dark, 8)*2.5, 0, 1)*.14
     v = np.clip(NORM+(1+(k-1)*1.15)*light*(1-grime)-1, 0, 1); rgb = a[..., :3]*(1-big[..., None])+(v*big)[..., None]
     Image.fromarray((np.clip(np.dstack([rgb, a[..., 3]]), 0, 1)*255+.5).astype('u1')).save(tex+'_WORN.png')
-    v = np.asarray(Image.fromarray((v*255).astype('u1')).resize((S, S), Image.BOX), 'f4')/255
+    v = np.asarray(Image.fromarray((v*255).astype('u1')).resize((C, S), Image.BOX), 'f4')/255
     # which color goes where
-    L = lab[::H//S, ::H//S]; near = r.integers(0, 3, n+1)[L]
-    Z = dict(Bare=[near == i for i in range(3)], Olive=[np.ones((S, S)), np.zeros((S, S)), np.zeros((S, S))])
+    L = lab[::H//S, ::B//C]; near = r.integers(0, 3, n+1)[L]
+    Z = dict(Bare=[near == i for i in range(3)], Olive=[np.ones((S, C)), np.zeros((S, C)), np.zeros((S, C))])
     if shared:
         h = S//4; F = lambda s, seed: np.tile(flat((h, S), s*S/3.7*1.0, s*S/3.7, seed), (4, 1)); px = S/3.7      # the band goes round about 3.7 m and is about 1.1 m long
     else:
-        at = places(sheet, S); miss = np.isnan(at[..., 0]); i = nd.distance_transform_edt(miss, return_distances=False, return_indices=True); at = at[i[0], i[1]]; far = nd.distance_transform_edt(miss) > 14
-        F = lambda s, seed: np.where(far, -1, space(at.reshape(-1, 3), s, seed).reshape(S, S)); gx = np.linalg.norm(np.diff(at, axis=1), axis=2); gx = gx[(red[:, 1:] > .5) & ~far[:, 1:] & (gx > 1e-4) & (gx < .02)]; px = 1/np.median(gx); print(sheet, 'pixels a metre', round(px*H/S))
+        at = places(sheet, S, C); miss = np.isnan(at[..., 0]); i = nd.distance_transform_edt(miss, return_distances=False, return_indices=True); at = at[i[0], i[1]]; far = nd.distance_transform_edt(miss) > 14
+        F = lambda s, seed: np.where(far, -1, space(at.reshape(-1, 3), s, seed).reshape(S, C)); gx = np.linalg.norm(np.diff(at, axis=1), axis=2); gx = gx[(red[:, 1:] > .5) & ~far[:, 1:] & (gx > 1e-4) & (gx < .02)]; px = 1/np.median(gx); print(sheet, 'pixels a metre', round(px*H/S))
     w = step(F(.26, 35)+.12*F(.07, 12), .05, .10); Z['Disruptive'] = [1-w, w, 0*w]
     thick = .45*F(.40, 13); g = np.clip(step(F(.036, 14)+.4*F(.018, 15)+thick, 1.1, 1.6), 0, .88); o = np.clip(step(F(.05, 16)+.35*F(.02, 17)+thick, .85, 1.7), 0, .85); Z['Mottle'] = [(1-g)*(1-o), g, (1-g)*o]
-    q = lozenges(S, .2*px); mix = np.array([(1, 0, 0), (0, 1, 0), (0, 0, 1), (.5, 0, .5), (0, .5, .5)])[q]; Z['Lozenge'] = [mix[..., i] for i in range(3)]      # two of the five are mixtures
-    metal = np.asarray(Image.open(met+'.png').resize((S, S)), 'f4')/255; res = {}
+    q = lozenges(max(S, C), .2*px)[:S, :C].copy()
+    if sheet in ROUND:                          # patches as large as elsewhere on the part
+        n, box = ROUND[sheet]; x, y, w_, h_ = [round(v*C/n) for v in box]; J, I = np.mgrid[-3:h_+3, -3:w_+3]; q[y-3:y+h_+3, x-3:x+w_+3] = lozenges(max(S, C), .2*px)[(J*.17/h_*px).astype(int)+40, (I*1.15/w_*px).astype(int)+40]
+    mix = np.array([(1, 0, 0), (0, 1, 0), (0, 0, 1), (.5, 0, .5), (0, .5, .5)])[q]; Z['Lozenge'] = [mix[..., i] for i in range(3)]      # two of the five are mixtures
+    metal = np.asarray(Image.open(met+'.png').resize((C, S)), 'f4')/255; res = {}
     for s, z in Z.items():
         z = np.dstack(z).astype('f4')*red[..., None]; Image.fromarray((z*255+.5).astype('u1')).save(f'{tex}_{s}.png')
         res[s] = [','.join([f'{(x*red).sum()/red.sum():.3f}']*3) for x in (v, metal[..., 0], metal[..., 3])]
@@ -134,10 +151,17 @@ def blocks(t, word):                    # every WORD { ... } of a .cfg, with its
 
 def main():
     cfg = ''.join(open(f).read()+'\n' for f in sorted(glob.glob(OUT+'/KerbachEngineering_Recolor*.cfg')) if not any(s in f for s in SKIP)); root = OUT+'/../'
+    for file, old, new, who, keep in TURRETS:                                       # their sets are the guns' own; here they become a set of their own in which the guns stay as they are
+        b = {k: q for q in blocks(open(f'{OUT}/KerbachEngineering_Recolor_{file}.cfg').read(), 'KSP_TEXTURE_SET') for k in ('Default', 'Paint') if f'name = {old}_{k}\n' in q}; q = b['Paint'].replace(old+'_Paint', new+'_Paint')
+        pic = lambda m: re.search(r'_MainTex,(\S+)', m)[1].split('/')[-1]; plain = {pic(m): m for m in blocks(b['Default'], 'MATERIAL')}
+        for m in blocks(q, 'MATERIAL'):
+            if pic(m) in keep: q = q.replace(m, plain[pic(m)])
+        cfg += f'@PART[{who}]\n{{\n\ttextureSet = {new}_Paint\n}}\n{q}\n'
     sets = [b for b in blocks(cfg, 'KSP_TEXTURE_SET') if re.search(r'name = \w+_Paint\s', b)]
     pics = {}
     for b in sets:
         for m in blocks(b, 'MATERIAL'):
+            if '_MaskTex' not in m: continue
             g = lambda p: re.search(p+r',(\S+)', m)[1]; pics[g('_MainTex')] = g('_MaskTex'), g('_MetallicGlossMap')
     want = sys.argv[2:]; store = OUT+'/../../toolkit/part_skins_means.txt'; means = {}
     if os.path.exists(store): means = {tuple(l.split()[:2]): l.split()[2:] for l in open(store)}
@@ -145,7 +169,7 @@ def main():
     with get_context('spawn').Pool(min(4, os.cpu_count() or 1), maxtasksperchild=1) as pool:
         for (n, *_), res in zip(todo, pool.starmap(paint, todo, chunksize=1)): means.update({(n, s): v for s, v in res.items()})
     open(store, 'w').write(''.join(f'{n} {s} {" ".join(v)}\n' for (n, s), v in sorted(means.items())))
-    given = ''.join(open(f).read() for f in glob.glob(OUT+'/KerbachEngineering_Recolor*.cfg')); N = ':NEEDS[TexturesUnlimited]'; t = '// Skins of the engine cowls and cockpits: bare aluminum, olive drab and camouflages, all recolorable. Needs Textures Unlimited and Module Manager; ignored without them.\n// Written by part_skins.py, which also says how a new part joins.\n'
+    given = ''.join(open(f).read() for f in glob.glob(OUT+'/KerbachEngineering_Recolor*.cfg')); N = ':NEEDS[TexturesUnlimited]'; t = '// Skins of the engine cowls, cockpits and turrets: bare aluminum, olive drab and camouflages, all recolorable. Needs Textures Unlimited and Module Manager; ignored without them.\n// Written by part_skins.py, which also says how a new part joins.\n'
     for p in blocks(cfg, '@PART'):
         m = re.search(r'(\w+)_Paint\s', p); who = re.search(r'@PART\[([^\]]*)\]', p)[1]
         if not m: continue
@@ -155,6 +179,7 @@ def main():
         for s, (title, cols) in SKINS.items():
             q = re.sub(r'(name = \w+)_Paint', rf'\1_{s}', b, count=1); q = re.sub(r'title = .*', 'title = '+title, q, count=1); q = re.sub(r'KSP_TEXTURE_SET\S*', 'KSP_TEXTURE_SET'+N, q, count=1)
             for m in blocks(b, 'MATERIAL'):
+                if '_MaskTex' not in m: continue
                 tex = re.search(r'_MainTex,(\S+)', m)[1]; d = means[tex.split('/')[-1], s]; k = re.sub(r'(_MainTex,\S+)', r'\1_WORN', m); k = re.sub(r'_MaskTex,\S+', f'_MaskTex,{tex}_{s}', k)
                 for w, v in zip(('_DiffuseNorm', '_MetalNorm', '_SmoothnessNorm'), d): k = re.sub(w+r',\S+', f'{w},{v}', k)
                 q = q.replace(m, k)

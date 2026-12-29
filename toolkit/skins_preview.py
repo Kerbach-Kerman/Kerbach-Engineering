@@ -35,7 +35,7 @@ def load(n, hide):                      # in metres from the joint: x back, y to
     mu = Mu().read(P+n+'.mu'); clear = {mu.textures[q.textureProperties['_MainTex'].index].name.removesuffix('.png') for q in mu.materials if 'Translucent' in q.shaderName or 'Alpha' in q.shaderName}; out = []
     for name, tex, v, u, tri in ps.meshes(mu):
         if name in hide or name.startswith('Blur') or name == 'CylBlur': continue
-        q = np.stack([jy-v[:, 2], -s*v[:, 0], s*v[:, 1]+jz], 1); b = bpy.data.meshes.new(name); b.from_pydata(q.tolist(), [], tri.tolist()); uv = b.uv_layers.new(); uv.data.foreach_set('uv', u[tri.ravel()].ravel().astype('f4')); b.shade_smooth()
+        q = np.stack([jy-v[:, 2], -s*v[:, 0], s*v[:, 1]+jz], 1); q = np.stack([v[:, 1], -v[:, 0], v[:, 2]], 1) if n.endswith('_turret') else q; b = bpy.data.meshes.new(name); b.from_pydata(q.tolist(), [], tri.tolist()); uv = b.uv_layers.new(); uv.data.foreach_set('uv', u[tri.ravel()].ravel().astype('f4')); b.shade_smooth()
         b.materials.append(None); o = bpy.data.objects.new(name, b); S.collection.objects.link(o); o['tex'] = tex; o['clear'] = tex in clear; out.append(o)
     return out
 S.render.engine = 'CYCLES'; S.cycles.samples = 12; S.cycles.use_denoising = True; S.cycles.max_bounces = 3; S.cycles.transparent_max_bounces = 12; S.render.resolution_x, S.render.resolution_y = W, H; S.view_settings.view_transform = 'Standard'

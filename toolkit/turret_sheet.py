@@ -54,4 +54,4 @@ def paint_turrets():
     x0, y0, w, h = pad('cheek', 'paint'); fill('rectangle', (x0-6, y0-6, x0+44, y0+h+6), 'metal', 160); [bolt(x0+w-34, y0+h*(i+.5)/8, 2.4, 'paint') for i in range(8)]
     pad('trim', 'metal'); pad('t_metal', 'metal'); pad('dark', 'dark'); x0, y0, w, h = pad('metal', 'metal')
 
-if __name__ == '__main__': paint_turrets(); save(sys.argv[1], 'kerbach_turrets', False)
+if __name__ == '__main__': paint_turrets(); save(sys.argv[1], 'kerbach_turrets', False); turret_shells(sys.argv[1])

@@ -14,7 +14,7 @@ class Paint:
     def poly(s, p, m, h=128, gloss=None):
         for q in parts(p):
             o = [s.at(z) for z in q.exterior.coords]; fill('polygon', o, m, h)
-            if gloss: D['gl'].polygon([(x*K, y*K) for x, y in o], fill=gloss)
+            if gloss: D['gl'].polygon([(x*K, y*K) for x, y in o], fill=gloss); D['mask'].polygon([(x*K, y*K) for x, y in o], fill=t.REGION['paint'])      # window frames take the paint, as on the cockpits
     def line(s, p, c=(132, 134, 138)): o = [(x*K, y*K) for x, y in map(s.at, p)]; D['hi'].line(o, fill=70, width=3, joint='curve'); D['col'].line(o, fill=c, width=3, joint='curve')
     def rivets(s, p, gap=.026, r=.0031, col=(194, 196, 199)):
         """Evenly spaced on the real skin along a line of the chart."""
@@ -50,3 +50,4 @@ if __name__ == '__main__':
     from PIL import Image
     paint(); t.save(sys.argv[1], 'kerbach_domes', False)
     for n in ('', '_NRM', '_MASK', '_MET'): f = f'{sys.argv[1]}/kerbach_domes{n}.png'; i = Image.open(f); i.crop((0, 0, i.width, i.height//2)).save(f)
+    t.turret_shells(sys.argv[1])
