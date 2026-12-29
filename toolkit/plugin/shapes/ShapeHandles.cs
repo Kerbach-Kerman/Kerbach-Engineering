@@ -13,7 +13,7 @@ namespace KerbachEngineering
 {
     public static partial class ProfileEditor
     {
-        enum Grab { None, Ring, Slide, Width, Height, Up, Side, Rake, Length, Add, Corner, CornerSide, CornerUp }
+        enum Grab { None, Ring, Slide, Width, Height, Up, Side, Rake, Length, Add, Corner, CornerSide, CornerUp, Spot, SpotLong, SpotHigh, SpotOut }        // the last four are in FittingEditor.cs
 
         class Handle
         {
@@ -47,7 +47,10 @@ namespace KerbachEngineering
             {
                 case Grab.Width: case Grab.Side: case Grab.CornerSide: return new Color(1, .33f, .02f);
                 case Grab.Height: case Grab.Up: case Grab.CornerUp: return new Color(.05f, .95f, .05f);
-                case Grab.Slide: case Grab.Length: return new Color(0, .9f, 1);
+                case Grab.Slide: case Grab.Length: case Grab.SpotLong: return new Color(0, .9f, 1);
+                case Grab.SpotHigh: return new Color(1, .33f, .02f);
+                case Grab.SpotOut: return new Color(.05f, .95f, .05f);
+                case Grab.Spot: return SpotColor;
                 case Grab.Rake: return new Color(1, .85f, .05f);
                 default: return Color.white;
             }
@@ -87,6 +90,7 @@ namespace KerbachEngineering
         static void Place(Camera camera)
         {
             shown.Clear();
+            if (Fits) { PlaceFittings(camera); return; }
             Transform body = target.part.transform;
             Vector3 eye = camera.transform.position;
             int count = target.StationCount;
@@ -195,7 +199,7 @@ namespace KerbachEngineering
                 if (handle.what == Grab.Ring || !handle.faces) continue;
                 float d = (handle.at - mouse).magnitude;
                 if (handle.what == Grab.Rake) d = Mathf.Max(0, d - 14);                                         // it is a wide one
-                else if (handle.what != Grab.Corner && handle.what != Grab.Add) d = Mathf.Min(d, Distance(mouse, handle.foot, handle.at) + 3);
+                else if (handle.what != Grab.Corner && handle.what != Grab.Add && handle.what != Grab.Spot) d = Mathf.Min(d, Distance(mouse, handle.foot, handle.at) + 3);
                 if (d < least) { least = d; best = handle; }
             }
             if (best != null) return best;
@@ -214,6 +218,7 @@ namespace KerbachEngineering
         {
             message = "";
             GUIUtility.keyboardControl = 0;
+            if (TakeFitting(handle, camera)) return;
             if (handle.what == Grab.Add) { AddCut(handle.station); hover = null; return; }
             if (handle.what == Grab.Ring) { if (handle.station != station) Show(handle.station); else selected = -1; }
             if (handle.what == Grab.Corner)
@@ -267,6 +272,7 @@ namespace KerbachEngineering
 
         static void Pull(Camera camera)
         {
+            if (PullFitting(camera)) return;
             float along = 0;
             if (pulled.what != Grab.Corner && !Along(camera, out along)) return;
             float by = along - pulledAlong;
@@ -326,6 +332,7 @@ namespace KerbachEngineering
                     return "Corner " + (handle.corner + 1) + ":  " + (q.x * current.width / 2).ToString("0.###", Plain) + " m out, " + (-q.y * current.height / 2).ToString("0.###", Plain) + " m up";
                 case Grab.Slide: return "Position " + (current.at * target.length).ToString("0.###", Plain) + " m";
                 case Grab.Add: return "Add a cut here";
+                case Grab.Spot: case Grab.SpotLong: case Grab.SpotHigh: case Grab.SpotOut: return FittingLabel(handle);
                 default: return pulled == handle ? "Position " + (current.at * target.length).ToString("0.###", Plain) + " m" : Name(handle.station);
             }
         }
@@ -358,6 +365,7 @@ namespace KerbachEngineering
                     Line(handle.at - new Vector2(0, r), handle.at + new Vector2(0, r), color, 2.5f);
                 }
                 else if (handle.what == Grab.Corner) SolidHandles.Ball(handle.at, (handle.faces ? 5.5f : 3.5f) * big, picked.Contains(handle.corner) ? new Color(1, .8f, .2f) : color, handle.faces ? 1 : .4f);
+                else if (handle.what == Grab.Spot) SolidHandles.Ball(handle.at, (handle.faces ? 7 : 4) * big, handle.corner == fitted ? new Color(1, .8f, .2f) : color, handle.faces ? 1 : .4f);
                 else if (handle.what == Grab.Rake) SolidHandles.Bow(camera, handle.tail, handle.origin, handle.way, handle.pixel * big, color);
                 else SolidHandles.Arrow(camera, handle.tail, handle.tip, handle.pixel * big, color);
             }

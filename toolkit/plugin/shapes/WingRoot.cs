@@ -77,7 +77,7 @@ namespace KerbachEngineering
                 foreach (AttachNode node in all[i].attachNodes)
                 {
                     Part next = node.attachedPart;
-                    if (next == null || next == part || all.Contains(next) || Of(next) != null || Of(part.parent) != null) continue;
+                    if (next == null || next == part || node.id.StartsWith("mount") || all.Contains(next) || Of(next) != null || Of(part.parent) != null) continue;
                     if (Near(next)) all.Add(next);
                 }
             return all;

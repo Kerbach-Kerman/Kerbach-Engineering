@@ -10,6 +10,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | ProceduralFuselage.cs, FuselageTank.cs | The part's module `KerbachProceduralFuselage` (one class in two files): saved fields, rebuild, attached parts, match, weight, cost; hollow settings and fuel |
 | BayBuilder.cs, BayDoors.cs | Cargo and bomb bays: BayBuilder is the mathematics (the opening, the doors and their hinges, a second part of `ShapeBuilder`), BayDoors the module `KerbachBayDoors` (settings, movement), on the same part as the fuselage's module |
 | ProfileEditor.cs, ShapeHandles.cs | The Shape window (one class in two files): the window, and the arrows, rings and balls on the part |
+| Fittings.cs, FuselageFittings.cs, FittingEditor.cs | Windows, bubbles and turret spots: the mathematics (a third part of `ShapeBuilder`), what is saved and the attachment points (`KerbachProceduralFuselage`), their tab and handles in the Shape window (`ProfileEditor`). See "How windows and turret spots work" |
 | FuelMix.cs | SHARED by fuselage and wing: the fuels (`Fuel.All`), the shares they get of a tank, the part's resources, filling for the craft's engines |
 | SolidHandles.cs | SHARED: draws KSP-like arrows, double arrows and balls. Knows nothing about fuselages |
 | PointKeys.cs | SHARED by the fuselage's and wing's windows: the keys G, S, R, arrows, Delete, Ctrl+A, Esc for picked points, and the box. Knows only places on a plane |
@@ -24,11 +25,11 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | ../ui/PartsList.cs | SHARED: windows open beside the editor's part list unless the player has dragged them |
 | ../ui/Scaled.cs | SHARED: windows and handles grow with the screen; GUI, Event and Screen in this mod are the classes in it |
 | ../ui/WindowStyle.cs | SHARED with the gun mount and parts filter plugins: the look of every window (colors, buttons, lamps, sliders, fonts) |
-| tests/ | ShapeTests (fuselage and cowls), BayTests, WingTests, GearTests; window/ draws the fuselage's and (WING=1) the wing's window without KSP, and KeyTests.cs there works them with mouse and keys |
+| tests/ | ShapeTests (fuselage and cowls), FittingTests, BayTests, WingTests, GearTests; window/ draws the fuselage's and (WING=1) the wing's window without KSP, and KeyTests.cs there works them with mouse and keys |
 
 The wing, gear and cowls also use `Outline`, `MeshData` and `Body` from ShapeBuilder.cs and the drawing helpers `Button`, `Number`, `Line`, `Distance` of ProfileEditor.cs: changing those changes their parts too, and `build.sh` tests all of them.
 
-Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins come from `shape_part.py default.json Shapes/fuselage.mu` (objects Skin, Ends, Hull, which the plugin refills; default.json from build.sh) and `shape_sheet.py Shapes` (table SKINS; also writes the recolor file). No Blender. The small skins (SKINS, 1 m) are painted there, the large ones (LARGE, 4 m) in `skin_paint.py`; then run the last part of `gear_part.py`, which copies the recolor file for the landing gear. A large skin's set says `textureScale = 0.25,0.25`; `LateUpdate` in ProceduralFuselage.cs nudges that so the picture goes a whole number of times round. The end caps: `IsOpen` and `WatchEnds` in FuselageTank.cs (off while a part is attached, unless put back); `Shorten` in ShapeBuilder.cs keeps a cap's inside 2 cm out of the joint, where it flickered.
+Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins come from `shape_part.py default.json Shapes/fuselage.mu` (objects Skin, Ends, Hull, Inside, Glass, which the plugin refills; default.json from build.sh) and `shape_sheet.py Shapes` (table SKINS; also writes the recolor file). No Blender. The small skins (SKINS, 1 m) are painted there, the large ones (LARGE, 4 m) in `skin_paint.py`; then run the last part of `gear_part.py`, which copies the recolor file for the landing gear. A large skin's set says `textureScale = 0.25,0.25`; `LateUpdate` in ProceduralFuselage.cs nudges that so the picture goes a whole number of times round. The end caps: `IsOpen` and `WatchEnds` in FuselageTank.cs (off while a part is attached, unless put back); `Shorten` in ShapeBuilder.cs keeps a cap's inside 2 cm out of the joint, where it flickered.
 
 ## Where to change what in the fuselage
 
@@ -73,6 +74,15 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 - ModuleCargoBay shields what is inside from the wind. An end that is open counts as closed only with something attached to it (`nodeOuterForeID`, set at start). When the doors stop, the part is measured again for Ferram and for KSP's drag.
 - Doors at the rear end (`atEnd` in the .cfg, `EndDoorBuilder.cs`): the end shows the wall's edge, and every door is a piece of the lining's outline between straight cuts, flat in the end's plane whatever its rake, 4 mm smaller, hinged on its outside at its outermost point. Seen square to the plane its inside is nowhere larger than its outside, so it can't rub on the way. `Narrows` makes the inside smaller where a rake or a part that widens to the rear leans the lining into it. Outline, inside and frame keep their corners in step, so the sides close; knots in outlines moved inwards are taken out (`Untangle`), and a door too narrow for frame and ribs gets thinner, at last a plain board. `kind` is an `EndKind` there, `width` the share of the end's height that opens. The rear node stays for a tail, but does not close the bay; the front node links it to a cargo bay in front (stock KSP then wants the doors of both closed).
 - Doors wear the skin's material (`Paint`), so the recolor file doesn't list them. They weigh and cost 1.5 times plain skin (`doorWeight`).
+
+## How windows and turret spots work
+
+- One `Fitting` is a window (or a row), a blister (glass or metal, with or without a gun's plate) or a turret spot. Saved as the text `fittings`, 15 numbers each; more may be added at the end, never in between. Its place is two shares, round and along, like a bay's. Not on a part with doors (`CanFit`).
+- `Fit` lays it out flat on the plane that touches the skin and finds every edge point on the skin (`Flat2.Find`). `Furnish` cuts a rectangle out of the skin's grid, `Patch` closes the skin up to the edge, `Build` and `Turret` make the rest. What finds no room, or meets another, is left out and its `Spot.fits` is false. Without fittings the part is built exactly as before (tested).
+- Frames, bars, plates and fairings are in the object Skin, so they take its paint. Glass, and the room or the wall's edge behind it, are the objects Glass and Inside, which the recolor file leaves alone (`fitting_sheet.py` paints their pictures).
+- Attachment points: `mount1` to `mount8` in fuselage.cfg, because KSP finds what hangs on them by name. `Fitting.Number` gives them out and never changes one in use; `SetMount` puts them in place, moves what hangs there and hides the rest (type Dock, tiny radius). Never rename them.
+- Turrets (`*_turret`) belong on turret spots, ball mounts (`*_ball`) on gun plates (radius .15 m, `Collar`).
+- `Aim` finds the place on the skin under the pointer, for dragging. Tests: tests/FittingTests.cs; with a folder name it writes samples for `fitting_preview.py`, which draws them with real guns in Blender. The window: `SHELF` 4 in preview.sh, or SHELF=4 with `- drag`.
 
 ## Where to change what in wings and control surfaces
 

@@ -135,7 +135,7 @@ namespace KerbachEngineering
                 var copy = new List<Station>();
                 foreach (Station s in Stations) copy.Add(s.Clone());
                 var size = new SectionSize { length = length, smooth = smooth, stations = copy, wall = isOpen ? Mathf.Clamp(wall, .005f, 2) : 0, openRear = IsOpen(false), openFront = IsOpen(true) };
-                if (Bay != null) size.bay = Bay.Wanted(size.wall);
+                if (Bay != null) size.bay = Bay.Wanted(size.wall); else if (Fitted.Count > 0) size.fittings = Fitted.ConvertAll(f => f.Clone());
                 size.LimitRake();                           // only in the copy: a part made short for a moment gets its rake back
                 return size;
             }
@@ -150,7 +150,7 @@ namespace KerbachEngineering
         void OnDestroy()
         {
             ProfileEditor.Lost(this);
-            Destroy(skinMesh); Destroy(endsMesh);
+            Destroy(skinMesh); Destroy(endsMesh); Destroy(glassMesh); Destroy(insideMesh);
             foreach (Mesh mesh in hullMeshes) Destroy(mesh);
         }
 
@@ -230,6 +230,7 @@ namespace KerbachEngineering
                 module.length = length; module.frontRake = frontRake; module.rearRake = rearRake; module.frontWidth = frontWidth; module.frontHeight = frontHeight; module.rearWidth = rearWidth; module.rearHeight = rearHeight;
                 module.frontProfile = frontProfile; module.rearProfile = rearProfile; module.cuts = cuts; module.smooth = smooth; module.shaped = shaped;
                 module.hollow = hollow; module.wall = wall; module.openRear = openRear; module.openFront = openFront; module.keepRearCap = keepRearCap; module.keepFrontCap = keepFrontCap; module.tank = tank; module.fuels = fuels; module.stations = null;
+                module.fittings = part.symMethod == SymmetryMethod.Mirror ? Mirrored(Fitted) : fittings; module.fittingList = null;
                 if (Bay != null && module.Bay != null) module.Bay.Copy(Bay, part.symMethod == SymmetryMethod.Mirror);
                 module.frontUp = frontUp; module.rearUp = rearUp;
                 float hand = part.symMethod == SymmetryMethod.Mirror ? -1 : 1;             // on the other side of the craft, sideways is the other way
@@ -355,6 +356,7 @@ namespace KerbachEngineering
             if (Bay != null) Bay.Show(body.doors, now.Middle((Bay.rear + 1 - Bay.front) / 2), now.Reach);
             SetNode(part.FindAttachNode("top"), End(now, true), Mathf.Min(now.Front.width, now.Front.height));
             SetNode(part.FindAttachNode("bottom"), End(now, false), Mathf.Min(now.Rear.width, now.Rear.height));
+            ShowFittings(body);
             if (part.srfAttachNode != null)
                 part.srfAttachNode.position = part.srfAttachNode.originalPosition = now.Belly;
             part.CoMOffset = body.skinCentre;
@@ -396,6 +398,7 @@ namespace KerbachEngineering
             if (filter == null) { Debug.LogError("[KerbachShapes] " + part.name + " has no mesh called " + name); return; }
             if (mesh == null) mesh = new Mesh { name = "Kerbach" + name };          // one per part: the model's own mesh is shared by all copies
             mesh.Clear();
+            mesh.indexFormat = data.vertices.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
             mesh.SetVertices(data.vertices);
             mesh.SetNormals(data.normals);
             mesh.SetTangents(data.tangents);

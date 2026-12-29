@@ -468,6 +468,8 @@ namespace KerbachEngineering.Shapes
         public List<Vector2> uv = new List<Vector2>();
         public List<int> triangles = new List<int>();
 
+        public MeshData Copy() { return new MeshData { vertices = new List<Vector3>(vertices), normals = new List<Vector3>(normals), tangents = new List<Vector4>(tangents), uv = new List<Vector2>(uv), triangles = new List<int>(triangles) }; }
+
         public void Triangle(int a, int b, int c)
         {
             Vector3 p = vertices[a], q = vertices[b], r = vertices[c];
@@ -500,6 +502,9 @@ namespace KerbachEngineering.Shapes
         public float Around { get { return around; } }
         internal List<bool> openStretch; internal bool[] openColumn;            // a bay: which stretches its opening is in, and which columns of points it takes out there
         public List<Door> doors = new List<Door>();
+        public MeshData glass = new MeshData(), inner = new MeshData();         // Fittings.cs: panes, and what is behind them
+        public List<Spot> spots = new List<Spot>();             // every window, blister and turret spot, also those that found no room
+        internal ShapeBuilder.Grid plain;                       // the skin without them, to find places on it
         public Vector3 skinCentre;                              // centre of the skin's area: the centre of mass of an empty shell
     }
 
@@ -1203,6 +1208,7 @@ namespace KerbachEngineering.Shapes
         public float wall;                                      // metres; 0 = not hollow
         public bool openRear, openFront;                        // a hollow part's ends: open, or closed by a plate
         public Bay bay;                                         // the opening with doors in a hollow part, or null
+        public List<Fitting> fittings;                          // windows, blisters and turret spots, or null. Not on a bay
         public List<Station> stations;                          // from the rear end (at 0) to the front end (at 1), any cuts between
 
         public Station Rear { get { return stations[0]; } }
@@ -1227,7 +1233,7 @@ namespace KerbachEngineering.Shapes
                 offset[i] = stations[i].Offset; isOffset |= offset[i] != Vector2.zero;
             }
             Profile[] profiles = Outline.Matched(outlines, widths, heights);
-            if (wall <= 0) return ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse);
+            if (wall <= 0) return ShapeBuilder.Furnished(ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse), null, fittings, length);
             Body outer = ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse, true);
             Body inner = ShapeBuilder.Section(length, at, ShapeBuilder.Inset(profiles, wall), smooth, rake, isOffset ? offset : null, coarse, true);
             if (bay != null && bay.atEnd)
@@ -1237,7 +1243,9 @@ namespace KerbachEngineering.Shapes
                 return outer;
             }
             if (bay != null) ShapeBuilder.Open(outer, inner, bay, length);
-            return ShapeBuilder.Hollow(outer, inner, openRear, openFront, rake[0], rake[n - 1], coarse);
+            if (bay != null) return ShapeBuilder.Hollow(outer, inner, openRear, openFront, rake[0], rake[n - 1], coarse);
+            bool rearOpen = openRear, frontOpen = openFront;    // a struct's fields can't go into the function below
+            return ShapeBuilder.Furnished(outer, inner, fittings, length, () => ShapeBuilder.Hollow(outer, inner, rearOpen, frontOpen, rake[0], rake[n - 1], coarse));
         }
 
         public const float MaxRake = 75, Apart = .02f;
