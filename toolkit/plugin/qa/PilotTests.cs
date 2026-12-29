@@ -56,6 +56,9 @@ namespace KerbachQA
             double top = 0, fastest = 0, most = 0, lowest = double.MaxValue;
             bool fired = false;
             string track = "";
+            // rocking: how often the roll turns round, counted only when it swung more than 3 degrees since the last turn
+            float bank = 0, edge = 0, farthest = 0, fastRoll = 0;
+            int way = 0, turns = 0;
             while (Time.time - began < seconds)
             {
                 alive();
@@ -68,10 +71,25 @@ namespace KerbachQA
                 if (up < 0 && now > allowed + 30) { result.Fail("never left the ground"); break; }
                 top = Math.Max(top, height); fastest = Math.Max(fastest, vessel.srfSpeed);
                 if (up >= 0) { most = Math.Max(most, vessel.geeForce); if (now > up + 20) lowest = Math.Min(lowest, height); }
+                Transform nose = vessel.ReferenceTransform;
+                bank = Vector3.SignedAngle(Vector3.ProjectOnPlane(vessel.upAxis, nose.up), -nose.forward, nose.up);
+                if (up >= 0)
+                {
+                    farthest = Mathf.Max(farthest, Mathf.Abs(bank));
+                    fastRoll = Mathf.Max(fastRoll, Mathf.Abs(vessel.angularVelocity.y) * Mathf.Rad2Deg);
+                    float moved = Mathf.DeltaAngle(edge, bank);
+                    if (way != 0 && moved * way > 0) edge = bank;
+                    else if (Mathf.Abs(moved) > 3)
+                    {
+                        if (way != 0) turns++;
+                        way = moved > 0 ? 1 : -1;
+                        edge = bank;
+                    }
+                }
                 if (now >= nextNote)
                 {
                     nextNote += 5;
-                    track += string.Format("{0}{1:0} s: {2:0} m/s, {3:0} m, {4:+0;-0} m/s up, {5}", track == "" ? "" : " | ", now, vessel.srfSpeed, height, vessel.verticalSpeed, Reach.Get(pilot, "currentStatus"));
+                    track += string.Format("{0}{1:0} s: {2:0} m/s, {3:0} m, {4:+0;-0} m/s up, bank {6:0}, {5}", track == "" ? "" : " | ", now, vessel.srfSpeed, height, vessel.verticalSpeed, Reach.Get(pilot, "currentStatus"), bank);
                 }
                 if (!fired && up >= 0 && height > fireAt)
                 {
@@ -83,6 +101,7 @@ namespace KerbachQA
             result.Notes.Add(track);
             result.Notes.Add(string.Format("in the air after {0}; highest {1:0} m, fastest {2:0} m/s, at most {3:0.0} g{4}", up < 0 ? "never" : up.ToString("0") + " s", top, fastest, most,
                 lowest == double.MaxValue ? "" : string.Format(", never below {0:0} m once it had flown 20 s", lowest)));
+            result.Notes.Add(string.Format("roll: changed direction {0} times by more than 3 degrees, banked at most {1:0} degrees, rolled at most {2:0} degrees a second", turns, farthest, fastRoll));
             if (up > allowed) result.Fail("needed " + up.ToString("0") + " s to get into the air");
             if (!fired) result.Fail("the guns were never fired: it did not reach " + fireAt.ToString("0") + " m");
             yield return FlightTests.Screen(report, result, "flight_3_end");

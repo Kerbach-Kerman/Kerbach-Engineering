@@ -13,6 +13,7 @@ namespace KerbachQA
     {
         const string Fuselage = "kerbachShape.procedural.fuselage", Wing = "kerbachShape.procedural.wing", FuselageModule = "KerbachProceduralFuselage", WingModule = "KerbachProceduralWing";
 
+        // The plugin stores each change for Ctrl+Z itself, 0.3 s after it.
         // A corner of the outline pulled out beyond the part's width: the width stays, the mesh follows.
         public static IEnumerator Corners(ConfigNode node, Report.Result result, Report report, Action alive)
         {
@@ -25,17 +26,14 @@ namespace KerbachQA
             PartModule shape = Reach.Module(editor.ship.parts[0], FuselageModule);
             Each(shape, s => { Reach.Set(s, "width", 2f); Reach.Set(s, "height", 2f); });
             yield return Settle(alive);
-            editor.SetBackup();
             Size(shape, "2 x 2 m", 2, 2, result);
             Each(shape, s => Corner(s, 1.5f));
             yield return Settle(alive);
-            editor.SetBackup();
             Size(shape, "corner 1 at 1.5 m", 2, 3, result);
             yield return Look(report, result, "corners", new[] { new Photo.View { From = new Vector3(0.7f, 0.9f, -0.4f) }, new Photo.View { From = Vector3.up }, new Photo.View { From = new Vector3(0, 0.05f, -1) } });
 
             Each(shape, s => Corner(s, 1));
             yield return Settle(alive);
-            editor.SetBackup();
             Size(shape, "corner 1 back at 1 m", 2, 2, result);
             Reach.Call(editor, "RestoreState", -1);
             yield return Settle(alive);

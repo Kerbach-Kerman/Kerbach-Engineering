@@ -313,6 +313,16 @@ static class WingTests
             Check(Math.Abs(rudder.z.y) < .002f, "rudder of a cambered fin: turned " + Math.Asin(rudder.z.y) * 180 / Math.PI + " degrees out of the fin");
         }
 
+        // what SAS is told: the two ailerons of a pair, which stand the same way up, must add up (KSP's own sum of them is nothing), and so must two elevators
+        {
+            Vector3 right = new Vector3(10.87f, -.68f, .5f), left = new Vector3(-10.87f, -.68f, .5f), lift = new Vector3(0, 0, -4), sink = new Vector3(0, 0, 3.6f), all = Vector3.one;
+            Vector3 single = ControlBuilder.Authority(right, lift, sink, all), two = single + ControlBuilder.Authority(left, lift, sink, all);
+            Near(single.y, 10.87 * 3.8, 1e-3, "roll of one aileron"); Near(two.y, 2 * 10.87 * 3.8, 1e-3, "roll of a pair");
+            Near(two.x, 2 * .68 * 3.8, 1e-3, "pitch of a pair"); Near(two.z, 0, 1e-6, "yaw of a level pair");
+            Near(Vector3.Cross(right, lift).y + Vector3.Cross(left, lift).y, 0, 1e-3, "the pair in KSP's own sum");
+            Check(ControlBuilder.Authority(right, lift, sink, new Vector3(1, 0, 1)).y == 0, "an elevator that says it rolls");
+        }
+
         // random wings
         var random = new System.Random(5);
         Func<double, double, float> any = (a, b) => (float)(a + (b - a) * random.NextDouble());
