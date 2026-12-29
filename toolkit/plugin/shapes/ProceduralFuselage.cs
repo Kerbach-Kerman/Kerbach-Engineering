@@ -328,6 +328,7 @@ namespace KerbachEngineering
                 GameObject copy = Instantiate(colliders[0].gameObject, colliders[0].transform.parent, false);
                 copy.name = "Hull";
                 colliders.Add(copy.GetComponent<MeshCollider>());
+                colliders[colliders.Count - 1].isTrigger = false;       // KSP makes a part's first collider a trigger until its modules have started; a copy would stay one, and let everything through
             }
             while (colliders.Count > Mathf.Max(1, body.hulls.Count))
             {
