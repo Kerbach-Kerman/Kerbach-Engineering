@@ -88,7 +88,7 @@ static class Craft
             const string B = "KerbachBayDoors";
             p.Set(M, "keepRearCap", !size.openRear).Set(M, "keepFrontCap", !size.openFront);            // else a cap goes when something is joined there, and bombs roll out
             p.Set(B, "place", bay.place).Set(B, "width", bay.width).Set(B, "rear", bay.from).Set(B, "front", 1 - bay.to).Set(B, "kind", bay.kind).Set(B, "rows", bay.rows);
-            foreach (Door door in body.doors) { Door d = door; Mesh(p, "skin shut", d.mesh, frame.On, false); Mesh(p, "skin open", d.mesh, v => frame.On(d.Turned(v, 95)), false); }
+            foreach (Door door in body.doors) { Door d = door; Mesh(p, "skin shut", d.mesh, frame.On, false); Mesh(p, "skin open", d.mesh, v => frame.On(d.Moved(v, 1, 95)), false); }
         }
         return p;
     }

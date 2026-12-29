@@ -32,6 +32,8 @@ for n, f in enumerate(files):
         for door in d['doors']:
             p, a = uni(door['pivot']), uni(door['axis'])
             # the mirror from Unity's axes to Blender's turns the way round
+            if door.get('way'):                               # a folding door: moves as well as turns
+                *s, t = door['way'][(0, len(door['way'])*11//20, -1)[k]]; add(door['Door'], base@Matrix.Translation(p+uni(s))@Matrix.Rotation(math.radians(-t), 4, a)@Matrix.Translation(-p)); continue
             add(door['Door'], base@Matrix.Translation(p)@Matrix.Rotation(math.radians(-angle*((110 if door.get('second') else 75 if 'ramp' in f or 'door' in f else 110)/95 if rear else 1)), 4, a)@Matrix.Translation(-p))
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.type = 'ORTHO'; cam.data.ortho_scale = 18; mid = -(len(files)-1)*2; cam.location = (0, -30, mid); cam.rotation_euler = (math.radians(90), 0, 0)
