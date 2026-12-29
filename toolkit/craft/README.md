@@ -38,3 +38,5 @@ Flaps: KSP sets `mirrorDeploy` on the left one, which is right for a part turned
 - Nacelles are fuselage parts hung on the wing, the engine sits on their front node with its short cowl, and `Craft.Fit` bends the cowl to the nacelle as the Match button would. The nacelle's top must stay inside the wing behind the leading edge.
 - Turrets: y up, guns along -z. On a surface they need no node; the nose one uses the cockpit's `turret` node.
 - With twin fins the parent of a pair may be a pair: `Craft.Wing` finds "tailplane right" and "tailplane left" by itself.
+
+samples/: the finished .craft files (Spitfire IX, Beaufighter TF Mk X, Lancaster B.I).

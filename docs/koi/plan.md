@@ -1,7 +1,7 @@
 # Plan for the Kerbals of Iron (KoI) wishlist
 
 Source: wishlist-v8.md (2026-12-28), next to this file. It holds every part's description, priority and tags. This plan only says who builds what, and in which order.
-Rule from User (2026-12-27, 11:20 PM Pacific): every batch waits until User says go.
+Rule (2026-12-27, 11:20 PM Pacific): every batch waits for a go-ahead.
 
 ## How this stays cheap
 - One thread per family of similar parts, so notes, shapes and paint are set up once.

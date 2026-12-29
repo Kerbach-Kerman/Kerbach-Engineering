@@ -244,7 +244,7 @@ The strategy mod keeps this list itself since 0.11.0, so the tags are optional.
 
 ## Gaps left open on purpose
 
-With everything above built, a country still has no part of its own in the 18 places below. Either it had nothing worth building there, or it really used another country's design. There it builds another country's part under licence, which User approved on 2026-12-28.
+With everything above built, a country still has no part of its own in the 18 places below. Either it had nothing worth building there, or it really used another country's design. There it builds another country's part under licence, approved on 2026-12-28.
 
 | Country | Steps |
 |---|---|

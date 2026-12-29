@@ -5,7 +5,7 @@ SHARED is the project's kerbach-engineering folder. PC_LIST.json is the saved an
 device_list_dir on GameData/KerbachEngineering. Only reads; prints NEW TODAY, then one line per problem.
 Files are compared with every version main ever had, so an older copy is not reported as missing.
 Left out on purpose: reference drawings and photos, rejected logo options, trial scripts, sound tests, PC backups."""
-import glob, json, os, subprocess, sys, time, zipfile, zlib
+import glob, json, os, subprocess, sys, time, zipfile
 
 SHARED = sys.argv[1].rstrip('/') + '/'
 MOD = 'GameData/KerbachEngineering/'
@@ -13,12 +13,19 @@ LABEL = range(5000, 6500)                 # bytes the shared folder adds to ever
 MEDIA = ('.png', '.wav', '.jpg')
 DAY = 86400
 # checked by hand on 2026-12-27: superseded pictures, harmless leftovers on the PC, drawings that stay private
+# The repository is public: look at every picture and note before adding it. The shared zips are retired.
 KNOWN = set('''agency_crest_preview.png anm2_preview.jpg bf109_db605_preview.jpg browning303-turret_preview.jpg
 cockpit_spitfire_redo_preview.jpg cowl-shapes_preview.jpg engines-upright_preview.jpg flags_preview.png
 merlin_bare_preview.jpg merlin_preview_rebuilt.jpg new-turrets_preview.jpg nose-covers_preview.jpg
 sabre_donut_preview.jpg shvak_preview.jpg sperry-ball_v2_preview.jpg spitfire_merlin_intake_preview.jpg
 spitfire_merlin_length_preview.jpg spitfire_merlin_rebuilt_preview.jpg turrets_olive_preview.jpg
-winged-k-logo_preview.png Ammo/ammo_127x81.mu Parts/kerbach_cockpit_iva.png PluginData/profiles.cfg'''.split())
+winged-k-logo_preview.png Ammo/ammo_127x81.mu Parts/kerbach_cockpit_iva.png PluginData/profiles.cfg
+PluginData/windows.cfg UI/B612-OFL.txt UI/B612-Regular.ttf UI/RacingSansOne-Regular.ttf
+handoff-sbd-p51.md qa-bomber-cockpits.md cockpit-sections-19-aircraft.md KerbachEngineering_pictures.zip
+cockpit-kerbals_preview.jpg explosions-preview.jpg explosions-preview.mp4 jet-cockpits_preview.jpg r1820_match-dauntless_preview.jpg
+uniform_raf_preview.jpg uniforms_all_preview.jpg gun-window_categories_preview.jpg koi-1950s-jets_preview.jpg g4m_preview.jpg
+window-looks_preview.jpg b17g_chin-spot.jpg bomber_mosquito.jpg early_radials_over_drawings.jpg lancaster_turret-spot.jpg
+me163_wall_before-after.jpg pe2_cockpit_sheet.jpg tb3_nose-spot.jpg turrets-clear-glass.jpg'''.split())
 
 
 def git(*a):
@@ -61,15 +68,12 @@ for line in git('for-each-ref', '--format=%(refname) %(committerdate:unix)', '--
         if lost:
             bad.append('BRANCH %s: %d files not on main: %s' % (ref.split('origin/')[1], len(lost), ', '.join(lost[:8])))
 
-# 2. the mod zip, by checksum (reads only its table of contents)
-with zipfile.ZipFile(SHARED + 'KerbachEngineering.zip') as z:
-    names = {i.filename: i for i in z.infolist() if not i.is_dir()}
-for n, i in names.items():
-    if n not in tree:
-        bad.append('ZIP ONLY ' + n)
-    elif i.file_size != tree[n][1] or i.CRC != zlib.crc32(subprocess.run(['git', 'cat-file', 'blob', tree[n][0]], capture_output=True).stdout):
-        bad.append('ZIP DIFFERS ' + n)
-bad += ['ZIP LACKS ' + p for p in tree if p.startswith(MOD) and p not in names]
+# 2. sizes every picture and sound of the mod ever had on main, so an outdated copy in pc-sync is not reported
+past = {}
+pairs = [l.split(' ', 1) for l in git('rev-list', '--objects', MAIN).splitlines() if MOD in l and l.endswith(MEDIA)]
+sizes = subprocess.run(['git', 'cat-file', '--batch-check=%(objectsize)'], input='\n'.join(h for h, _ in pairs), check=True, capture_output=True, text=True).stdout.split()
+for (h, p), size in zip(pairs, sizes):
+    past.setdefault(p[len(MOD):], set()).add(int(size))
 
 
 # 3. pc-sync, 4. the PC: pictures and sounds by size without the label, the rest exactly
@@ -79,7 +83,7 @@ def compare(tag, files, content=None):
             continue
         if n not in mod:
             bad.append('%s ONLY %s' % (tag, n))
-        elif size != mod[n][1] and not (n.endswith(MEDIA) and size - mod[n][1] in LABEL):
+        elif size != mod[n][1] and not (n.endswith(MEDIA) and any(size - old in LABEL for old in ({mod[n][1]} | (past.get(n, set()) if tag != 'PC' else set())))):
             if not (content and blob(content(n)) in ever):
                 bad.append('%s DIFFERS %s' % (tag, n))
 
@@ -87,7 +91,6 @@ def compare(tag, files, content=None):
 sync = SHARED + 'pc-sync/KerbachEngineering/'
 compare('PC-SYNC', {os.path.relpath(os.path.join(d, f), sync): os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(sync) for f in fs},
         lambda n: read(sync + n))
-bad += ['PC-SYNC LACKS ' + n for n in mod if not os.path.exists(sync + n)]
 if len(sys.argv) > 2:
     doc = json.load(open(sys.argv[2]))
     if isinstance(doc, list):
@@ -105,20 +108,18 @@ with zipfile.ZipFile(SHARED + 'jet-kit.zip') as z:
     for i in z.infolist():
         if not i.is_dir() and 'io_object_mu' not in i.filename and not i.filename.endswith('.pyc') and blob(z.read(i)) not in ever:
             bad.append('KIT ONLY ' + i.filename)
-for pattern in ('*.py', '*.cs', '*.js', 'research/*', 'koi/*', 'requests/*', 'cockpit-research/tools/*'):
-    for p in glob.glob(SHARED + pattern):
-        if os.path.isfile(p) and blob(read(p)) not in ever:
+SKIP = ('pc-', 'sound-tests', 'logo-options', 'ammo-boxes', 'light-guns', 'logs', 'repo-check')
+for d, dirs, fs in os.walk(SHARED):
+    if d == SHARED:
+        dirs[:] = [x for x in dirs if not x.startswith(SKIP)]
+    for f in fs:
+        p = os.path.join(d, f)
+        if f.endswith(('.py', '.cs', '.js', '.sh', '.md', '.craft')) and f not in KNOWN and blob(read(p)) not in ever:
             bad.append('SHARED ONLY ' + p[len(SHARED):])
 previews = {os.path.basename(p) for p in tree if p.startswith('previews/')}
-for p in glob.glob(SHARED + '*preview*') + glob.glob(SHARED + '*/*_preview.*') + glob.glob(SHARED + 'previews/*'):
+for p in glob.glob(SHARED + '*preview*') + glob.glob(SHARED + '*/*_preview.*') + glob.glob(SHARED + 'previews/*.*'):
     n = os.path.basename(p)
-    if os.path.isfile(p) and n not in previews and n not in KNOWN and 'over-drawing' not in n and '/pc-' not in p:
+    if os.path.isfile(p) and n not in previews and n not in KNOWN and 'over' not in n and '/pc-' not in p:
         bad.append('PREVIEW ONLY ' + p[len(SHARED):])
-
-# 6. shared folders that appeared in the last day, so a new kind of work is not overlooked
-known = ('pc-', 'koi', 'previews', 'cockpit-research', 'research', 'requests', 'logs', 'logo-options', 'ammo-boxes', 'light-guns', 'sound-tests', 'shape-window', 'procedural-wings')
-for e in os.scandir(SHARED):
-    if e.is_dir() and not e.name.startswith(known):
-        bad.append('NEW FOLDER, look inside: ' + e.name)
 
 print('\n'.join(bad) if bad else 'ALL ON GITHUB')

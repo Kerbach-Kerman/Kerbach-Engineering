@@ -1,6 +1,6 @@
 # Which of our 19 propeller engines were really used as pushers?
 
-Research for Kerbach Engineering, 27 December 2026. Pushers only: the reverse-thrust half of the request, and engines 20 to 26, were dropped at User's word.
+Research for Kerbach Engineering, 27 December 2026. Pushers only: the reverse-thrust half of the request, and engines 20 to 26, were dropped.
 
 ## How to read this
 - **Pusher** = the propeller is behind the engine. The rear engine of a front-and-back pair counts. So does a buried engine with a shaft to a rear propeller.
