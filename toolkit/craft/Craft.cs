@@ -70,11 +70,12 @@ static class Craft
         return new Station { at = at, width = 2 * half, height = belly - top, up = -((top + belly) / 2 - axis), outline = o };
     }
 
+    /// <summary>size.bay set: a bomb bay, whose doors layouts hold shut and open. Hung on another part's skin instead of a node: call Level on it.</summary>
     public static Piece Fuselage(string id, string parent, Frame frame, SectionSize size)
     {
-        Body body = size.Build();
-        Piece p = Add(id, "kerbachShape_procedural_fuselage", parent, frame);
-        p.mass = body.skinArea * Skin; p.com = frame.On(body.skinCentre);
+        Body body = size.Build(); Bay bay = size.bay;
+        Piece p = Add(id, bay != null ? "kerbachShape_procedural_bomb_bay" : "kerbachShape_procedural_fuselage", parent, frame);
+        p.mass = (body.skinArea + 1.5f * body.doors.Sum(d => d.area)) * Skin; p.com = frame.On(body.skinCentre);
         Station rear = size.stations[0], front = size.stations[size.stations.Count - 1];
         const string M = "KerbachProceduralFuselage";
         p.Set(M, "length", size.length).Set(M, "smooth", size.smooth).Set(M, "shaped", 3).Set(M, "cuts", string.Join("|", size.stations.Skip(1).Take(size.stations.Count - 2).Select(s => s.ToString()).ToArray()));
@@ -82,7 +83,47 @@ static class Craft
         p.Set(M, "frontWidth", front.width).Set(M, "frontHeight", front.height).Set(M, "frontProfile", front.outline).Set(M, "frontRake", front.rake).Set(M, "frontSide", front.side).Set(M, "frontUp", front.up);
         if (size.wall > 0) p.Set(M, "hollow", true).Set(M, "wall", size.wall).Set(M, "openRear", size.openRear).Set(M, "openFront", size.openFront);
         Mesh(p, "skin", body.skin, frame.On, false); Mesh(p, "skin", body.ends, frame.On, false);
+        if (bay != null)
+        {
+            const string B = "KerbachBayDoors";
+            p.Set(M, "keepRearCap", !size.openRear).Set(M, "keepFrontCap", !size.openFront);            // else a cap goes when something is joined there, and bombs roll out
+            p.Set(B, "place", bay.place).Set(B, "width", bay.width).Set(B, "rear", bay.from).Set(B, "front", 1 - bay.to).Set(B, "kind", bay.kind).Set(B, "rows", bay.rows);
+            foreach (Door door in body.doors) { Door d = door; Mesh(p, "skin shut", d.mesh, frame.On, false); Mesh(p, "skin open", d.mesh, v => frame.On(d.Turned(v, 95)), false); }
+        }
         return p;
+    }
+
+    /// <summary>A fuselage part that hangs on its parent's skin as it stands, not turned over; pair: and its mirror image on the left.</summary>
+    public static Piece Hung(string id, string parent, Frame frame, SectionSize size, bool pair)
+    {
+        Piece first = null;
+        foreach (bool left in pair ? new[] { false, true } : new[] { false })
+        {
+            string side = !pair ? "" : left ? " left" : " right";
+            Piece p = Fuselage(id + side, All.Any(q => q.id == parent + side) ? parent + side : parent, left ? frame.Mirror(false) : frame, size).Set("part", "upright", true);
+            if (pair) p.sym = id + (left ? " right" : " left");
+            if (first == null) first = p;
+        }
+        return first;
+    }
+
+    /// <summary>The part of a section above or below a level: where the deck of a bomber meets its bomb bay.</summary>
+    public static Station Split(Outline like, float at, float top, float belly, float half, float axis, float level, bool above)
+    {
+        float high = like.points.Min(p => p.y), low = like.points.Max(p => p.y), wide = like.points.Max(p => p.x), cut = high + (level - top) / (belly - top) * (low - high);
+        var o = new Outline(); bool inside = above;
+        if (!above) o.Add(0, cut, 0);
+        for (int i = 0; i < like.points.Count; i++)
+        {
+            Vector2 p = like.points[i];
+            if ((p.y <= cut) != above == inside)
+            {
+                Vector2 q = like.points[i - 1]; o.Add(q.x + (p.x - q.x) * (cut - q.y) / (p.y - q.y), cut, 0); inside = !inside;
+            }
+            if ((p.y <= cut) == above) o.Add(p.x, p.y, like.rounding[i]);
+        }
+        if (above) o.Add(0, cut, 0);
+        return Section(o, at, above ? top : level, above ? level : belly, half * o.points.Max(p => p.x) / wide, axis);
     }
 
     // ---- parts with a model of their own
@@ -130,7 +171,7 @@ static class Craft
             string side = !pair ? "" : left ? " left" : " right", twin = !pair ? "" : left ? " right" : " left";
             Func<Vector3, Vector3> way = v => { Vector3 q = frame.On(v); return left ? new Vector3(-q.x, q.y, q.z) : q; };
             Vector3 zero = way(Vector3.zero);
-            Piece p = Add(id + side, "kerbachShape_procedural_wing", parent, left ? frame.Mirror(true) : frame);
+            Piece p = Add(id + side, "kerbachShape_procedural_wing", All.Any(q => q.id == parent + side) ? parent + side : parent, left ? frame.Mirror(true) : frame);
             p.insideOut = left; p.sym = pair ? id + twin : "";
             p.mass = body.skinArea * Skin; p.com = way(body.skinCentre); p.area = body.area; p.lift = way(body.quarter); p.normal = way(new Vector3(0, 0, -1)) - zero;
             const string M = "KerbachProceduralWing";
@@ -216,6 +257,19 @@ static class Craft
         List<Vector2> cloud = Outline.AtJoint(faces.Select(v => v - engine).ToList(), joint.y, -1).Select(p => new Vector2(p.x - joint.x, p.y - joint.z)).ToList();
         return Radii.Of(cloud).ToString();
     }
+
+    /// <summary>Bends an engine's cowl to the nacelle or fuselage behind it, as its Match button would, and hands look.py the bent one. cowl: faces of its Cowl mesh; sides, under: as in the .cfg.</summary>
+    public static void Fit(Piece engine, List<Vector3> cowl, Vector3 joint, List<Vector3> behind, float sides, float under)
+    {
+        string outline = Cowl(behind, engine.frame.at, joint); engine.Set("KerbachFittedCowl", "outline", outline);
+        var fit = new CowlFit { joint = joint, belly = new Vector2(0, 1), sides = sides, under = under, chin = 1 };
+        fit.Read(cowl); fit.target = Radii.Parse(outline);
+        var m = new MeshData(); foreach (Vector3 v in cowl) { m.triangles.Add(m.vertices.Count); m.vertices.Add(fit.Move(v)); m.normals.Add(new Vector3(0, 0, 1)); m.uv.Add(new Vector2(0, 0)); }
+        Mesh(engine, "cowl", m, engine.frame.On, false);
+    }
+
+    /// <summary>The skin of a fuselage part, every triangle corner in craft axes.</summary>
+    public static List<Vector3> Skins(Frame frame, SectionSize size) { MeshData m = size.Build().skin; return m.triangles.Select(i => frame.On(m.vertices[i])).ToList(); }
 
     public static void Write(string file)
     {

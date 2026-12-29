@@ -8,7 +8,7 @@ UNIT = {'LiquidFuel': .005, 'Oxidizer': .005, 'MonoPropellant': .004, 'RP3Rocket
 
 def cfg(name):
     """A part's own weight, look weight and fuel, from its .cfg."""
-    for folder in ('Parts', 'Shapes', 'Ammo'):
+    for folder in ('Parts', 'Shapes', 'Ammo', 'Bombs'):
         for f in os.listdir(ROOT+folder):
             if f.endswith('.cfg'):
                 t = open(ROOT+folder+'/'+f).read()
@@ -26,7 +26,7 @@ def loads(parts, fuel=1.):
         if p['mass']: out.append((p['mass'], p['com'])); continue        # a look with its own weight
         t = cfg(p['part']); m = float(re.search(r'^\tmass = ([\d.]+)', t, re.M).group(1)); v = re.search(r'VARIANT.*?mass = ([\d.]+)', t, re.S)
         if 'ModulePartVariants' in t and v: m += float(v.group(1))
-        if 'CrewCapacity = 1' in t: m += CREW
+        m += CREW*int((re.search(r'^\s*CrewCapacity = (\d+)', t, re.M) or [0, 0])[1])
         for n, a in re.findall(r'^\tRESOURCE\s*{\s*name = (\w+)\s*amount = ([\d.]+)', t, re.M): m += UNIT.get(n, 0)*float(a)*(fuel if n in ('LiquidFuel', 'Oxidizer') else 1)
         out.append((m, p['com']))
     return out
