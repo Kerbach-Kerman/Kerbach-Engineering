@@ -25,6 +25,12 @@ namespace KerbachQA
                 case "windows": return WindowTests.Run(node, result, report, alive);
                 case "guns": return GunTests.Run(node, result, report, alive);
                 case "radars": return RadarTests.Run(node, result, report, alive);
+                case "modules": return ModuleTests.Run(node, result, report, alive);
+                case "cowl": return CowlTests.Run(node, result, report, alive);
+                case "solid": return SolidTests.Run(node, result, report, alive);
+                case "corners": return ShapeTests.Corners(node, result, report, alive);
+                case "roots": return ShapeTests.Roots(node, result, report, alive);
+                case "flight": return PilotTests.Fly(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }
