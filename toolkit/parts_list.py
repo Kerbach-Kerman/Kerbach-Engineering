@@ -17,7 +17,7 @@ def parts():
         for one in re.split(r'(?m)^(?=PART\b(?!:HAS|\[))', open(f, encoding='utf-8-sig').read())[1:]:
             get = lambda key: (re.search(r'(?m)^\s*'+key+r'\s*=\s*(.*?)\s*$', one) or ['', ''])[1]
             tags = get('tags').split(); about = re.split(r'(?<=[^.\s][^.\s]|\s\d)(?<! No)\.\s+(?=[A-Z0-9"])', get('description'))[0].rstrip('.')+'.'
-            jet = 'ke_engine' in tags and re.search(r'Turbojet|Turboprop|Turbofan|Rocket', get('title')); role = '#jet' if jet else next((t for t in tags if t in {k for _, k in KINDS}), '')
+            jet = 'ke_engine' in tags and re.search(r'Turbojet|Turboprop|Turbofan|Rocket|Jet Engine', get('title')); role = '#jet' if jet else next((t for t in tags if t in {k for _, k in KINDS}), '')
             kind = next(h for h, k in KINDS if (get('name').startswith(k) if isinstance(k, tuple) else k == role or not k))
             yield kind, min((list(ERAS).index(t) for t in tags if t in ERAS), default=len(ERAS)), get('title'), ', '.join(COUNTRIES[t] for t in tags if t in COUNTRIES), about.replace('|', '/').replace('<', '&lt;')
 

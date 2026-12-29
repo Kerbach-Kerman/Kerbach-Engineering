@@ -1,4 +1,4 @@
-// Ctrl+Z after a change that one of this mod's windows made. SHARED by KerbachShapes.dll and KerbachGuns.dll.
+// Ctrl+Z after a change that one of this mod's windows made. SHARED by KerbachShapes.dll, KerbachGuns.dll and KerbachEngines.dll.
 // KSP keeps a craft for undo right AFTER every change. The mod KSPCommunityFixes (its patch BetterEditorUndoRedo) turns that round: the craft is kept
 // BEFORE a change, and once more when the player presses undo. A plugin that keeps on storing afterwards then loses the old shape: the first Ctrl+Z
 // brings back what is there already. So: Begin() before the change, End() when it has come to rest; each does its work only in the game it is for.

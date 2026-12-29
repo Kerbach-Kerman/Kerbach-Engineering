@@ -1,5 +1,5 @@
 // What kind of part something is, and which era and country it belongs to, read from the fixed words in its tags (toolkit/strategy_tags.py).
-// The parts tab and the gun mount window (../guns) both sort with this and draw their buttons with Choices.cs, so a new type of part belongs here once.
+// The parts tab, the gun mount window (../guns) and the engine window (../engines) all sort with this and draw their buttons with Choices.cs, so a new type of part belongs here once.
 // Nothing in here needs KSP, so tests/CatalogTests.cs can sort the real parts without the game.
 using System;
 using System.Collections.Generic;
