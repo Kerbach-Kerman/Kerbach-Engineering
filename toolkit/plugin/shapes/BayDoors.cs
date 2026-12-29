@@ -189,10 +189,17 @@ namespace KerbachEngineering
             shown = open;
             for (int i = 0; i < panels.Count && i < doors.Count; i++)
             {
-                Vector3 at; float degrees;
-                doors[i].Place(open, doors[i].second ? opensTop : opens, out at, out degrees);
+                Door door = doors[i];
+                float to = door.second ? opensTop : opens;
+                Quaternion turned = Quaternion.AngleAxis(door.Angle(open, to), door.axis);
+                Vector3 at = door.pivot;
+                if (door.on != null)                                    // the lower half of a folding door goes along with the upper one
+                {
+                    Quaternion with = Quaternion.AngleAxis(door.on.Angle(open, to), door.on.axis);
+                    turned = with * turned; at = door.on.pivot + with * (at - door.on.pivot);
+                }
                 panels[i].localPosition = at;
-                panels[i].localRotation = Quaternion.AngleAxis(degrees, doors[i].axis);
+                panels[i].localRotation = turned;
                 panels[i].localScale = Vector3.one;
             }
         }

@@ -551,7 +551,14 @@ namespace KerbachEngineering
             }
         }
 
-        static readonly string[] Kinds = { "Two doors", "One door, hinged right", "One door, hinged left", "Ramp, hinged in front", "Ramp, hinged behind", "Two folding doors" };
+        static readonly string[] Kinds = { "Two doors", "One door, hinged right", "One door, hinged left", "Ramp, hinged in front", "Ramp, hinged behind", "Folding outwards", "Folding inwards" };
+
+        // folding doors go all the way round, plain ones just past hanging straight down
+        static void Choose(KerbachBayDoors bay, int kind)
+        {
+            if (Bay.IsFolding(kind) != Bay.IsFolding(bay.kind)) bay.opens = Bay.IsFolding(kind) ? 170 : 95;
+            bay.kind = kind;
+        }
 
         static readonly string[] EndKinds = { "Ramp", "Two side doors", "Ramp and upper door", "One door, hinged right", "One door, hinged left", "One door, hinged on top" };
 
@@ -606,9 +613,9 @@ namespace KerbachEngineering
             if (Number(x, y, RightWide, "In front", "How much of the length stays closed in front of the doors", ref front, .03f, Mathf.Max(.05f, length - rear - .1f), .03f, .025f, "m")) { bay.front = Mathf.Clamp(front / length, 0, .9f); target.Edited(); }
             y += row;
             int kind = Mathf.Clamp(bay.kind, 0, Kinds.Length - 1);
-            if (Button(x, y, 26, "<", "Another kind of door")) { bay.kind = (kind + Kinds.Length - 1) % Kinds.Length; target.Edited(); }
+            if (Button(x, y, 26, "<", "Another kind of door")) { Choose(bay, (kind + Kinds.Length - 1) % Kinds.Length); target.Edited(); }
             GUI.Label(new Rect(x + 32, y, 150, 25), Kinds[kind]);
-            if (Button(x + 184, y, 26, ">", "Another kind of door")) { bay.kind = (kind + 1) % Kinds.Length; target.Edited(); }
+            if (Button(x + 184, y, 26, ">", "Another kind of door")) { Choose(bay, (kind + 1) % Kinds.Length); target.Edited(); }
             if (!Bay.IsRamp(kind))
             {
                 if (Button(x + 218, y, 26, "-", "Fewer doors one behind the other") && bay.rows > 1) { bay.rows--; target.Edited(); }
@@ -616,12 +623,7 @@ namespace KerbachEngineering
                 if (Button(x + RightWide - 26, y, 26, "+", "More doors one behind the other") && bay.rows < 6) { bay.rows++; target.Edited(); }
             }
             y += row;
-            if (kind == Bay.Folding)
-            {
-                float split = bay.split * 100;
-                if (Number(x, y, RightWide, "Outside", "Like a British bomber's doors: this much of each slides up outside, the rest folds up inside. More leaves more room for bombs along the walls. Keep bombs about 15 cm further from the walls than with plain doors", ref split, 50, 80, 5, 5, "%")) { bay.split = split / 100; target.Edited(); }
-            }
-            else if (Number(x, y, RightWide, "Opens to", "How far the doors swing", ref bay.opens, 20, 170, 5, 5, "\u00b0")) target.Edited();
+            if (Number(x, y, RightWide, "Opens to", kind == Bay.FoldOut ? "How far the folded doors swing up beside the part. They stop before they touch it" : kind == Bay.FoldIn ? "How far the folded doors swing up inside. They stop before they touch the wall, and need room between it and the bombs" : "How far the doors swing", ref bay.opens, 20, 170, 5, 5, "\u00b0")) target.Edited();
             y += row;
             float seconds = bay.seconds;
             if (Number(x, y, RightWide - 96, "Takes", "Time to open or close. BDArmory lets go of a bomb 2 seconds after it opens the bay, so keep a bomb bay under that", ref seconds, .5f, 10, .2f, .1f, "s")) { bay.SetSeconds(seconds); target.Edited(); }
