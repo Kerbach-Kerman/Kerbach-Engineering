@@ -52,7 +52,7 @@ namespace KerbachEngineering.Shapes
     public static partial class ShapeBuilder
     {
         // a skin as rows of points, with the numbers of every column and row. A row lies between two of the rows it was made from
-        class Grid
+        internal class Grid
         {
             public MeshData mesh; public int columns; public float[] u, v; public bool[] seam;      // seam: nothing between this row and the next: they are the same place
         }

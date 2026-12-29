@@ -4,16 +4,18 @@
 set -e
 M=$1; OUT=$2; HERE=$(dirname "$0"); T=$(mktemp -d)
 cp "$M/UnityEngine.CoreModule.dll" "$M/UnityEngine.SharedInternalsModule.dll" "$T"
-mcs -optimize+ -out:"$T/tests.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/CowlFit.cs" "$HERE/tests/ShapeTests.cs"
-mcs -optimize+ -out:"$T/wing.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/ControlBuilder.cs" "$HERE/tests/WingTests.cs"
-mcs -optimize+ -out:"$T/gear.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/GearShape.cs" "$HERE/GearPresets.cs" "$HERE/tests/GearTests.cs"
-mcs -optimize+ -out:"$T/bay.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/BayTests.cs"
+mcs -optimize+ -out:"$T/tests.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/CowlFit.cs" "$HERE/tests/ShapeTests.cs"
+mcs -optimize+ -out:"$T/wing.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/ControlBuilder.cs" "$HERE/tests/WingTests.cs"
+mcs -optimize+ -out:"$T/gear.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/GearShape.cs" "$HERE/GearPresets.cs" "$HERE/tests/GearTests.cs"
+mcs -optimize+ -out:"$T/bay.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/BayTests.cs"
+mcs -optimize+ -out:"$T/fit.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/FittingTests.cs"
 (mono "$T/gear.exe" "$OUT" > "$T/log6" 2>&1 < /dev/null || touch "$T/failed") &
 (mono "$T/wing.exe" "$T/wing.json" "$T/control.json" > "$T/log5" 2>&1 < /dev/null || touch "$T/failed") &
 # four runs side by side, a quarter of the random shapes each
 for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/tests.exe" "$T/default$p.json" > "$T/log$p" 2>&1 < /dev/null || touch "$T/failed") & done; wait
 # after the others, so that no more run at once than most computers have cores
 for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/bay.exe" $([ $p != 1 ] || echo "$T") > "$T/log1$p" 2>&1 < /dev/null || touch "$T/failed") & done; wait
+for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/fit.exe" > "$T/log2$p" 2>&1 < /dev/null || touch "$T/failed") & done; wait
 sort -u "$T"/log*; [ ! -e "$T/failed" ]; mv "$T/default1.json" "$T/default.json"
 set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule UnityEngine.UI UnityEngine.UIModule UnityEngine.IMGUIModule UnityEngine.TextRenderingModule UnityEngine.AnimationModule UnityEngine.InputLegacyModule; do set -- "$@" "-r:$M/$l.dll"; done
 mcs -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachShapes.dll" "$@" "$HERE"/*.cs "$HERE"/../ui/*.cs

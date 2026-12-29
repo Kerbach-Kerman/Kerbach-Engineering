@@ -118,6 +118,7 @@ def r_node(r, F):
         elif t == FILTER: n['mesh'] = r_mesh(r)
         elif t == RENDERER: n['shadows'] = (r.y(), r.y()); n['materials'] = r.i(r.i())
         elif t == LIGHT: r._u('<%dx' % 36)
+        elif t == PARTICLES: r._u('<290x')      # one emitter, skipped
         elif t == ANIM:
             n['anim'] = []
             for _ in range(r.i()):
