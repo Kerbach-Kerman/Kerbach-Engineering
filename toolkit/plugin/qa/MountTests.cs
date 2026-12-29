@@ -122,7 +122,7 @@ namespace KerbachQA
         }
 
         // The outermost distance from the joint's middle to the meshes cut at height y, in 72 directions; 0 where nothing is found.
-        static float[] Outline(List<MeshFilter> meshes, Matrix4x4 toPart, Vector3 middle, float y)
+        public static float[] Outline(List<MeshFilter> meshes, Matrix4x4 toPart, Vector3 middle, float y)
         {
             var far = new float[72];
             foreach (MeshFilter filter in meshes)

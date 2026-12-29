@@ -21,13 +21,16 @@ namespace KerbachQA
             List<Tests.Mount> mounts;
             string file = Path.Combine(report.Folder, "fire.craft");
             ConfigNode craft = MountTests.Craft(node, out root, out mounts);
-            Tests.AddWeaponManager(craft, root);
+            // our cockpits bring their own weapon manager
+            bool own = root.partPrefab.Modules.Cast<PartModule>().Any(m => m.moduleName == "MissileFire");
+            if (!own) Tests.AddWeaponManager(craft, root);
+            result.Notes.Add(own ? "weapon manager: the one in " + root.name : "weapon manager: a separate one");
             craft.Save(file);
             int errors = report.ErrorCount;
             yield return Scenes.Runway(file, 1);
             alive();
             Vessel vessel = FlightGlobals.ActiveVessel;
-            if (vessel.parts.Count != mounts.Count + 2) { result.Fail("only " + vessel.parts.Count + " of the parts are there"); yield break; }
+            if (vessel.parts.Count != mounts.Count + (own ? 1 : 2)) { result.Fail("only " + vessel.parts.Count + " of the parts are there"); yield break; }
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.FreezeAll;
             yield return new WaitForSeconds(3);
             List<PartModule> guns = vessel.parts.SelectMany(p => p.Modules.Cast<PartModule>()).Where(m => m.moduleName == "ModuleWeapon").ToList();

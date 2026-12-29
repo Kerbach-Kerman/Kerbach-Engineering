@@ -12,6 +12,7 @@ namespace KerbachQA
     public static class FlightTests
     {
         // part = pattern (each part alone), craft = path from KSP's folder (a copy is flown, the file is only read)
+        // cargo = parts of the craft that must be shielded by its bay with the doors shut; engines = true also starts every engine at a third of its power
         // seconds = how long to watch, tilt = degrees allowed (a tail-dragger sits down on its tail)
         public static IEnumerator Stand(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
@@ -39,10 +40,55 @@ namespace KerbachQA
                 yield return Scenes.Runway(craft.Value);
                 yield return Watch(FlightGlobals.ActiveVessel, seconds, tiltAllowed, result, alive);
                 yield return Screen(report, result, "stand_" + craft.Key);
+                if (node.HasValue("cargo")) Cargo(FlightGlobals.ActiveVessel, node.GetValues("cargo"), result);
+                if (node.GetValue("engines") == "true") yield return StartEngines(FlightGlobals.ActiveVessel, result, alive);
                 Tests.LogProblems(report, errors, result);
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
             }
+        }
+
+        static void Cargo(Vessel vessel, string[] names, Report.Result result)
+        {
+            if (vessel == null) return;
+            Part bay = vessel.parts.FirstOrDefault(p => p.FindModuleImplementing<ModuleCargoBay>() != null);
+            foreach (string name in names)
+            {
+                List<Part> all = vessel.parts.Where(p => p.partInfo.name == name.Trim().Replace('_', '.')).ToList();
+                if (all.Count == 0) result.Fail("no " + name + " on the craft");
+                foreach (Part p in all)
+                {
+                    string at = bay == null ? "" : ", " + bay.transform.InverseTransformPoint(p.transform.position).y.ToString("+0.00;-0.00") + " m ahead of the bay's middle";
+                    result.Notes.Add(p.partInfo.name + at + ": " + (p.ShieldedFromAirstream ? "shielded" : "not shielded"));
+                    if (!p.ShieldedFromAirstream) result.Fail(p.partInfo.name + at + " is not shielded by the bay");
+                }
+            }
+        }
+
+        // Held in place, so that the propellers can't pull it along. Which tanks go down shows where the fuel comes from.
+        static IEnumerator StartEngines(Vessel vessel, Report.Result result, Action alive)
+        {
+            if (vessel == null || vessel.state == Vessel.State.DEAD) yield break;
+            foreach (Part p in vessel.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.FreezeAll;
+            List<ModuleEngines> engines = vessel.parts.SelectMany(p => p.FindModulesImplementing<ModuleEngines>()).ToList();
+            if (engines.Count == 0) { result.Fail("no engines on the craft"); yield break; }
+            Dictionary<Part, double> tanks = vessel.parts.Where(p => p.Resources.Contains("LiquidFuel")).ToDictionary(p => p, p => p.Resources["LiquidFuel"].amount);
+            foreach (ModuleEngines e in engines)
+            {
+                e.independentThrottle = true;
+                e.independentThrottlePercentage = 33;
+                if (!e.EngineIgnited) e.Activate();
+            }
+            for (float from = Time.time; Time.time - from < 10;) { alive(); yield return new WaitForFixedUpdate(); }
+            foreach (ModuleEngines e in engines)
+            {
+                if (e == null) { result.Fail("an engine was destroyed"); continue; }
+                result.Notes.Add(string.Format("{0}: {1:0.0} kN at a third of its throttle", e.part.partInfo.name, e.finalThrust));
+                if (!e.EngineIgnited || e.flameout || e.finalThrust <= 0) result.Fail(e.part.partInfo.name + " does not run: " + e.status + " " + e.statusL2);
+            }
+            foreach (var tank in tanks)
+                if (tank.Key != null) result.Notes.Add(string.Format("fuel in {0}: {1:0.00}, {2:0.00} used", tank.Key.partInfo.name, tank.Value, tank.Value - tank.Key.Resources["LiquidFuel"].amount));
+            if (tanks.All(t => t.Key == null || t.Key.Resources["LiquidFuel"].amount >= t.Value)) result.Fail("no tank lost any fuel");
         }
 
         static IEnumerator Watch(Vessel vessel, float seconds, float tiltAllowed, Report.Result result, Action alive)
