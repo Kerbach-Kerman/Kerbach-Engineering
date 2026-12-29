@@ -9,7 +9,7 @@ namespace KerbachQA
 {
     public static class Scenes
     {
-        const string Save = "KerbachQA";                 // User's own saves are never opened
+        const string Save = "KerbachQA";                 // the User's own saves are never opened
         const string Marker = "made-by-kerbach-qa.txt";  // proves that the save is ours
 
         static IEnumerator FreshSave()
