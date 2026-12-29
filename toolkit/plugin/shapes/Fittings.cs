@@ -703,7 +703,7 @@ namespace KerbachEngineering.Shapes
             return hull;
         }
 
-        /// <summary>Where a line of sight first meets the skin from outside, as shares round and along.</summary>
+        /// <summary>Where a line of sight (its way of length 1) first meets the skin from outside, or else passes nearest to it, as shares round and along.</summary>
         internal static bool Aim(Grid g, Vector3 eye, Vector3 way, out float place, out float at)
         {
             place = at = 0; float nearest = float.MaxValue;
@@ -725,6 +725,19 @@ namespace KerbachEngineering.Shapes
                         place = Mathf.Lerp(g.u[c], g.u[c + 1], half == 0 ? x + y : x); at = Mathf.Lerp(g.v[r], g.v[r + 1], half == 0 ? y : x + y);
                     }
             }
+            if (nearest < float.MaxValue) return true;
+            // it passes beside the part: the place on the skin that it comes nearest to
+            for (int r = 0; r < g.v.Length; r++)
+                for (int c = 0; c + 1 < g.columns; c++)
+                    foreach (bool along in new[] { false, true })
+                    {
+                        if (along && (r + 1 == g.v.Length || g.seam[r])) continue;
+                        int a = r * g.columns + c;
+                        Vector3 p = v[a] - eye, e = v[along ? a + g.columns : a + 1] - v[a], pf = p - way * Vector3.Dot(p, way), ef = e - way * Vector3.Dot(e, way);
+                        float t = ef.sqrMagnitude < 1e-12f ? 0 : Mathf.Clamp01(-Vector3.Dot(pf, ef) / ef.sqrMagnitude), off = (pf + ef * t).sqrMagnitude;
+                        if (off >= nearest) continue;
+                        nearest = off; place = along ? g.u[c] : Mathf.Lerp(g.u[c], g.u[c + 1], t); at = along ? Mathf.Lerp(g.v[r], g.v[r + 1], t) : g.v[r];
+                    }
             return nearest < float.MaxValue;
         }
     }
