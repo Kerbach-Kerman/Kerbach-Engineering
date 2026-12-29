@@ -109,7 +109,7 @@ namespace KerbachQA
             foreach (Renderer r in p.FindModelComponents<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy))
                 foreach (Material m in r.sharedMaterials)
                     if (m == null || m.shader == null || m.shader.name.Contains("InternalError")) result.Fail("mesh " + r.name + " has no working material, so it shows pink");
-            List<Renderer> glass = p.FindModelComponents<Renderer>().Where(r => r.name.Contains("DomeGlass") && r.enabled && r.gameObject.activeInHierarchy).ToList();
+            List<Renderer> glass = p.FindModelComponents<Renderer>().Where(r => (r.name.Contains("DomeGlass") || r.name.Contains("BallGlass")) && r.enabled && r.gameObject.activeInHierarchy).ToList();
             if (glass.Count == 0) result.Fail("no glass is shown");
             else result.Notes.Add("glass: " + string.Join(", ", glass.Select(g => g.name + " with " + g.sharedMaterial.shader.name).Distinct().ToArray()));
             if (p.protoModuleCrew.Count != 1) { result.Fail(p.protoModuleCrew.Count + " kerbals aboard instead of 1"); return; }
