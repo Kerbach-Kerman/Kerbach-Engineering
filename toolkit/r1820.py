@@ -64,7 +64,7 @@ for k in range(4):
 
 # ---- shown with the cowl: short, plain drum with a rounded lip and flaps all the way round, open at the bottom for the exhaust
 RC = .752
-def front(w):
+def front(w, bends=False):
     w.lathe('paint', [(.855, .520), (.828, .527), (.812, .548), (.815, .576), (.840, .616), (.89, .663), (.96, .703), (1.05, .733), (1.16, .749), (1.28, RC), (1.40, .750)], 48)
     w.lathe('dark', [(1.40, .742), (1.10, .722), (.97, .690), (.90, .630), (.855, .520)], 48)
     def plate(a0, a1, r0, r1, x0, x1, n=2, t=.008):
@@ -76,9 +76,13 @@ def front(w):
     for k in range(17): plate(-79+20*k+.7, -59+20*k-.7, .749, .778, 1.405, 1.58)            # seventeen flaps, the eighteenth place is the exhaust's
     w.lathe('dark', [(1.42, .56), (1.52, .65), (1.60, .712)], 40)
     w.pipe('iron', [(1.36, .60, 270), (1.44, .690, 270), (1.52, .725, 270), (1.62, .710, 270)], .070, 10, 3); turbo(w, .748)
-    w.box('iron', XT, .690, 270, (.50, .05, .47), .02)                                       # heat shield the turbo sits in
-w = Mesh(L); front(w)                                             # standard: flat end that bolts to a fuselage
-w.lathe('paint', [(1.575, .700), (1.62, .714), (1.72, .720), (2.00, .720)], 40, uo=.3); w.lathe('steel', [(2.00, .720), (2.001, 0)], 40)
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bmesh.ops.scale(bm, vec=(.50, .05, .47), verts=bm.verts); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.02, segments=1, affect='EDGES')
+    if bends:                                            # cut into strips, so that it bends with the skin and the skin can't come through it
+        for k, way in ((k, way) for way in ((1, 0, 0), (0, 0, 1)) for k in range(-4, 5)): bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=[k*.0525*q for q in way], plane_no=way)
+    w.add(bm, 'iron', w.frame(XT, .690, 270))            # heat shield the turbo sits in
+w = Mesh(L); front(w, True)                                             # standard: flat end that bolts to a fuselage
+w.lathe('paint', [(1.575, .700), (1.62, .714), (1.67, .717), (1.72, .720), (1.77, .720), (1.82, .720), (1.865, .720), (1.91, .720), (1.955, .720), (2.00, .720)], 40, uo=.3)      # short rings, so that the Match button can bend it
+w.lathe('steel', [(2.00, .720), (2.001, 0)], 40)
 
 # ---- nacelles: the same front with a long tail, to hang on a wing
 TAIL = 4.20
