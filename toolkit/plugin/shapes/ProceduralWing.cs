@@ -183,6 +183,15 @@ namespace KerbachEngineering
         /// <summary>A whole new row of ribs, as from a ready-made outline.</summary>
         public void SetStations(List<WingStation> all) { stations = all; Edited(); }
 
+        /// <summary>The same with a new span too. The root may have moved back: returns how far, and the part goes along, so that the wing stays in its place.</summary>
+        public float SetStations(List<WingStation> all, float newSpan)
+        {
+            float shift = all[0].back;
+            stations = all; span = newSpan;
+            Edited(true, shift);
+            return shift;
+        }
+
         /// <summary>After the window changed something: rebuild, and the part's copies in symmetry follow. shift: how far the root's middle moved back
         /// along the part; the part goes there, so that the rest of the wing stays in its place on the craft.</summary>
         public void Edited(bool copies = true, float shift = 0)
@@ -419,7 +428,7 @@ namespace KerbachEngineering
         IEnumerator Settle()
         {
             settling = true;
-            while (settleTime > 0 || leads && Input.GetMouseButton(0))      // one drag, however long, is one step to undo
+            while (settleTime > 0 || leads && (Input.GetMouseButton(0) || WingEditor.IsMoving))      // one drag, however long, is one step to undo
             {
                 settleTime -= Time.unscaledDeltaTime;
                 yield return null;

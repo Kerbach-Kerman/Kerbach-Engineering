@@ -89,6 +89,43 @@ namespace KerbachEngineering.Shapes
         public const int Columns = 20, SmoothRings = 7;
         public const float LeastChord = .02f, LeastThickness = .01f;
 
+        /// <summary>The ribs after some of the points of their edges were moved. which: 2 x the rib's number, + 1 for its trailing edge; to: metres out
+        /// from the root, and forward. A rib's two points always have the same place along the span. Moving the tip changes the span and nothing else:
+        /// the other ribs stay as many metres out as they were. No rib passes another.</summary>
+        public static List<WingStation> Moved(List<WingStation> before, float span, IList<int> which, IList<Vector2> to, float mostSpan, out float newSpan)
+        {
+            int n = before.Count;
+            var ribs = new List<WingStation>(); var place = new float[n]; var moved = new int[n];
+            for (int i = 0; i < n; i++) { ribs.Add(before[i].Clone()); place[i] = before[i].at * span; }
+            var front = new float[n]; var rear = new float[n]; var edges = new int[n]; var sum = new float[n];
+            for (int i = 0; i < n; i++) { front[i] = before[i].Front; rear[i] = before[i].Rear; }
+            for (int k = 0; k < which.Count; k++)
+            {
+                int i = which[k] / 2;
+                if (which[k] % 2 == 0) { front[i] = to[k].y; edges[i] |= 1; } else { rear[i] = to[k].y; edges[i] |= 2; }
+                sum[i] += to[k].x; moved[i]++;
+            }
+            const float least = .05f;
+            for (int i = 0; i < n; i++)
+            {
+                if (moved[i] == 0) continue;
+                if (i > 0) place[i] = sum[i] / moved[i];
+                if (front[i] - rear[i] < least)
+                {
+                    float middle = (front[i] + rear[i]) / 2;
+                    if (edges[i] == 1) front[i] = rear[i] + least; else if (edges[i] == 2) rear[i] = front[i] - least; else { front[i] = middle + least / 2; rear[i] = middle - least / 2; }
+                }
+                ribs[i].SetEdges(front[i], rear[i]);
+            }
+            const float room = .031f;                           // a little more than KerbachProceduralWing.Tidy asks for
+            if (moved[n - 1] > 0) place[n - 1] = Mathf.Min(place[n - 1], mostSpan);
+            for (int i = n - 2; i > 0; i--) if (moved[i] > 0) place[i] = Mathf.Min(place[i], place[i + 1] - room);
+            for (int i = 1; i < n; i++) if (moved[i] > 0) place[i] = Mathf.Max(place[i], place[i - 1] + room);
+            newSpan = Mathf.Max(.1f, place[n - 1]);
+            for (int i = 1; i < n - 1; i++) ribs[i].at = place[i] / newSpan;
+            return ribs;
+        }
+
         public float span = 3;
         public bool smooth, roundTip = true;
         public List<WingStation> stations = new List<WingStation>();

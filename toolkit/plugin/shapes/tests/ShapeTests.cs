@@ -20,13 +20,21 @@ static class ShapeTests
         foreach (Vector2 to in new[] { new Vector2(.4f, -.3f), new Vector2(1.7f, -.3f), new Vector2(.4f, -1.2f), new Vector2(3, 2) })
             for (int k = 0; k < 4; k++)
             {
-                Station s = from.WithCorner(k, to);
+                Station s = Station.Parse(from.WithCorners(new[] { k }, new[] { to }).ToString());
                 for (int i = 0; i < 4; i++)
                 {
                     Vector2 q = s.outline.points[i], old = from.outline.points[i], want = i == k ? new Vector2(k == 0 || k == 3 ? 0 : to.x, to.y) : new Vector2(old.x, old.y / 2);
-                    Check((new Vector2(q.x * s.width / 2, q.y * s.height / 2) - want).magnitude < 1e-4f && q.x <= 1.0001f && Mathf.Abs(q.y) <= 1.0001f, "corner " + i + " when corner " + k + " moves");
+                    Check((new Vector2(q.x * s.width / 2, q.y * s.height / 2) - want).magnitude < 1e-4f && s.width == 2 && s.height == 1, "corner " + i + " when corner " + k + " moves");
                 }
             }
+        Station far = from.WithCorners(new[] { 1, 2 }, new[] { new Vector2(3, -2), new Vector2(1, 1.5f) });
+        Check(Mathf.Abs(far.Wide - 3) + Mathf.Abs(far.Reach(-1) - 2) + Mathf.Abs(far.Reach(1) - 1.5f) + Mathf.Abs(far.Tall - 2) < 1e-4f, "how far corners beyond the width and height reach");
+        far.width = 15; far.height = .01f; far.LimitSize();
+        Check(far.Wide < Station.Most + .001f && far.Tall < Station.Most + .001f && far.height >= .05f, "limits of a size whose corners lie beyond it");
+        // two that lean towards each other must not touch, however far their corners reach
+        var lean = SectionSize.Simple(1, new Station { width = 1, height = 1, rake = 60, outline = Outline.Parse("0,-3,0 1,-1,0 1,1,0 0,1,0") }, new Station { width = 1, height = 1, rake = -60, outline = Outline.Parse("0,-3,0 1,-1,0 1,1,0 0,1,0") });
+        lean.LimitRake();
+        Check(1 - 1.5f * (Mathf.Tan(lean.Rear.rake * Mathf.Deg2Rad) - Mathf.Tan(lean.Front.rake * Mathf.Deg2Rad)) > SectionSize.Apart - .001f, "leaning ends with corners beyond the height meet");
         Check(from.ToString() == new Station { width = 2, height = 1, outline = Outline.Box(.5f) }.ToString(), "moving a corner leaves the first station as it was");
     }
 
@@ -222,6 +230,31 @@ static class ShapeTests
         Check(Math.Abs(body.skin.uv[count - 1].x - Math.Round(body.skin.uv[count - 1].x)) < 1e-4 && Math.Abs(body.skin.uv[last].y - Math.Round(body.skin.uv[last].y)) < 1e-4, name + ": the picture doesn't close");
     }
 
+    // corners beyond the width and height are nothing new to the builder: the shape is the same as one that is so much larger, with its corners inside
+    static void Beyond()
+    {
+        var random = new System.Random(9);
+        Func<float, float, float> pick = (a, b) => a + (float)random.NextDouble() * (b - a);
+        for (int i = 0; i < 60; i++)
+        {
+            var inside = SectionSize.Simple(pick(1, 6), new Station { width = pick(1, 3), height = pick(1, 3), rake = pick(-20, 20), outline = Drawn(random, pick) }, new Station { width = pick(1, 3), height = pick(1, 3), up = pick(-.5f, .5f), outline = Drawn(random, pick) });
+            // full to the edge, so that both know how far they reach
+            foreach (Station s in inside.stations) { float x = s.outline.points.Max(p => p.x), y = s.outline.points.Max(p => Mathf.Abs(p.y)); s.outline.points = s.outline.points.Select(p => new Vector2(p.x / x, p.y / y)).ToList(); }
+            var beyond = SectionSize.Simple(inside.length, inside.Rear.Clone(), inside.Front.Clone());
+            foreach (Station s in beyond.stations)
+            {
+                float x = pick(1, 2.5f), y = pick(1, 2.5f);
+                s.width /= x; s.height /= y; s.outline.points = s.outline.points.Select(p => new Vector2(p.x * x, p.y * y)).ToList();
+            }
+            if (i % 2 == 0) inside.wall = beyond.wall = .05f;
+            inside.LimitRake(); beyond.LimitRake();
+            Near(beyond.Rear.rake, inside.Rear.rake, .001, "beyond " + i + ": rake"); Near(beyond.Reach, inside.Reach, .001, "beyond " + i + ": reach");
+            Body a = inside.Build(), b = beyond.Build();
+            Near(b.skinArea, a.skinArea, .01, "beyond " + i + ": skin"); Near(b.volume, a.volume, .01, "beyond " + i + ": volume"); Near(b.inside, a.inside, .01, "beyond " + i + ": inside");
+            Near(b.hulls.Sum(h => h.vertices.Count), a.hulls.Sum(h => h.vertices.Count), .1, "beyond " + i + ": points of the collision shapes");
+        }
+    }
+
     static Outline Drawn(System.Random random, Func<float, float, float> pick)
     {
         int n = 1 + random.Next(Outline.MaxPoints - 2);
@@ -298,7 +331,7 @@ static class ShapeTests
         int part; int.TryParse(Environment.GetEnvironmentVariable("SHAPE_PART"), out part);
         Func<int, bool> mine = i => part == 0 || i % 4 == part - 1;
         Cowling();
-        Corners();
+        Corners(); Beyond();
         Hollows();
         Tubes(mine);
         Body b = Size(2, 1.25f, 1.25f, 1, 1.25f, 1.25f, 1).Build();

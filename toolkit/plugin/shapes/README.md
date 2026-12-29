@@ -12,6 +12,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | ProfileEditor.cs, ShapeHandles.cs | The Shape window (one class in two files): the window, and the arrows, rings and balls on the part |
 | FuelMix.cs | SHARED by fuselage and wing: the fuels (`Fuel.All`), the shares they get of a tank, the part's resources, filling for the craft's engines |
 | SolidHandles.cs | SHARED: draws KSP-like arrows, double arrows and balls. Knows nothing about fuselages |
+| PointKeys.cs | SHARED by the fuselage's and wing's windows: the keys G, S, R, arrows, Delete, Ctrl+A, Esc for picked points, and the box. Knows only places on a plane |
 | ShapeTools.cs, ShapeButton.cs | SHARED: list of windows (a new kind of part adds its ShapeTool here), toolbar button |
 | Airfoil.cs, WingBuilder.cs, ControlBuilder.cs | Mathematics of wing and control surface, testable without KSP: airfoils (nodes, NACA four and five digit, .dat files); ribs to skin, tip, collision shapes, area, sweep; the surface that fills a notch in the wing. See "How wings work" |
 | ProceduralWing.cs, ProceduralControl.cs | The modules `KerbachProceduralWing` and `KerbachProceduralControl`: saved fields, rebuild, copies, attached parts, lift, weight, cost, Ferram |
@@ -22,7 +23,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | ../ui/PartsList.cs | SHARED: windows open beside the editor's part list unless the player has dragged them |
 | ../ui/Scaled.cs | SHARED: windows and handles grow with the screen; GUI, Event and Screen in this mod are the classes in it |
 | ../ui/WindowStyle.cs | SHARED with the gun mount and parts filter plugins: the look of every window (colors, buttons, lamps, sliders, fonts) |
-| tests/ | ShapeTests (fuselage and cowls), BayTests, WingTests, GearTests; window/ draws the fuselage's window without KSP |
+| tests/ | ShapeTests (fuselage and cowls), BayTests, WingTests, GearTests; window/ draws the fuselage's and (WING=1) the wing's window without KSP, and KeyTests.cs there works them with mouse and keys |
 
 The wing, gear and cowls also use `Outline`, `MeshData` and `Body` from ShapeBuilder.cs and the drawing helpers `Button`, `Number`, `Line`, `Distance` of ProfileEditor.cs: changing those changes their parts too, and `build.sh` tests all of them.
 
@@ -37,6 +38,7 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 | Handles | ShapeHandles.cs: `Place` (where), `Pull` (what a pull does), `Under` (what the pointer is on), `ColorOf`, `Label`, `Paint`. Their look: SolidHandles.cs |
 | A new saved setting | `[KSPField(isPersistant = true)]` in the module; also copy it to the symmetry twins in `Edited`, pass it on in `Wanted`, and add it to tests/window/Stub.cs if the window uses it. New fields need defaults that leave saved craft as they were |
 | Match to the neighbour | module `Match`, `AutoMatch` (an end shaped by hand, field `shaped`, is left alone); mathematics `Outline.Cut`, `AtJoint`, `Fit`, `Outside` |
+| Picked corners and keys | ProfileEditor.cs: `picked` (all), `selected` (the last one; setting it picks only that one), `Keys` (what a key does), `Put` (moves the picked ones from where they were in `held`), `Pointer` (window or part) |
 | Skin between outlines | `Outline.Matched` (which point goes to which), `ShapeBuilder.Section`; `SectionSize.LimitRake` keeps leaning ends apart |
 | Collision and surface attach | `ShapeBuilder.Hulls`, `Pieces`, `Sinks`, `Depth`; how fine: `Fine` |
 | Hollow | `ShapeBuilder.Inset` (inner outline), `Hollow`, `Rim`, `Walls`, `Lid`; window `DrawInside` |
@@ -48,6 +50,9 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 ## How the fuselage works
 
 - Axes: +Y forward, X sideways, +Z belly. An `Outline` is the right half of a shape, corners from top to bottom middle, each `x,y,rounding`; the left is its mirror. A `Station` is an outline with place, width, height, rake (top forward or back, degrees) and offset (`up`, `side`). A part is two ends plus up to 8 cuts, saved as the end fields and the text `cuts`.
+- Corners are shares of half the width and height and may lie beyond 1, up to 7.5 m out: width and height are the measure all corners scale with, not a wall. Anything that needs the real size asks `Station.Reach`, `Tall` or `Wide`, never `height / 2`.
+- While keys move points no mouse button is held: `IsMoving` keeps `Settle` from ending the undo step, and `PointKeys.Swallows` keeps the click that ends it from doing anything else.
+- The tests' random shapes are a fixed set. With other seeds a few extreme ones out of thousands fail (a face inwards, volume of the collision shapes), older than corners beyond the width: the `Beyond` test shows those build the same as a larger outline.
 - Finished outlines (`Profile`) start at the belly middle, go up the +x side and down the other; the last point repeats the first.
 - While a handle or slider moves, the shape is built `coarse` (simple, filled collision shapes); `Settle` then builds it fully and saves the undo step.
 - KSP makes every collision shape convex, which closes hollows, so a hollow stretch gets several shapes (at most 8 per slice, 64 per part; walls 96). Without that, attached parts float above a hollow side.
@@ -73,6 +78,7 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 | Ready-made airfoils, aircraft, outlines | WingEditor.cs: `Naca`, the aircraft list below it, `Outlines` with `TakeOutline`; number to shape: `Airfoil.Naca`, file: `Airfoil.FromFile` |
 | The wing window | WingEditor.cs: `Window` (sizes Wide, High, SmallHigh), `DrawNumbers`, `DrawPlan` (from above), `DrawFront`, `DrawFoil`, `DrawShelves` (the tabs of airfoils) |
 | Handles on the wing | WingHandles.cs: `Place`, `Pull`, `Under`, `ColorOf`, `Label`, `Paint`; look: SolidHandles.cs |
+| Picked nodes and keys | WingEditor.cs: `Area` (which picture), `picked`, `Keys`, `Hold`, `Put`; mathematics `WingShape.Moved`, `Airfoil.Moved` (nothing passes its neighbour) |
 | Limits | ProceduralWing.cs: `MostSpan`, `MostChord`, `MostOffset`, `MostTwist` |
 | Shape between ribs, tip, trailing edge | WingBuilder.cs: `Rib` (a rib anywhere), `Point`, `Build`, `Skin`, `Tip`, `Tail`; collision `Tube`; area, sweep, centre of lift `Measure` |
 | Lift, weight, cost | `Rebuild` in both modules; `skinMass`, `skinCost` in wing.cfg and control.cfg; Ferram: `TellFerram` and KerbachEngineering_Ferram.cfg |
@@ -88,13 +94,14 @@ A new saved setting: `[KSPField(isPersistant = true)]`, and copy it to the symme
 - Wing axes: root middle at the origin, span +X, forward +Y, top -Z. A `WingStation` is a rib: place (share of span), chord, back, up, twist, thickness, airfoil; saved as the text `ribs`.
 - `mirrorRefAxis = 0, 0, -1` in wing.cfg keeps the camber the right way up on the other side of the craft: KSP then flips the model itself, so leave it in. The control surface must NOT have it, or it would turn the wrong way: on a mirrored wing the plugin builds its mirror image (`flipped`).
 - Flaps: KSP's `mirrorDeploy` turns the left one of a pair the other way, wrong for ours, which stand the same way up on both sides. `SameWay` in ProceduralControl.cs keeps `partDeployInvert` equal to it, so both open towards the wing's underside. Ferram has its own flap code; not looked at.
+- Pulling the tip changes the span and leaves the other ribs as many metres out as they were; the Span slider stretches them all. The front and rear node of a rib always share their place along the span.
 - A control surface's numbers are shares of the wing it sits on (from, to, inner, outer). The wing asks its children for the room they need and leaves it out of its own skin (`WingNotch`, `MakeRoom`). Every frame in the editor the surface checks that it still fits, so symmetry, undo and picking the wing up need no special care.
 - The surface's axes: x along the hinge, z square to the WING, not to the line from hinge to tail. KSP takes lift along the part's z, and its lift marker flies at only 1 degree: when z followed a cambered airfoil's tail, the rudder of a cambered fin at rest tilted the arrow by 4.6 degrees.
 - The tank lies between 15 and 65 % of the chord, from the root out to `tankReach` of the span, and ends in front of control surfaces. Its size follows every change to the wing; a tank that was half full stays half full.
 - The hinge is a straight line, so a surface across a bend in height rubs when it turns: one on each side of the bend. Everything that moves is under obj_ctrlSrf.
 - Neither KSP's own lift nor Ferram's uses the airfoil, the twist or bends in height; they are looks only. KSP: `deflectionLiftCoeff` = area / 3.52. Ferram: the .cfg patch swaps the lift module (NEEDS[ferramGraph], because an empty Ferram folder already counts as Ferram), the plugin fills in span, chord, taper and sweep by reflection and starts it again; a surface is a plain rectangle hung from its front edge (nonSideAttach = 1).
 - Models: `shape_part.py wing.json Shapes/wing.mu` and the same for control; the .json files come from build.sh. Saved airfoils: PluginData/airfoils.cfg; coordinate files are read from PluginData/airfoils/*.dat.
-- Tests: tests/WingTests.cs (closed, outward, mirrored, inside the notch, lift direction). The wing window has no drawing test in the repository.
+- Tests: tests/WingTests.cs (closed, outward, mirrored, inside the notch, lift direction). The wing window: tests/window with WING=1.
 
 ## Fixed rules
 
@@ -105,6 +112,6 @@ Part names start with `kerbachShape_` (keeps the engines' recolor file off them)
 1. Merge origin/main. Mono: `apt-get update && apt-get install -y mono-mcs mono-runtime`. MANAGED = the game's `KSP_x64_Data/Managed`; a folder with the .dll files that build.sh names plus UnityEngine.SharedInternalsModule.dll (12 in all) is enough.
 2. `build.sh MANAGED OUTDIR` runs all tests (about a minute, in parallel; prints "all checks passed" for each group), then compiles the plugin into OUTDIR. A failed check stops it.
    For the fuselage tests alone compile ShapeBuilder.cs, CowlFit.cs and tests/ShapeTests.cs as build.sh does; `SHAPE_PART=1` to `4` runs a quarter of the random shapes, `SHAPE_DEBUG=1` prints more. A geometry change needs a check there: `Hollows` (collision), `Tubes` (hollow), `Sound` (any shape: closed, outward, no crossing).
-3. Window or handles changed: `tests/window/preview.sh MANAGED out.png small 1 2` draws it with the real style and names texts that are too wide, `preview.sh MANAGED - drag` pulls every handle. 9999 px for a Ring is normal.
+3. Window or handles changed: `tests/window/preview.sh MANAGED out.png small 1 2` draws it with the real style and names texts that are too wide, `preview.sh MANAGED - drag` pulls every handle, `preview.sh MANAGED - keys` picks and moves points in both windows and must say that all checks passed. 9999 px for a Ring is normal.
 4. Copy KerbachShapes.dll to GameData/KerbachEngineering/Plugins, commit source and plugin together, push.
 5. Install on the PC, read the file back and compare checksums, and check first that the PC's plugin is the one on main. The game must be restarted. The game itself can't be run by the build: say what is untested.

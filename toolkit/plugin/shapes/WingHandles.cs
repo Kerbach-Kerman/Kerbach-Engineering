@@ -1,6 +1,6 @@
 // The handles on the wing itself while its window is open: a line round every rib, a ball at each end of it to drag about freely, and on the picked rib
 // KSP-style arrows for its leading and trailing edge (light blue), its place along the span or the span itself (orange) and its height (green). A plus on
-// the leading edge adds a rib there. The arrows are drawn by SolidHandles.cs.
+// the leading edge adds a rib there. Ctrl+click on balls picks several, which move together and answer to the keys of PointKeys.cs. The arrows are drawn by SolidHandles.cs.
 using System.Collections.Generic;
 using KerbachEngineering.Shapes;
 using UnityEngine;
@@ -26,7 +26,8 @@ namespace KerbachEngineering
         static readonly List<Handle> shown = new List<Handle>();
         static Handle hover, pulled;
         static WingStation pulledFrom;
-        static float pulledSpan, pulledAlong, pulledShift;
+        static float pulledAlong;
+        static Vector2 lastOnWing;
         static Vector3 pulledPoint;                             // a ball: where on the wing's plane it was taken
 
         static bool Pulling { get { return pulled != null; } }
@@ -147,10 +148,32 @@ namespace KerbachEngineering
             message = "";
             GUIUtility.keyboardControl = 0;
             if (handle.what == Grab.Add) { AddRib(handle.add); hover = null; return; }
-            if (handle.station != station) Show(handle.station);
-            if (handle.what == Grab.Line) return;
-            pulled = handle; pulledFrom = current.Clone(); pulledSpan = target.span; pulledShift = 0;
-            if (handle.what == Grab.Ball ? !OnPlane(camera, out pulledPoint) : !Along(camera, out pulledAlong)) pulled = null;
+            if (handle.what == Grab.Line) { Show(handle.station); return; }
+            if (handle.station != station) Show(handle.station, true);
+            if (handle.what == Grab.Ball) { if (Pick(Area.Plan, 2 * station + (handle.front ? 0 : 1))) return; }
+            // an arrow moves its own edge, or all picked nodes if that edge or rib is among them
+            else if (handle.what == Grab.Front || handle.what == Grab.Rear) Join(2 * station + (handle.what == Grab.Front ? 0 : 1));
+            else if (handle.what == Grab.Out && !Has(Area.Plan, 2 * station) && !Has(Area.Plan, 2 * station + 1)) Join(2 * station);
+            pulled = handle; pulledFrom = current.Clone(); Hold();
+            if (handle.what == Grab.Ball ? !OnPlane(camera, handle.origin, out pulledPoint) : !Along(camera, out pulledAlong)) pulled = null;
+        }
+
+        static void Join(int code)
+        {
+            if (Has(Area.Plan, code)) return;
+            picked.Clear(); node = -1; area = Area.Plan;
+            picked.Add(code);
+        }
+
+        // where the pointer is on the plane of the picked rib, in metres out and forward from where the root's middle was when it began
+        static bool OnWing(out Vector2 at)
+        {
+            Transform frame = target.Frame;
+            Vector3 point;
+            bool seen = OnPlane(EditorLogic.fetch.editorCamera, frame.TransformPoint(target.Shape.Point(current.at, .5f, 0)), out point);
+            point = frame.InverseTransformPoint(point);
+            at = new Vector2(point.x, point.y - heldShift);
+            return seen;
         }
 
         // how far along the pulled arrow's way the pointer is: the point of that line nearest to the line of sight
@@ -164,27 +187,25 @@ namespace KerbachEngineering
         }
 
         // where the pointer is on the plane through the ball in which the wing lies; false if that is seen edge on
-        static bool OnPlane(Camera camera, out Vector3 point)
+        static bool OnPlane(Camera camera, Vector3 from, out Vector3 point)
         {
             Ray sight = camera.ScreenPointToRay(Input.mousePosition);
             Vector3 normal = target.Frame.TransformVector(Vector3.forward).normalized;
-            float b = Vector3.Dot(sight.direction, normal), t = Mathf.Abs(b) < .12f ? 0 : Vector3.Dot(pulled.origin - sight.origin, normal) / b;
+            float b = Vector3.Dot(sight.direction, normal), t = Mathf.Abs(b) < .12f ? 0 : Vector3.Dot(from - sight.origin, normal) / b;
             point = sight.origin + sight.direction * t;
             return t > 0;
         }
 
         static void Pull(Camera camera)
         {
-            float step = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? .005f : .025f;
-            float out0 = pulledFrom.at * pulledSpan, by = 0;
-            bool front = pulled.what == Grab.Front || pulled.what == Grab.Ball && pulled.front;
+            float step = PointKeys.Fine ? .005f : .025f, by = 0, out0 = 0;
             if (pulled.what == Grab.Ball)
             {
                 Vector3 now;
-                if (!OnPlane(camera, out now)) return;
+                if (!OnPlane(camera, pulled.origin, out now)) return;
                 Vector3 moved = target.Frame.InverseTransformVector(now - pulledPoint);
                 by = moved.y;
-                if (station > 0) out0 = ProfileEditor.Step(out0 + moved.x, step);
+                if (station > 0) out0 = moved.x;
             }
             else
             {
@@ -197,13 +218,11 @@ namespace KerbachEngineering
                     if (Mathf.Abs(up - current.up) > 1e-4f) { current.up = up; ProfileEditor.typing.Clear(); Apply(); }
                     return;
                 }
-                if (pulled.what == Grab.Out) { out0 = ProfileEditor.Step(out0 + by, step); by = 0; front = true; }
+                if (pulled.what == Grab.Out) { out0 = by; by = 0; }
                 else if (pulled.what == Grab.Rear) by = -by;
             }
-            // measured from where the root's middle was when the pull began: pulling the root itself moves that
-            float y = by == 0 ? (front ? current.Front : current.Rear) : ProfileEditor.Step((front ? pulledFrom.Front : pulledFrom.Rear) + by, step) + pulledShift;
-            MoveEdge(front, y, out0);
-            pulledShift += lastShift;
+            bool front = pulled.what == Grab.Front || pulled.what == Grab.Ball && pulled.front || pulled.what == Grab.Out && Has(Area.Plan, 2 * station);
+            PullTo(front, Was(2 * station + (front ? 0 : 1)) + new Vector2(out0, by), step);
         }
 
         static string Label(Handle handle)
@@ -235,7 +254,7 @@ namespace KerbachEngineering
             foreach (Handle handle in shown)
             {
                 bool lit = isLit(handle);
-                if (handle.what == Grab.Ball) SolidHandles.Ball(handle.at, lit ? 9 : 7, handle.station == station ? Yellow : Color.white, 1);
+                if (handle.what == Grab.Ball) SolidHandles.Ball(handle.at, lit ? 9 : 7, (area == Area.Plan && picked.Count > 0 ? Has(Area.Plan, 2 * handle.station + (handle.front ? 0 : 1)) : handle.station == station) ? Yellow : Color.white, 1);
                 else if (handle.what == Grab.Add)
                 {
                     float r = lit ? 8 : 6;
@@ -246,8 +265,8 @@ namespace KerbachEngineering
                 else if (handle.what != Grab.Line) SolidHandles.Arrow(camera, handle.tail, handle.tip, handle.pixel * (lit ? 1.2f : 1), lit ? Color.Lerp(ColorOf(handle.what), Color.white, .45f) : ColorOf(handle.what));
             }
             SolidHandles.Flush();
-            if (bright == null) return;
-            string text = Label(bright);
+            if (bright == null && !(keys.Active && keysOnPart)) return;
+            string text = bright == null ? Doing : Label(bright);
             var place = new Rect(mouse.x + 18, mouse.y - 32, 16 + 8.5f * text.Length, 25);
             Color old = GUI.color;
             GUI.color = new Color(0, 0, 0, .7f);

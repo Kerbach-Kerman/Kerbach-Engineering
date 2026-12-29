@@ -2,8 +2,8 @@
 // The window calls a member that is missing here: add it to the class KerbachProceduralFuselage near the end.
 using System;using System.Collections.Generic;using System.Linq;using UnityEngine;using KerbachEngineering;using KerbachEngineering.Shapes;using Event=UnityEngine.Event;using GUI=UnityEngine.GUI;using Screen=UnityEngine.Screen;
 namespace UnityEngine{
-public enum EventType{Layout,Repaint,MouseDown,MouseDrag,MouseUp} public enum FocusType{Passive}
-public class Event{public static Event current=new Event();public EventType type=EventType.Repaint;public Vector2 mousePosition;public int button,clickCount=1;public EventType GetTypeForControl(int c){return type;}public void Use(){}}
+public enum EventType{Layout,Repaint,MouseDown,MouseDrag,MouseUp,Used} public enum FocusType{Passive}
+public class Event{public static Event current=new Event();public EventType type=EventType.Repaint;public Vector2 mousePosition;public int button,clickCount=1;public EventType GetTypeForControl(int c){return type;}public void Use(){type=EventType.Used;}}
 public class GUIContent{public static GUIContent none=new GUIContent("");public string text,tooltip;public GUIContent(string t,string h=""){text=t;tooltip=h;}}
 public class GUIStyleState{public Texture2D background;public Color textColor;} public enum TextAnchor{UpperLeft,MiddleLeft,MiddleCenter} public enum TextClipping{Overflow,Clip}
 public class RectOffset{public int left,right,top,bottom;public RectOffset(){}public RectOffset(int l,int r,int t,int b){left=l;right=r;top=t;bottom=b;}}
@@ -20,16 +20,16 @@ public void Write(){var all=new Dictionary<string,GUIStyle>{{"button",button},{"
 foreach(var p in all){var s=p.Value;Console.WriteLine(string.Join("\t",new object[]{"style",p.Key,s.font.path,s.fontSize,(int)s.alignment,Four(s.padding),Four(s.border),s.fixedWidth,Look(s.normal),Look(s.onNormal)}));}}
 static string Four(RectOffset r){return r.left+","+r.right+","+r.top+","+r.bottom;}static string Look(GUIStyleState s){return s.textColor.r+","+s.textColor.g+","+s.textColor.b+(s.background==null?"":","+s.background.Text());}}
 public class Transform{public Vector3 position,right=Vector3.right,up=Vector3.up,forward=Vector3.forward;
-public Vector3 TransformDirection(Vector3 v){return right*v.x+up*v.y+forward*v.z;}public Vector3 TransformVector(Vector3 v){return TransformDirection(v);}public Vector3 TransformPoint(Vector3 v){return position+TransformDirection(v);}}
+public Vector3 TransformDirection(Vector3 v){return right*v.x+up*v.y+forward*v.z;}public Vector3 TransformVector(Vector3 v){return TransformDirection(v);}public Vector3 TransformPoint(Vector3 v){return position+TransformDirection(v);}public Vector3 InverseTransformVector(Vector3 v){return new Vector3(Vector3.Dot(v,right),Vector3.Dot(v,up),Vector3.Dot(v,forward));}public Vector3 InverseTransformPoint(Vector3 v){return InverseTransformVector(v-position);}}
 public class Camera{public Transform transform=new Transform();public float f=1600;
 public Vector3 WorldToScreenPoint(Vector3 w){Vector3 d=w-transform.position;float z=Vector3.Dot(d,transform.forward);return new Vector3(Screen.width/2+f*Vector3.Dot(d,transform.right)/z,Screen.height/2+f*Vector3.Dot(d,transform.up)/z,z);}
 public Ray ScreenPointToRay(Vector3 p){return new Ray(transform.position,transform.forward+transform.right*(p.x-Screen.width/2)/f+transform.up*(p.y-Screen.height/2)/f);}}
 public enum HideFlags{HideAndDontSave} public class Shader{public static Shader Find(string s){return null;}} public class Material{public HideFlags hideFlags;public Material(Shader s){}public void SetInt(string a,int b){}public void SetPass(int i){}}
 public static class GL{public const int TRIANGLES=4;static Color c;static List<string> v=new List<string>();public static void PushMatrix(){}public static void PopMatrix(){}public static void LoadPixelMatrix(){}public static void Begin(int i){v.Clear();}public static void Color(Color k){c=k;}
 public static void Vertex3(float x,float y,float z){v.Add(x.ToString("R"));v.Add((Screen.height-y).ToString("R"));if(v.Count==6){Console.WriteLine(string.Join("\t",new[]{"tri",v[0],v[1],v[2],v[3],"0",c.r+","+c.g+","+c.b+","+c.a,"0",v[4]+" "+v[5]}));v.Clear();}}public static void End(){}}
-public enum KeyCode{LeftShift,RightShift}
-public static class Input{public static Vector3 mousePosition;public static bool down,shift;public static bool GetMouseButton(int i){return i==0&&down;}public static bool GetKey(KeyCode k){return shift;}}
-public static class GUIUtility{public static int keyboardControl;public static int hotControl;public static int GetControlID(FocusType f){return 7;}public static void RotateAroundPivot(float a,Vector2 p){GUI.angle=a;}}
+public enum KeyCode{LeftShift,RightShift,LeftControl,RightControl,LeftArrow,RightArrow,UpArrow,DownArrow,Return,KeypadEnter,Escape,Delete,X,Y,A,G,S,R}
+public static class Input{public static Vector3 mousePosition;public static bool down,shift;public static HashSet<KeyCode> keys=new HashSet<KeyCode>(),pressed=new HashSet<KeyCode>();public static int clicked=-1;public static bool GetMouseButton(int i){return i==0&&down||clicked==i;}public static bool GetMouseButtonDown(int i){return clicked==i;}public static bool GetKeyDown(KeyCode k){return pressed.Contains(k);}public static bool GetKey(KeyCode k){return k<=KeyCode.RightShift?shift:keys.Contains(k);}}
+public static class GUIUtility{public static int keyboardControl;public static int hotControl;public static int ids;public static int GetControlID(FocusType f){return ++ids;}public static void RotateAroundPivot(float a,Vector2 p){GUI.angle=a;}}
 public enum TextureFormat{RGBA32} public enum FilterMode{Point} public enum TextureWrapMode{Clamp}
 public class Texture2D:Object{public static Texture2D whiteTexture=new Texture2D(1,1);public string file;int w,h;Color32[] all;public HideFlags hideFlags;public FilterMode filterMode;public TextureWrapMode wrapMode;public Texture2D(int a,int b){}public Texture2D(int a,int b,TextureFormat f,bool m){w=a;h=b;}public void SetPixels32(Color32[] c){all=c;}
 public string Text(){return w+","+h+","+string.Join("",all.Select(c=>c.r.ToString("x2")+c.g.ToString("x2")+c.b.ToString("x2")+c.a.ToString("x2")));}public void SetPixel(int a,int b,Color c){}public void Apply(){}}
@@ -44,11 +44,11 @@ public static float HorizontalSlider(Rect r,float v,float a,float b){O("slider",
 public static string TextField(Rect r,string t,int n){O("field",r,t,color);return t;}
 public static void DrawTextureWithTexCoords(Rect r,Texture2D t,Rect u){O("part",r,t.file+"|"+u.x+"|"+u.y+"|"+u.width,color);}public static void DrawTexture(Rect r,Texture2D t){O(t.file!=null?"image":"rect",r,t.file??"",color);}
 public static Vector2 BeginScrollView(Rect a,Vector2 s,Rect b){off=a.position;return s;}public static void EndScrollView(){off=Vector2.zero;}
-public delegate void WindowFunction(int id);public static Rect Window(int i,Rect r,WindowFunction f,string t){O("window",r,t,color);Vector2 was=Event.current.mousePosition;Event.current.mousePosition=was-r.position;f(i);Event.current.mousePosition=was;return r;}public static void DragWindow(){}}}
+public delegate void WindowFunction(int id);public static Rect Window(int i,Rect r,WindowFunction f,string t){GUIUtility.ids=0;O("window",r,t,color);Vector2 was=Event.current.mousePosition;Event.current.mousePosition=was-r.position;f(i);Event.current.mousePosition=was;return r;}public static void DragWindow(){}}}
 public enum ControlTypes{ALLBUTCAMERAS=3,EDITOR_UNDO_REDO=1} public enum ConstructionMode{Place,Move} namespace UnityEngine.EventSystems{public class EventSystem{public static EventSystem current;public bool IsPointerOverGameObject(){return false;}}} public static class InputLockManager{public static void SetControlLock(ControlTypes c,string s){}public static void RemoveControlLock(string s){}}
 public class GameDatabase{public static GameDatabase Instance=new GameDatabase();public Texture2D GetTexture(string s,bool b){return new Texture2D(1,1){file=KSPUtil.ApplicationRootPath+"GameData/"+s+".png"};}}
-public static class HighLogic{public static GUISkin Skin=new GUISkin();} public static class KSPUtil{public static string ApplicationRootPath=Environment.GetEnvironmentVariable("MODROOT")??"/tmp/";}
-public class ConfigNode{public static ConfigNode Load(string s){return null;}public ConfigNode[] GetNodes(string s){return new ConfigNode[0];}public ConfigNode AddNode(string s){return this;}public void AddValue(string a,object b){}public string GetValue(string s){return "";}public void SetValue(string a,string b,bool c){}public bool HasValue(string s){return false;}public void Save(string f){}}
+public static class Application{public static void OpenURL(string s){}} public static class HighLogic{public static GUISkin Skin=new GUISkin();} public static class KSPUtil{public static string ApplicationRootPath=Environment.GetEnvironmentVariable("MODROOT")??"/tmp/";}
+public class ConfigNode{public static ConfigNode Load(string s){return null;}public ConfigNode[] GetNodes(string s){return new ConfigNode[0];}public ConfigNode AddNode(string s){return this;}public void AddValue(string a,object b){}public string GetValue(string s){return "";}public string[] GetValues(string s){return new string[0];}public void SetValue(string a,string b,bool c){}public bool HasValue(string s){return false;}public void Save(string f){}}
 public class Mods{public object m;public T GetModule<T>(){return (T)m;}}
 public class Part{public Transform transform=new Transform();public Part parent;public uint craftID;public Mods Modules=new Mods();public List<Part> symmetryCounterparts=new List<Part>();public void SetHighlight(bool a,bool b){}}
 public class Ship{public List<Part> parts=new List<Part>();} public class EditorLogic{public static Part SelectedPart;public UnityEngine.Camera editorCamera=new UnityEngine.Camera();public ConstructionMode EditorConstructionMode;public static EditorLogic fetch=new EditorLogic();public Ship ship=new Ship();}
@@ -62,13 +62,15 @@ f.s=SectionSize.Simple(15,new Station{width=10,height=10,outline=Outline.Parse("
 f.s.stations.Insert(1,new Station{at=.6f,width=8,height=9.5f,rake=10,outline=Outline.Parse("0,-1,0 1,-1,0.1 0.7,0.2,0.6 0,1,0")});
 EditorLogic.fetch.ship.parts.Add(f.part);var g=new KerbachProceduralFuselage();g.part.Modules.m=g;g.part.craftID=2;g.s=f.s;EditorLogic.fetch.ship.parts.Add(g.part);
 ProfileEditor.OpenAny();var F=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;Action<string,object> set=(n,v)=>typeof(ProfileEditor).GetField(n,F).SetValue(null,v);Func<string,object> get=n=>typeof(ProfileEditor).GetField(n,F).GetValue(null);
-typeof(ProfileEditor).GetMethod("Show",F).Invoke(null,new object[]{int.Parse(a[0])});int shelf=int.Parse(Environment.GetEnvironmentVariable("SHELF")??"0");set("shelf",shelf);set("inside",shelf==2);set("doors",shelf==3);set("small",a[1]=="small");if(a.Length==4){set("selected",int.Parse(a[2]));set("only",a[3]=="only");}
+typeof(ProfileEditor).GetMethod("Show",F).Invoke(null,new object[]{int.Parse(a[0])});int shelf=int.Parse(Environment.GetEnvironmentVariable("SHELF")??"0");set("shelf",shelf);set("inside",shelf==2);set("doors",shelf==3);set("small",a[1]=="small");if(a.Length==4){typeof(ProfileEditor).GetProperty("selected",F).SetValue(null,int.Parse(a[2]),null);set("only",a[3]=="only");}
 var cam=EditorLogic.fetch.editorCamera;var t=cam.transform;Vector3 look=new Vector3(-.75f,-.35f,1).normalized;
 // the part lies along world x-like axis: forward = +x, belly = down
 f.part.transform.up=Vector3.right;f.part.transform.forward=Vector3.down;f.part.transform.right=Vector3.Cross(f.part.transform.up,f.part.transform.forward);
 t.forward=look;t.right=Vector3.Cross(Vector3.up,look).normalized;t.up=Vector3.Cross(look,t.right);t.position=-look*32;
 Action<EventType> ev=k=>{Event.current.type=k;Event.current.button=0;ProfileEditor.Draw();};
 Action<Vector2> mouse=m=>{Event.current.mousePosition=m;Input.mousePosition=new Vector3(m.x,Screen.height-m.y,0);};
+if(a.Length==3&&a[2]=="keys"){Environment.Exit(KeyTests.Run(f));}
+if(Environment.GetEnvironmentVariable("WING")!=null){KeyTests.DrawWing();return;}
 const int Id=0x4B455348;Resize.Set(Id,float.Parse(Environment.GetEnvironmentVariable("SIZE")??"1",System.Globalization.CultureInfo.InvariantCulture));
 if(a.Length==3&&a[2]=="corner"){ // drags the window's corner, and says how large the window is then and how far the corner is from the pointer
  var say=Console.Out;foreach(var by in new[]{new Vector2(200,150),new Vector2(-150,-160),new Vector2(-2000,-2000),new Vector2(9000,9000)}){Console.SetOut(System.IO.TextWriter.Null);Resize.Set(Id,1);mouse(new Vector2(5,5));ev(EventType.Layout);

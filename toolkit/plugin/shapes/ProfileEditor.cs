@@ -1,6 +1,6 @@
 // The shape window of the procedural parts. From top to bottom: which part, its length; the part from the side, where an end or a cut is picked, slid
 // along and leaned; and the picked one's size and outline, which the player draws: drag corners, click the line for a new one, right-click one to
-// remove it, and give each a rounding. An end can take the shape of the part attached to it. Outlines can be saved under a name for other parts and
+// remove it, and give each a rounding. Ctrl+click or a box round them picks several, which then move together; keys: PointKeys.cs. An end can take the shape of the part attached to it. Outlines can be saved under a name for other parts and
 // craft. The small version shows the numbers only. The handles on the part itself are in ShapeHandles.cs. Opened from a part's right-click menu or the button on the editor's toolbar (ShapeButton.cs), which also draws it.
 using System.Collections.Generic;
 using System.IO;
@@ -37,7 +37,15 @@ namespace KerbachEngineering
         static int station;                                 // which end or cut is shown: 0 = rear end
         static Station current;                             // a copy of it, changed here and handed back
         static Outline outline { get { return current.outline; } set { current.outline = value; } }
-        static int selected = -1;
+        static int chosen = -1;                             // the corner picked last, which has the arrows and the rounding
+        static readonly HashSet<int> picked = new HashSet<int>();      // all picked corners, chosen among them
+        static int selected { get { return chosen; } set { chosen = value; picked.Clear(); if (value >= 0) picked.Add(value); } }
+        static readonly PointKeys keys = new PointKeys();
+        static Station held;                                // as it was when a drag or a move by key began
+        static bool keysOnPart;                             // the pointer moves them on the part, not in the window
+        static Vector2 pointer;                             // in the outline's picture: metres from the middle
+        static float canvasScale;                           // pixels per metre there, held still while something moves
+        static bool boxing; static Vector2 boxFrom;         // a box is drawn to pick corners
         const int Id = 0x4B455348;
         static Rect window = new Rect(120, 120, Wide, High);
         static Vector2 put;                                 // where PartsList.Beside left it
@@ -67,6 +75,8 @@ namespace KerbachEngineering
         static string SavedFile { get { return Path.Combine(KSPUtil.ApplicationRootPath, "GameData/KerbachEngineering/PluginData/profiles.cfg"); } }
 
         public static bool IsOpen { get { return open; } }
+        /// <summary>Corners follow the pointer without a mouse button held: not yet a finished step.</summary>
+        public static bool IsMoving { get { return keys.Active; } }
 
         /// <summary>Opens the window for this part, or turns it to this part if it is open.</summary>
         public static void Open(KerbachProceduralFuselage module)
@@ -75,7 +85,7 @@ namespace KerbachEngineering
             open = true;
             Load();
             if (module == null || module == target) return;
-            target = module; craftId = module.part.craftID; dragging = false;
+            target = module; craftId = module.part.craftID; dragging = boxing = false; keys.Forget();
             Show(station);
         }
 
@@ -90,7 +100,8 @@ namespace KerbachEngineering
 
         public static void Close()
         {
-            open = false; dragging = false;
+            if (keys.Active && target != null) TakeBack();
+            open = false; dragging = boxing = false; keys.Forget();
             LetGo();
             Light(null);
             InputLockManager.RemoveControlLock(Lock);
@@ -100,7 +111,7 @@ namespace KerbachEngineering
         public static void Lost(KerbachProceduralFuselage module)
         {
             if (lit == module.part) lit = null;
-            if (target == module) { target = null; dragging = false; LetGo(); }
+            if (target == module) { target = null; dragging = boxing = false; keys.Forget(); LetGo(); }
             listed = -1;
         }
 
@@ -170,10 +181,11 @@ namespace KerbachEngineering
             window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + Below : High + Extra;
             Resize.Keep(Id, ref window);
             bool overWindow = Resize.Over(Id, window);
-            DrawHandles(overWindow || dragging);
+            DrawHandles(overWindow || dragging || boxing || keys.Swallows);
+            if (Event.current.type == EventType.Layout) Keys(overWindow);
             window = GUI.Window(Id, window, Window, "");
             // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
-            if (overWindow || dragging || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
+            if (overWindow || dragging || boxing || keys.Busy || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
             if (!overWindow && Event.current.type == EventType.Repaint) Light(null);
         }
@@ -229,8 +241,90 @@ namespace KerbachEngineering
             return true;
         }
 
+        static List<int> Picked() { var all = new List<int>(picked); all.Sort(); return all; }
+
+        // one more corner picked, or one fewer
+        static void Toggle(int corner)
+        {
+            if (picked.Remove(corner)) { if (chosen == corner) chosen = picked.Count == 0 ? -1 : Picked()[0]; }
+            else { picked.Add(corner); chosen = corner; }
+        }
+
+        // the picked corners go from where they were when it began to where this says
+        static void Put(System.Func<Vector2, Vector2> where)
+        {
+            List<int> which = Picked();
+            if (which.Count == 0 || which[which.Count - 1] >= held.outline.points.Count) return;
+            Station now = held.WithCorners(which, which.ConvertAll(i => where(held.Corner(i))));
+            if (now.outline.ToString() == current.outline.ToString()) return;
+            typing.Clear();
+            current.outline = now.outline;
+            Apply();
+        }
+
+        static void TakeBack() { current.outline = held.outline.Clone(); Apply(); }
+
+        // the steps of a move in metres: in the window those of its grid, on the part a round number
+        static Vector2 Grid
+        {
+            get
+            {
+                if (keysOnPart) return Vector2.one * (PointKeys.Fine ? .005f : .025f);
+                return snap && !PointKeys.Fine ? new Vector2(held.width / 40, held.height / 40) : Vector2.one * .001f;
+            }
+        }
+
+        // the keys for the picked corners (PointKeys.cs). The pivot lies on the middle line, because the other half of the shape does the same
+        static void Keys(bool overWindow)
+        {
+            bool usable = target != null && target.IsShown && EditorLogic.SelectedPart == null;
+            if (!usable) { keys.Forget(); return; }
+            Press press = keys.Poll((overWindow || hover != null) && !dragging && !boxing && pulled == null);
+            if (keys.Active)
+            {
+                if (press == Press.Drop) { TakeBack(); keys.End(); return; }
+                keys.Follow(Pointer());
+                Vector2 grid = Grid;
+                Put(p => keys.To(p, grid));
+                if (press == Press.Done) keys.End();
+                return;
+            }
+            if (press == Press.None) return;
+            message = "";
+            if (press == Press.All) { for (int i = 0; i < outline.points.Count; i++) picked.Add(i); if (chosen < 0) chosen = 0; return; }
+            if (press == Press.Drop) { selected = -1; return; }
+            if (picked.Count == 0) { message = "First pick corners: click one, Ctrl+click more, or draw a box round them."; return; }
+            if (press == Press.Remove) { Remove(Picked()); return; }
+            held = current.Clone();
+            if (press >= Press.Left) { Vector2 by = PointKeys.Nudge(press, PointKeys.Fine ? .005f : .025f, -1); Put(p => p + by); return; }
+            keysOnPart = small || !overWindow;
+            Vector2 middle = PointKeys.Middle(Picked().ConvertAll(i => held.Corner(i)));
+            if (press == Press.Turn)
+            {
+                if (picked.Count < 2) { message = "Pick at least two corners to turn them."; return; }
+            }
+            else middle.x = 0;
+            keys.Begin(press, Pointer(), middle, Mathf.Max(held.Wide, held.Tall), -1);
+        }
+
+        static Vector2 Pointer()
+        {
+            if (!keysOnPart) return pointer;
+            Vector2 at = OnPlane(EditorLogic.fetch.editorCamera, held, OnRing(held, held.Corner(Mathf.Clamp(chosen, 0, held.outline.points.Count - 1))));
+            return new Vector2(cornerHand * at.x, at.y);
+        }
+
+        // takes corners out; the two on the middle line stay, and at least three in all
+        static void Remove(List<int> which)
+        {
+            for (int i = which.Count - 1; i >= 0; i--)
+                if (which[i] > 0 && which[i] < outline.points.Count - 1 && outline.points.Count > 3) { outline.points.RemoveAt(which[i]); outline.rounding.RemoveAt(which[i]); }
+            selected = -1; Apply();
+        }
+
         static void Window(int id)
         {
+            if (keys.Swallows && Event.current.type == EventType.MouseDown) Event.current.Use();       // the click that ends a move
             WindowStyle.Header("Fuselage Shape");
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
@@ -254,7 +348,7 @@ namespace KerbachEngineering
                 if (HasBay && GUI.Toggle(new Rect(Pad, 350, halfway, 25), doors, "Doors", GUI.skin.button) != doors) { doors = !doors; inside = false; typing.Clear(); }
                 if (GUI.Toggle(HasBay ? new Rect(Pad + halfway + 6, 350, halfway, 25) : new Rect(Pad, 350, RightWide, 25), inside, HasBay ? "Wall and ends" : "Hollow and fuel", GUI.skin.button) != inside) { inside = !inside; doors = false; }
                 if (HasBay && doors) DrawBay(Pad, 380); else if (inside) DrawInside(Pad, 380);
-                Help(378 + Below, "Drag the arrows and corners on the part. Click a ring to pick it.");
+                Help(378 + Below, picked.Count > 0 ? "Keys: G move, S scale, R turn, arrows nudge, Del removes." : "Drag the arrows and corners on the part. Click a ring to pick it.");
                 GUI.DragWindow();
                 return;
             }
@@ -273,9 +367,9 @@ namespace KerbachEngineering
                 GUI.Label(new Rect(Pad, 628, 130, 25), "Corner rounding");
                 float held = outline.rounding[selected], slid = GUI.HorizontalSlider(new Rect(Pad + 126, 635, 150, 14), held, 0, 1);
                 GUI.Label(new Rect(Pad + 284, 628, 56, 25), Mathf.RoundToInt(slid * 100) + " %");
-                if (slid != held) { outline.rounding[selected] = Mathf.Round(slid * 20) / 20; Apply(); }
+                if (slid != held) { foreach (int i in picked) outline.rounding[i] = Mathf.Round(slid * 20) / 20; Apply(); }
             }
-            else GUI.Label(new Rect(Pad, 628, 332, 25), "Click a corner to round it.");
+            else GUI.Label(new Rect(Pad, 628, 332, 25), "Click a corner to round it, Ctrl+click for more.");
 
             y = DrawNumbers(Right, y) + 2;
             float half = (RightWide - 6) / 2;
@@ -303,7 +397,7 @@ namespace KerbachEngineering
 
             snap = GUI.Toggle(new Rect(Right + 216, 632 + Extra, 116, 25), snap, new GUIContent("Snap to grid", "Corners dragged in this window jump in steps of 5 %"));
             DrawSwitches(Right, 632 + Extra);
-            Help(660 + Extra, "Drag a corner to move it, click the line to add one, right-click one to remove it.");
+            Help(660 + Extra, picked.Count > 0 ? "Keys: G move, S scale, R turn, arrows nudge, Del removes, Ctrl+A all. Shift: fine." : "Drag a corner to move it, click the line to add one, right-click one to remove it.");
             GUI.DragWindow();
         }
 
@@ -325,7 +419,7 @@ namespace KerbachEngineering
         static void Help(float y, string usual)
         {
             bool crosses = outline.Crosses(current.width, current.height);
-            string help = crosses ? "The outline crosses itself. Move a corner until it doesn't." : GUI.tooltip != "" ? GUI.tooltip : message != "" ? message : usual;
+            string help = keys.Active ? keys.Label(Grid, "m") + ".  " + PointKeys.Ways(small) : crosses ? "The outline crosses itself. Move a corner until it doesn't." : GUI.tooltip != "" ? GUI.tooltip : message != "" ? message : usual;
             Color old = GUI.contentColor;
             if (crosses) GUI.contentColor = new Color(1, .4f, .3f);
             GUI.Label(new Rect(Pad, y, window.width - 2 * Pad, window.height - y - 4), help);
@@ -393,9 +487,9 @@ namespace KerbachEngineering
                 Switch(x + 172, y, RightWide - 172, ref autoMatch, "Match by itself", "A fuselage you attach takes the shape of the part there, if you haven't shaped that end yet");
             }
             y += Row;
-            if (Number(x, y, RightWide, "Width", "", ref current.width, .1f, 10, .05f, .025f, "m")) Apply();
+            if (Number(x, y, RightWide, "Width", "All corners scale with it. A corner may be pulled beyond it, which leaves the others where they are", ref current.width, .1f, 10, .05f, .025f, "m")) Apply();
             y += Row;
-            if (Number(x, y, RightWide, "Height", "", ref current.height, .1f, 10, .05f, .025f, "m")) Apply();
+            if (Number(x, y, RightWide, "Height", "All corners scale with it. A corner may be pulled beyond it, which leaves the others where they are", ref current.height, .1f, 10, .05f, .025f, "m")) Apply();
             y += Row;
             float rake = current.rake;
             if (Number(x, y, RightWide, "Rake", "Leans it: above 0 the top goes forward, below 0 it goes back", ref rake, -SectionSize.MaxRake, SectionSize.MaxRake, -SectionSize.MaxRake, 1, "\u00b0")) Lean(rake);
@@ -569,13 +663,13 @@ namespace KerbachEngineering
                 float far = target.length / 2, high = .05f;
                 foreach (Vector2[] ring in side)
                     foreach (Vector2 p in ring) { far = Mathf.Max(far, Mathf.Abs(p.x)); high = Mathf.Max(high, Mathf.Abs(p.y)); }
-                for (int i = 0; i < count; i++) { Station s = target.GetStation(i); high = Mathf.Max(high, Mathf.Abs(s.up) + s.height / 2); }
+                for (int i = 0; i < count; i++) { Station s = target.GetStation(i); high = Mathf.Max(high, Mathf.Abs(s.up) + s.Tall); }
                 sideScale = Mathf.Min((canvas.width - 120) / 2 / far, (canvas.height - 26) / 2 / high);
             }
             Vector2 middle = canvas.center;
             float scale = sideScale;
             // the line of an end or cut: its top (-1) or its belly (1)
-            System.Func<Station, int, Vector2> tip = (s, which) => middle + new Vector2((s.at - .5f) * target.length - which * Mathf.Tan(s.rake * Mathf.Deg2Rad) * s.height / 2, which * s.height / 2 - s.up) * scale;
+            System.Func<Station, int, Vector2> tip = (s, which) => middle + new Vector2((s.at - .5f) * target.length - which * Mathf.Tan(s.rake * Mathf.Deg2Rad) * s.Reach(which), which * s.Reach(which) - s.up) * scale;
 
             GUI.Box(canvas, new GUIContent("", "Click an end or a cut to pick it. Drag it up or down, a cut also along the part, or a yellow square to lean it."));
             Event e = Event.current;
@@ -607,7 +701,7 @@ namespace KerbachEngineering
                     if (sideGrip != 0)
                     {
                         float forward = e.mousePosition.x - middle.x - (current.at - .5f) * target.length * scale;
-                        float lean = Mathf.Clamp(Mathf.Round(Mathf.Atan2(-sideGrip * forward, current.height / 2 * scale) * Mathf.Rad2Deg), -SectionSize.MaxRake, SectionSize.MaxRake);
+                        float lean = Mathf.Clamp(Mathf.Round(Mathf.Atan2(-sideGrip * forward, current.Reach(sideGrip) * scale) * Mathf.Rad2Deg), -SectionSize.MaxRake, SectionSize.MaxRake);
                         if (lean != current.rake) { typing.Remove("Rake"); Lean(lean); }
                     }
                     else if (dragWay == 0)                      // decides by the first few pixels whether it goes up and down or along
@@ -664,18 +758,24 @@ namespace KerbachEngineering
             Vector2 size = new Vector2(current.width, current.height), other = new Vector2(neighbour.width, neighbour.height);
             Vector2 apart = neighbour.Offset - current.Offset;
             // pixels per metre: this outline in the middle, and the neighbour where it stands from here, up to twice as far out as this one reaches
-            float wide = Mathf.Max(size.x, Mathf.Min(other.x + 2 * Mathf.Abs(apart.x), 2 * size.x), other.x), tall = Mathf.Max(size.y, Mathf.Min(other.y + 2 * Mathf.Abs(apart.y), 2 * size.y), other.y);
-            float scale = Mathf.Min((canvas.width - 30) / wide, (canvas.height - 30) / tall);
+            // with room round it to pull corners outwards
+            Vector2 real = 2 * new Vector2(current.Wide, current.Tall), beside = 2 * new Vector2(neighbour.Wide, neighbour.Tall);
+            float wide = Mathf.Max(real.x, Mathf.Min(beside.x + 2 * Mathf.Abs(apart.x), 2 * real.x), beside.x), tall = Mathf.Max(real.y, Mathf.Min(beside.y + 2 * Mathf.Abs(apart.y), 2 * real.y), beside.y);
+            if (!dragging && !boxing && !keys.Active || canvasScale <= 0) canvasScale = Mathf.Min((canvas.width - 80) / wide, (canvas.height - 80) / tall);
+            float scale = canvasScale;
             Vector2 middle = canvas.center;
             System.Func<Vector2, Vector2> toScreen = p => middle + new Vector2(p.x * size.x / 2, p.y * size.y / 2) * scale;
             System.Func<Vector2, Vector2> toOutline = p => new Vector2((p.x - middle.x) / scale / (size.x / 2), (p.y - middle.y) / scale / (size.y / 2));
 
             Event e = Event.current;
+            if (e.type == EventType.Layout) pointer = (e.mousePosition - middle) / scale;
+            System.Action<Vector2, Vector2, Color, float> line = (a, b, color, width) => { if (PointKeys.Clip(canvas, ref a, ref b)) Line(a, b, color, width); };
             int control = GUIUtility.GetControlID(FocusType.Passive);
             switch (e.GetTypeForControl(control))
             {
                 case EventType.MouseDown:
                     if (!canvas.Contains(e.mousePosition)) break;
+                    GUIUtility.keyboardControl = 0;             // no number is being typed any more: the keys work
                     int hit = -1;
                     for (int i = 0; i < outline.points.Count; i++)
                         if ((toScreen(outline.points[i]) - e.mousePosition).magnitude <= Grip && (hit < 0 || (toScreen(outline.points[i]) - e.mousePosition).magnitude < (toScreen(outline.points[hit]) - e.mousePosition).magnitude)) hit = i;
@@ -688,43 +788,62 @@ namespace KerbachEngineering
                     }
                     else if (e.button == 0)
                     {
-                        if (hit < 0 && outline.points.Count < Outline.MaxPoints) hit = Insert(e.mousePosition, toScreen, toOutline, size);
-                        selected = hit;
-                        if (hit >= 0) { dragging = true; message = ""; GUIUtility.hotControl = control; }
+                        if (PointKeys.Ctrl && hit >= 0) { Toggle(hit); e.Use(); break; }
+                        if (hit < 0 && !PointKeys.Ctrl && outline.points.Count < Outline.MaxPoints) hit = Insert(e.mousePosition, toScreen, toOutline, size);
+                        if (hit >= 0 && picked.Contains(hit)) chosen = hit; else if (hit >= 0 || !PointKeys.Ctrl) selected = hit;
+                        message = ""; GUIUtility.hotControl = control; boxFrom = e.mousePosition; held = current.Clone();
+                        if (hit >= 0) dragging = true; else boxing = true;
                     }
                     e.Use();
                     break;
                 case EventType.MouseDrag:
-                    if (!dragging || GUIUtility.hotControl != control) break;
-                    Vector2 p = toOutline(e.mousePosition);
-                    if (snap) p = new Vector2(Mathf.Round(p.x * 20) / 20, Mathf.Round(p.y * 20) / 20);
-                    p = new Vector2(selected == 0 || selected == outline.points.Count - 1 ? 0 : Mathf.Clamp01(p.x), Mathf.Clamp(p.y, -1, 1));
-                    if (p != outline.points[selected]) { outline.points[selected] = p; Apply(); }
+                    if (GUIUtility.hotControl != control) break;
                     e.Use();
+                    if (!dragging || (e.mousePosition - boxFrom).magnitude < 3 && current.outline.ToString() == held.outline.ToString()) break;       // a click that shook a little
+                    Vector2 p = toOutline(e.mousePosition);
+                    if (snap && !PointKeys.Fine) p = new Vector2(Mathf.Round(p.x * 20) / 20, Mathf.Round(p.y * 20) / 20);
+                    // the one under the pointer goes there, the other picked ones as far
+                    Vector2 by = new Vector2(p.x * size.x / 2, p.y * size.y / 2) - held.Corner(chosen);
+                    Put(q => q + by);
                     break;
                 case EventType.MouseUp:
-                    if (GUIUtility.hotControl == control) { GUIUtility.hotControl = 0; e.Use(); }
-                    dragging = false;
+                    if (GUIUtility.hotControl != control) break;
+                    if (boxing)
+                    {
+                        Rect box = PointKeys.Box(boxFrom, e.mousePosition);
+                        if (box.width + box.height > 6)
+                            for (int i = 0; i < outline.points.Count; i++) if (box.Contains(toScreen(outline.points[i]))) { picked.Add(i); chosen = i; }
+                    }
+                    else if (dragging && picked.Count > 1 && (e.mousePosition - boxFrom).magnitude < 3) selected = chosen;      // a plain click: only this one
+                    GUIUtility.hotControl = 0; dragging = boxing = false;
+                    e.Use();
                     break;
                 case EventType.Repaint:
                     for (int i = -10; i <= 10; i += 5)              // a grid at every half of the half width and height
                     {
-                        Line(toScreen(new Vector2(i / 10f, -1)), toScreen(new Vector2(i / 10f, 1)), new Color(1, 1, 1, i == 0 ? .25f : .08f), 1);
-                        Line(toScreen(new Vector2(-1, i / 10f)), toScreen(new Vector2(1, i / 10f)), new Color(1, 1, 1, i == 0 ? .25f : .08f), 1);
+                        var faint = new Color(1, 1, 1, i == 0 ? .25f : i % 10 == 0 ? .2f : .08f);           // the outermost show the width and height
+                        line(toScreen(new Vector2(i / 10f, -1)), toScreen(new Vector2(i / 10f, 1)), faint, 1);
+                        line(toScreen(new Vector2(-1, i / 10f)), toScreen(new Vector2(1, i / 10f)), faint, 1);
                     }
                     Trace(neighbour.outline, other, middle + apart * scale, scale, new Color(.45f, .7f, 1, .45f), 1.5f, canvas);
                     for (int i = 0; i < outline.points.Count - 1; i++)
-                        Line(toScreen(outline.points[i]), toScreen(outline.points[i + 1]), new Color(1, .8f, .2f, .35f), 1);
-                    Trace(outline, size, middle, scale, Color.white, 2);
+                        line(toScreen(outline.points[i]), toScreen(outline.points[i + 1]), new Color(1, .8f, .2f, .35f), 1);
+                    Trace(outline, size, middle, scale, Color.white, 2, canvas);
                     for (int i = 0; i < outline.points.Count; i++)
                     {
                         Vector2 at = toScreen(outline.points[i]);
+                        if (!canvas.Contains(at)) continue;
                         Color old = GUI.color;
-                        GUI.color = i == selected ? new Color(1, .8f, .2f) : Color.white;
+                        GUI.color = picked.Contains(i) ? new Color(1, .8f, .2f) : Color.white;
                         GUI.DrawTexture(new Rect(at.x - 4, at.y - 4, 8, 8), White);
                         GUI.color = old;
                     }
+                    if (boxing) DrawBox(canvas, boxFrom, e.mousePosition);
                     GUI.Label(new Rect(canvas.x + 6, canvas.y + 3, 60, 22), "Top");
+                    // how large it really is, with the corners beyond the width and height
+                    float low = float.MaxValue, high = float.MinValue, out1 = 0;
+                    for (int i = 0; i < outline.points.Count; i++) { Vector2 q = current.Corner(i); low = Mathf.Min(low, q.y); high = Mathf.Max(high, q.y); out1 = Mathf.Max(out1, q.x); }
+                    GUI.Label(new Rect(canvas.xMax - 118, canvas.y + 3, 115, 22), (2 * out1).ToString("0.##", Plain) + " x " + (high - low).ToString("0.##", Plain) + " m");
                     GUI.Label(new Rect(canvas.x + 6, canvas.yMax - 25, 60, 22), "Belly");
                     GUI.Label(new Rect(canvas.xMax - 118, canvas.yMax - 25, 115, 22), "Blue: " + Name(station == 0 ? 1 : station - 1));
                     break;
@@ -747,7 +866,7 @@ namespace KerbachEngineering
             }
             if (Mathf.Min(nearLine, nearEdge) > Grip || edge < 0) return -1;
             Vector2 p = toOutline(mouse);
-            outline.points.Insert(edge + 1, new Vector2(Mathf.Clamp(p.x, .01f, 1), Mathf.Clamp(p.y, -1, 1)));
+            outline.points.Insert(edge + 1, new Vector2(Mathf.Max(p.x, .01f), p.y));
             outline.rounding.Insert(edge + 1, 0);
             Apply();
             return edge + 1;
@@ -768,8 +887,16 @@ namespace KerbachEngineering
                 foreach (int hand in new[] { 1, -1 })
                 {
                     Vector2 a = middle + new Vector2(hand * line[i].x, line[i].y) * scale, b = middle + new Vector2(hand * line[i + 1].x, line[i + 1].y) * scale;
-                    if (within == null || within.Value.Contains(a) && within.Value.Contains(b)) Line(a, b, color, width);
+                    if (within == null || PointKeys.Clip(within.Value, ref a, ref b)) Line(a, b, color, width);
                 }
+        }
+
+        // the box that picks what is in it
+        internal static void DrawBox(Rect canvas, Vector2 from, Vector2 to)
+        {
+            Rect r = PointKeys.Box(from, to);
+            var corners = new[] { new Vector2(r.xMin, r.yMin), new Vector2(r.xMax, r.yMin), new Vector2(r.xMax, r.yMax), new Vector2(r.xMin, r.yMax) };
+            for (int i = 0; i < 4; i++) { Vector2 a = corners[i], b = corners[(i + 1) % 4]; if (PointKeys.Clip(canvas, ref a, ref b)) Line(a, b, new Color(1, .8f, .2f, .8f), 1); }
         }
 
         internal static Texture2D White

@@ -28,10 +28,12 @@ namespace KerbachEngineering.Shapes
 
     /// <summary>An outline as the player draws it: the right half of a shape that is the same left and right, as corner points from the top middle
     /// (x = 0) to the bottom middle (x = 0), each with a rounding from 0 (sharp) to 1 (as round as its two edges allow). x from 0 to 1 is the share of
-    /// half the width, y from -1 (top) to 1 (belly) the share of half the height. A box with full rounding is an exact ellipse.</summary>
+    /// half the width, y from -1 (top) to 1 (belly) the share of half the height. A corner may lie beyond 1: the width and height are only the measure
+    /// that all corners scale with, not a wall (Station.Reach says how far the shape really goes). A box with full rounding is an exact ellipse.</summary>
     public class Outline
     {
         public const int MaxPoints = 24, FilletSteps = 16;
+        public const float Beyond = 300;                        // the most a corner's share may be: 7.5 m out at the least width, 5 cm
         public List<Vector2> points = new List<Vector2>();
         public List<float> rounding = new List<float>();
 
@@ -72,7 +74,7 @@ namespace KerbachEngineering.Shapes
                 var style = System.Globalization.NumberStyles.Float; var culture = System.Globalization.CultureInfo.InvariantCulture;
                 if (f.Length != 3 || !float.TryParse(f[0], style, culture, out x) || !float.TryParse(f[1], style, culture, out y) || !float.TryParse(f[2], style, culture, out r)) return null;
                 if (float.IsNaN(x + y + r)) return null;
-                o.Add(Mathf.Clamp01(x), Mathf.Clamp(y, -1, 1), Mathf.Clamp01(r));
+                o.Add(Mathf.Clamp(x, 0, Beyond), Mathf.Clamp(y, -Beyond, Beyond), Mathf.Clamp01(r));
             }
             if (o.points.Count < 3 || o.points.Count > MaxPoints) return null;
             o.points[0] = new Vector2(0, o.points[0].y); o.points[o.points.Count - 1] = new Vector2(0, o.points[o.points.Count - 1].y);
@@ -85,6 +87,9 @@ namespace KerbachEngineering.Shapes
         {
             int k = points.Count - 1;
             var scale = new Vector2(width / 2, height / 2);
+            float farX = 1, farY = 1;                       // corners may lie beyond the width and height
+            foreach (Vector2 p in points) { farX = Mathf.Max(farX, p.x); farY = Mathf.Max(farY, Mathf.Abs(p.y)); }
+            float seen = .005f * (width * farX + height * farY);
             System.Func<int, Vector2> corner = i => { Vector2 p = Vector2.Scale(points[i < 0 ? -i : i > k ? 2 * k - i : i], scale); if (i < 0 || i > k) p.x = -p.x; return p; };
             System.Func<int, float> round = i => rounding[i < 0 ? -i : i > k ? 2 * k - i : i];
             for (int i = 0; i <= k; i++)
@@ -95,7 +100,7 @@ namespace KerbachEngineering.Shapes
                 float tb = r <= 0 ? 0 : before * r * r / (r + round(i - 1)), ta = r <= 0 ? 0 : after * r * r / (r + round(i + 1));
                 float cos = before > 1e-9f && after > 1e-9f ? Vector2.Dot(toBefore, toAfter) / before / after : -1;
                 bool straight = cos < -.99985f;                 // under 1 degree
-                if (r <= 0 || straight || Mathf.Max(tb, ta) < .005f * (width + height))         // too small a rounding to see: a sharp corner
+                if (r <= 0 || straight || Mathf.Max(tb, ta) < seen)         // too small a rounding to see: a sharp corner
                 {
                     Put(line, sharp, where, p, !straight, i);
                     continue;
@@ -1137,18 +1142,36 @@ namespace KerbachEngineering.Shapes
 
         public Station Clone() { return new Station { at = at, width = width, height = height, rake = rake, side = side, up = up, outline = outline.Clone() }; }
 
-        /// <summary>The same with one corner of the outline at another place, in metres from the middle (x out, y towards the belly). The other corners stay
-        /// where they are: a corner that goes beyond the width or height makes those grow.</summary>
-        public Station WithCorner(int index, Vector2 to)
+        public const float Most = 7.5f;                         // metres a corner may be from the middle, each way
+
+        /// <summary>How far the outline goes from its middle: up (which = -1) or down (1), in metres. At least half the height.</summary>
+        public float Reach(int which) { float far = 1; foreach (Vector2 p in outline.points) far = Mathf.Max(far, p.y * which); return far * height / 2; }
+        public float Tall { get { return Mathf.Max(Reach(-1), Reach(1)); } }
+        /// <summary>The same sideways.</summary>
+        public float Wide { get { float far = 1; foreach (Vector2 p in outline.points) far = Mathf.Max(far, p.x); return far * width / 2; } }
+
+        /// <summary>A corner in metres from the middle, x out and y towards the belly.</summary>
+        public Vector2 Corner(int index) { return new Vector2(outline.points[index].x * width / 2, outline.points[index].y * height / 2); }
+
+        /// <summary>The same with some corners of the outline at other places, in metres from the middle (x out, y towards the belly). Everything else
+        /// stays, the width and height too: a corner may go beyond them.</summary>
+        public Station WithCorners(IList<int> which, IList<Vector2> to)
         {
-            const float most = 7.5f;
             Station s = Clone();
-            bool middle = index == 0 || index == outline.points.Count - 1;
-            to = new Vector2(middle ? 0 : Mathf.Clamp(to.x, 0, most), Mathf.Clamp(to.y, -most, most));
-            s.width = Mathf.Max(width, 2 * to.x); s.height = Mathf.Max(height, 2 * Mathf.Abs(to.y));
-            for (int i = 0; i < outline.points.Count; i++) s.outline.points[i] = new Vector2(outline.points[i].x * width / s.width, outline.points[i].y * height / s.height);
-            s.outline.points[index] = new Vector2(to.x * 2 / s.width, to.y * 2 / s.height);
+            for (int i = 0; i < which.Count; i++)
+            {
+                bool middle = which[i] == 0 || which[i] == outline.points.Count - 1;
+                s.outline.points[which[i]] = new Vector2(middle ? 0 : Mathf.Clamp(to[i].x, 0, Most) * 2 / width, Mathf.Clamp(to[i].y, -Most, Most) * 2 / height);
+            }
             return s;
+        }
+
+        /// <summary>Width and height within bounds, and so small that no corner is too far out.</summary>
+        public void LimitSize()
+        {
+            width = Mathf.Clamp(width, .05f, 2 * Most); height = Mathf.Clamp(height, .05f, 2 * Most);
+            if (Wide > Most) width *= Most / Wide;
+            if (Tall > Most) height *= Most / Tall;
         }
 
         /// <summary>As text for the craft file: where, width, height, outline, with colons between; then rake if it leans, and rake, side and up if it is offset.</summary>
@@ -1230,7 +1253,7 @@ namespace KerbachEngineering.Shapes
                 float room = Mathf.Max(0, (b.at - a.at) * length - Apart);
                 float la = Mathf.Tan(a.rake * Mathf.Deg2Rad), lb = Mathf.Tan(b.rake * Mathf.Deg2Rad), down = a.up - b.up;
                 // how far each reaches towards the other: at its own top or belly, and, if the other one is offset the way it leans, that much further
-                float ra = a.height / 2 + (la * down < 0 ? Mathf.Abs(down) : 0), rb = b.height / 2 + (lb * down < 0 ? Mathf.Abs(down) : 0);
+                float ra = a.Tall + (la * down < 0 ? Mathf.Abs(down) : 0), rb = b.Tall + (lb * down < 0 ? Mathf.Abs(down) : 0);
                 float ta = Mathf.Abs(la) * ra, tb = Mathf.Abs(lb) * rb;
                 if (ta + tb <= room) continue;
                 a.rake = Mathf.Sign(a.rake) * Mathf.Atan(ta * room / (ta + tb) / ra) * Mathf.Rad2Deg;
@@ -1260,7 +1283,7 @@ namespace KerbachEngineering.Shapes
             get
             {
                 float wide = 0;
-                foreach (Station s in stations) wide = Mathf.Max(wide, Mathf.Max(s.width, s.height) + s.Offset.magnitude);
+                foreach (Station s in stations) wide = Mathf.Max(wide, 2 * Mathf.Max(s.Wide, s.Tall) + s.Offset.magnitude);
                 return Mathf.Sqrt(length * length + wide * wide);
             }
         }

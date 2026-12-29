@@ -104,7 +104,7 @@ namespace KerbachEngineering
             for (int i = 0; i < stations.Count; i++)
             {
                 Station s = stations[i];
-                s.width = Mathf.Clamp(s.width, .05f, 15); s.height = Mathf.Clamp(s.height, .05f, 15);
+                s.LimitSize();
                 s.side = Mathf.Clamp(s.side, -MaxOffset, MaxOffset); s.up = Mathf.Clamp(s.up, -MaxOffset, MaxOffset);
                 if (i > 0 && i < stations.Count - 1) s.at = Mathf.Clamp(s.at, stations[i - 1].at + room, 1 - room * (stations.Count - 1 - i));
             }
@@ -188,8 +188,8 @@ namespace KerbachEngineering
             float room = float.MaxValue;
             foreach (int n in new[] { index - 1, index + 1 })
                 if (n >= 0 && n < Stations.Count)
-                    room = Mathf.Min(room, Mathf.Abs(stations[n].at - station.at) * length - SectionSize.Apart - Mathf.Abs(Mathf.Tan(stations[n].rake * Mathf.Deg2Rad)) * stations[n].height / 2);
-            float most = Mathf.Min(SectionSize.MaxRake, Mathf.Atan(Mathf.Max(0, room) / (station.height / 2)) * Mathf.Rad2Deg);
+                    room = Mathf.Min(room, Mathf.Abs(stations[n].at - station.at) * length - SectionSize.Apart - Mathf.Abs(Mathf.Tan(stations[n].rake * Mathf.Deg2Rad)) * stations[n].Tall);
+            float most = Mathf.Min(SectionSize.MaxRake, Mathf.Atan(Mathf.Max(0, room) / station.Tall) * Mathf.Rad2Deg);
             if (station.rake == GetStation(index).rake) station.rake = stations[index].rake;       // not touched: keep what was set
             else station.rake = Mathf.Clamp(station.rake, -most, most);
             stations[index] = station;
@@ -446,7 +446,7 @@ namespace KerbachEngineering
         IEnumerator Settle()
         {
             settling = true;
-            while (settleTime > 0 || leads && Input.GetMouseButton(0))         // one drag, however long, is one step to undo
+            while (settleTime > 0 || leads && (Input.GetMouseButton(0) || ProfileEditor.IsMoving))         // one drag, however long, is one step to undo
             {
                 settleTime -= Time.unscaledDeltaTime;
                 yield return null;

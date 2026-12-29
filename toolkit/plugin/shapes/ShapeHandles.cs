@@ -2,7 +2,7 @@
 // click one to pick it, drag a cut's along the part. The picked one has arrows at its middle that move it (orange sideways, green up, light blue along
 // the part; on an end that one changes the length), arrows at its edges for width (orange) and height (green), a yellow double arrow above it for the
 // rake, and a ball on every corner of its outline. Drag a ball to move that corner; a picked corner gets two arrows of its own in place of the others
-// until its ring is clicked. A plus between two rings adds a cut there. Drawn flat over the scene, so nothing hides them and no part of the game's own
+// until its ring is clicked. Ctrl+click picks several, which move together and answer to the keys of PointKeys.cs. A plus between two rings adds a cut there. Drawn flat over the scene, so nothing hides them and no part of the game's own
 // picking is touched: while the pointer is on a handle, the window's input lock keeps the click from the craft.
 using System.Collections.Generic;
 using KerbachEngineering.Shapes;
@@ -26,7 +26,7 @@ namespace KerbachEngineering
             public bool faces = true;                       // a corner on the side that faces the player
             public Vector3 origin, way;                     // in the world: where it is, and the direction in which it is pulled
             public Vector2[] ring; public bool[] near;      // on the screen, and which of its points face the player
-            public float lever;                             // rake: how far above the middle it sits, in metres. Width: the share of the full width that the outline reaches
+            public float lever;                             // rake: how far above the middle it sits, in metres. Width, height: how many times half of it the outline reaches
         }
 
         static bool handles = true, only;                   // only: nothing but the picked ring, or the picked corner
@@ -124,7 +124,7 @@ namespace KerbachEngineering
                 bool cornerPicked = selected >= 0 && selected < s.outline.points.Count;
                 for (int k = 0; k < s.outline.points.Count; k++)
                 {
-                    if (only && cornerPicked && k != selected) continue;
+                    if (only && cornerPicked && !picked.Contains(k)) continue;
                     Vector2 q = new Vector2(s.outline.points[k].x * s.width / 2, s.outline.points[k].y * s.height / 2);
                     foreach (int hand in new[] { 1, -1 })
                     {
@@ -141,14 +141,16 @@ namespace KerbachEngineering
                 }
                 if (cornerPicked) continue;                 // one set of arrows at a time
 
-                float cos = Mathf.Cos(s.rake * Mathf.Deg2Rad), tall = s.height / 2 / cos;          // from the middle to the top along the leaning outline
+                float cos = Mathf.Cos(s.rake * Mathf.Deg2Rad), tall = s.Reach(-1) / cos;          // from the middle to the top along the leaning outline
                 Vector2 wide = Vector2.zero;                // where the outline is widest, as near to the middle as it can be
                 foreach (Vector2 q in line) if (q.x > wide.x * 1.005f || q.x > wide.x * .995f && Mathf.Abs(q.y) < Mathf.Abs(wide.y)) wide = q;
                 foreach (int hand in new[] { 1, -1 })
                 {
                     Arrow(camera, body, Grab.Width, middle + new Vector3(hand * wide.x, -lean * wide.y, wide.y), side * hand, 12, 72);
                     if (shown[shown.Count - 1].what == Grab.Width) shown[shown.Count - 1].lever = Mathf.Max(.2f, wide.x * 2 / s.width);
-                    Arrow(camera, body, Grab.Height, middle + up * hand * tall, up * hand, 12, 72);
+                    float reach = s.Reach(-hand);
+                    Arrow(camera, body, Grab.Height, middle + up * hand * reach / cos, up * hand, 12, 72);
+                    if (shown[shown.Count - 1].what == Grab.Height) shown[shown.Count - 1].lever = reach * 2 / s.height;
                 }
                 // at the middle, as KSP's move tool has them
                 Arrow(camera, body, Grab.Up, middle, new Vector3(0, 0, -1), 20, 102);
@@ -214,15 +216,20 @@ namespace KerbachEngineering
             GUIUtility.keyboardControl = 0;
             if (handle.what == Grab.Add) { AddCut(handle.station); hover = null; return; }
             if (handle.what == Grab.Ring) { if (handle.station != station) Show(handle.station); else selected = -1; }
-            if (handle.what == Grab.Corner) { selected = handle.corner; cornerHand = handle.hand; }
+            if (handle.what == Grab.Corner)
+            {
+                cornerHand = handle.hand;
+                if (PointKeys.Ctrl) { Toggle(handle.corner); return; }
+                if (picked.Contains(handle.corner)) chosen = handle.corner; else selected = handle.corner;
+            }
             if (handle.what == Grab.Ring && (station == 0 || station == target.StationCount - 1)) return;          // an end's place is the length
-            pulled = handle; pulledFrom = current.Clone(); pulledLength = target.length;
-            if (handle.what == Grab.Corner) pulledAt = OnPlane(camera, pulledFrom);
+            pulled = handle; pulledFrom = held = current.Clone(); pulledLength = target.length;
+            if (handle.what == Grab.Corner) pulledAt = OnPlane(camera, pulledFrom, handle.origin);
             else if (!Along(camera, out pulledAlong)) pulled = null;
         }
 
         // where the pointer is on the leaning plane of a ring: metres sideways and towards the belly from its middle. Seen from the edge, only up and down count
-        static Vector2 OnPlane(Camera camera, Station ring)
+        static Vector2 OnPlane(Camera camera, Station ring, Vector3 from)
         {
             Transform body = target.part.transform;
             float lean = Mathf.Tan(ring.rake * Mathf.Deg2Rad);
@@ -235,9 +242,15 @@ namespace KerbachEngineering
                 Vector3 hit = sight.origin + sight.direction * (Vector3.Dot(flat, middle - sight.origin) / slant) - middle;
                 return new Vector2(Vector3.Dot(hit, side), Vector3.Dot(hit, down) / down.sqrMagnitude);
             }
-            Vector3 way = down.normalized, between = pulled.origin - sight.origin;
+            Vector3 way = down.normalized, between = from - sight.origin;
             float b = Vector3.Dot(way, sight.direction), along = (b * Vector3.Dot(sight.direction, between) - Vector3.Dot(way, between)) / Mathf.Max(.01f, 1 - b * b);
             return new Vector2(0, along / down.magnitude);
+        }
+
+        // where a corner is in the world, on the side of the part on which the corners were picked
+        static Vector3 OnRing(Station ring, Vector2 q)
+        {
+            return target.part.transform.TransformPoint(new Vector3(ring.side + cornerHand * q.x, (ring.at - .5f) * target.length - Mathf.Tan(ring.rake * Mathf.Deg2Rad) * q.y, q.y - ring.up));
         }
 
         // how far along the pulled handle's way the pointer is: the point of that line nearest to the line of sight
@@ -264,7 +277,7 @@ namespace KerbachEngineering
             switch (pulled.what)
             {
                 case Grab.Width: now.width = Mathf.Clamp(Step(pulledFrom.width + 2 * by / pulled.lever, step), .05f, 15); break;
-                case Grab.Height: now.height = Mathf.Clamp(Step(pulledFrom.height + 2 * by * Mathf.Cos(pulledFrom.rake * Mathf.Deg2Rad), step), .05f, 15); break;
+                case Grab.Height: now.height = Mathf.Clamp(Step(pulledFrom.height + 2 * by * Mathf.Cos(pulledFrom.rake * Mathf.Deg2Rad) / pulled.lever, step), .05f, 15); break;
                 case Grab.Up: now.up = Mathf.Clamp(Step(pulledFrom.up + by, step), -most, most); break;
                 case Grab.Side: now.side = Mathf.Clamp(Step(pulledFrom.side + by, step), -most, most); break;
                 case Grab.Ring: case Grab.Slide:
@@ -273,15 +286,13 @@ namespace KerbachEngineering
                     break;
                 case Grab.Corner: case Grab.CornerSide: case Grab.CornerUp:
                     if (pulled.corner >= pulledFrom.outline.points.Count) return;
-                    Vector2 was = new Vector2(pulledFrom.outline.points[pulled.corner].x * pulledFrom.width / 2, pulledFrom.outline.points[pulled.corner].y * pulledFrom.height / 2), to = was;
-                    if (pulled.what == Grab.Corner) { Vector2 moved = OnPlane(camera, pulledFrom) - pulledAt; to += new Vector2(pulled.hand * moved.x, moved.y); }
+                    Vector2 was = pulledFrom.Corner(pulled.corner), to = was;
+                    if (pulled.what == Grab.Corner) { Vector2 moved = OnPlane(camera, pulledFrom, pulled.origin) - pulledAt; to += new Vector2(pulled.hand * moved.x, moved.y); }
                     else if (pulled.what == Grab.CornerSide) to.x += by;
                     else to.y -= by * Mathf.Cos(pulledFrom.rake * Mathf.Deg2Rad);
                     if (Mathf.Abs(to.x - was.x) > step / 2) to.x = Step(to.x, step); else to.x = was.x;
                     if (Mathf.Abs(to.y - was.y) > step / 2) to.y = Step(to.y, step); else to.y = was.y;
-                    now = pulledFrom.WithCorner(pulled.corner, to);
-                    if (now.ToString() == current.ToString()) return;
-                    typing.Clear(); current = now; Apply();
+                    Put(q => q + to - was);                     // and the other picked ones with it
                     return;
                 case Grab.Rake:
                     float lean = Mathf.Atan(Mathf.Tan(pulledFrom.rake * Mathf.Deg2Rad) + by / pulled.lever) * Mathf.Rad2Deg;
@@ -346,13 +357,13 @@ namespace KerbachEngineering
                     Line(handle.at - new Vector2(r, 0), handle.at + new Vector2(r, 0), color, 2.5f);
                     Line(handle.at - new Vector2(0, r), handle.at + new Vector2(0, r), color, 2.5f);
                 }
-                else if (handle.what == Grab.Corner) SolidHandles.Ball(handle.at, (handle.faces ? 5.5f : 3.5f) * big, handle.corner == selected ? new Color(1, .8f, .2f) : color, handle.faces ? 1 : .4f);
+                else if (handle.what == Grab.Corner) SolidHandles.Ball(handle.at, (handle.faces ? 5.5f : 3.5f) * big, picked.Contains(handle.corner) ? new Color(1, .8f, .2f) : color, handle.faces ? 1 : .4f);
                 else if (handle.what == Grab.Rake) SolidHandles.Bow(camera, handle.tail, handle.origin, handle.way, handle.pixel * big, color);
                 else SolidHandles.Arrow(camera, handle.tail, handle.tip, handle.pixel * big, color);
             }
             SolidHandles.Flush();
-            if (lit == null) return;
-            string text = Label(lit);
+            if (lit == null && !(keys.Active && keysOnPart)) return;
+            string text = lit == null ? keys.Label(Grid, "m") : Label(lit);
             var place = new Rect(mouse.x + 18, mouse.y - 32, 16 + 8.5f * text.Length, 25);
             Color old = GUI.color;
             GUI.color = new Color(0, 0, 0, .7f);

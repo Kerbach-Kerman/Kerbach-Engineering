@@ -90,6 +90,32 @@ static class WingTests
         return body;
     }
 
+    // several nodes moved at once, wildly: ribs and nodes keep their order, and nothing else moves
+    static void Several()
+    {
+        var dice = new System.Random(3);
+        for (int i = 0; i < 300; i++)
+        {
+            var row = new List<WingStation> { Rib(0, 2, 0, "2412", 0, 0), Rib(.3f, 1.8f, .1f, "2412", 0, 0), Rib(.6f, 1.5f, .1f, "2412", 0, 0), Rib(1, 1, .2f, "2412", 0, 0) };
+            var which = new List<int>(); var to = new List<Vector2>();
+            for (int k = 0; k < 8; k++) if (dice.Next(2) == 0) { which.Add(k); to.Add(new Vector2((float)dice.NextDouble() * 12 - 4, (float)dice.NextDouble() * 6 - 3)); }
+            float wide;
+            List<WingStation> now = WingShape.Moved(row, 4, which, to, 40, out wide);
+            for (int k = 0; k < 4; k++)
+            {
+                Check(k == 0 || now[k].at > now[k - 1].at || !(which.Contains(2 * k) || which.Contains(2 * k + 1)) , "ribs " + (k - 1) + " and " + k + " change places");
+                Check(now[k].chord > .049f, "a rib without a chord");
+                if (!which.Contains(2 * k) && !which.Contains(2 * k + 1)) { Near(now[k].chord, row[k].chord, 1e-4, "chord of a rib that wasn't moved"); if (k < 3) Near(now[k].at * wide, row[k].at * 4, 1e-3, "place of a rib that wasn't moved"); }
+            }
+            Airfoil before = Airfoil.Naca("2412"); int nodes = 2 * before.top.nodes.Count;
+            which.Clear(); to.Clear();
+            for (int k = 0; k < nodes; k++) if (dice.Next(4) == 0) { which.Add(k); to.Add(new Vector2((float)dice.NextDouble() * 1.4f - .2f, (float)dice.NextDouble() * 1.4f - .7f)); }
+            Airfoil after = before.Moved(which, to);
+            Check(Airfoil.Parse(after.ToString()) != null, "an airfoil that can't be read again: " + after);
+            Check(after.top.nodes[0] == Vector2.zero && after.top.At(1) >= after.bottom.At(1), "nose or tail of a moved airfoil");
+        }
+    }
+
     static int Main(string[] args)
     {
         // against the published figures (NACA report 460 for 0012 and 2412, report 537 for 23012; percent of the chord)
@@ -112,6 +138,8 @@ static class WingTests
         var station = Rib(.3f, 1.2f, .1f, "2412", .05f, -2);
         Check(WingStation.Parse(station.ToString()).ToString() == station.ToString(), "station text there and back");
         Near(Airfoil.Naca("2412").TurnedOver().bottom.At(.3f), -Airfoil.Naca("2412").top.At(.3f), 1e-6, "turned over");
+
+        Several();
 
         // coordinate files in both orders, also in other sizes
         foil = Airfoil.Naca("2412");

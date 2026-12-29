@@ -123,6 +123,36 @@ namespace KerbachEngineering.Shapes
             get { for (int i = 1; i < 60; i++) { float x = i / 60f; if (bottom.At(x) > top.At(x) + .0005f) return true; } return false; }
         }
 
+        /// <summary>The same section with some nodes at other places. which: 2 x the node's number, + 1 on the lower side. The nose stays, the tail moves only
+        /// up and down, and no node passes the one before or after it.</summary>
+        public Airfoil Moved(IList<int> which, IList<Vector2> to)
+        {
+            Airfoil o = Clone();
+            for (int below = 0; below < 2; below++)
+            {
+                Side side = below == 0 ? o.top : o.bottom;
+                int n = side.nodes.Count;
+                var moved = new bool[n];
+                for (int k = 0; k < which.Count; k++)
+                {
+                    int i = which[k] / 2;
+                    if (which[k] % 2 != below || i <= 0 || i >= n) continue;
+                    moved[i] = true;
+                    side.nodes[i] = new Vector2(i == n - 1 ? 1 : to[k].x, Mathf.Clamp(to[k].y, -MostHigh, MostHigh));
+                }
+                for (int i = n - 2; i > 0; i--) if (moved[i]) side.nodes[i] = new Vector2(Mathf.Min(side.nodes[i].x, side.nodes[i + 1].x - 2 * Apart), side.nodes[i].y);
+                for (int i = 1; i < n - 1; i++) if (moved[i]) side.nodes[i] = new Vector2(Mathf.Max(side.nodes[i].x, side.nodes[i - 1].x + 2 * Apart), side.nodes[i].y);
+                side.Changed();
+            }
+            // the tail's upper side stays above its lower one: the one that was moved gives way
+            int a = o.top.nodes.Count - 1, b = o.bottom.nodes.Count - 1;
+            if (o.top.nodes[a].y < o.bottom.nodes[b].y)
+            {
+                if (which.Contains(2 * a)) o.top.nodes[a] = new Vector2(1, o.bottom.nodes[b].y); else o.bottom.nodes[b] = new Vector2(1, o.top.nodes[a].y);
+            }
+            return o;
+        }
+
         /// <summary>The same section made thicker or thinner: the middle line stays.</summary>
         public Airfoil Scaled(float thickness)
         {
