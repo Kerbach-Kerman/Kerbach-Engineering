@@ -1,6 +1,6 @@
 # Parts wishlist for Kerbach Engineering, from Kerbals of Iron
 
-Eighth version, 2026-12-28. It replaces the earlier ones. Written against Kerbach Engineering at commit 3e33693 (108 parts).
+Eighth version, 2026-12-28. It replaces the earlier ones. Written against Kerbach Engineering at commit 226a0d6 (108 parts).
 
 New in this version: parts for the steps where Kolumbia, Kermania, Kerbiet or Kerbtain had nothing of its own, and an order to build them in.
 
