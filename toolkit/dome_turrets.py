@@ -4,7 +4,10 @@ Usage: python dome_turrets.py OUTDIR [id]   writes <id>.mu and <id>.cfg.
 New turret = one DOMES line; its place on the pictures follows from its position in the table, so add new ones at the END (room for 12).
 Never move H, P or the guns of a finished turret: saved craft depend on them. Heights are metres above the aircraft's skin."""
 from ball_turrets import *
-SIZE_D = 2048
+import numpy as np, glazing
+from scipy.interpolate import PchipInterpolator
+from shapely.geometry import Point, Polygon
+from shapely.ops import unary_union
 # prof = outline of the dome, (height, radius) from the edge of its roof down; roof = height of its middle; H = height of the guns' axis; P = axis to muzzles; guns = (sideways, up) of each, left is +
 # slot = half width of the slots; panes = (from, to, from, to): degrees round the dome (0 ahead, left is +), part of the way down; both = mirrored to the other side; cap = roof of glass or metal
 # shroud = (x, radius) stations of the cover round each barrel; eye = (ahead, up) of the gunner's eyes from the axis; kg without ammunition, my estimates unless noted
@@ -38,18 +41,22 @@ DOMES['edl131_turret'] = Dome('EDL 131 Turret', 'EDL 131', 'mg131', ((.46, .16),
   ((-6, 46, .05, .78), (-62, -38, .05, .78)), ((62, 112, .05, .78), (118, 175, .05, .78)), 'glass', ((.36, .034), (.42, .050), (.62, .052)), (-.10, .12), (-5, 80), 150, 500, 480, 'edl131 mauser rheinmetall mg131 13mm machinegun german do217 ju188 he177 he111',
   "The electric dorsal turret of the Do 217 and the Ju 188, with one fast 13 mm MG 131 beside the gunner. Small and light, and quicker to turn than the turrets that gunners had to push around by hand.", (60, 70))
 PARTS = [q for q in DOMES if q.endswith('_turret')]
-ROWS = 6
+CELL, INNER, COLS = 612, 392, 4                         # places on the picture: outsides in four columns at the left, linings in four at the right, collar and plain paint below; both seen from above, unrolled from the middle of the roof, ahead at the top
+SIZE_D = (4096, 2048)
 def spot(id):
-    """Place on both pictures: the dome's wall unrolled (straight ahead in the middle, roof edge at the top) and its roof seen from above."""
-    i = list(DOMES).index(id); assert i < 2*ROWS, 'the picture is full'; x, y = 12+i//ROWS*1020, 12+i % ROWS*262; return (x, y, 770, 240), (x+786, y+10, 210, 210)
-RECT_D = dict(collar=(12, 1600, 900, 90), dark=(932, 1600, 64, 64), metal=(1016, 1600, 64, 64))
-for q in DOMES: RECT_D[q+'_wall'], RECT_D[q+'_roof'] = spot(q)
+    i = list(DOMES).index(id); assert i < 3*COLS, 'the picture is full'; return (8+i % COLS*(CELL+8), 8+i//COLS*(CELL+8), CELL, CELL), (2492+i % COLS*(INNER+8), 8+i//COLS*(CELL+8), INNER, INNER)
+RECT_D = dict(collar=(12, 1892, 1800, 140), plain=(1840, 1892, 140, 140), metal=(2000, 1892, 140, 140), dark=(2160, 1892, 140, 140), trim=(2320, 1892, 140, 140), deck=(2492, 1880, 160, 160))
+for q in DOMES: RECT_D[q+'_out'], RECT_D[q+'_in'] = spot(q)
+def area(uv): return abs(sum(uv[i-1][0]*uv[i][1]-uv[i][0]*uv[i-1][1] for i in range(len(uv))))      # twice a face's area on the picture; make() refuses faces without one
 class C(S):
     """S on the domes' picture."""
     rects = RECT_D
     @staticmethod
-    def at(name, u, v): x, y, w, h = RECT_D[name]; return (x+u*w)/SIZE_D, 1-(y+v*h)/SIZE_D
-N = 24                                                  # sides of the dome
+    def at(name, u, v): x, y, w, h = RECT_D[name]; return (x+u*w)/SIZE_D[0], 1-(y+v*h)/SIZE_D[1]
+    def face(s, pts, uv, out):
+        n = V((0, 0, 0))
+        for p, q in zip(pts, pts[1:]+pts[:1]): n += p.cross(q)
+        if n.length > 1e-10 and area(uv) > 1.2e-9: super().face(pts, uv, out)
 def way(k):
     """How far down the wall each station of the outline is, from 0 to 1."""
     d = [0]
@@ -73,14 +80,34 @@ def slots(k):
         if L_ and L_[0][1] == 0: b = (h-k.H)/math.tan(math.radians(hi)); x0, x1 = max(-r, q-k.slot), min(r, q+k.slot); roof = [(x, math.sqrt(r*r-x*x)) for x in (x0+(x1-x0)*i/6 for i in range(7))]; roof += [(roof[-1][0], min(b, roof[-1][1])), (roof[0][0], min(b, roof[0][1]))]
         out.append((L_+R_[::-1], roof))
     return out
-def shell(b, k, id, inside=False, scale=1):
-    """Wall and roof of the dome; also used, turned inwards, for the view from inside."""
-    T = [2*math.pi*j/N-math.pi for j in range(N+1)]; W = way(k); s = -1 if inside else 1; at = lambda t, h, r: V((r*scale*math.sin(t), h, r*scale*math.cos(t)))
-    for (h0, r0), (h1, r1), v0, v1 in zip(k.prof, k.prof[1:], W, W[1:]):
-        for t0, t1 in zip(T, T[1:]):
-            q = [(t0, h0, r0, v0), (t0, h1, r1, v1), (t1, h1, r1, v1), (t1, h0, r0, v0)]; m = (t0+t1)/2; b.face([at(*z[:3]) for z in q], [b.at(id+'_wall', z[0]/(2*math.pi)+.5, z[3]) for z in q], s*V((math.sin(m), .3, math.cos(m))))
-    h, r = k.prof[0]; u = lambda x, z: b.at(id+'_roof', .5+x/r/2, .5-z/r/2)
-    for t0, t1 in zip(T, T[1:]): b.face([at(t0, h, r), at(t1, h, r), V((0, k.roof, 0))], [u(r*math.sin(t0), r*math.cos(t0)), u(r*math.sin(t1), r*math.cos(t1)), u(0, 0)], V((0, s, 0)))
+class Shell(glazing.Chart):
+    """The dome as one smooth skin, unrolled from the middle of its roof: chart = distance along the skin from there, in the direction seen from above (left +, ahead +)."""
+    def __init__(s, k):
+        s.k = k; P = np.array([(0, k.roof)]+[(r, h) for h, r in k.prof]); d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; f = PchipInterpolator(np.r_[-d[:0:-1], d], np.r_[P[:0:-1]*(-1, 1), P]); t = np.linspace(0, d[-1], 400); q = f(t)
+        l = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; s.l, s.q, s.S = l, q, l[-1]; s.stations = np.interp(d, t, l); s.v = way(k); n = 60; super().__init__(s.at_, s.normal_, [(s.S*math.sin(2*math.pi*i/n), s.S*math.cos(2*math.pi*i/n)) for i in range(n)])
+    def rh(s, d): return float(np.interp(d, s.l, s.q[:, 0])), float(np.interp(d, s.l, s.q[:, 1]))
+    def at_(s, x, z): d = math.hypot(x, z); r, h = s.rh(min(d, s.S)); return (x/d*r, h, z/d*r) if d > 1e-9 else (0, h, 0)
+    def normal_(s, x, z):
+        d = math.hypot(x, z)
+        if d < 1e-6: return (0, 1, 0)
+        a, b = max(0, min(d, s.S)-.008), min(s.S, d+.008); (r0, h0), (r1, h1) = s.rh(a), s.rh(b); n = math.hypot(r1-r0, h1-h0); return ((h0-h1)/n*x/d, (r1-r0)/n, (h0-h1)/n*z/d)
+    def down(s, v): return float(np.interp(v, s.v, s.stations[1:]))      # part of the way down the wall -> distance along the skin
+    def wall(s, t, v): d, t = s.down(v), math.radians(t); return d*math.sin(t), d*math.cos(t)
+    def roof(s, x, z): r = math.hypot(x, z); d = float(np.interp(r, s.q[:, 0], s.l)); return (x/r*d, z/r*d) if r > 1e-9 else (0., 0.)
+    def cuts(s):
+        """Windows and slots as polygons on the chart."""
+        k = s.k; gaps = []; top = s.stations[1]
+        for w, r in slots(k):
+            p = [Polygon([s.wall(*q) for q in w]).buffer(0)]+([Polygon([s.roof(*q) for q in r]).buffer(0)] if r else []); gaps.append(glazing.rounded(unary_union([q.buffer(.004) for q in p]).buffer(-.004), .015))
+        clear = unary_union([g.buffer(.026) for g in gaps]); out = [(g, 'open') for g in gaps]; row = []
+        for a, b, c, d in panes(k): n = max(2, math.ceil((b-a)/4)); row.append(Polygon([s.wall(a+(b-a)*i/n, c) for i in range(n+1)]+[s.wall(b+(a-b)*i/n, d) for i in range(n+1)]))
+        if k.cap == 'glass': row += glazing.parts(Point(0, 0).buffer(top*.86, quad_segs=9).difference(unary_union([glazing.box(-.011, -1, .011, 1), glazing.box(-1, -.011, 1, .011)])))
+        for p in row: out += [(q, 'glass') for q in glazing.parts(glazing.rounded(p.difference(clear)))  if q.area > .0012]
+        return out
+    def uv(s, id, part): return lambda x, z: C.at(id+part, .5+x/s.S/2*.98, .5-z/s.S/2*.98)
+def shell(b, k, id, panes=None, inside=False):
+    """Skin, lining, window edges and glass; inside = only what the gunner sees of it."""
+    s = Shell(k); s.build(s.cuts(), None if inside else b, b, b, panes, s.uv(id, '_out'), s.uv(id, '_in'), lambda u, v: b.at('trim', u, v), None if inside else (.006, 5)); return s
 
 def barrels(k):
     L = 2*k.P; g = S(L); d = DRAW[k.gun]
@@ -95,18 +122,58 @@ def barrels(k):
         for i in range(n, len(g.v)): g.v[i] = g.v[i]+V((q, u, 0))
     return g, L
 
+# ---- what stands inside: seen through the glass and from the gunner's seat (dome_iva.py, which paints its picture)
+LABEL = dict(mg131='KAL .50', browning303='KAL .303', ubt='KAL .50', breda='KAL .50', mg151='KAL 20MM', hispano='KAL 20MM', shvak='KAL 20MM', type99='KAL 20MM')
+SIZE_V = (2048, 512)
+RECT_V = dict(tub=(12, 12, 600, 170), pad=(632, 12, 128, 128), belt=(780, 12, 180, 100), reticle=(980, 12, 256, 256), green=(1256, 12, 64, 64), dark=(1340, 12, 64, 64), frame=(1424, 12, 64, 64))
+for i_, q_ in enumerate(('KAL .303', 'KAL .50', 'KAL 20MM')): RECT_V[q_] = (12+i_*276, 202, 256, 128)
+class I(S):
+    """S on the picture of the furniture, kerbach_dome_iva.png."""
+    rects = RECT_V
+    @staticmethod
+    def at(name, u, v): x, y, w, h = RECT_V[name]; return (x+u*w)/SIZE_V[0], 1-(y+v*h)/SIZE_V[1]
+def furniture():
+    from turret_iva import material; return material('kerbach_dome_iva', 'KSP/Alpha/Cutoff', 'kerbach_dome_iva', cut=.5)
+def breeches(k):
+    """The guns behind their barrels and the cradles that carry them; they swing up and down."""
+    L = 2*k.P; g, n = S(L), I(L)
+    for q, h in k.guns:
+        n0 = len(g.v); g.gun = k.gun; DRAW[k.gun].body(g); g.gun = None
+        for i in range(n0, len(g.v)): g.v[i] = g.v[i]+V((q, h, 0))
+        d = VIEW[k.gun]; n.blk('frame', d[0]+.05, d[0]+.45, h+d[2]-.034, h+d[2], .026, q, own=True)       # cradle
+    r = k.prof[-1][1]; side = max(abs(q) for q, h in k.guns)+.075; back = -min(r-.07, math.sqrt((r-.022)**2-side**2))      # the pivot is at ahead = 0
+    [cut_off(m, back) for m in (g, n)]; return g, n
+def cut_off(m, z):
+    """Pushes what lies behind the plane ahead = z onto it, so that the end stays closed: a long gun (Bristol) would reach out through the back of the dome."""
+    if min(p.z for p in m.v) >= z: return
+    m.v = [V((p.x, p.y, max(p.z, z))) for p in m.v]; F, T, i = [], [], 0
+    for f in m.f:
+        t = m.uv[i:i+len(f)]; i += len(f); n = sum((m.v[f[j-1]].cross(m.v[f[j]]) for j in range(len(f))), V((0, 0, 0)))
+        if n.length > 1e-7: F.append(f); T += t
+    m.f, m.uv = F, T
+def fittings(k):
+    """Gunsight on its bar across the dome, with grips, and the glass its ring glows on."""
+    L = 2*k.P; w, t = I(L), I(L); ex, ey = k.eye; sx = k.P-.34; bar = min(.24, math.sqrt(max(.01, along(k, .5)[1]**2-.34**2))*.8)
+    w.blk('dark', sx-.02, sx+.05, ey-.135, ey-.060, .050, own=True); w.bar('frame', sx+.02, 0, ey-.120, .010, bar, 6, '')
+    for z in (1, -1): w.blk('dark', sx-.004, sx+.004, ey-.060, ey+.060, .004, z*.056, own=True, skip='b'); w.blk('dark', sx+.008, sx+.034, ey-.250, ey-.115, .013, z*bar*.75, own=True)
+    w.blk('dark', sx-.004, sx+.004, ey+.060, ey+.068, .060, own=True); t.face([t.p(sx, a, ey+u) for a, u in ((-.052, -.052), (.052, -.052), (.052, .052), (-.052, .052))], [t.at('reticle', *q) for q in ((0, 1), (1, 1), (1, 0), (0, 0))], V((0, 0, -1)))
+    return w, t
+
 def dome(out, id):
     k = DOMES[id]; H, P, R_ = k.H, k.P, k.prof[-1][1]; root, mat = begin(id); skin = mat.copy(); skin.name = 'kerbach_domes'
     for i in skin.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_guns', 'kerbach_domes')
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
-    y = C(0); n = 20; c = [(math.sin(2*math.pi*j/n), math.cos(2*math.pi*j/n)) for j in range(n+1)]                                       # collar in the aircraft's skin
+    y = C(0); n = 40; c = [(math.sin(2*math.pi*j/n), math.cos(2*math.pi*j/n)) for j in range(n+1)]                                       # collar in the aircraft's skin
     for (h0, r0), (h1, r1), v0, v1 in (((.012, R_+.060), (-.170, R_+.060), .12, .98), ((.034, R_+.038), (.012, R_+.060), 0, .10), ((.034, R_-.004), (.034, R_+.038), 0, .10)):
         for j in range(n):
-            (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 5)/5, (j % 5+1)/5; y.face([V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))], [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 1, q0+q1)))
+            (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 10)/10, (j % 10+1)/10; y.face([V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))], [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 1, q0+q1)))
     y.face([V(((R_+.060)*p, -.170, (R_+.060)*q)) for p, q in c[:-1]], [y.at('dark', .5+.4*p, .5+.4*q) for p, q in c[:-1]], V((0, -1, 0)))       # closed underneath; seen from inside it is invisible, so it never blocks the gunner's view
-    b = C(0); shell(b, k, id); g, L = barrels(k)
-    O = [y.make('TurretRing', skin, yaw, AIM), b.make('TurretDome', skin, yaw, AIM), g.make('Cowl', mat, pitch, AIM)]; total = sum(len(o.data.polygons) for o in O); print(id, 'total', total, 'triangles'); assert total <= 700
-    if k.look: b2 = C(0); k2 = DOMES[k.look[1]]; assert (k2.H, k2.P, k2.guns) == (H, P, k.guns); shell(b2, k2, k.look[1]); o2 = b2.make('TurretDome2', skin, yaw, AIM)
+    for r0, r1, m in ((R_+.002, .27, 'deck'), (.27, 0, 'dark')):      # the floor round the gunner, just above the aircraft's skin, which would cut through anything deeper; he sits in the dark opening
+        for (p0, q0), (p1, q1) in zip(c, c[1:]): f = [(r0, p0, q0), (r0, p1, q1), (r1, p1, q1), (r1, p0, q0)][:4 if r1 else 3]; y.face([V((r*p, .022 if m == 'deck' or r else .020, r*q)) for r, p, q in f], [y.at(m, .5+.49*r*p/R_, .5+.49*r*q/R_) for r, p, q in f], V((0, 1, 0)))
+    b, w_ = C(0), S(0); shell(b, k, id, w_); g, L = barrels(k); pane = glazing.glass(); inner, furn = breeches(k), fittings(k); paint = furniture()
+    O = [y.make('TurretRing', skin, yaw, AIM), b.make('TurretDome', skin, yaw, AIM), g.make('Cowl', mat, pitch, AIM)]; O.append(w_.make('DomeGlass', pane, O[1], AIM)); O.append(inner[0].make('Breech', mat, pitch, AIM)); O.append(inner[1].make('Mounting', paint, pitch, AIM))
+    sight = empty('SightMount', (0, 0, H), 0, yaw); O.append(furn[0].make('Sight', paint, sight, AIM)); total = sum(len(o.data.polygons) for o in O); print(id, 'total', total, 'triangles'); assert total <= 9400      # as much as a fighter's cockpit
+    if k.look: b2, w2 = C(0), S(0); k2 = DOMES[k.look[1]]; assert (k2.H, k2.P, k2.guns) == (H, P, k.guns); shell(b2, k2, k.look[1], w2); o2 = b2.make('TurretDome2', skin, yaw, AIM); w2.make('DomeGlass2', pane, o2, AIM)
     circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]
     hull(O[0], 'RingHull', [AIM@V(((R_+.05)*p, h, (R_+.05)*q)) for h in (-.10, .02) for p, q in circle], 0)
     hull(O[1], 'DomeHull', [AIM@V((r*p, h, r*q)) for h, r in k.prof for p, q in circle], 0)

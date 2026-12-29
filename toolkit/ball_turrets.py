@@ -1,11 +1,12 @@
 """Enclosed bomber turrets. The shell has its own picture, kerbach_turrets.png (painted by turret_sheet.py); the barrels use the guns' picture, so a turret is two meshes and two materials.
-Budget: 700 triangles. Glass is painted, not see-through: no interior to build and nothing to sort.
+The windows are clear glass in a skin with a lining (glazing.py), with the guns' breeches, sight and seat behind them (turret_iva.py builds those for outside and inside).
 Usage: python ball_turrets.py OUTDIR [id]   writes <id>.mu and <id>.cfg.
 Coordinates: x = metres behind the muzzles, then sideways, then away from the aircraft. The attach point is on the aircraft's skin; "up" here is down on a belly turret."""
 from ww2_guns import *
+import numpy as np
 SIZE_T = 2048
 # sperry_ball: the shell unrolled round its sideways axis, 380 px per metre, the middle = straight ahead; sperry_disc: flat side, forward to the left; window: round front glass with its frame
-RECT_T = dict(sperry_ball=(12, 12, 1335, 352), sperry_disc=(1367, 12, 330, 330), window=(1717, 12, 240, 240), bracket=(1717, 272, 240, 160), collar=(12, 384, 900, 90), cheek=(932, 384, 220, 90), t_metal=(1172, 384, 170, 90), metal=(1362, 384, 64, 64), dark=(1446, 384, 64, 64))
+RECT_T = dict(ball_in=(12, 500, 1335, 352), disc_in=(1367, 500, 330, 330), trim=(1530, 384, 64, 64), sperry_ball=(12, 12, 1335, 352), sperry_disc=(1367, 12, 330, 330), window=(1717, 12, 240, 240), bracket=(1717, 272, 240, 160), collar=(12, 384, 900, 90), cheek=(932, 384, 220, 90), t_metal=(1172, 384, 170, 90), metal=(1362, 384, 64, 64), dark=(1446, 384, 64, 64))
 class B(S):
     """S on the turrets' picture."""
     rects = RECT_T
@@ -26,16 +27,35 @@ def hatch(yaw, H, a=25, R=R):
     for n in ('Airlock', 'Ladder'):
         e = empty(n.lower(), (0, -R*c, H+R*s), 0, yaw); e.rotation_euler = M((d.cross(u), d, u)).transposed().to_euler(); p = e.muproperties; p.tag, p.layer = n, 21; p.collider = 'MU_COL_BOX'; p.isTrigger = True; p.size = (.40, .40, .24)
 
+def globe(b, panes=None, inside=False):
+    """The ball with its windows, unrolled round the sideways axis; t = 0 straight ahead, 90 degrees = away from the aircraft. inside = only what the gunner sees of it."""
+    import glazing as z
+    from shapely.geometry import Polygon
+    n = 60; T = [2*math.pi*j/n-math.pi for j in range(n+1)]; r = R*math.cos(LAT); deg = math.radians; A = [LAT*k for k in np.linspace(-1, 1, 15)]; at = lambda x, y: (R*math.sin(y/R), R*math.cos(y/R)*math.sin(x/R), R*math.cos(y/R)*math.cos(x/R)); trim = lambda u, v: b.at('trim', u, v)
+    edge = [(R*t, -R*LAT) for t in T]+[(R*math.pi, R*a) for a in A[1:]]+[(R*t, R*LAT) for t in T[-2::-1]]+[(-R*math.pi, R*a) for a in A[-2:0:-1]]; c = z.Chart(at, lambda x, y: tuple(q/R for q in at(x, y)), edge, .085)
+    cuts = [(z.rounded(Polygon([(R*deg(t), q*R*deg(a)) for t, a in ((t0, v0), (t1, v0), (t1, v1), (t0, v1-k))]), .02), 'glass') for t0, t1, v0, v1, k in PANES for q in (1, -1)]
+    f = [(math.sin(z.math.pi*i/18), math.cos(math.pi*i/18)) for i in range(36)]; h = .214; cuts.append((Polygon([(R*math.atan2(h*q, math.sqrt(R*R-h*h)), R*math.asin(h*p/R)) for p, q in f]), 'open'))      # behind the round window
+    uv = lambda name: lambda x, y: b.at(name, (x/R+math.pi)/(2*math.pi), .5+y/R/LAT/2); c.build(cuts, None if inside else b, b, b, panes, uv('sperry_ball'), uv('ball_in'), trim)
+    for m in (1, -1):                                   # flat sides, each with a small window; chart = (ahead, up)
+        c = z.Chart(lambda x, y: (m*HALF, y, x), lambda x, y: (m, 0, 0), [(r*math.cos(t), r*math.sin(t)) for t in T[:-1]], .13); uv = lambda name: lambda x, y: b.at(name, .5-.5*x/r, .5-.5*y/r)
+        c.build([(z.rounded(Polygon([(-r*x, r*y) for x, y in ((.50, .42), (.68, .36), (.68, .06), (.50, .06))]), .012), 'glass')], None if inside else b, b, b, panes, uv('sperry_disc'), uv('disc_in'), trim)
+    # round window: frame standing a little proud of the ball, glass set back in it
+    f.append(f[0]); P = 1.130
+    for (x0, r0), (x1, r1), k0, k1, side in (((.488, .238), (.580, .226), 1, .96, 1), ((.580, .226), (.584, .222), .96, .94, 1), ((.584, .222), (.584, .200), .94, .84, 1), ((.584, .200), (.500, .196), .84, .80, -1), ((.500, .196), (.500, .217), .80, .84, -1)):
+        if inside and side > 0: continue
+        for (p0, q0), (p1, q1) in zip(f, f[1:]): b.face([b.p(P-x, r_*p, r_*q) for x, r_, p, q in ((x0, r0, p0, q0), (x1, r1, p0, q0), (x1, r1, p1, q1), (x0, r0, p1, q1))], [b.at('window', .5+k*p/2, .5-k*q/2) for k, p, q in ((k0, p0, q0), (k1, p0, q0), (k1, p1, q1), (k0, p1, q1))], V((side*(p0+p1), side*(q0+q1), .5*side)) if r0 != .222 and x0 != .500 else V((0, 0, side)))
+    if panes: panes.face([panes.p(P-.566, .197*p, .197*q) for p, q in f[:-1]], [(.5+.3*p, .5-.3*q) for p, q in f[:-1]], V((0, 0, 1)))
+
 def sperry(out, id='twin50_turret'):
     H, P, G = .120, 1.130, .305; L = 2*P                # height of the axis, muzzle to axis, guns sideways (their shrouds must stay inside HALF)
     root, mat = begin(id); skin = mat.copy(); skin.name = 'kerbach_turrets'
     for i in skin.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_guns', 'kerbach_turrets')
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
     # collar in the aircraft's skin, with the two brackets that carry the ball
-    y = B(0); n = 18; c = [(math.cos(2*math.pi*j/n), math.sin(2*math.pi*j/n)) for j in range(n+1)]
+    y = B(0); n = 36; c = [(math.cos(2*math.pi*j/n), math.sin(2*math.pi*j/n)) for j in range(n+1)]
     for (h0, r0), (h1, r1), v0, v1 in ((( .012, .625), (-.170, .625), .12, .98), ((.030, .605), (.012, .625), .0, .10)):
         for j in range(n):
-            (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 6)/6, (j % 6+1)/6; P4 = [V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))]
+            (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 12)/12, (j % 12+1)/12; P4 = [V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))]
             y.face(P4, [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 0, q0+q1))+V((0, .01, 0)))
     for (a0, b0), (a1, b1) in zip(c, c[1:]): y.face([V((x, h, z)) for x, h, z in ((.605*a0, .030, .605*b0), (.605*a1, .030, .605*b1), (.390*a1, .008, .520*b1), (.390*a0, .008, .520*b0))], [y.at('dark', *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 1, 0)))      # dark floor from the collar's lip to the ball; open in the middle, or it would block the gunner's view
     low = [(.36*c[2*j][0], .36*c[2*j][1]) for j in range(n//2+1)]; dk = lambda *z: y.at('dark', .5+.4*z[0], .5+.4*z[1])                      # closed tub underneath: the ball reaches lower than the collar. Seen from inside it is invisible
@@ -46,20 +66,7 @@ def sperry(out, id='twin50_turret'):
     arc = [(.125*math.cos(math.radians(a)), H+.125*math.sin(math.radians(a))) for a in (0, 45, 90, 135, 180)]; shape = [(-.165, -.060), (.165, -.060)]+arc
     for q in (1, -1):
         s_ = q*(HALF+.034); w = .024; y.slab('metal', shape, w, s_, own=True, skip='lr'); y.face([y.p(x, s_+q*w, h) for x, h in shape], [y.at('bracket', .5+x/.36, (H+.135-h)/.33) for x, h in shape], V((q, 0, 0)))
-    # ball: lathe round the sideways axis; t = 0 straight ahead, 90 degrees = away from the aircraft
-    b = B(L); m = 20; T = [2*math.pi*j/m-math.pi for j in range(m+1)]; A = [LAT*k for k in (-1, -.64, -.22, .22, .64, 1)]
-    pt = lambda t, a: b.p(P-R*math.cos(a)*math.cos(t), R*math.sin(a), R*math.cos(a)*math.sin(t))
-    for a0, a1 in zip(A, A[1:]):
-        for t0, t1 in zip(T, T[1:]):
-            if math.radians(-163) < t0 and t1 < math.radians(-107): continue      # always under the floor, wherever the guns point
-            q = [(t0, a0), (t1, a0), (t1, a1), (t0, a1)]; k = [pt(*z) for z in q]; b.face(k, [b.at('sperry_ball', (t+math.pi)/(2*math.pi), .5+a/LAT/2) for t, a in q], sum(k, V((0, 0, 0)))/4-b.p(P, 0, 0))
-    r = R*math.cos(LAT)
-    for q in (1, -1): b.face([b.p(P-r*math.cos(t), q*HALF, r*math.sin(t)) for t in T[:-1]], [b.at('sperry_disc', .5-.5*math.cos(t), .5-.5*math.sin(t)) for t in T[:-1]], V((q, 0, 0)))
-    # round window: frame standing a little proud of the ball, glass set back in it but still in front of the ball
-    m = 14; c = [(math.cos(2*math.pi*(j+.5)/m), math.sin(2*math.pi*(j+.5)/m)) for j in range(m+1)]
-    for (x0, r0), (x1, r1), k0, k1 in (((.488, .238), (.584, .226), 1, .96), ((.584, .226), (.584, .196), .96, .82), ((.584, .196), (.563, .192), .82, .78)):
-        for (p0, q0), (p1, q1) in zip(c, c[1:]): b.face([b.p(P-x, r_*p, r_*q) for x, r_, p, q in ((x0, r0, p0, q0), (x1, r1, p0, q0), (x1, r1, p1, q1), (x0, r0, p1, q1))], [b.at('window', .5+k*p/2, .5-k*q/2) for k, p, q in ((k0, p0, q0), (k1, p0, q0), (k1, p1, q1), (k0, p1, q1))], V((p0+p1, q0+q1, .5)) if r0 != .196 else V((-p0-p1, -q0-q1, 0)))
-    b.face([b.p(P-.563, .192*p, .192*q) for p, q in c[:-1]], [b.at('window', .5+.39*p, .5-.39*q) for p, q in c[:-1]], V((0, 0, 1)))
+    b, w_ = B(L), S(L); globe(b, w_)
     # guns: a cheek on the ball, then the bare barrel
     g = S(L); X = P-.520
     for q in (1, -1):
@@ -69,8 +76,11 @@ def sperry(out, id='twin50_turret'):
         for (p0, q0), (p1, q1) in zip(*[[(math.cos(2*math.pi*(j+k)/8), math.sin(2*math.pi*(j+k)/8)) for j in range(8)] for k in (0, 1)]):      # front of the cheek
             b.face([b.p(X, q*G+r_*p, r_*z) for r_, p, z in ((.044, p0, q0), (.044, p1, q1), (.026, p1, q1), (.026, p0, q0))], [b.at('metal', *z) for z in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 0, 1)))
     O = [y.make('SperryRing', skin, yaw, AIM), b.make('SperryBall', skin, pitch, AIM), g.make('Cowl', mat, pitch, AIM)]
+    import turret_iva as inner, glazing                  # what stands in the ball; as built the gunner's head is towards the aircraft, and KerbachCrew.dll turns GunnerSeat over when the turret sits on top of one
+    man = empty('GunnerSeat', (0, 0, 0), 0, pitch); man.rotation_euler = (0, math.pi, 0); br, fit, _ = inner.furniture(inner.INTERIORS['sperry']); O += [w_.make('BallGlass', glazing.glass(), O[1], AIM), br.make('Breech', mat, man, AIM), fit.make('Fittings', inner.paint(), man, AIM)]; print(id, 'total', sum(len(o.data.polygons) for o in O), 'triangles')
     circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]
     hull(O[0], 'RingHull', [AIM@V((.615*p, h, .615*q)) for h in (-.10, .02) for p, q in circle], 0)
+    pt = lambda t, a: b.p(P-R*math.cos(a)*math.cos(t), R*math.sin(a), R*math.cos(a)*math.sin(t))
     hull(O[1], 'BallHull', [AIM@pt(2*math.pi*j/12, a) for j in range(12) for a in (-LAT, -LAT*.45, LAT*.45, LAT)], L)
     for q in (1, -1): hull(O[2], f'GunHull{q+2}', [AIM@g.p(x, q*G+.028*a, .028*z) for x in (0, X+.10) for a, z in circle[::2]], L)
     for q in (1, -1):

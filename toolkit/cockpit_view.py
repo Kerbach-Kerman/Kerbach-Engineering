@@ -46,7 +46,7 @@ if views[0].startswith('spot:'):                        # a turret on its attach
     _, n, x_, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), L/2-float(x_)))@Matrix(((-1, 0, 0), (0, 0, -1), (0, -1, 0))).to_4x4(), 'out', hide.split('+'))
 while views[0].startswith('node:'):                      # a gun straight on an attach point of the .cfg, as KSP puts it: node:mg15_ball:front; may be given several times
     import re; _, n, node = views.pop(0).split(':'); k = [float(q) for q in re.search(rf'node_stack_{node} = (.+)', open(f'{d}/cockpit_{id}.cfg').read())[1].split(',')]
-    load(f'{d}/{n}.mu', Matrix.Translation((k[0], k[2], k[1]))@V((0, 0, 1)).rotation_difference(V((k[3], k[5], k[4])).normalized()).to_matrix().to_4x4(), 'out', [])
+    load(f'{d}/{n}.mu', Matrix.Translation((k[0], k[2], k[1]))@V((0, 0, 1)).rotation_difference(V((k[3], k[5], k[4])).normalized()).to_matrix().to_4x4(), 'out', ['TurretDome2'])
 at = lambda x, y, z: V((y, -z, L/2-x))
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.clip_start = .02
 def aim(p, t, up=V((0, -1, 0))): f = (t-p).normalized(); r = f.cross(up).normalized(); cam.matrix_world = Matrix.Translation(p)@Matrix((r, r.cross(f), -f)).transposed().to_4x4()

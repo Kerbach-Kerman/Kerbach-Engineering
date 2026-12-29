@@ -2,6 +2,8 @@
 // Nothing is modelled: each figure is a copy of the kerbal KSP keeps for its own interiors, made when a craft is loaded in flight. Empty seats stay empty.
 // It works for every part whose INTERNAL name starts with kerbachCockpit_. The seats are those of the interior's InternalSeat modules; next to each stands an empty named Eyes...
 // The interior's kerbachCrewPlace = up, ahead (one line per seat, written by toolkit/crew_fit.py) says how far the kerbal's eyes are from there, so that the big head stays under the glass.
+// Turrets: an INTERNAL whose name starts with kerbachTurret_ says kerbachCrewAt = transform, side, up, ahead: the gunner's eyes, measured from a transform of the part that turns with him
+// (yawTransform in a dome, GunnerSeat in a ball turret). A GunnerSeat is built with his head towards the aircraft, and is turned over when the turret sits on top of one.
 // Uniforms: a KERBACH_UNIFORM node (Crew/uniforms.cfg) names a picture and the cockpits whose crew wears it instead of KSP's standard suit. A kerbal who was given another suit in KSP keeps that one.
 // Build: see the toolkit README.
 using System;
@@ -16,8 +18,8 @@ namespace KerbachEngineering
     /// <summary>Where a cockpit's kerbals sit, in the part's own axes. Read once per interior.</summary>
     class CrewSeats
     {
-        public struct Seat { public Vector3 eyes; public Quaternion turn; }
-        public const string Prefix = "kerbachCockpit_";
+        public struct Seat { public Vector3 eyes; public Quaternion turn; public string on; }     // on = the part's transform that he turns with, or null for the part itself
+        public const string Prefix = "kerbachCockpit_", Turret = "kerbachTurret_", Gunner = "GunnerSeat";
         static readonly Vector2 Usual = new Vector2(-0.18f, 0.08f);                     // when the interior doesn't say: right for a tight closed hood
         static readonly Quaternion Hang = Quaternion.Euler(90f, 180f, 0f);              // how KSP hangs an interior in its part (InternalModel.OnUpdate)
         static readonly Dictionary<string, List<Seat>> known = new Dictionary<string, List<Seat>>();
@@ -27,7 +29,7 @@ namespace KerbachEngineering
         {
             if (part.CrewCapacity <= 0 || part.partInfo == null || part.partInfo.internalConfig == null) return null;
             string name = part.partInfo.internalConfig.GetValue("name");
-            if (name == null || !name.StartsWith(Prefix)) return null;
+            if (name == null || !name.StartsWith(Prefix) && !name.StartsWith(Turret)) return null;
             List<Seat> seats;
             if (!known.TryGetValue(name, out seats)) known[name] = seats = Read(name);
             return seats.Count > 0 ? seats : null;
@@ -39,6 +41,14 @@ namespace KerbachEngineering
             InternalModel inside = PartLoader.GetInternalPart(name);
             ConfigNode config = null;
             foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("INTERNAL")) if (node.GetValue("name") == name) config = node;
+            if (config != null && name.StartsWith(Turret))
+            {
+                string[] at = (config.GetValue("kerbachCrewAt") ?? "").Split(',');
+                float side, high, front;
+                if (at.Length == 4 && Number(at[1], out side) && Number(at[2], out high) && Number(at[3], out front))
+                    seats.Add(new Seat { eyes = new Vector3(-side, high, front), turn = Quaternion.identity, on = at[0].Trim() });      // + is left in the turrets' tables
+                return seats;                                                           // none without that line: an older turret has painted windows
+            }
             if (inside == null || config == null) { Debug.LogWarning("[KerbachCrew] no interior " + name); return seats; }
             string[] places = config.GetValues("kerbachCrewPlace");
             List<Transform> eyes = new List<Transform>();
@@ -236,10 +246,12 @@ namespace KerbachEngineering
             {
                 holder.SetActive(false);                                                // so that the copy's own scripts never wake up
                 float size = Size(part);
-                holder.transform.SetParent(part.transform, false);
-                holder.transform.localPosition = seat.eyes * size;
+                Transform on = seat.on == null ? part.transform : part.FindModelTransform(seat.on);
+                if (on == null) { Debug.LogWarning("[KerbachCrew] " + part.partInfo.title + " has no " + seat.on); UnityEngine.Object.Destroy(holder); return null; }
+                holder.transform.SetParent(on, false);
+                holder.transform.localPosition = seat.on == null ? seat.eyes * size : seat.eyes;     // inside the model TweakScale's change is already in the transform
                 holder.transform.localRotation = seat.turn;
-                holder.transform.localScale = Vector3.one * Mathf.Min(1f, size);         // a cockpit made larger keeps a kerbal of the usual size
+                holder.transform.localScale = Vector3.one * (seat.on == null ? Mathf.Min(1f, size) : Mathf.Min(1f, size) / size);         // a cockpit made larger keeps a kerbal of the usual size
                 Transform body = UnityEngine.Object.Instantiate(source, holder.transform).transform;
                 body.localPosition = -EyesAt; body.localRotation = Quaternion.identity;
                 CrewFigure figure = new CrewFigure(part, crew, number, holder, body);
@@ -352,6 +364,7 @@ namespace KerbachEngineering
         const float Every = 0.5f;                                                       // seconds between two looks at who sits where; boarding, leaving, moving over and dying all show up here
         readonly Dictionary<Part, List<CrewFigure>> crews = new Dictionary<Part, List<CrewFigure>>();
         readonly List<Part> gone = new List<Part>();
+        readonly HashSet<Part> turned = new HashSet<Part>();                            // ball turrets whose gunner's seat has been put the right way up
         readonly HashSet<ProtoCrewMember> failed = new HashSet<ProtoCrewMember>();
         float next;
 
@@ -382,11 +395,21 @@ namespace KerbachEngineering
             {
                 if (part == null) continue;
                 List<CrewSeats.Seat> seats = CrewSeats.Of(part);
-                if (seats != null) Seat(part, seats);
+                if (seats == null) continue;
+                if (seats[0].on == CrewSeats.Gunner && turned.Add(part)) TurnOver(part);
+                Seat(part, seats);
             }
             gone.Clear();
             foreach (Part part in crews.Keys) if (part == null || part.State == PartStates.DEAD) gone.Add(part);
             foreach (Part part in gone) { foreach (CrewFigure f in crews[part]) f.Remove(); crews.Remove(part); }
+            turned.RemoveWhere(p => p == null);
+        }
+
+        /// <summary>The same rule as in TurretView.cs: on top of an aircraft the gunner sits with his head away from it.</summary>
+        static void TurnOver(Part part)
+        {
+            Transform seat = part.FindModelTransform(CrewSeats.Gunner), craft = part.vessel.ReferenceTransform;
+            if (seat != null && craft != null && Vector3.Dot(part.transform.up, -craft.forward) > 0.3f) seat.localRotation *= Quaternion.Euler(0f, 0f, 180f);
         }
 
         void Seat(Part part, List<CrewSeats.Seat> seats)
