@@ -62,8 +62,9 @@ static class Lancaster
         var plane = new WingShape { span = End - .3f, smooth = false };
         plane.stations.Add(Craft.Rib(0, -14.45f, -17.05f, Hinge, 0, .15f, "0010")); plane.stations.Add(Craft.Rib(1, -14.76f, -16.5f, Hinge, 0, .12f, "0010"));
         Craft.Wing("tailplane", "rear fuselage", Frame.Level(.3f, Hinge, -.17f), plane, true, new Craft.Control { id = "elevator", from = .1f, to = .95f, inner = .512f, outer = .586f, travel = 25, pitch = true });
+        // ten ribs, the most the plugin reads
         var fin = new WingShape { span = 3.68f, smooth = true, roundTip = true };
-        foreach (var r in new[] { new[] { .67f, -15.42f, -15.85f }, new[] { .5f, -15.12f, -16.15f }, new[] { .25f, -14.92f, -16.32f }, new[] { 0, -14.8f, -16.41f }, new[] { -.5f, -14.72f, -16.47f }, new[] { -1, -14.73f, -16.42f }, new[] { -1.5f, -14.82f, -16.33f }, new[] { -2, -14.93f, -16.23f }, new[] { -2.5f, -15.07f, -16.1f }, new[] { -2.8f, -15.24f, -15.95f }, new[] { -3.01f, -15.5f, -15.7f } })
+        foreach (var r in new[] { new[] { .67f, -15.42f, -15.85f }, new[] { .5f, -15.12f, -16.15f }, new[] { .25f, -14.92f, -16.32f }, new[] { 0, -14.8f, -16.41f }, new[] { -.5f, -14.72f, -16.47f }, new[] { -1, -14.73f, -16.42f }, new[] { -2, -14.93f, -16.23f }, new[] { -2.5f, -15.07f, -16.1f }, new[] { -2.8f, -15.24f, -15.95f }, new[] { -3.01f, -15.5f, -15.7f } })
             fin.stations.Add(Craft.Rib((.67f - r[0]) / 3.68f, r[1], r[2], -15.6f, 0, .09f, "0010"));
         Craft.Wing("fin", "tailplane", new Frame(new Vector3(End, -15.6f, .67f), new Vector3(0, 1, 0), new Vector3(1, 0, 0)), fin, true, new Craft.Control { id = "rudder", from = .2f, to = .9f, inner = .62f, outer = .7f, travel = 25, yaw = true });
 

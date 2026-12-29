@@ -244,6 +244,16 @@ namespace KerbachEngineering
             }
         }
 
+        /// <summary>The whole shape of a ready-made one. Fuel, windows and doors stay, and so does hollow, unless the shape is a duct. Its ends then count as
+        /// shaped by hand, so that no neighbour changes them.</summary>
+        public void Take(ReadyShape shape)
+        {
+            length = shape.size; smooth = shape.smooth; shaped = 3;
+            if (shape.wall > 0) { hollow = true; wall = shape.wall; }
+            stations = shape.stations.ConvertAll(s => s.Clone());
+            Edited();
+        }
+
         /// <summary>Not lying about unbuilt or on its way out: there is something to put handles on.</summary>
         public bool IsShown { get { return isBuilt && part != null; } }
 

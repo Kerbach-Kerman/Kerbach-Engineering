@@ -9,6 +9,8 @@ Three samples: the Spitfire IX (`Spitfire.cs`; flown, flies well), the twin-engi
 3. `look.py layout.json OUTDIR [folded] [open]` (io_object_mu on PYTHONPATH, 25 s): shaded views from four sides with the real models of engines and weapons, `folded` with the wheels up, `open` with the bay doors open, and how far each rocket, bomb and torpedo is off the skin. Lay the views (60 px a metre) over the drawing at the same scale; never commit that sheet.
 4. `craft.py layout.json "Name" out.craft ["description"]` writes the file.
 
+5. `ready_shapes.py CRAFTFOLDER` puts wings, tails and fuselage sections of the craft files into the "Ready-made" list of the Shape windows; add the new aircraft to its table first.
+
 What a craft file needs: positions and turns of every part in the hangar and against its parent; `mir = 1,1,-1` for a left wing, whose z axis is turned over, and `1,1,1` for left control surfaces and gear, whose x axis is. Only fields that differ from the .cfg are written; KSP finds modules by name and logs a harmless index warning.
 
 Flaps: KSP sets `mirrorDeploy` on the left one, which is right for a part turned by half a turn. Ours is not, so left and right would go opposite ways; the script sets `partDeployInvert` on the left flap (KSP shows no button for it). The plugin now does the same (`SameWay` in ProceduralControl.cs).
