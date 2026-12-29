@@ -21,11 +21,12 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | WingEditor.cs, WingHandles.cs, ControlEditor.cs | The wing's window and its balls and arrows on the part (one class in two files); the control surface's window and balls |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
+| ReadyShapes.cs, ReadyWindow.cs | SHARED by the fuselage's and wing's windows: the "Ready-made" list of whole wings, tails and fuselage sections. ReadyShapes is one shape (reading, search, picture; testable without KSP), ReadyWindow the list with search and the parts tab's filters (../catalog/Catalog.cs, Choices.cs). See "Ready-made shapes" |
 | ../ui/Resize.cs | SHARED: the three lines in every window's lower right corner; sizes are kept in PluginData/windows.cfg |
 | ../ui/PartsList.cs | SHARED: windows open beside the editor's part list unless the player has dragged them |
 | ../ui/Scaled.cs | SHARED: windows and handles grow with the screen; GUI, Event and Screen in this mod are the classes in it |
 | ../ui/WindowStyle.cs | SHARED with the gun mount and parts filter plugins: the look of every window (colors, buttons, lamps, sliders, fonts) |
-| tests/ | ShapeTests (fuselage and cowls), FittingTests, BayTests, WingTests, GearTests; window/ draws the fuselage's and (WING=1) the wing's window without KSP, and KeyTests.cs there works them with mouse and keys |
+| tests/ | ShapeTests (fuselage and cowls), FittingTests, BayTests, WingTests, GearTests, ReadyTests; window/ draws the fuselage's and (WING=1) the wing's window without KSP, and KeyTests.cs there works them with mouse and keys |
 
 The wing, gear and cowls also use `Outline`, `MeshData` and `Body` from ShapeBuilder.cs and the drawing helpers `Button`, `Number`, `Line`, `Distance` of ProfileEditor.cs: changing those changes their parts too, and `build.sh` tests all of them.
 
@@ -35,7 +36,8 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 
 | To change | Look at |
 |---|---|
-| A ready-made shape | `Presets` in ProfileEditor.cs |
+| A ready-made outline of one end | `Presets` in ProfileEditor.cs |
+| A ready-made section, wing or tail | see "Ready-made shapes" |
 | Layout, a slider or its limits | ProfileEditor.cs: `Window` (both sizes; constants Wide, High, SmallHigh, InsideHigh), `DrawNumbers`, `DrawStations`, `DrawSide` (side view), `DrawCanvas` (outline) |
 | Handles | ShapeHandles.cs: `Place` (where), `Pull` (what a pull does), `Under` (what the pointer is on), `ColorOf`, `Label`, `Paint`. Their look: SolidHandles.cs |
 | A new saved setting | `[KSPField(isPersistant = true)]` in the module; also copy it to the symmetry twins in `Edited`, pass it on in `Wanted`, and add it to tests/window/Stub.cs if the window uses it. New fields need defaults that leave saved craft as they were |
@@ -118,6 +120,14 @@ A new saved setting: `[KSPField(isPersistant = true)]`, and copy it to the symme
 - Neither KSP's own lift nor Ferram's uses the airfoil, the twist or bends in height; they are looks only. KSP: `deflectionLiftCoeff` = area / 3.52. Ferram: the .cfg patch swaps the lift module (NEEDS[ferramGraph], because an empty Ferram folder already counts as Ferram), the plugin fills in span, chord, taper and sweep by reflection and starts it again; a surface is a plain rectangle hung from its front edge (nonSideAttach = 1).
 - Models: `shape_part.py wing.json Shapes/wing.mu` and the same for control; the .json files come from build.sh. Saved airfoils: PluginData/airfoils.cfg; coordinate files are read from PluginData/airfoils/*.dat.
 - Tests: tests/WingTests.cs (closed, outward, mirrored, inside the notch, lift direction). The wing window: tests/window with WING=1.
+
+## Ready-made shapes
+
+- The list is data: `GameData/KerbachEngineering/Shapes/ready_shapes.cfg`, one KERBACH_READY_SHAPE each, with the same texts for ribs and stations as a craft file. `toolkit/craft/ready_shapes.py CRAFTFOLDER` writes it out of finished craft files (the samples of toolkit/craft); a new aircraft is a few lines in its table and no new plugin. `ReadyShape.WingKinds` and `BodyKinds` are the kinds.
+- A click hands the shape to `Take` in ProceduralWing.cs or ProceduralFuselage.cs. Outline, size, ribs or cuts change; fuel, strength, windows, doors, control surfaces and "Conform to fuselage" stay. Control surfaces are parts of their own and don't come with a wing.
+- A wing that the craft tilts up as a whole gets that slope in its ribs (`tilt` in the table), because the player's wing starts out level. Its nose-up angle is not in it. The span is that of the sample's wing part, whose root lies inside the fuselage.
+- At most 8 cuts or ribs between the ends: the script leaves out the ribs that matter least, ReadyTests checks the rest.
+- Preview: READY=1 with preview.sh, for the wing with WING=1 too (the list isn't clipped there).
 
 ## Fixed rules
 

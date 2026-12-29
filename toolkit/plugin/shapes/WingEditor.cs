@@ -109,6 +109,7 @@ namespace KerbachEngineering
         {
             if (keys.Active && target != null) TakeBack();
             open = false; dragging = Drag.None; boxing = Area.None; keys.Forget();
+            if (ReadyWindow.IsOpen(true)) ReadyWindow.Close();
             LetGo();
             Light(null);
             InputLockManager.RemoveControlLock(Lock);
@@ -189,9 +190,11 @@ namespace KerbachEngineering
             window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + (fuelShown ? FuelHigh : 0) : High;
             Resize.Keep(Id, ref window);
             bool overWindow = Resize.Over(Id, window), busy = dragging != Drag.None || boxing != Area.None;
-            DrawHandles(overWindow || busy || keys.Swallows);
+            DrawHandles(overWindow || busy || keys.Swallows || ReadyWindow.Over);
             if (Event.current.type == EventType.Layout) Keys(overWindow);
             window = GUI.Window(Id, window, Window, "");
+            ReadyShape ready = ReadyWindow.Draw(true);
+            if (ready != null && target != null && target.IsShown && !keys.Active) TakeReady(ready);
             // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
             if (overWindow || busy || keys.Busy || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
@@ -409,6 +412,7 @@ namespace KerbachEngineering
                 return;
             }
             if (GUI.Button(new Rect(window.width - 98, 5, 62, 22), new GUIContent(small ? "Full" : "Small", small ? "Shows the pictures and the airfoils too" : "Shows only the numbers"))) { small = !small; Save(); return; }
+            if (GUI.Toggle(new Rect(window.width - 192, 5, 88, 22), ReadyWindow.IsOpen(true), new GUIContent("Ready-made", "Whole wings and tails of real aircraft, to change from there"), GUI.skin.button) != ReadyWindow.IsOpen(true)) ReadyWindow.Toggle(true, Id, window);
             string weighs = "Area " + target.Body.area.ToString("0.0#") + " m\u00b2    " + target.WeightText;
 
             if (small)
@@ -674,6 +678,14 @@ namespace KerbachEngineering
                 Show(station);
             }
             else Apply();
+        }
+
+        static void TakeReady(ReadyShape shape)
+        {
+            target.Take(shape);
+            area = Area.None; picked.Clear();
+            Show(0);
+            message = shape.title + ". Change it as you like; Ctrl+Z brings the old shape back.";
         }
 
         static float Whole(float thickness) { return Mathf.Round(thickness * 1000) / 1000; }        // in steps of a tenth of a percent
