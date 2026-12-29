@@ -13,7 +13,7 @@ namespace KerbachQA
     {
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 
-        // part = pattern of the empty mounts
+        // part = pattern of the empty mounts; eras = how many guns each era shows, from the first
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
             yield return Scenes.Editor();
@@ -22,13 +22,13 @@ namespace KerbachQA
                 alive();
                 Report.Result result = report.Add("gun mount window: " + mount.name);
                 float began = Time.realtimeSinceStartup;
-                yield return Mount(mount, result, report, alive);
+                yield return Mount(node, mount, result, report, alive);
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
             }
         }
 
-        static IEnumerator Mount(AvailablePart mount, Report.Result result, Report report, Action alive)
+        static IEnumerator Mount(ConfigNode node, AvailablePart mount, Report.Result result, Report report, Action alive)
         {
             int errors = report.ErrorCount;
             string family = Family(mount.partConfig);
@@ -51,6 +51,22 @@ namespace KerbachQA
             List<string> listed = guns.Select(g => (string)Get(g, "name")).ToList();
             foreach (string name in wanted.Except(listed)) result.Fail("not in the window: " + name);
             foreach (string name in listed.Except(wanted)) result.Fail("in the window without a .cfg: " + name);
+
+            FieldInfo era = window.GetField("era", Any);
+            MethodInfo shown = window.GetMethod("Shown", Any);
+            if (node.HasValue("eras"))
+            {
+                int[] counts = node.GetValue("eras").Split(',').Select(n => int.Parse(n.Trim())).ToArray();
+                for (int i = 0; i < counts.Length; i++)
+                {
+                    era.SetValue(null, i);
+                    int now = ((ICollection)shown.Invoke(null, null)).Count;
+                    result.Notes.Add("era " + i + ": " + now + " guns");
+                    if (now != counts[i]) result.Fail("era " + i + " shows " + now + " guns instead of " + counts[i]);
+                }
+                era.SetValue(null, -1);
+                WindowTests.NoEmptyTypes((bool[])window.GetField("types", Any).GetValue(null), result);
+            }
 
             // the whole list, and each country's
             var countries = new List<string> { "" };

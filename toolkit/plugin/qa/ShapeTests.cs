@@ -135,13 +135,13 @@ namespace KerbachQA
 
         static string Fit(PartModule wing) { return (string)Reach.Get(wing, "rootFit") ?? ""; }
 
-        static List<PartModule> Wings()
+        internal static List<PartModule> Wings()
         {
             return EditorLogic.fetch.ship.parts[0].children.Where(p => p.partInfo.name == Wing).Select(p => Reach.Module(p, WingModule)).ToList();
         }
 
         // A round fuselage 5 m long with the two wings that sit on the craft's first part, without what they carry.
-        static ConfigNode OnFuselage(ConfigNode craft)
+        internal static ConfigNode OnFuselage(ConfigNode craft)
         {
             var made = new ConfigNode();
             foreach (ConfigNode.Value v in craft.values) made.AddValue(v.name, v.value);
@@ -173,7 +173,7 @@ namespace KerbachQA
         }
 
         // Loads a craft over another one, so that it is really made anew.
-        static IEnumerator Again(ConfigNode craft, Report report, Report.Result result)
+        internal static IEnumerator Again(ConfigNode craft, Report report, Report.Result result)
         {
             string first = craft.GetNode("PART").GetValue("part");
             AvailablePart root = PartLoader.getPartInfoByName(first.Substring(0, first.LastIndexOf('_')).Replace('_', '.'));
@@ -183,7 +183,7 @@ namespace KerbachQA
         }
 
         // Every outline of a fuselage, changed as the shape window does it.
-        static void Each(PartModule shape, Action<object> change)
+        internal static void Each(PartModule shape, Action<object> change)
         {
             for (int i = 0; i < (int)Reach.Get(shape, "StationCount"); i++)
             {
@@ -205,7 +205,7 @@ namespace KerbachQA
             Reach.Set(station, "outline", Reach.Get(moved, "outline"));
         }
 
-        static void Size(PartModule shape, string when, float width, float meshWide, Report.Result result)
+        internal static void Size(PartModule shape, string when, float width, float meshWide, Report.Result result)
         {
             Bounds box = new Bounds();
             bool any = false;
@@ -228,7 +228,7 @@ namespace KerbachQA
             if (Mathf.Abs(box.size.x - meshWide) > 0.01f) result.Fail(string.Format("{0}: the mesh is {1:0.000} m wide instead of {2:0.000}", when, box.size.x, meshWide));
         }
 
-        static IEnumerator Settle(Action alive) { alive(); yield return new WaitForSecondsRealtime(0.7f); }
+        internal static IEnumerator Settle(Action alive) { alive(); yield return new WaitForSecondsRealtime(0.7f); }
 
         static IEnumerator FrameTime(Action<float> tell, Action alive)
         {
@@ -239,7 +239,7 @@ namespace KerbachQA
             tell((Time.realtimeSinceStartup - from) / frames);
         }
 
-        static IEnumerator Look(Report report, Report.Result result, string name, IEnumerable<Photo.View> views)
+        internal static IEnumerator Look(Report report, Report.Result result, string name, IEnumerable<Photo.View> views)
         {
             yield return new WaitForEndOfFrame();
             Photo.Views(new List<Part>(EditorLogic.fetch.ship.parts), Path.Combine(report.Folder, name + ".jpg"), views.ToList());

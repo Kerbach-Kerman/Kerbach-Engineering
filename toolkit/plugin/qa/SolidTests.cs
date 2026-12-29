@@ -32,7 +32,7 @@ namespace KerbachQA
         }
 
         // A craft may have been saved with its doors open. KSP keeps that in the animation's own fields.
-        static int Shut(ConfigNode craft, string bay)
+        public static int Shut(ConfigNode craft, string bay)
         {
             int open = 0;
             foreach (ConfigNode m in craft.GetNodes("PART").Where(p => p.GetValue("part").StartsWith(bay + "_")).SelectMany(p => p.GetNodes("MODULE")).Where(m => m.GetValue("name") == "ModuleAnimateGeneric"))

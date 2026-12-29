@@ -31,6 +31,12 @@ namespace KerbachQA
                 case "corners": return ShapeTests.Corners(node, result, report, alive);
                 case "roots": return ShapeTests.Roots(node, result, report, alive);
                 case "flight": return PilotTests.Fly(node, result, report, alive);
+                case "bay": return BayTests.Folding(node, result, report, alive);
+                case "drops": return BayTests.Craft(node, result, report, alive);
+                case "steady": return SteadyTests.Run(node, result, report, alive);
+                case "turrets": return TurretTests.Run(node, result, report, alive);
+                case "fittings": return FittingTests.Run(node, result, report, alive);
+                case "ready": return ReadyTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }
@@ -176,6 +182,46 @@ namespace KerbachQA
             part.SetValue("attm", "1");
             part.AddValue("srfN", "srfAttach," + Id(root, 1));
             craft.GetNode("PART").AddValue("link", Id(manager, number));
+        }
+
+        // One more part on the first part of a craft that KSP saved. at and turn are in the first part's own directions.
+        // rootNode and partNode: the two nodes that are joined; null: it sits on the surface.
+        public static ConfigNode Hang(ConfigNode craft, AvailablePart info, Vector3 at, Quaternion turn, string rootNode, string partNode)
+        {
+            ConfigNode root = craft.GetNode("PART");
+            string id = root.GetValue("part");
+            int number = craft.GetNodes("PART").Length + 1;
+            Vector3 middle = KSPUtil.ParseVector3(root.GetValue("pos"));
+            Quaternion lies = KSPUtil.ParseQuaternion(root.GetValue("rot"));
+            ConfigNode part = AddPart(craft, info, number, middle + lies * at, lies * turn, Vector3.zero);
+            part.SetValue("attPos0", KSPUtil.WriteVector(at));
+            part.SetValue("attRot0", KSPUtil.WriteQuaternion(turn));
+            root.AddValue("link", Id(info, number));
+            if (rootNode == null)
+            {
+                part.SetValue("attm", "1");
+                part.AddValue("srfN", "srfAttach," + id);
+                return part;
+            }
+            // KSP writes a line for empty nodes too, with Null_0 for the part and then the node's place
+            string[] nodes = root.GetValues("attN");
+            root.RemoveValues("attN");
+            string tail = "";
+            foreach (string n in nodes)
+                if (n.StartsWith(rootNode + ",")) { if (n.StartsWith(rootNode + ",Null_0")) tail = n.Substring((rootNode + ",Null_0").Length); }
+                else root.AddValue("attN", n);
+            root.AddValue("attN", rootNode + "," + Id(info, number) + tail);
+            part.AddValue("attN", partNode + "," + id);
+            return part;
+        }
+
+        // Turned as KSP turns a part when it snaps, so that both nodes meet.
+        public static ConfigNode Snap(ConfigNode craft, AvailablePart info, string rootNode, Vector3 at, Vector3 way, string partNode, float twist = 0)
+        {
+            AttachNode own = info.partPrefab.FindAttachNode(partNode);
+            if (own == null) throw new Exception(info.name + " has no node " + partNode);
+            Quaternion turn = Quaternion.AngleAxis(twist, way) * Quaternion.FromToRotation(own.orientation.normalized, -way.normalized);
+            return Hang(craft, info, at - turn * own.position, turn, rootNode, partNode);
         }
 
         // The second part below the first, joined at the first's bottom node and the second's top node.

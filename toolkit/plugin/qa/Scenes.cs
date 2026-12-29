@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace KerbachQA
@@ -54,14 +55,24 @@ namespace KerbachQA
             yield return new WaitForSecondsRealtime(3);
         }
 
+        // seats: hire until so many kerbals are there; every: one in every seat, turrets too
         // Puts a craft file on the runway and returns as soon as physics has taken hold of it.
-        public static IEnumerator Runway(string craft, int seats = 0)
+        public static IEnumerator Runway(string craft, int seats = 0, bool every = false)
         {
             yield return FreshSave();
             // a new save has four kerbals; hire until every seat can be filled
             KerbalRoster roster = HighLogic.CurrentGame.CrewRoster;
             while (roster.GetAvailableCrewCount() < seats) roster.GetNewKerbal(ProtoCrewMember.KerbalType.Crew);
             VesselCrewManifest crew = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
+            // KSP seats nobody in turrets by itself
+            if (every)
+                foreach (PartCrewManifest part in crew.PartManifests)
+                    for (int i = 0; i < part.PartInfo.partPrefab.CrewCapacity; i++)
+                    {
+                        if (part.GetPartCrew()[i] != null) continue;
+                        ProtoCrewMember free = roster.Kerbals(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Available).FirstOrDefault(k => !crew.Contains(k));
+                        if (free != null) part.AddCrewToSeat(free, i);
+                    }
             FlightDriver.StartWithNewLaunch(craft, "Squad/Flags/default", "Runway", crew);
             while (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null
                    || FlightGlobals.ActiveVessel.packed) yield return null;

@@ -76,6 +76,24 @@ namespace KerbachQA
             return null;
         }
 
+        // A field or property of a class, or what a method of it without parameters gives.
+        public static object Static(Type of, string name)
+        {
+            if (of == null) throw new Exception("no class that has " + name);
+            FieldInfo f = of.GetField(name, Any);
+            if (f != null) return f.GetValue(null);
+            PropertyInfo p = of.GetProperty(name, Any);
+            if (p != null) return p.GetValue(null, null);
+            throw new Exception(of.Name + " has no " + name);
+        }
+
+        public static object CallStatic(Type of, string name, params object[] with)
+        {
+            MethodInfo m = of == null ? null : of.GetMethods(Any).FirstOrDefault(x => x.Name == name && x.GetParameters().Length == with.Length);
+            if (m == null) throw new Exception((of == null ? "no class" : of.Name) + " has no method " + name);
+            return m.Invoke(null, with);
+        }
+
         public static void Set(object on, string name, object value)
         {
             for (Type t = on.GetType(); t != null; t = t.BaseType)
