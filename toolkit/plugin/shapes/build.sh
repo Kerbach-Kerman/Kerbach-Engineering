@@ -19,6 +19,7 @@ for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/tests.exe" "$T/default$p.json" > "$
 for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/bay.exe" $([ $p != 1 ] || echo "$T") > "$T/log1$p" 2>&1 < /dev/null || touch "$T/failed") & done; wait
 for p in 1 2 3 4; do (SHAPE_PART=$p mono "$T/fit.exe" > "$T/log2$p" 2>&1 < /dev/null || touch "$T/failed") & done; wait
 sort -u "$T"/log*; [ ! -e "$T/failed" ]; mv "$T/default1.json" "$T/default.json"
+mcs -out:"$T/undo.exe" "$HERE/../undo/UndoStep.cs" "$HERE/../undo/tests/UndoTests.cs"; mono "$T/undo.exe" < /dev/null; [ -z "$HARMONY" ] || mono "$T/undo.exe" "$HARMONY" < /dev/null     # HARMONY = the game's GameData/000_Harmony/0Harmony.dll
 set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule UnityEngine.UI UnityEngine.UIModule UnityEngine.IMGUIModule UnityEngine.TextRenderingModule UnityEngine.AnimationModule UnityEngine.InputLegacyModule; do set -- "$@" "-r:$M/$l.dll"; done
-mcs -codepage:utf8 -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachShapes.dll" "$@" "$HERE"/*.cs "$HERE"/../catalog/Catalog.cs "$HERE"/../catalog/Choices.cs "$HERE"/../ui/*.cs
+mcs -codepage:utf8 -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachShapes.dll" "$@" "$HERE"/*.cs "$HERE"/../catalog/Catalog.cs "$HERE"/../catalog/Choices.cs "$HERE"/../ui/*.cs "$HERE"/../undo/UndoStep.cs
 cp "$T/cargo_bay.json" "$T/bomb_bay.json" "$T/rear_door.json" "$T/default.json" "$T/wing.json" "$T/control.json" "$OUT"; rm -r "$T"

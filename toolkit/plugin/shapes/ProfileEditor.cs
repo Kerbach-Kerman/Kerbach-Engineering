@@ -174,6 +174,9 @@ namespace KerbachEngineering
         }
 
         /// <summary>Called from the toolbar button's OnGUI.</summary>
+        /// <summary>The part whose shape the open window shows, or null.</summary>
+        internal static KerbachProceduralFuselage Target { get { return open ? target : null; } }
+
         public static void Draw()
         {
             if (!open) return;

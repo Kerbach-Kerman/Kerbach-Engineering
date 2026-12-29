@@ -292,6 +292,7 @@ namespace KerbachEngineering
             part.UpdateMass();
             wheelPlaced = false; posedFold = -1;
             Pose();
+            Undo.Remember();
         }
 
         void Show(Transform piece, string name, MeshData data)
@@ -488,9 +489,14 @@ namespace KerbachEngineering
             return true;
         }
 
+        UndoStep undoStep;
+        /// <summary>Keeps the craft for Ctrl+Z when the window changes something.</summary>
+        internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
+
         /// <summary>After the window changed something: rebuild, and the part's copies in symmetry follow.</summary>
         public void Edited(bool copies = true)
         {
+            if (copies) Undo.Begin();
             Orient();
             Rebuild();
             Later(copies);
@@ -527,8 +533,7 @@ namespace KerbachEngineering
             bool lead = leads;
             leads = false;
             if (!lead || EditorLogic.fetch == null) yield break;
-            if (EditorLogic.SelectedPart == null && EditorLogic.fetch.ship.parts.Contains(part)) EditorLogic.fetch.SetBackup();
-            else GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
+            Undo.End();                                                         // tells everyone that the craft changed, and lets KSP keep it for Ctrl+Z
         }
 
         public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return Shape.mass - defaultMass; }

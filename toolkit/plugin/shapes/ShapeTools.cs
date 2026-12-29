@@ -43,7 +43,15 @@ namespace KerbachEngineering
 
         public static void Close() { foreach (ShapeTool tool in All) if (tool.IsOpen) tool.Close(); }
 
-        public static void Draw() { foreach (ShapeTool tool in All) tool.Draw(); }
+        public static void Draw()
+        {
+            // the settings as they are before this window changes one, for Ctrl+Z
+            if (ProfileEditor.Target != null) ProfileEditor.Target.Undo.Remember();
+            if (WingEditor.Target != null) WingEditor.Target.Undo.Remember();
+            if (ControlEditor.Target != null) ControlEditor.Target.Undo.Remember();
+            if (GearEditor.Target != null) GearEditor.Target.Undo.Remember();
+            foreach (ShapeTool tool in All) tool.Draw();
+        }
 
         /// <summary>Every frame: when a second window opens, the first one closes.</summary>
         public static void Update()

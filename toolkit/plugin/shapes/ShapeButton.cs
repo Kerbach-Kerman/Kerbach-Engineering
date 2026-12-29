@@ -58,7 +58,9 @@ namespace KerbachEngineering
         {
             yield return null;
             ShapeTool tool = ShapeTools.For(part);
-            if (tool != null) tool.Attached(part);
+            if (tool == null) yield break;
+            UndoStep.Joined = true;                                         // what follows from attaching a part is undone together with it
+            try { tool.Attached(part); } finally { UndoStep.Joined = false; }
         }
 
         // the window can also be opened from a part's menu and closed by its own X: the button shows which it is

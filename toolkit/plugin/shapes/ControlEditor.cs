@@ -58,6 +58,9 @@ namespace KerbachEngineering
 
         public static void Lost(KerbachProceduralControl module) { if (target == module) { target = null; dragging = pulled = hover = Grab.None; } }
 
+        /// <summary>The part whose shape the open window shows, or null.</summary>
+        internal static KerbachProceduralControl Target { get { return open ? target : null; } }
+
         public static void Draw()
         {
             if (!open) return;

@@ -63,6 +63,30 @@ namespace KerbachEngineering
             // an end that is open must have something on it, or the bay is not closed
             var cargo = part.Modules.GetModule<ModuleCargoBay>();
             if (cargo != null && fuselage != null) { cargo.nodeOuterForeID = fuselage.IsOpen(true) ? "top" : ""; cargo.nodeOuterAftID = fuselage.IsOpen(false) && !atEnd ? "bottom" : ""; }
+            if (HighLogic.LoadedSceneIsFlight && cargo != null) StartCoroutine(TellWeapons(cargo));
+        }
+
+        // BDArmory opens a bay only for a bomb or missile whose own switch "In cargo bay" is on. It turns that on when a flight starts, but only for what is
+        // shielded by then, and KSP shields what is in a bay half a second later. So the bay does it. Once for each: the player may switch it off again.
+        // The switch is found by name, so that this works without BDArmory too.
+        IEnumerator TellWeapons(ModuleCargoBay cargo)
+        {
+            var told = new HashSet<Part>();
+            var pause = new WaitForSeconds(.5f);
+            while (true)
+            {
+                yield return pause;
+                if (vessel == null || !vessel.loaded || vessel.packed) continue;
+                foreach (Part one in vessel.parts)
+                {
+                    if (!one.airstreamShields.Contains(cargo) || !told.Add(one)) continue;
+                    foreach (PartModule module in one.Modules)
+                    {
+                        BaseField inside = module.Fields["inCargoBay"];
+                        if (inside != null && inside.FieldInfo.FieldType == typeof(bool)) inside.SetValue(true, module);
+                    }
+                }
+            }
         }
 
         void OnDestroy()

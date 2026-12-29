@@ -215,9 +215,14 @@ namespace KerbachEngineering
             Edited();
         }
 
+        UndoStep undoStep;
+        /// <summary>Keeps the craft for Ctrl+Z when the window changes something.</summary>
+        internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
+
         /// <summary>After the shape window changed something: rebuild, and the part's copies in symmetry follow.</summary>
         public void Edited(bool copies = true)
         {
+            if (copies) Undo.Begin();
             List<Station> all = Stations;           // read from the fields first, if they were not yet
             Tidy();
             Store();
@@ -375,6 +380,7 @@ namespace KerbachEngineering
             part.UpdateMass();
             built = now;
             isBuilt = true;
+            Undo.Remember();
         }
 
         // A skin whose picture covers more than a metre (its texture set says so with textureScale, 0.25 for 4 m) must go a whole number of times round
@@ -474,9 +480,7 @@ namespace KerbachEngineering
             bool lead = leads;
             leads = false;
             if (!lead || EditorLogic.fetch == null) yield break;                // the part that was changed speaks for its symmetry copies
-            // KSP keeps the craft as it is now for Ctrl+Z, and tells everyone that it changed
-            if (EditorLogic.SelectedPart == null && EditorLogic.fetch.ship.parts.Contains(part)) EditorLogic.fetch.SetBackup();
-            else GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
+            Undo.End();                                                         // tells everyone that the craft changed, and lets KSP keep it for Ctrl+Z
         }
 
         // KSP's own drag and floating work from a "drag cube", made from the model as it was when the game loaded: make it again for this shape.

@@ -220,7 +220,9 @@ namespace KerbachEngineering
             KerbachProceduralWing wing = Wing;
             if (wing == null || body == null) return;
             if (what == ConstructionEventType.PartOffset) Slide((wing.Frame.InverseTransformPoint(part.transform.position).x - body.origin.x) / wing.span);
-            Edited();
+            // KSP's own move tool keeps the step for this one
+            UndoStep.Joined = true;
+            try { Edited(); } finally { UndoStep.Joined = false; }
         }
 
         // ---- for the window
@@ -234,9 +236,14 @@ namespace KerbachEngineering
             from += by; to += by;
         }
 
+        UndoStep undoStep;
+        /// <summary>Keeps the craft for Ctrl+Z when the window changes something.</summary>
+        internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
+
         /// <summary>After the window changed something: fitted again, and its copies on the other wings follow.</summary>
         public void Edited()
         {
+            Undo.Begin();
             KerbachProceduralWing wing = Wing;
             if (wing != null)
             {
@@ -382,6 +389,7 @@ namespace KerbachEngineering
             TellFerram(false);
             weightText = Mass.ToString("F3") + " t";
             part.UpdateMass();
+            Undo.Remember();
         }
 
         void TellFerram(bool workOut)
@@ -413,8 +421,7 @@ namespace KerbachEngineering
             bool lead = leads;
             leads = false;
             if (!lead || EditorLogic.fetch == null) yield break;
-            if (EditorLogic.SelectedPart == null && EditorLogic.fetch.ship.parts.Contains(part)) EditorLogic.fetch.SetBackup();
-            else GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
+            Undo.End();                                                         // tells everyone that the craft changed, and lets KSP keep it for Ctrl+Z
         }
 
         float Mass { get { return body == null ? part.partInfo == null ? 0 : part.partInfo.partPrefab.mass : body.skinArea * skinMass; } }

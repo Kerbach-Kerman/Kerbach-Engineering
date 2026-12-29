@@ -201,10 +201,15 @@ namespace KerbachEngineering
             return shift;
         }
 
+        UndoStep undoStep;
+        /// <summary>Keeps the craft for Ctrl+Z when the window changes something.</summary>
+        internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
+
         /// <summary>After the window changed something: rebuild, and the part's copies in symmetry follow. shift: how far the root's middle moved back
         /// along the part; the part goes there, so that the rest of the wing stays in its place on the craft.</summary>
         public void Edited(bool copies = true, float shift = 0)
         {
+            if (copies) Undo.Begin();
             List<WingStation> all = Stations;
             Tidy();
             Store();
@@ -324,6 +329,7 @@ namespace KerbachEngineering
             TellFerram(false);
             weightText = Mass.ToString("F3") + (tank ? " + " + FuelMix.Mass(part).ToString("F3") : "") + " t";
             part.UpdateMass();
+            Undo.Remember();
         }
 
         void Collide() { Collide(part, body.hulls, colliders, hullMeshes); }
@@ -453,8 +459,7 @@ namespace KerbachEngineering
             bool lead = leads;
             leads = false;
             if (!lead || EditorLogic.fetch == null) yield break;            // the part that was changed speaks for its symmetry copies
-            if (EditorLogic.SelectedPart == null && EditorLogic.fetch.ship.parts.Contains(part)) EditorLogic.fetch.SetBackup();
-            else GameEvents.onEditorShipModified.Fire(EditorLogic.fetch.ship);
+            Undo.End();                                                         // tells everyone that the craft changed, and lets KSP keep it for Ctrl+Z
         }
 
         float SkinArea { get { return skinArea > 0 ? skinArea : skinArea = Wanted.Build().skinArea; } }

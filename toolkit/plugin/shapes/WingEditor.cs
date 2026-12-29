@@ -182,6 +182,9 @@ namespace KerbachEngineering
             if (lit != null) lit.SetHighlight(true, false);
         }
 
+        /// <summary>The part whose shape the open window shows, or null.</summary>
+        internal static KerbachProceduralWing Target { get { return open ? target : null; } }
+
         public static void Draw()
         {
             if (!open) return;

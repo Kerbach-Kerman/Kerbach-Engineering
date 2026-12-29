@@ -62,7 +62,6 @@ namespace KerbachEngineering
     public static class GunRack
     {
         const string FilterName = "KerbachGunMounts";
-        static readonly BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         static EditorPartListFilter<AvailablePart> filter;
         static Dictionary<string, AvailablePart> mounts;            // by family
         static Dictionary<string, string> hidden;                   // gun to its family
@@ -131,31 +130,24 @@ namespace KerbachEngineering
             if (EditorLogic.SelectedPart != null) { message = "Put down the part you are holding first."; return null; }
             int place = editor.ship.parts.IndexOf(part);
             if (place < 0) { message = "Attach the mount to your craft first."; return null; }
-            FieldInfo level = typeof(EditorLogic).GetField("undoLevel", Private);
-            MethodInfo restore = typeof(EditorLogic).GetMethod("RestoreState", Private);
-            if (level == null || restore == null) { message = "This version of KSP can't change the gun here."; return null; }
+            if (!EditorUndo.CanExchange) { message = "This version of KSP can't change the gun here."; return null; }
 
             var places = new List<int> { place };
             foreach (Part copy in part.symmetryCounterparts) { int at = editor.ship.parts.IndexOf(copy); if (at >= 0 && !places.Contains(at)) places.Add(at); }
             ConfigNode before = editor.ship.SaveShip(), after = before.CreateCopy();
             GunSwap.Exchange(after, places, gun.name, gun.part.partConfig);
 
-            List<ConfigNode> steps = ShipConstruction.backups;
-            int now = (int)level.GetValue(editor);
-            if (now < 1 || now > steps.Count) { editor.SetBackup(); now = (int)level.GetValue(editor); }
-            steps[now - 1] = before;                                                    // with what was set in menus since the last step
-            if (steps.Count > now) steps.RemoveRange(now, steps.Count - now);
-            if (now > 1 && now >= GameSettings.EDITOR_UNDO_REDO_LIMIT) { steps.RemoveAt(0); level.SetValue(editor, now - 1); }
-            steps.Add(after);
-            restore.Invoke(editor, new object[] { 1 });
+            EditorUndo.Exchange(before, after);
             return place < editor.ship.parts.Count ? editor.ship.parts[place] : null;
         }
 
         /// <summary>Shield or bare, on the gun and its symmetry copies.</summary>
         public static void Look(Part part, string look)
         {
+            bool onCraft = EditorLogic.fetch.ship.parts.Contains(part);
+            if (onCraft) EditorUndo.Before(part);
             foreach (Part one in new List<Part>(part.symmetryCounterparts) { part }) if (one.variants != null && one.variants.HasVariant(look)) one.variants.SetVariant(look);
-            if (EditorLogic.fetch.ship.parts.Contains(part)) EditorLogic.fetch.SetBackup();
+            if (onCraft) EditorUndo.After(part);
         }
     }
 

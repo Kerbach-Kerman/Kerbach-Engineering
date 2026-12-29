@@ -29,6 +29,7 @@ namespace KerbachEngineering
         /// <summary>Back to a plain root, on the copies too.</summary>
         public void FlatRoot()
         {
+            Undo.Begin();                                                   // before the copies change too
             conform = false; rootFit = "";
             foreach (Part twin in part.symmetryCounterparts) { var module = Of(twin); if (module != null) module.rootFit = ""; }
             Edited();
