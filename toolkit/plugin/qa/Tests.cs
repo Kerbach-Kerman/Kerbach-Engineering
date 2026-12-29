@@ -97,6 +97,17 @@ namespace KerbachQA
                     if (Mathf.Abs(again.Brightness - original.Brightness) > 0.01f || Mathf.Abs(again.Share - original.Share) > 0.005f)
                         result.Fail(string.Format("{0}: back in the first paint, brightness {1:0.00} instead of {2:0.00}", looks[row] ?? "", again.Brightness, original.Brightness));
                 }
+                if (paints.Count > 1)
+                {
+                    // the last paint is still there after save and reload
+                    paint.Set(paints.Count - 1);
+                    for (int i = 0; i < 3; i++) yield return null;
+                    yield return Load(EditorLogic.fetch.ship.SaveShip(), info, 1, report, result, part);
+                    Part back = EditorLogic.fetch.ship.parts.Count == 0 ? null : EditorLogic.fetch.ship.parts[0];
+                    string kept = back == null || back == part ? "nothing" : new Paint(back).Now;
+                    if (kept != paints[paints.Count - 1]) result.Fail("after save and reload the paint is " + kept + " instead of " + paints[paints.Count - 1]);
+                    else result.Notes.Add("after save and reload still " + kept);
+                }
                 sheet.Save(Path.Combine(report.Folder, info.name + ".jpg"));
                 result.Pictures.Add(info.name + ".jpg");
                 LogProblems(report, errors, result);
@@ -131,12 +142,12 @@ namespace KerbachQA
             yield return Load(OnePartCraft(info), info, 1, report, result);
         }
 
-        public static IEnumerator Load(ConfigNode craft, AvailablePart root, int count, Report report, Report.Result result)
+        public static IEnumerator Load(ConfigNode craft, AvailablePart root, int count, Report report, Report.Result result, Part old = null)
         {
             string file = Path.Combine(report.Folder, "test.craft");
             craft.Save(file);
             EditorLogic.LoadShipFromFile(file);
-            for (int i = 0; i < 300 && !Loaded(root, count); i++) yield return null;
+            for (int i = 0; i < 300 && (!Loaded(root, count) || (!ReferenceEquals(old, null) && EditorLogic.fetch.ship.parts[0] == old)); i++) yield return null;
             if (!Loaded(root, count)) { result.Fail("did not load in the SPH"); yield break; }
             for (int i = 0; i < 30; i++) yield return null;
         }
@@ -302,6 +313,9 @@ namespace KerbachQA
             var control = m.Fields["currentTextureSet"].uiControlEditor as UI_ChooseOption;
             return control == null || control.options == null ? new string[0] : control.options;
         }
+
+        // The first section's paint.
+        public string Now { get { return switches.Count == 0 ? "none" : (string)switches[0].Fields["currentTextureSet"].GetValue(switches[0]); } }
 
         // The same choice on every painted section of the part.
         public void Set(int index)
