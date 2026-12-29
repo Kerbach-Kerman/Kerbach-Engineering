@@ -85,17 +85,37 @@ static class Craft
         return p;
     }
 
+    // ---- parts with a model of their own
+
+    /// <summary>A gun, rocket, box or engine as its .cfg has it. mass 0: balance.py reads the .cfg. pair: and its mirror image on the left; the parent's name then gets " right" and " left" if there are two of it.</summary>
+    public static Piece Own(string id, string part, string parent, Frame frame, bool pair, float mass = 0, string look = "")
+    {
+        Piece first = null;
+        foreach (bool left in pair ? new[] { false, true } : new[] { false })
+        {
+            string side = !pair ? "" : left ? " left" : " right";
+            Piece p = Add(id + side, part, All.Any(q => q.id == parent + side) ? parent + side : parent, left ? frame.Mirror(false) : frame);
+            if (pair) p.sym = id + (left ? " right" : " left");
+            p.mass = mass; if (look != "") p.Set("ModulePartVariants", "selectedVariant", look);
+            if (first == null) first = p;
+        }
+        return first;
+    }
+
     // ---- wings
 
-    public static WingStation Rib(float at, float front, float rear, float middle, float twist, float thick, string naca)
+    public static WingStation Rib(float at, float front, float rear, float middle, float twist, float thick, string naca, float up = 0)
     {
-        return new WingStation { at = at, chord = front - rear, back = middle - (front + rear) / 2, twist = twist, thickness = thick, foil = Airfoil.Naca(naca) };
+        return new WingStation { at = at, chord = front - rear, back = middle - (front + rear) / 2, twist = twist, thickness = thick, foil = Airfoil.Naca(naca), up = up };
     }
 
     public class Control { public string id; public float from, to, inner, outer, travel; public bool pitch, yaw, roll, flap; }
 
     /// <summary>A wing, tailplane or fin with its control surfaces; pair: and its mirror image on the left.</summary>
-    public static void Wing(string id, string parent, Frame frame, WingShape wing, bool pair, params Control[] controls)
+    public static void Wing(string id, string parent, Frame frame, WingShape wing, bool pair, params Control[] controls) { Wing(id, parent, frame, wing, pair, 0, 1, controls); }
+
+    /// <summary>tank: gasoline between the spars from the root to this share of the span, 0 for none; full: how full it is.</summary>
+    public static void Wing(string id, string parent, Frame frame, WingShape wing, bool pair, float tank, float full, params Control[] controls)
     {
         foreach (Control c in controls) wing.notches.Add(new WingNotch { from = c.from, to = c.to, hinge = c.inner, outer = c.outer });
         wing.Ready();
@@ -115,6 +135,14 @@ static class Craft
             p.mass = body.skinArea * Skin; p.com = way(body.skinCentre); p.area = body.area; p.lift = way(body.quarter); p.normal = way(new Vector3(0, 0, -1)) - zero;
             const string M = "KerbachProceduralWing";
             p.Set(M, "span", wing.span).Set(M, "ribs", ribs).Set(M, "smooth", wing.smooth).Set(M, "roundTip", wing.roundTip).Set(M, "oneFoil", true).Set(M, "notches", string.Join(";", read.notches.Select(n => n.ToString()).ToArray()));
+            if (tank > 0)
+            {
+                Vector3 centre; float room = read.Tank(tank, out centre) * .85f, most = room * .72f / .005f;       // tankUse, and FuelMix's weight per litre over KSP's per unit
+                p.Set(M, "tank", true).Set(M, "tankReach", tank).Set("resource LiquidFuel", "amount", most * full).Set("resource LiquidFuel", "maxAmount", most);
+                p.mass += room * .08f;
+                p.Set("fuel", "at", way(centre));
+                if (!left) Console.WriteLine("{0}: tank for {1:0} litres, {2:0} kg of fuel in it", id, room * 1000, most * full * 5);
+            }
             Mesh(p, "skin", body.skin, way, left); Mesh(p, "skin", body.ends, way, left);
             for (int i = 0; i < controls.Length; i++)
             {
