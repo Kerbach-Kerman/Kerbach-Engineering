@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace KerbachEngineering
 {
-    public class KerbachProceduralWing : PartModule, IPartMassModifier, IPartCostModifier
+    public partial class KerbachProceduralWing : PartModule, IPartMassModifier, IPartCostModifier
     {
         const string Group = "kerbachShape", GroupTitle = "Shape";
         public const int MaxCuts = 8;
@@ -100,7 +100,7 @@ namespace KerbachEngineering
         {
             get
             {
-                var shape = new WingShape { span = span, smooth = smooth, roundTip = roundTip, notches = WingNotch.ParseAll(notches) };
+                var shape = new WingShape { span = span, smooth = smooth, roundTip = roundTip, notches = WingNotch.ParseAll(notches), fit = RootFit.Parse(rootFit) };
                 foreach (WingStation s in Stations) shape.stations.Add(s.Clone());
                 return shape;
             }
@@ -220,7 +220,7 @@ namespace KerbachEngineering
                 var module = twin.Modules.GetModule<KerbachProceduralWing>();
                 if (module == null) continue;
                 module.span = span; module.ribs = ribs; module.smooth = smooth; module.roundTip = roundTip; module.oneFoil = oneFoil; module.strength = strength;
-                module.tank = tank; module.tankReach = tankReach; module.fuels = fuels;
+                module.tank = tank; module.tankReach = tankReach; module.fuels = fuels; module.conform = conform;
                 module.stations = null;
                 module.Edited(false, shift);
             }
@@ -262,6 +262,7 @@ namespace KerbachEngineering
         {
             if (!HighLogic.LoadedSceneIsEditor) return;
             MakeRoom();
+            WatchRoot();
             Balance();                                                      // the player may move the fuel slider in the right-click menu
         }
 
@@ -295,6 +296,7 @@ namespace KerbachEngineering
 
         void Rebuild()
         {
+            version++;
             built = Wanted;
             body = built.Build();
             skinArea = body.skinArea;

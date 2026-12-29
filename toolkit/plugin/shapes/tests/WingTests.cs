@@ -116,8 +116,73 @@ static class WingTests
         }
     }
 
+    // a round body along y, its axis at x and z, from one end to the other, closed; its radius shrinks towards the rear end
+    static RootSkin Round(float x, float z, float radius, float rear, float front, float rearRadius)
+    {
+        var skin = new RootSkin(); const int n = 48, along = 12;
+        Func<int, int, Vector3> p = (i, k) => { double turn = 2 * Math.PI * i / n; float r = rearRadius + (radius - rearRadius) * k / along; return new Vector3(x + r * (float)Math.Cos(turn), rear + (front - rear) * k / along, z + r * (float)Math.Sin(turn)); };
+        for (int i = 0; i < n; i++)
+        {
+            for (int k = 0; k < along; k++) { skin.Add(p(i, k), p(i, k + 1), p(i + 1, k + 1)); skin.Add(p(i, k), p(i + 1, k + 1), p(i + 1, k)); }
+            skin.Add(new Vector3(x, front, z), p(i + 1, along), p(i, along)); skin.Add(new Vector3(x, rear, z), p(i, 0), p(i + 1, 0));
+        }
+        return skin;
+    }
+
+    // the root cut to a round body: its rim lies under the skin all the way round, and not deep
+    static void Roots()
+    {
+        float share; bool outside;
+        Check(Round(-1, 0, 1, -5, 5, 1).Meets(new Vector3(2, 0, .01f), new Vector3(-1, 0, .01f), out share, out outside) && outside && Math.Abs(share - 2 / 3f) < .002, "the skin's outside, at " + share);
+        Check(Round(-1, 0, 1, -5, 5, 1).Meets(new Vector3(-1, 0, .01f), new Vector3(1, 0, .01f), out share, out outside) && !outside, "the skin's inside");
+        foreach (bool smooth in new[] { false, true })
+            foreach (float high in new[] { 0, .31f, -.5f, .7f })
+                foreach (float rearRadius in new[] { 1, .4f })
+                    foreach (float lean in new[] { 0, .4f })
+                        foreach (bool notch in new[] { false, true })
+                        {
+                            string name = "root at " + high + ", rear radius " + rearRadius + ", lean " + lean + (smooth ? " smooth" : "") + (notch ? " with a surface" : "");
+                            WingShape wing = Wing(4, smooth, true, Rib(0, 2, 0, "2415"), Rib(.5f, 1.7f, lean, "2412", lean / 2, -1), Rib(1, 1, 2 * lean, "2409", lean, -3));
+                            float axis = -(float)Math.Sqrt(1 - high * high);        // the root's middle sits on the skin of the straight body
+                            wing.fit = RootFit.To(wing, Round(axis, high, 1, -3, 3, rearRadius), axis, true);
+                            Check(wing.fit != null, name + ": no fit"); if (wing.fit == null) continue;
+                            Check(wing.fit.Like(RootFit.Parse(wing.fit.ToString())), name + ": text there and back");
+                            if (notch) wing.notches = new List<WingNotch> { new WingNotch { from = 0, to = .4f, hinge = .75f } };
+                            WingBody body = Sound(wing, name, !notch);
+                            wing.Ready(); float[] x = wing.Places; double most = 0, least = 9;
+                            foreach (bool upper in new[] { true, false })
+                                for (int j = 0; j + 1 < x.Length; j++)
+                                    for (int k = 0; k <= 8; k++)
+                                    {
+                                        Vector3 a = wing.OnSkin(wing.fit.Depth(x[j], upper) / 4, x[j], upper), b = wing.OnSkin(wing.fit.Depth(x[j + 1], upper) / 4, x[j + 1], upper), at = Vector3.Lerp(a, b, k / 8f);
+                                        double r = Math.Sqrt((at.x - axis) * (at.x - axis) + (at.z - high) * (at.z - high)) / (rearRadius + (1 - rearRadius) * (at.y + 3) / 6);
+                                        if (at.x > axis + .002f) most = Math.Max(most, r); least = Math.Min(least, r);
+                                    }
+                            // high up on a thin tail the wing passes over the body: there it goes on to the middle instead
+                            Check(most < (high == .7f && rearRadius < 1 ? 1.05 : 1.0005), name + ": a gap, the rim lies at " + most + " of the radius");
+                            if (high != .7f) Check(least > .9, name + ": the rim lies deep, at " + least);
+                            WingShape plain = Wing(4, smooth, true, wing.stations.ToArray()); plain.notches = wing.notches;
+                            WingBody was = plain.Build();
+                            Check(was.area == body.area && was.quarter == body.quarter, name + ": the lift changed");
+                        }
+        // a low wing, half below the body: its lower side goes on to the middle, where the other half meets it
+        WingShape low = Wing(4, false, true, Rib(0, 2, 0, "2415"), Rib(1, 1, 0, "2412"));
+        low.fit = RootFit.To(low, Round(-.1f, -.95f, 1, -3, 3, 1), -.1f, true);
+        Check(low.fit != null && low.fit.bottom.Min() < -.099f, "a low wing's lower side reaches the middle"); low.fit = low.fit ?? null; Sound(low, "low wing");
+        // past the end of the body the root goes on as at the end; far from everything there is nothing to fit
+        WingShape wide = Wing(4, false, true, Rib(0, 2, 0, "0012"), Rib(1, 1, 0, "0012"));
+        wide.fit = RootFit.To(wide, Round(-1, 0, 1, -3, .5f, 1), -1, true);
+        Check(wide.fit != null && wide.fit.top[0] > -.1f && wide.fit.top[0] < 0, "past the body's end"); Sound(wide, "past the end");
+        Check(RootFit.To(wide, Round(-1, 9, 1, -3, 3, 1), -1, false) == null, "nothing to fit to");
+        // sunk into the body: cut away up to its skin
+        wide.fit = RootFit.To(wide, Round(-.5f, 0, 1, -3, 3, 1), -.5f, true);
+        Check(wide.fit != null && wide.fit.top.Min() > .4f && wide.fit.top.Max() < .5f, "a sunk root is cut away"); Sound(wide, "sunk root");
+        foreach (string bad in new[] { "", "x", "0,1", "0,1,1", "0,1,1;0,1,1", "0,1,1;1,NaN,1" }) Check(RootFit.Parse(bad) == null, "bad root text taken: " + bad);
+    }
+
     static int Main(string[] args)
     {
+        Roots();
         // against the published figures (NACA report 460 for 0012 and 2412, report 537 for 23012; percent of the chord)
         Airfoil foil = Airfoil.Naca("0012"); float up, down;
         foreach (float[] p in new[] { new[] { 1.25f, 1.894f }, new[] { 5f, 3.555f }, new[] { 10f, 4.683f }, new[] { 30f, 6.002f }, new[] { 50f, 5.294f }, new[] { 70f, 3.664f }, new[] { 80f, 2.623f } })

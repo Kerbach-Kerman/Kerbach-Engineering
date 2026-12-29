@@ -21,7 +21,7 @@ namespace KerbachEngineering
     public static partial class WingEditor
     {
         const string Lock = "KerbachWingEditor";
-        const float Wide = 760, High = 718, Pad = 12, Row = 28, Right = 400, RightWide = Wide - Right - Pad, SmallHigh = 420, FuelHigh = 132, FoilWide = 376;
+        const float Wide = 760, High = 726, Pad = 12, Row = 28, Right = 400, RightWide = Wide - Right - Pad, SmallHigh = 450, FuelHigh = 132, FoilWide = 376;
 
         static readonly string[] Naca = { "0012", "0009", "2412", "2415", "4412", "23012", "23015", "6409" };
         static readonly string[,] Drawn =
@@ -419,9 +419,10 @@ namespace KerbachEngineering
                 DrawStations(92);
                 DrawNumbers(Pad, 122);
                 DrawSwitches(Pad, 294, RightWide);
-                fuelShown = GUI.Toggle(new Rect(Pad, 352, RightWide, 25), fuelShown, new GUIContent("Fuel", "A tank inside the wing"), GUI.skin.button);
-                if (fuelShown) DrawFuel(Pad, 382);
-                Help(fuelShown ? 382 + FuelHigh : 382, picked.Count > 0 ? "Keys: G move, S scale, R turn, arrows nudge, Del removes." : "Pull the arrows on the wing itself, or type a number.");
+                DrawRoot(Pad, 352, RightWide);
+                fuelShown = GUI.Toggle(new Rect(Pad, 382, RightWide, 25), fuelShown, new GUIContent("Fuel", "A tank inside the wing"), GUI.skin.button);
+                if (fuelShown) DrawFuel(Pad, 412);
+                Help(fuelShown ? 412 + FuelHigh : 412, picked.Count > 0 ? "Keys: G move, S scale, R turn, arrows nudge, Del removes." : "Pull the arrows on the wing itself, or type a number.");
                 GUI.DragWindow();
                 return;
             }
@@ -448,10 +449,11 @@ namespace KerbachEngineering
             bool one = GUI.Toggle(new Rect(Pad, 580, FoilWide, 25), target.oneFoil, new GUIContent("The same airfoil from root to tip", "Off: every rib has its own, and the wing blends from one to the next"));
             if (one != target.oneFoil) { target.oneFoil = one; Apply(); }
             DrawSwitches(Pad, 608, FoilWide);
+            DrawRoot(Pad, 666, FoilWide);
 
             float y = DrawNumbers(Right, 360) + 4;
             DrawShelves(y);
-            Help(688, picked.Count > 0 ? "Keys: G move, S scale, R turn, arrows nudge, Del removes, Ctrl+A all. Ctrl+click or a box picks more." : "Drag a node to move it, click a line to add one, right-click one to remove it.");
+            Help(696, picked.Count > 0 ? "Keys: G move, S scale, R turn, arrows nudge, Del removes, Ctrl+A all. Ctrl+click or a box picks more." : "Drag a node to move it, click a line to add one, right-click one to remove it.");
             GUI.DragWindow();
         }
 
@@ -462,6 +464,14 @@ namespace KerbachEngineering
             bool on = GUI.Toggle(new Rect(x, y + 28, 172, 25), handles, new GUIContent("Handles on the wing", "Arrows on the wing itself"));
             bool picked = GUI.Toggle(new Rect(x + 178, y + 28, width - 178, 25), onlyPicked, new GUIContent("Only the picked rib's", "Hides the lines and plus signs of the other ribs"));
             if (on != handles || picked != onlyPicked) { handles = on; onlyPicked = picked; Save(); }
+        }
+
+        static void DrawRoot(float x, float y, float width)
+        {
+            bool on = GUI.Toggle(new Rect(x, y, 160, 25), target.conform, new GUIContent("Conform to fuselage", target.conform ? "Press again to stop: the root keeps the shape it has now" : "Fits the root to the part the wing is on, without a gap, and again after every change"), GUI.skin.button);
+            if (on != target.conform) target.Conform(on);
+            if (!target.conform && target.HasFit) { if (Button(x + 166, y, 90, "Flat root", "Back to the plain, flat root")) target.FlatRoot(); }
+            else if (target.conform) GUI.Label(new Rect(x + 168, y, width - 168, 25), target.HasFit ? "Root is fitted" : target.part.parent == null ? "Not attached yet" : "Nothing to fit to here");
         }
 
         static void Help(float y, string usual)

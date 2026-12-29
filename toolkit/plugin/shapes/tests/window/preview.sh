@@ -8,7 +8,7 @@
 # picture is the wing's window. SIZE in the environment draws the window at that many times its usual size. Needs Mono and Python with Pillow.
 set -e; export MODROOT="$(cd "$(dirname "$0")/../../../../.." && pwd)/"
 S=$(cd "$(dirname "$0")/../.." && pwd); T=$(mktemp -d); cp "$1/UnityEngine.CoreModule.dll" "$1/UnityEngine.SharedInternalsModule.dll" "$T"
-mcs -nowarn:436,1701,649,414,169,219 -out:"$T/w.exe" -r:"$T/UnityEngine.CoreModule.dll" "$S/tests/window/Stub.cs" "$S/tests/window/KeyTests.cs" "$S/Airfoil.cs" "$S/WingBuilder.cs" "$S/WingEditor.cs" "$S/WingHandles.cs" "$S/ShapeBuilder.cs" "$S/BayBuilder.cs" "$S/EndDoorBuilder.cs" "$S/PointKeys.cs" "$S/ProfileEditor.cs" "$S/../ui/WindowStyle.cs" "$S/../ui/Scaled.cs" "$S/../ui/Resize.cs" "$S/SolidHandles.cs" "$S/ShapeHandles.cs"
+mcs -nowarn:436,1701,649,414,169,219 -out:"$T/w.exe" -r:"$T/UnityEngine.CoreModule.dll" "$S/tests/window/Stub.cs" "$S/tests/window/KeyTests.cs" "$S/Airfoil.cs" "$S/WingBuilder.cs" "$S/RootFit.cs" "$S/WingEditor.cs" "$S/WingHandles.cs" "$S/ShapeBuilder.cs" "$S/BayBuilder.cs" "$S/EndDoorBuilder.cs" "$S/PointKeys.cs" "$S/ProfileEditor.cs" "$S/../ui/WindowStyle.cs" "$S/../ui/Scaled.cs" "$S/../ui/Resize.cs" "$S/SolidHandles.cs" "$S/ShapeHandles.cs"
 if [ "$3" = drag ] || [ "$3" = corner ] || [ "$3" = keys ]; then mono "$T/w.exe" 1 full "$3" < /dev/null
 else SHELF=${5:-0} mono "$T/w.exe" "${4:-1}" "${3:-full}" -1 all < /dev/null | sed 's/?$/°/' > "$T/list.txt"; python3 "$S/tests/window/draw.py" "$2" "$T/list.txt"; fi
 rm -r "$T"

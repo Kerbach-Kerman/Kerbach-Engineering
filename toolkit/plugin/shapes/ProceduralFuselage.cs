@@ -311,8 +311,11 @@ namespace KerbachEngineering
         }
 
         // coarse: its collision shapes run straight over hollows. For while it is being changed: following the hollows takes longer
+        internal int version;                                   // counts the rebuilds, so that a wing fitted to this part sees a change (WingRoot.cs)
+
         void Rebuild(bool coarse = false)
         {
+            version++;
             Body body = Wanted.Build(coarse);
             Weigh(body);
             side = body.side; across = body.across;

@@ -5,7 +5,7 @@ set -e
 M=$1; OUT=$2; HERE=$(dirname "$0"); T=$(mktemp -d)
 cp "$M/UnityEngine.CoreModule.dll" "$M/UnityEngine.SharedInternalsModule.dll" "$T"
 mcs -optimize+ -out:"$T/tests.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/CowlFit.cs" "$HERE/tests/ShapeTests.cs"
-mcs -optimize+ -out:"$T/wing.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/ControlBuilder.cs" "$HERE/tests/WingTests.cs"
+mcs -optimize+ -out:"$T/wing.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/ControlBuilder.cs" "$HERE/tests/WingTests.cs"
 mcs -optimize+ -out:"$T/gear.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/GearShape.cs" "$HERE/GearPresets.cs" "$HERE/tests/GearTests.cs"
 mcs -optimize+ -out:"$T/bay.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/BayTests.cs"
 (mono "$T/gear.exe" "$OUT" > "$T/log6" 2>&1 < /dev/null || touch "$T/failed") &

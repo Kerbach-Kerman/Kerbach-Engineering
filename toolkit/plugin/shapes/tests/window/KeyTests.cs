@@ -40,6 +40,9 @@ namespace KerbachEngineering
         public float Share(string n) { return 0; }
         public void SetShare(string n, float v) { }
         public string FillForEngines() { return ""; }
+        public bool conform = Environment.GetEnvironmentVariable("CONFORM") == "1", HasFit = Environment.GetEnvironmentVariable("CONFORM") != null;
+        public void Conform(bool on) { conform = on; }
+        public void FlatRoot() { HasFit = false; }
     }
 }
 
