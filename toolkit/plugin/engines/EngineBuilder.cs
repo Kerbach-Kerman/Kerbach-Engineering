@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KerbachEngineering.Shapes;
 using UnityEngine;
 
 namespace KerbachEngineering.Design
@@ -35,9 +36,9 @@ namespace KerbachEngineering.Design
 
         const float Pitch = .24f;                                           // from bank to bank, for k = 1
 
-        EngineBuilder(EngineDesign design)
+        EngineBuilder(EngineDesign design, Radii fit = null, Radii fitTail = null)
         {
-            d = design; bare = d.cover == 0; turned = d.at != "front";
+            this.fit = fit; this.fitTail = fitTail; d = design; bare = d.cover == 0; turned = d.at != "front";
             k = d.Size;
             // the crankcase: as on the R-2800 for nine to a bank, slimmer for fewer, but the cylinders' feet must have room side by side
             r0 = Mathf.Max(.30f * k * (.5f + .5f * d.per / 9), d.per > 2 ? .088f * k / Mathf.Sin(Mathf.PI / d.per) : 0);
@@ -55,7 +56,8 @@ namespace KerbachEngineering.Design
             spinTip = d.spin == 0 ? .44f * hubSize : Mathf.Max(.12f * hubSize, d.spinlong * hubSize * Mathf.Sqrt(d.spinwide));
         }
 
-        public static EngineModel Build(EngineDesign design) { return new EngineBuilder(design).Make(); }
+        /// <summary>fit, fitTail: outlines of the parts at the joints, or null; see EngineFit.cs.</summary>
+        public static EngineModel Build(EngineDesign design, Radii fit = null, Radii fitTail = null) { return new EngineBuilder(design, fit, fitTail).Make(); }
 
         /// <summary>The main measures without the model, for the drawing in the window.</summary>
         public static EngineMeasures Measure(EngineDesign design)
@@ -98,7 +100,7 @@ namespace KerbachEngineering.Design
             foreach (MeshKit more in extra) Add(m.meshes["Cowl"], more.Ready(joint, turned));
             if (d.liquid == 1) { Add(m.meshes["Core"], inside.Ready(joint, turned)); Add(m.meshes["Cylinders"], comb.Ready(joint, turned)); }
             Propellers(m);
-            Places(m);
+            Places(m); FitEnds(m);
             return m;
         }
 
@@ -252,10 +254,9 @@ namespace KerbachEngineering.Design
             float mx = B(1.76f), mr = Q(.455f), rod = .019f * Mathf.Lerp(.7f, 1, k); ring.Clear();
             for (int a = 0; a <= 360; a += 20) ring.Add(MeshKit.At(mx, mr, a));
             mount.Pipe("iron", rod * 1.15f, 6, 1, ring);
-            float foot = Foot;
             for (int i = 0; i < 4; i++)
             {
-                float e = 45 + 90 * i;
+                float e = 45 + 90 * i, foot = FootAt(e);
                 foreach (int o in new[] { -26, 26 }) mount.Pipe("iron", rod, 6, 1, S(mx, mr, e + o), S(joint - .02f, foot, e));
                 mount.Box("iron", MeshKit.On(joint - .025f, foot, e), .11f * k, .11f * k, .05f, .008f); mount.Bar("iron", MeshKit.On(mx - .015f * k, mr, e), .033f * k, .065f * k, 8);
             }
@@ -552,8 +553,8 @@ namespace KerbachEngineering.Design
             if (d.at == "mid")
             {
                 // the fixed tube through the propeller, and the cone the tail is bolted to
-                Add(m.meshes["Core"], Tail()); tail = TailEnd; float w = TailWide, x = TailFrom, near = Fuse ? RingRadius : .3f * hubSize;
-                m.hulls.Add(Hull(new[] { tail, w, Mathf.Lerp(tail, x, .4f), Fuse ? Mathf.Lerp(w, near, .59f) : w, x, near })); front = tail; m.bottom = Part(tail, 0, 0); m.hasBottom = true; m.bottomWide = 2 * w;
+                Add(m.meshes["Core"], FitTail(Tail())); tail = TailEnd; float w = TailWide, x = TailFrom, near = Fuse ? RingRadius : .3f * hubSize;
+                m.hulls.Add(Hull(new[] { tail, w, Mathf.Lerp(tail, x, .4f), Fuse ? Mathf.Lerp(w, near, .59f) : w, x, near })); FitTail(m.hulls[m.hulls.Count - 1]); front = tail; m.bottom = Part(tail, 0, 0); m.hasBottom = true; m.bottomWide = 2 * w;
             }
             if (turned) { m.hasTop = true; m.top = Vector3.zero; m.topWide = 2 * wide; } else { m.hasBottom = true; m.bottom = Vector3.zero; m.bottomWide = 2 * wide; }
             if (Nacelle) { float q = NacelleEnd; Vector3 tip = Part(q, NacelleAt(q).y, 90); if (turned) { m.top = tip; m.topWide = 0; } else { m.bottom = tip; m.bottomWide = 0; } }

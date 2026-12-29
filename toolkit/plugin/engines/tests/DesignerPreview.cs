@@ -10,6 +10,12 @@ static class DesignerPreview{
  static void Press(string text){var o=Console.Out;Console.SetOut(TextWriter.Null);Click.On=text;W.Draw();if(Click.On!=null){Console.SetOut(o);Console.Error.WriteLine("FAILED: no button "+text);failed++;}Click.On=null;W.Update();Console.SetOut(o);}
  static float Volume(PartMesh m){float v=0;for(int i=0;i<m.triangles.Count;i+=3)v+=Vector3.Dot(m.vertices[m.triangles[i]],Vector3.Cross(m.vertices[m.triangles[i+1]],m.vertices[m.triangles[i+2]]));return v;}
  static string G(string k){return EngineFamily.One.Get(design,k);}
+ // ends that take the shape of the part next to them: the skin must meet a random oval outline to the millimetre, and nothing may become infinite
+ static void Fitted(EngineDesign d,System.Random rnd){
+  var to=new KerbachEngineering.Shapes.Radii[2];for(int n=0;n<2;n++){to[n]=new KerbachEngineering.Shapes.Radii();double w=.3+rnd.NextDouble(),h=.3+rnd.NextDouble();for(int i=0;i<96;i++){double a=Math.PI*i/48;to[n].r[i]=(float)(w*h/Math.Sqrt(Math.Pow(h*Math.Cos(a),2)+Math.Pow(w*Math.Sin(a),2)));}}
+  var m=EngineBuilder.Build(d,to[0],to[1]);foreach(var x in m.meshes)foreach(var p in x.Value.vertices.Concat(x.Value.normals))if(float.IsNaN(p.x+p.y+p.z)||p.magnitude>50){Check(false,"fitted "+x.Key+" of "+d);break;}
+  Action<PartMesh,float,KerbachEngineering.Shapes.Radii,string>ends=(mesh,y,want,name)=>{int hits=0;foreach(var p in mesh.vertices)if(Mathf.Abs(p.y-y)<2e-4f&&Mathf.Abs(new Vector2(p.x,p.z).magnitude-want.At(Mathf.Atan2(p.z,p.x)))<1e-3f)hits++;Check(hits>=40,name+" fits, "+hits+" points: "+d);};
+  if(d.cover==2&&EngineBuilder.Fits(d))ends(m.meshes["Cowl"],0,to[0],"cowling");if(d.at=="mid")ends(m.meshes["Core"],m.bottom.y,to[1],"tail");}
  static int Main(string[] a){Console.OutputEncoding=new System.Text.UTF8Encoding(false);design=EngineDesign.Parse(a[1]).ToString();W.Open();if(a[0]!="")W.tab=a[0];
   foreach(string p in (Environment.GetEnvironmentVariable("SHUT")??"").Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries))shut.Add(p);
   if(a[0]!="test"){foreach(string b in a.Skip(2))Press(b);W.Draw();WindowStyle.Skin.Write();return failed;}
@@ -35,7 +41,7 @@ static class DesignerPreview{
    foreach(var view in new[]{sk.side,sk.front})foreach(var p in view.pieces)foreach(var l in p.outlines)foreach(var x in l)if(float.IsNaN(x.x)||float.IsNaN(x.y)||x.magnitude>2000){Check(false,"drawing of "+s);break;}
    foreach(var l in sk.labels)Check(l.at.x>=sk.side.frame.xMin-5&&l.at.x<=sk.side.frame.xMax+5,"label "+l.text+" off the drawing: "+s);
    // every fifth one: the model itself, its collision shapes (KSP takes 255 faces at most) and the curves for KSP's engine module
-   if(i%5==0){var m=EngineBuilder.Build(d);Check(m.hulls.Count>0&&m.hasTop|m.hasBottom&&m.length>.2f,"model of "+s);
+   if(i%5==0){if(i%10==0)Fitted(d,rnd);var m=EngineBuilder.Build(d);Check(m.hulls.Count>0&&m.hasTop|m.hasBottom&&m.length>.2f,"model of "+s);
     foreach(var h in m.hulls){Check(h.triangles.Count<=255*3&&h.triangles.Count>0,"collision shape with "+h.triangles.Count/3+" faces: "+s);Check(Volume(h)>0,"collision shape inside out: "+s);}
     foreach(var h in m.meshes.Values.Concat(m.hulls))Check(h.triangles.All(q=>q>=0&&q<h.vertices.Count)&&h.vertices.All(q=>q.magnitude<20),"a mesh of "+s);
     var g=d.Figures();foreach(var c in new[]{EnginePower.Air(g),EnginePower.Speed(g)}){Check(c.Length>1,"curve");for(int j=0;j<c.Length;j++)Check(!c[j].Any(q=>float.IsNaN(q)||float.IsInfinity(q))&&c[j][1]>=0&&(j==0||c[j][0]>c[j-1][0]),"curve of "+s);}

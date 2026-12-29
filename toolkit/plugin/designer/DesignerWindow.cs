@@ -21,6 +21,7 @@ namespace KerbachEngineering
         public DesignFamily family;
         public Func<string> now;                                // the design on the craft, or null
         public Func<string, string> take;                       // puts another one there; returns null or why it can't be done
+        public string action; public Func<string> act;          // one more button beside the presets, for the whole part; returns what went wrong, or null
         public Func<string, string, string> stuck;              // key, value: why the craft is in the way of this choice, or null
         public Func<string, string> locked;                     // a part's name: why it can't be had yet, or null
         public Action undo, readyMade;
@@ -384,7 +385,8 @@ namespace KerbachEngineering
             if (GUI.Button(new Rect(Pad, y, 70, 27), "Undo")) goBack = true;
             GUI.enabled = true;
             if (GUI.Button(new Rect(Pad + 75, y, 140, 27), "Save as my preset")) { naming = true; if (presetName == "") presetName = family.Name(design); }
-            var right = new Rect(Pad + 226, y, Inner - 226, 27);
+            float used = 226; if (action != null) { if (GUI.Button(new Rect(Pad + 220, y, 160, 27), action)) message = act() ?? ""; used = 390; }
+            var right = new Rect(Pad + used, y, Inner - used, 27);
             if (message != "") { GUI.Label(right, Warned(message)); return; }
             if (missing.Count > 0)
             {

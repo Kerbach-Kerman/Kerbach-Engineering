@@ -21,6 +21,7 @@ namespace KerbachEngineering
         public static readonly DesignerWindow Window = new DesignerWindow(0x4B454447, "KerbachDesignerWindow") {
             family = EngineFamily.One, now = () => { KerbachDesignedEngine e = On(target); return e == null ? null : e.design; }, take = Take,
             stuck = (key, value) => { KerbachDesignedEngine e = key == "at" ? On(target) : null; return e == null ? null : e.Stuck(value); },
+            act = () => { KerbachDesignedEngine e = On(target); if (e == null) return null; string was = e.fit + e.fitTail, problem = e.MatchEnds(); if (e.fit + e.fitTail != was) Window.changes++; return problem; }, action = "Match attached parts",
             locked = EngineRack.Blocked, undo = Undo, readyMade = () => { Part part = target; Rect place = Window.Place; Window.Close(); EngineWindow.Show(part, place); },
             presets = () => Presets().ConvertAll(p => p.Key), save = Save, delete = name => Save(name, null) };
 
@@ -79,6 +80,7 @@ namespace KerbachEngineering
             config.AddValue("node_attach", Text(model.mount) + ", 0, 0, 1, 1");
             var settings = new ConfigNode("MODULE");
             settings.AddValue("name", "KerbachDesignedEngine"); settings.AddValue("design", d.ToString());
+            KerbachDesignedEngine before = On(part); if (before != null && (before.Wanted.at == "front") == (d.at == "front")) { settings.AddValue("fit", before.fit); settings.AddValue("fitTail", before.fitTail); }
             string message;
             now = EngineRack.Exchange(part, name, config, settings, out message);
             return now == null ? message : null;

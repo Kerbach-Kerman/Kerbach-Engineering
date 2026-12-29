@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using KerbachEngineering.Design;
+using KerbachEngineering.Shapes;
 using UnityEngine;
 
 namespace KerbachEngineering
@@ -18,6 +19,9 @@ namespace KerbachEngineering
         // plain figures for strategy mods, which read them from the craft file: the parts that unlock the options in use, and the takeoff power
         [KSPField(isPersistant = true)] public string options = "";
         [KSPField(isPersistant = true)] public float horsepower;
+
+        // Radii.ToString of the parts that its ends were matched to: at the main joint, and behind a propeller in the middle. Empty = round
+        [KSPField(isPersistant = true)] public string fit = "", fitTail = "";
 
         [KSPField] public string layout = EngineDesign.Radial;              // these two are the part's own: see EngineFamily.PartName
         [KSPField] public int era = 3;
@@ -58,6 +62,7 @@ namespace KerbachEngineering
         /// <summary>From the window: another design of the same layout and era. Symmetry copies follow.</summary>
         public void Take(string wanted, bool lead = true)
         {
+            if ((EngineDesign.Parse(wanted).at == "front") != (Wanted.at == "front")) fit = fitTail = "";      // another end is the joint now
             design = wanted;
             if (lead) Undo.Begin();
             EngineModel old = model; EngineDesign was = made;
@@ -79,7 +84,7 @@ namespace KerbachEngineering
             design = d.ToString();
             figures = d.Figures(); horsepower = Mathf.Round(figures.horsepower); options = string.Join(" ", EngineFamily.One.Used(design).ToArray());
             shown = d.Name + ", " + figures.horsepower.ToString("#,0", CultureInfo.InvariantCulture) + " horsepower";
-            model = EngineBuilder.Build(d);
+            model = EngineBuilder.Build(d, Radii.Parse(fit), d.at == "mid" ? Radii.Parse(fitTail) : null);
             foreach (string name in new[] { "Core", "Cylinders", "Bare", "Cowl", "Hub", "Blades", "Blur", "Hub2", "Blades2", "Blur2" })
             {
                 PartMesh data; model.meshes.TryGetValue(name, out data);
@@ -93,7 +98,7 @@ namespace KerbachEngineering
             part.CoMOffset = model.middle;
             Drive(d);
             part.UpdateMass();
-            made = d;
+            made = d; Buttons();
             Undo.Remember();
         }
 
@@ -204,6 +209,50 @@ namespace KerbachEngineering
             leads = false;
             if (lead) Undo.End();                           // tells everyone that the craft changed, and lets KSP keep it for Ctrl+Z
         }
+
+        // ---- the shape of the parts at its ends, see EngineFit.cs
+
+        void Buttons()
+        {
+            Events["Match"].guiActiveEditor = Fits(made); Events["Unmatch"].guiActiveEditor = fit != "" || fitTail != "";
+        }
+
+        static bool Fits(EngineDesign d) { return d.at == "mid" || EngineBuilder.Fits(d); }
+
+        [KSPEvent(guiActiveEditor = true, guiName = "Match to attached parts")]
+        public void Match() { string problem = MatchEnds(); if (problem != null) Tell(problem); }
+
+        [KSPEvent(guiActiveEditor = true, guiName = "Make ends round again")]
+        public void Unmatch() { Shape("", ""); }
+
+        static void Tell(string text) { ScreenMessages.PostScreenMessage(text, 4, ScreenMessageStyle.UPPER_CENTER); }
+
+        /// <summary>Reads the outlines of the parts at the joints and builds the engine again to run into them. Returns why it can't be done, or null.</summary>
+        public string MatchEnds()
+        {
+            bool front = made.at == "front", any = false; string main = fit, tail = fitTail, problem = null;
+            if (EngineBuilder.Fits(made)) any |= Read(front ? "bottom" : "top", 0, front ? -1 : 1, ref main, ref problem);
+            if (made.at == "mid") any |= Read("bottom", model.bottom.y, -1, ref tail, ref problem);
+            if (!any) return problem ?? (made.at == "mid" ? "Attach a part in front or behind first" : front ? "Attach a part behind the engine first" : "Attach the engine to a part first");
+            Shape(main, tail); return problem;
+        }
+
+        bool Read(string id, float plane, float side, ref string outline, ref string problem)
+        {
+            AttachNode node = part.FindAttachNode(id); Part other = node == null ? null : node.attachedPart; if (other == null) return false;
+            List<Vector2> cloud = Outline.AtJoint(Neighbour.Triangles(part, other, part.transform.worldToLocalMatrix), plane, side); Radii found = cloud == null ? null : Radii.Of(cloud);
+            if (found == null) { problem = "Could not read the shape of " + other.partInfo.title; return false; }
+            outline = found.ToString(); return true;
+        }
+
+        void Shape(string main, string tail)
+        {
+            Undo.Begin();
+            foreach (Part twin in part.symmetryCounterparts) { var module = twin.Modules.GetModule<KerbachDesignedEngine>(); if (module != null) module.Reshape(main, tail); }
+            Reshape(main, tail); leads = true;
+        }
+
+        void Reshape(string main, string tail) { fit = main; fitTail = tail; Rebuild(); settleTime = .1f; if (!settling) StartCoroutine(Settle()); }
 
         // ---- power
 
