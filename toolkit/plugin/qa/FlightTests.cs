@@ -66,7 +66,7 @@ namespace KerbachQA
         }
 
         // Held in place, so that the propellers can't pull it along. Which tanks go down shows where the fuel comes from.
-        static IEnumerator StartEngines(Vessel vessel, Report.Result result, Action alive)
+        internal static IEnumerator StartEngines(Vessel vessel, Report.Result result, Action alive)
         {
             if (vessel == null || vessel.state == Vessel.State.DEAD) yield break;
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.FreezeAll;

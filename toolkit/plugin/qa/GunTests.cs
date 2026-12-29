@@ -14,6 +14,7 @@ namespace KerbachQA
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 
         // part = pattern of the empty mounts; eras = how many guns each era shows, from the first
+        // undo = only: no pictures, just whether one undo brings back the gun before, and the shield
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
             yield return Scenes.Editor();
@@ -51,6 +52,14 @@ namespace KerbachQA
             List<string> listed = guns.Select(g => (string)Get(g, "name")).ToList();
             foreach (string name in wanted.Except(listed)) result.Fail("not in the window: " + name);
             foreach (string name in listed.Except(wanted)) result.Fail("in the window without a .cfg: " + name);
+
+            if (node.GetValue("undo") == "only")
+            {
+                yield return Undo(guns, click, result, alive);
+                window.GetMethod("Close", Any).Invoke(null, null);
+                Tests.LogProblems(report, errors, result);
+                yield break;
+            }
 
             FieldInfo era = window.GetField("era", Any);
             MethodInfo shown = window.GetMethod("Shown", Any);
@@ -121,6 +130,39 @@ namespace KerbachQA
             result.Pictures.Add(file);
             window.GetMethod("Close", Any).Invoke(null, null);
             Tests.LogProblems(report, errors, result);
+        }
+
+        static string Now { get { return EditorLogic.fetch.ship.parts.Count == 0 ? "nothing" : EditorLogic.fetch.ship.parts[0].partInfo.name; } }
+
+        static string Look { get { Part p = EditorLogic.fetch.ship.parts[0]; return p.variants == null || p.variants.SelectedVariant == null ? "none" : p.variants.SelectedVariant.Name; } }
+
+        // Two guns one after the other, then the look of the second, each taken back with one step; then on back to the empty mount.
+        static IEnumerator Undo(List<object> guns, FieldInfo click, Report.Result result, Action alive)
+        {
+            string empty = Now;
+            var chosen = new List<string>();
+            foreach (object gun in new[] { guns.First(), guns.Last() })
+            {
+                string name = (string)Get(gun, "name");
+                click.SetValue(null, gun);
+                for (int wait = 0; wait < 300 && Now != name; wait++) yield return null;
+                if (Now != name) { result.Fail(name + " did not come onto the mount"); yield break; }
+                chosen.Add(name);
+                yield return ShapeTests.Settle(alive);
+            }
+            string old = Look, other = old == "shield" ? "bare" : "shield";
+            Reach.CallStatic(WindowTests.Find("GunRack"), "Look", EditorLogic.fetch.ship.parts[0], other);
+            yield return ShapeTests.Settle(alive);
+            if (Look != other) result.Fail("the look is " + Look + " instead of " + other);
+            foreach (string[] wanted in new[] { new[] { chosen[1], old }, new[] { chosen[0], null }, new[] { empty, null } })
+            {
+                Reach.Call(EditorLogic.fetch, "RestoreState", -1);
+                yield return ShapeTests.Settle(alive);
+                string look = Now == "nothing" ? "none" : Look;
+                result.Notes.Add("after an undo: " + Now + ", " + look);
+                if (Now != wanted[0]) result.Fail("after an undo there is " + Now + " instead of " + wanted[0]);
+                if (wanted[1] != null && look != wanted[1]) result.Fail("after an undo the look is " + look + " instead of " + wanted[1]);
+            }
         }
 
         static ConfigNode Module(ConfigNode part) { return part.GetNodes("MODULE").FirstOrDefault(m => m.GetValue("name") == "KerbachGunMount"); }

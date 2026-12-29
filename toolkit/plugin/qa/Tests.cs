@@ -38,6 +38,7 @@ namespace KerbachQA
                 case "fittings": return FittingTests.Run(node, result, report, alive);
                 case "ready": return ReadyTests.Run(node, result, report, alive);
                 case "barrels": return BarrelTests.Run(node, result, report, alive);
+                case "chooser": return EngineWindowTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }
