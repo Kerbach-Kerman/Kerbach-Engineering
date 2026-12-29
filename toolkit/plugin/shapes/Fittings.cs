@@ -297,7 +297,7 @@ namespace KerbachEngineering.Shapes
             var fit = new Fitted { f = f, on = on, spot = new Spot { middle = c.p, normal = n } };
             float x = f.length / 2, y = f.height / 2;
             fit.frame = Mathf.Clamp(.09f * Mathf.Min(x, y) * 2, .012f, .035f);
-            if (f.kind == Fitting.Turret) { fit.frame = 0; x = y = f.length / 2 * 1.12f + .03f; }
+            if (f.kind == Fitting.Turret) { fit.frame = 0; x = y = f.length / 2 + SpotRim; }
             // where the skin bends away before the fitting's edge, it gets narrower, or a turret spot's foot does
             for (int tries = 0; tries < 16; tries++, y *= .9f)
             {
@@ -640,10 +640,10 @@ namespace KerbachEngineering.Shapes
             Real(mesh, first, first + 1, first + 2); Real(mesh, first, first + 2, first + 3);
         }
 
-        /// <summary>The turret spot that fits a turret with a collar of this radius: its ring lies just under the collar's edge, so that no gap shows and the collar's wall
-        /// (it reaches 17 cm down, for turrets that stand on bare skin) stays inside the fairing.</summary>
-        public static float SpotFor(float collar) { return 2 * (collar - .01f); }
-        const float Collared = .185f;                           // how far down the fairing leaves room for that wall
+        /// <summary>The turret spot that fits a turret whose ring has this radius: the fairing ends just inside the ring's edge, under it, so that nothing stands out round the
+        /// turret and no gap shows (User 2026-12-29: as small as that, even where it isn't realistic).</summary>
+        public static float SpotFor(float ring) { return 2 * (ring - .004f - SpotRim); }
+        const float SpotRim = .010f;                                // how wide the edge round a turret spot's floor is
 
         // a level ring on a fairing that rises from the skin, with a floor for the turret's foot
         static float Turret(Body body, MeshData skin, Fitted fit, Vector3[] foot)
@@ -661,25 +661,23 @@ namespace KerbachEngineering.Shapes
             high += .006f + f.rise;
             Vector2[] circle = new Edge(1, 1, 1).Points();
             System.Func<float, float, Vector3[]> ring = (radius, up) => Each(foot, i => on.c + (on.a * circle[i].x + on.b * circle[i].y) * radius + n * up);
-            const float lip = .012f; float track = Mathf.Min(.035f, .06f * r);
-            Vector3[] shoulder = ring(r + track, high + lip * .4f);
-            // the fairing swells a little on its way up
+            const float lip = .010f;
+            Vector3[] shoulder = ring(r + SpotRim, high + lip * .4f);
+            // Never wider than the ring: straight down from its edge where the skin is right below, and where the foot is narrower a quarter of an ellipse,
+            // which leaves room for the cup that our turrets have under their ring
             var rise = new List<Vector3[]> { foot };
-            for (int s = 1; s < 5; s++)
+            for (int s = 1; s < 6; s++)
             {
-                float t = s / 5f;
+                float t = s * Mathf.PI / 12;
                 rise.Add(Each(foot, i =>
                 {
-                    Vector3 up = shoulder[i] - foot[i]; float drop = Vector3.Dot(up, n); up -= n * drop;
-                    if (Vector3.ProjectOnPlane(foot[i] - on.c, n).sqrMagnitude > (r + track) * (r + track)) return foot[i] + up * t + n * drop * (t + .35f * t * (1 - t));
-                    // the foot is narrower than the ring: straight down past the turret's collar, and only then in to the foot
-                    float wall = Mathf.Min(Collared, drop * .97f), deep = s > 2 ? wall * (5 - s) / 2 : Mathf.Lerp(drop, wall, s / 3f);
-                    return foot[i] + up * (s > 2 ? 1 : s / 3f) + n * (drop - deep);
+                    Vector3 up = shoulder[i] - foot[i], drop = n * Vector3.Dot(up, n);
+                    return foot[i] + (up - drop) * Mathf.Sin(t) + drop * (1 - Mathf.Cos(t));
                 }));
             }
             rise.Add(shoulder);
             Sheet(skin, on, rise, false);
-            Vector3[] crest = ring(r + track * .75f, high + lip), edge = ring(r, high + lip), floor = ring(r, high);
+            Vector3[] crest = ring(r + SpotRim * .75f, high + lip), edge = ring(r, high + lip), floor = ring(r, high);
             Sheet(skin, on, shoulder, crest); Sheet(skin, on, crest, edge); Sheet(skin, on, edge, floor);
             Sheet(body.inner, on, new List<Vector3[]> { floor, ring(r * .5f, high) }, true);
             fit.spot.mountAt = on.c + n * high; fit.spot.mountWay = n;
