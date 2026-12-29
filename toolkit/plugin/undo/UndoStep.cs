@@ -70,6 +70,9 @@ namespace KerbachEngineering
         static readonly FieldInfo level = typeof(EditorLogic).GetField("undoLevel", Any);
         static readonly MethodInfo restore = typeof(EditorLogic).GetMethod("RestoreState", Any);
 
+        /// <summary>As if the player pressed Ctrl+Z.</summary>
+        public static void Back() { if (EditorLogic.fetch != null && restore != null) restore.Invoke(EditorLogic.fetch, new object[] { -1 }); }
+
         public static bool CanExchange { get { return level != null && restore != null; } }
 
         /// <summary>Puts a craft that was changed as text in the place of the one in the editor, by way of KSP's own undo, so that Ctrl+Z brings the old one

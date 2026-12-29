@@ -27,7 +27,7 @@ namespace KerbachEngineering
             looks = () => EngineRack.Looks(target), look = () => EngineRack.Look(target), setLook = name => EngineRack.SetLook(target, name),
             getExtra = () => EngineRack.Single, setExtra = on => EngineRack.Single = on };
 
-        public static bool IsOpen { get { return Chooser.open; } }
+        public static bool IsOpen { get { return Chooser.open || EngineDesigner.Window.open; } }
 
         /// <summary>One line of the list, from what the part says about itself.</summary>
         public static PartChoice Describe(string name, string title, string tags, string layout, int cylinders, string cooling, float power, float thrust, float tonnes, float cost, int picture)
@@ -40,25 +40,34 @@ namespace KerbachEngineering
             if (cooling != "") about.Add(cooling);
             return new PartChoice { name = name, title = title, entry = entry, picture = picture, kinds = new[] { Array.IndexOf(Layouts, layout), Array.IndexOf(Cylinders, cylinders) },
                 about = string.Join(" · ", about.ToArray()), strength = power > 0 ? power : thrust,
-                figures = (power > 0 ? power.ToString("#,0", Plain) + " hp · " : "") + thrust.ToString("0.#", Plain) + " kN · " + tonnes.ToString("0.00", Plain) + " t · " + cost.ToString("#,0", Plain) + " funds" };
+                figures = (power > 0 ? power.ToString("#,0", Plain) + " horsepower · " : "") + thrust.ToString("0.#", Plain) + " kN · " + tonnes.ToString("0.00", Plain) + " t · " + cost.ToString("#,0", Plain) + " funds" };
         }
 
         public static List<PartChoice> Sorted(List<PartChoice> engines) { return engines.OrderBy(e => e.strength).ThenBy(e => e.title).ToList(); }
 
-        /// <summary>Opens the window for this mount or engine. Null: the one shown last, or the first on the craft.</summary>
+        /// <summary>Opens the window for this mount or engine. Null: the one shown last, or the first on the craft. One that was designed gets the designer window.</summary>
         public static void Open(Part part)
         {
+            if (part == null) { Chooser.Open(); Find(true); part = target; }
+            if (EngineDesigner.On(part) != null) { Chooser.Close(); EngineDesigner.Open(part); return; }
+            if (EngineDesigner.Window.open) EngineDesigner.Window.Close();
             Chooser.Open();
-            if (part == null) Find(true); else Turn(part);
+            if (part != null) Turn(part);
         }
+
+        /// <summary>The finished engines for this part, whatever it is, where the designer window stood.</summary>
+        public static void Show(Part part, Rect place) { Chooser.Open(); Chooser.Place = place; if (part != null) Turn(part); }
 
         static void Turn(Part part)
         {
             target = part; craftId = part.craftID;
-            Chooser.Take(EngineRack.Engines(EngineRack.On(part).family));       // again each time: another engine may have been unlocked
+            string family = EngineRack.On(part).family; KerbachDesignedEngine own = EngineDesigner.On(part);
+            Chooser.own = family == "propeller" ? () => { } : (Action)null;
+            Chooser.empty = own != null ? "Your own design: " + own.shown : "Empty mount: choose an engine";
+            Chooser.Take(EngineRack.Engines(family));       // again each time: another engine may have been unlocked
         }
 
-        public static void Close() { Chooser.Close(); }
+        public static void Close() { Chooser.Close(); EngineDesigner.Window.Close(); }
 
         public static void Forget() { target = null; craftId = 0; }
 
@@ -79,11 +88,22 @@ namespace KerbachEngineering
         /// <summary>Every frame.</summary>
         public static void Update()
         {
+            EngineDesigner.Update();
             if (!Chooser.open) return;
             if (Time.realtimeSinceStartup - looked > .5f) { looked = Time.realtimeSinceStartup; Find(false); }
             PartChoice engine = Chooser.wanted;
-            Chooser.wanted = null;
-            if (engine == null || target == null) return;
+            bool own = Chooser.design;
+            Chooser.wanted = null; Chooser.design = false;
+            if (target == null) return;
+            if (own || engine != null && engine.design != null)
+            {
+                Rect place = Chooser.Place;
+                if (own && EngineDesigner.On(target) != null) { Chooser.Close(); EngineDesigner.Open(target); }
+                else { string problem = EngineDesigner.Start(target, own ? null : engine.design); if (problem != null) { Chooser.message = problem; return; } Chooser.Close(); }
+                EngineDesigner.Window.Place = place;
+                return;
+            }
+            if (engine == null) return;
             string message;
             Part now = EngineRack.Exchange(target, engine, out message);
             Chooser.message = message;
@@ -91,6 +111,6 @@ namespace KerbachEngineering
         }
 
         /// <summary>From OnGUI.</summary>
-        public static void Draw() { Chooser.Draw(); }
+        public static void Draw() { Chooser.Draw(); EngineDesigner.Window.Draw(); }
     }
 }

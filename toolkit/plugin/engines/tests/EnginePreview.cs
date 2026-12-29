@@ -4,6 +4,9 @@ public class AvailablePart{public string name="",title,tags;public float cost;pu
 public class Variants{}
 public static class Click{public static string On;public static bool Hit(string t){return On!=null&&UnityEngine.GUI.enabled&&t==On;}}
 namespace KerbachEngineering{
+// the designer window has its own test: DesignerPreview.cs
+public class KerbachDesignedEngine{public string shown="",design="";}
+public static class EngineDesigner{public class W{public bool open;public Rect Place;public void Close(){}public void Draw(){}}public static W Window=new W();public static KerbachDesignedEngine On(Part p){return null;}public static void Open(Part p){}public static string Start(Part p,string d){return null;}public static void Update(){}}
 public class KerbachEngineMount{public string family="propeller";}
 public static class EngineRack{public static List<PartChoice> engines=new List<PartChoice>();public static KerbachEngineMount On(Part p){return new KerbachEngineMount();}public static List<PartChoice> Engines(string f){return EngineWindow.Sorted(engines);}public static bool Single{get;set;}
  public static List<PartLook> Looks(Part p){return p.partInfo.name==""?new List<PartLook>():new[]{"Stubby","Bare","Stretcher","Sloucher"}.Select(l=>new PartLook{name=l,title=l}).ToList();}public static string Look(Part p){return "Stubby";}public static void SetLook(Part p,string l){}
@@ -13,7 +16,7 @@ static class EnginePreview{
  static void Check(bool good,string what){if(!good){failed++;Console.Error.WriteLine("FAILED: "+what);}}
  static void Press(string text){var o=Console.Out;Console.SetOut(TextWriter.Null);Click.On=text;EngineWindow.Draw();Click.On=null;EngineWindow.Update();Console.SetOut(o);}
  static void Read(string folder,string family){EngineRack.engines.Clear();
-  foreach(string file in Directory.GetFiles(folder,"*.cfg")){string t=File.ReadAllText(file);int at=t.IndexOf("name = KerbachEngineMount");if(at<0||t.Contains("empty = true")||!t.Contains("family = "+family))continue;string own=t.Substring(at);
+  foreach(string file in Directory.GetFiles(folder,"*.cfg")){string t=File.ReadAllText(file);int at=t.IndexOf("name = KerbachEngineMount");if(at<0||t.Contains("empty = true")||t.Contains("designed = true")||!t.Contains("family = "+family))continue;string own=t.Substring(at);
    Func<string,string,string> v=(s,k)=>Regex.Match(s,@"(?m)^\s*"+k+@"[ \t]*=[ \t]*(.*?)\s*$").Groups[1].Value;Func<string,string,float> n=(s,k)=>{float x;float.TryParse(v(s,k),NumberStyles.Float,CultureInfo.InvariantCulture,out x);return x;};
    float thrust=Regex.Matches(t,@"(?m)^\s*maxThrust\s*=\s*([\d.]+)").Cast<Match>().Max(m=>float.Parse(m.Groups[1].Value,CultureInfo.InvariantCulture));
    EngineRack.engines.Add(EngineWindow.Describe(v(t,"name").Replace('_','.'),v(t,"title"),v(t,"tags"),v(own,"layout"),(int)n(own,"cylinders"),v(own,"cooling"),n(own,"power"),thrust,n(t,"mass"),n(t,"cost"),(int)n(own,"picture")));}}

@@ -16,12 +16,13 @@ def nine(p,edge,x,y,w,h):               # stretched as Unity does it: the border
         for sy,sh,ty,th in((0,c,0,c),(c,H-c-e,c,h-c-e),(H-e,e,h-e,e)):
             if min(sw,sh,tw,th)>0: q=p.crop((sx,sy,sx+sw,sy+sh)).resize((tw,th),Image.NEAREST); im.paste(q,(x+tx,y+ty),q)
 def put(name,x,y,w,h,text='',on=0,tint=None):
-    s=styles[name]; color,p=s['looks'][1 if on and s['looks'][1][1] else 0]; l,r,t,b=s['pad']
+    s=styles[name]; color,p=s['looks'][1 if on==1 and s['looks'][1][1] else 0]; l,r,t,b=s['pad']
     if p: nine(p,s['edge'],x,y,s['fixed'] or w,h)
     if not text: return
-    f=s['font']; color=tint or color; wide=f.getlength(text); room=w-l-r
-    if wide>room and not(name=='label' and h>26*styles['thumb']['fixed']/12): print('too wide by',round(wide-room),name,text)
-    if s['anchor']==2: d.text((x+l+room/2,y+t+(h-t-b)/2),text,font=f,fill=color,anchor='mm')
+    text=text.replace('\v','\n')       # a button with two lines
+    f=s['font']; color=tint or color; wide=max(map(f.getlength,text.split('\n'))); room=w-l-r
+    if wide>room and not(name=='label' and h>26*styles['thumb']['fixed']/12): print('too wide by',round(wide-room),name,text.replace('\n',' / '))
+    if s['anchor']==2: d.text((x+l+room/2,y+t+(h-t-b)/2),text,font=f,fill=color,anchor='mm',align='center')
     elif s['anchor']==1: d.text((x+l,y+t+(h-t-b)/2),text,font=f,fill=color,anchor='lm')
     else: d.text((x+l,y+t),text,font=f,fill=color)
 for fn in sys.argv[2:]:
@@ -43,5 +44,5 @@ for fn in sys.argv[2:]:
         elif k=='image': p=Image.open(t).convert('RGBA').resize((round(w),round(h)),Image.LANCZOS); im.paste(p,(round(x),round(y)),p)
         elif k=='part': q,u,v,n,m=t.split('|'); p=Image.open(q).convert('RGBA'); u,n=(round(float(z)*p.width) for z in(u,n)); v,m=(round(float(z)*p.height) for z in(v,m)); p=p.crop((u,p.height-v-m,u+n,p.height-v)).resize((round(w),round(h)),Image.BILINEAR); im.paste(p,(round(x),round(y)),p)
         elif k=='slider': put('slider',x,y,w,h); put('thumb',x+(w-12*f)*min(1,max(0,v)),y-f,12*f,h+2*f)
-        else: put({'tab':'button'}.get(k,k),x,y,w,h,t,v,c if k=='label' and c[:3]!=(255,255,255) else None)
+        else: put({'tab':'button'}.get(k,k),x,y,w,h,t,v,(120,122,116) if v==2 else c if k=='label' and c[:3]!=(255,255,255) else None)
 im.save(sys.argv[1])

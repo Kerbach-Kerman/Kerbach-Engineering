@@ -18,6 +18,10 @@ namespace KerbachEngineering.Design
         public List<PartMesh> hulls = new List<PartMesh>();                 // collision shapes, each without hollows
     }
 
+    /// <summary>In metres along the engine from the middle of the front bank, backwards: last bank, joint, nose of the crankcase, propellers, front (tip of the hub),
+    /// tail (the second joint of a propeller in the middle). The others are radii; size is that of a cylinder against the R-2800's.</summary>
+    public struct EngineMeasures { public float size, crankcase, head, pitch, last, joint, cowl, end, nose, hub, hub2, hubSize, front, tail; }
+
     public class EngineBuilder
     {
         readonly EngineDesign d;
@@ -46,6 +50,16 @@ namespace KerbachEngineering.Design
         }
 
         public static EngineModel Build(EngineDesign design) { return new EngineBuilder(design).Make(); }
+
+        /// <summary>The main measures without the model, for the drawing in the window.</summary>
+        public static EngineMeasures Measure(EngineDesign design)
+        {
+            var b = new EngineBuilder(design);
+            var m = new EngineMeasures { size = b.k, crankcase = b.r0, head = b.head, pitch = b.gap, last = b.last, joint = b.joint, cowl = b.RC, end = b.end, nose = b.gear, hub = b.plane, hub2 = b.plane2, hubSize = b.hubSize, tail = b.joint };
+            m.front = b.plane - (design.at == "mid" ? .16f : design.spin == 1 ? .66f : design.spin == 2 ? .36f : .44f) * b.hubSize;
+            if (design.at == "mid") m.tail = b.plane - (design.contra == 1 ? .15f : .16f) * b.hubSize - .435f - .1f * b.k;
+            return m;
+        }
 
         // a radius of the R-2800 on this engine; past .45 its heads are drawn in, so that the real cowl covers them
         float R(float r) { if (r > .45f) r = .45f + (r - .45f) * .8f; return r <= .30f ? r / .30f * r0 : r0 + (r - .30f) * k; }

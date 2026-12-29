@@ -23,6 +23,9 @@ namespace KerbachEngineering
         [KSPField] public string cooling = "";
         [KSPField] public float power;                  // horsepower for takeoff
         [KSPField] public int picture = -1;
+        [KSPField] public bool designed;                // made in the designer window: never in the list of finished engines
+
+        public override void OnStart(StartState state) { if (designed) Events["ChooseEngine"].guiName = "Design engine"; }
 
         [KSPEvent(guiActive = false, guiActiveEditor = true, guiName = "Choose engine")]
         public void ChooseEngine() { EngineWindow.Open(part); }
@@ -34,6 +37,7 @@ namespace KerbachEngineering
         static EditorPartListFilter<AvailablePart> filter;
         static Dictionary<string, AvailablePart> mounts;            // by family
         static Dictionary<string, string> hidden;                   // engine to its family
+        static HashSet<string> never;                               // the designer's own parts and those that only unlock its options
 
         // what a new engine takes over from the old one. The cowl's bend fits, because it is measured from the joint. Not the paint: every engine has its own.
         static readonly Dictionary<string, string[]> Carried = new Dictionary<string, string[]> {
@@ -50,7 +54,7 @@ namespace KerbachEngineering
             foreach (AvailablePart part in PartLoader.LoadedPartsList)
             {
                 KerbachEngineMount mount = In(part);
-                if (mount == null || mount.empty || mount.family != family) continue;
+                if (mount == null || mount.empty || mount.designed || mount.family != family) continue;
                 float thrust = 0;
                 foreach (ConfigNode module in part.partConfig.GetNodes("MODULE"))
                 {
@@ -61,7 +65,25 @@ namespace KerbachEngineering
                 engine.part = part; engine.blocked = Blocked(part);
                 engines.Add(engine);
             }
-            return EngineWindow.Sorted(engines);
+            engines = EngineWindow.Sorted(engines);
+            // the player's own designs first
+            int place = 0;
+            if (family == "propeller")
+                foreach (var preset in EngineDesigner.Presets())
+                {
+                    Design.EngineDesign d = Design.EngineDesign.Parse(preset.Value); Design.EngineFigures f = d.Figures(); string name = Design.EngineFamily.PartName(d.layout, d.era);
+                    PartChoice own = EngineWindow.Describe("preset " + preset.Key, preset.Key, "ke_engine " + Catalog.Eras[d.era].word, d.layout, d.Cylinders, d.liquid == 1 ? "liquid-cooled" : "air-cooled", f.horsepower, f.thrust, f.tonnes, f.cost, -1);
+                    own.about = "Your design · " + own.about; own.design = d.ToString(); own.blocked = Blocked(name);
+                    engines.Insert(place++, own);
+                }
+            return engines;
+        }
+
+        /// <summary>The same by name, as in a .cfg. A part that isn't installed blocks nothing.</summary>
+        public static string Blocked(string name)
+        {
+            AvailablePart part = PartLoader.getPartInfoByName(name.Replace('_', '.'));
+            return part == null ? null : Blocked(part);
         }
 
         // Asks the parts list itself, so that research, money and any other mod's rules count for an engine as for every part.
@@ -108,10 +130,11 @@ namespace KerbachEngineering
         /// <summary>Takes the single engines out of the parts list. An engine stays there if its mount can't be had, so none is ever out of reach.</summary>
         public static void Tidy()
         {
-            mounts = new Dictionary<string, AvailablePart>(); hidden = new Dictionary<string, string>();
+            mounts = new Dictionary<string, AvailablePart>(); hidden = new Dictionary<string, string>(); never = new HashSet<string>();
             foreach (AvailablePart part in PartLoader.LoadedPartsList)
             {
                 KerbachEngineMount mount = In(part);
+                if (part.name.StartsWith("kerbachOption") || mount != null && mount.designed) { never.Add(part.name); continue; }
                 if (mount == null) continue;
                 if (mount.empty) mounts[mount.family] = part; else hidden[part.name] = mount.family;
             }
@@ -123,6 +146,7 @@ namespace KerbachEngineering
         static bool Shown(AvailablePart part)
         {
             string family; AvailablePart mount;
+            if (part != null && never.Contains(part.name)) return false;
             return part == null || Single || !hidden.TryGetValue(part.name, out family) || !mounts.TryGetValue(family, out mount) || Blocked(mount) != null;
         }
 
@@ -136,7 +160,10 @@ namespace KerbachEngineering
 
         /// <summary>Puts another engine in the place of this part and its symmetry copies. Returns what stands there now, or null with the reason in message.
         /// The craft is written down, changed and read again by way of the editor's own undo (../undo/UndoStep.cs), so Ctrl+Z brings the old engine back.</summary>
-        public static Part Exchange(Part part, PartChoice engine, out string message)
+        public static Part Exchange(Part part, PartChoice engine, out string message) { return Exchange(part, engine.name, engine.part.partConfig, null, out message); }
+
+        /// <summary>The same with a .cfg of its own and the settings of one of its modules.</summary>
+        public static Part Exchange(Part part, string name, ConfigNode config, ConfigNode settings, out string message)
         {
             EditorLogic editor = EditorLogic.fetch;
             message = "";
@@ -148,8 +175,9 @@ namespace KerbachEngineering
             var places = new List<int> { place };
             foreach (Part copy in part.symmetryCounterparts) { int at = editor.ship.parts.IndexOf(copy); if (at >= 0 && !places.Contains(at)) places.Add(at); }
             ConfigNode before = editor.ship.SaveShip(), after = before.CreateCopy();
-            string problem = CraftEdit.Exchange(after, places, engine.name, engine.part.partConfig, Carried);
+            string problem = CraftEdit.Exchange(after, places, name, config, Carried);
             if (problem != null) { message = problem; return null; }
+            if (settings != null) { ConfigNode[] parts = after.GetNodes("PART"); foreach (int at in places) parts[at].AddNode(settings.CreateCopy()); }
 
             EditorUndo.Exchange(before, after);
             return place < editor.ship.parts.Count ? editor.ship.parts[place] : null;
@@ -193,7 +221,7 @@ namespace KerbachEngineering
             GameEvents.onGUIApplicationLauncherReady.Remove(AddButton);
             GameEvents.onGUIApplicationLauncherDestroyed.Remove(Forget);
             GameEvents.onEditorPartEvent.Remove(Follow);
-            EngineWindow.Close(); EngineWindow.Forget();
+            EngineWindow.Close(); EngineWindow.Forget(); EngineDesigner.Forget();
             EngineRack.Untidy();
             if (button != null && ApplicationLauncher.Instance != null) ApplicationLauncher.Instance.RemoveModApplication(button);
             button = null;

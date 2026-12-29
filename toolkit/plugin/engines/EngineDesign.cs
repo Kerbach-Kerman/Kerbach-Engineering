@@ -87,13 +87,13 @@ namespace KerbachEngineering.Design
 
         public override string ToString()
         {
-            return string.Join(" ", typeof(EngineDesign).GetFields().Where(f => !f.IsStatic).OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => f.Name + "=" + Convert.ToString(f.GetValue(this), Plain)).ToArray());
+            return string.Join(" ", typeof(EngineDesign).GetFields().Where(f => !f.IsStatic).OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => f.Name + ":" + Convert.ToString(f.GetValue(this), Plain)).ToArray());
         }
 
         public static EngineDesign Parse(string text)
         {
             var design = new EngineDesign();
-            foreach (string pair in (text ?? "").Split(' ')) { int at = pair.IndexOf('='); if (at > 0) design.Set(pair.Substring(0, at), pair.Substring(at + 1)); }
+            foreach (string pair in (text ?? "").Split(' ')) { int at = pair.IndexOfAny(new[] { ':', '=' }); if (at > 0) design.Set(pair.Substring(0, at), pair.Substring(at + 1)); }
             design.Tidy();
             return design;
         }

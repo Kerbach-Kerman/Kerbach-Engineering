@@ -90,7 +90,7 @@ lum = rgb@np.array((.299, .587, .114), 'f4'); v = lambda a: ','.join(f'{mean(a, 
 T = 'KerbachEngineering/Parts/kerbach'; meshes = '\n'.join(f'\t\tmesh = {m}' for m in ('Core', 'Bare', 'Cowl', 'Keel', 'AltCowl', 'StraightCowl', 'ExtraCowl', 'Hub')); N = ':NEEDS[TexturesUnlimited]'
 cfg = f"""// Recolor support for every Kerbach Engineering engine. Needs Textures Unlimited and Module Manager; ignored without them.
 // Main = painted panels, Second = bare metal, Detail = dark castings. Written by paint_sheet.py.
-@PART[kerbach_*]:HAS[!MODULE[ModuleWeapon]]:FOR[KerbachEngineering]{N}
+@PART[kerbach_*|kerbachDesign_*]:HAS[!MODULE[ModuleWeapon]]:FOR[KerbachEngineering]{N}
 {{
 	MODULE
 	{{

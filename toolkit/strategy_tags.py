@@ -19,6 +19,7 @@ ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile radar'.split
 PARTS = {name: (era, country, role) for role, table in dict(
     engine='''
         kerbachEngine_propeller ww1;    kerbachEngine_jet ww2late;
+        kerbachDesign_radial_ww1 ww1;   kerbachDesign_radial_interwar interwar; kerbachDesign_radial_ww2early ww2early; kerbachDesign_radial_ww2late ww2late; kerbachDesign_radial_postwar postwar;
         kerbach_clerget9b ww1 fr;       kerbach_oberursel ww1 de;      kerbach_mercedes_d3a ww1 de;  kerbach_hispano8be ww1 fr
         kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_liberty_pusher ww1 us; kerbach_a74 interwar it
         kerbach_r1830 ww2early us;      kerbach_r1820 ww2early us;     kerbach_v1710 ww2early us;    kerbach_r2800 ww2early us
@@ -100,9 +101,10 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachRadar_sn2 ww2late de;     kerbachRadar_ai4 ww2early uk+us; kerbachRadar_gneis ww2late ussr
         kerbachRadar_scr720 ww2late us+uk; kerbachRadar_berlin ww2late de
         kerbachRadar_izumrud postwar ussr; kerbachRadar_fansong postwar ussr; kerbachRadar_ai17 postwar uk; kerbachRadar_e4 postwar us''',
-    # structure has no role word of its own: era only. A radar's extra aerials are for looks, so they have none either
+    # structure and the engine designer's option parts have no role word of their own: era only. A radar's extra aerials are for looks, so they have none either
     none='''
         kerbachRadar_ai4_rx ww2early uk+us
+        kerbachOption_supercharger1 ww2early; kerbachOption_supercharger2 ww2late; kerbachOption_turbo1 ww2late; kerbachOption_turbo2 postwar; kerbachOption_coolingFlaps ww2early; kerbachOption_coolingFan ww2late; kerbachOption_radiatorChin interwar; kerbachOption_radiatorRing ww2late; kerbachOption_radiatorAway interwar; kerbachOption_propellerMiddle postwar; kerbachOption_contra postwar; kerbachOption_blades1 ww2early; kerbachOption_blades3 interwar; kerbachOption_blades4 ww2early; kerbachOption_blades5 ww2late; kerbachOption_blades6 postwar
         kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',

@@ -7,15 +7,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); START, END =
 ERAS = dict(ke_ww1='WWI', ke_interwar='Interwar', ke_ww2early='WWII, to 1942', ke_ww2late='WWII, from 1943', ke_postwar='Postwar')
 COUNTRIES = dict(ke_us='USA', ke_uk='UK', ke_de='Germany', ke_ussr='USSR', ke_jp='Japan', ke_it='Italy', ke_fr='France')
 # a heading, and which parts go there: by the start of the name, or else by the role word in the tags
-KINDS = [('Procedural parts', ('kerbachShape_', 'kerbachGear_')), ('Tank and anti-tank guns', ('kerbachTank_',)), ('Radars', ('kerbachRadar_',)), ('Jet, turboprop and rocket engines', '#jet'), ('Propeller engines', 'ke_engine'), ('Cockpits', 'ke_cockpit'), ('Aircraft guns', 'ke_gun'),
+KINDS = [('Engine designer', ('kerbachDesign_',)), ('Procedural parts', ('kerbachShape_', 'kerbachGear_')), ('Tank and anti-tank guns', ('kerbachTank_',)), ('Radars', ('kerbachRadar_',)), ('Jet, turboprop and rocket engines', '#jet'), ('Propeller engines', 'ke_engine'), ('Cockpits', 'ke_cockpit'), ('Aircraft guns', 'ke_gun'),
          ('Turrets and flexible mounts', 'ke_turret'), ('Bombs', 'ke_bomb'), ('Rockets', 'ke_rocket'), ('Guided weapons', 'ke_missile'), ('Torpedoes', 'ke_torpedo'), ('Ammunition boxes', 'ke_ammo'), ('Other parts', '')]
-ORDER = ['Propeller engines', 'Jet, turboprop and rocket engines', 'Cockpits', 'Procedural parts', 'Aircraft guns', 'Turrets and flexible mounts', 'Tank and anti-tank guns', 'Bombs', 'Rockets', 'Guided weapons', 'Torpedoes', 'Radars', 'Ammunition boxes', 'Other parts']
+ORDER = ['Engine designer', 'Propeller engines', 'Jet, turboprop and rocket engines', 'Cockpits', 'Procedural parts', 'Aircraft guns', 'Turrets and flexible mounts', 'Tank and anti-tank guns', 'Bombs', 'Rockets', 'Guided weapons', 'Torpedoes', 'Radars', 'Ammunition boxes', 'Other parts']
 
 
 def parts():
     for f in glob.glob(ROOT+'/GameData/KerbachEngineering/**/*.cfg', recursive=True):
         for one in re.split(r'(?m)^(?=PART\b(?!:HAS|\[))', open(f, encoding='utf-8-sig').read())[1:]:
             get = lambda key: (re.search(r'(?m)^\s*'+key+r'\s*=\s*(.*?)\s*$', one) or ['', ''])[1]
+            if get('name').startswith('kerbachOption_'): continue              # nothing to build with
             tags = get('tags').split(); about = re.split(r'(?<=[^.\s][^.\s]|\s\d)(?<! No)\.\s+(?=[A-Z0-9"])', get('description'))[0].rstrip('.')+'.'
             jet = 'ke_engine' in tags and re.search(r'Turbojet|Turboprop|Turbofan|Rocket|Jet Engine', get('title')); role = '#jet' if jet else next((t for t in tags if t in {k for _, k in KINDS}), '')
             kind = next(h for h, k in KINDS if (get('name').startswith(k) if isinstance(k, tuple) else k == role or not k))

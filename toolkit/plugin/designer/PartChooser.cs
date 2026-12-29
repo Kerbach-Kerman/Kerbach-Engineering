@@ -16,6 +16,7 @@ namespace KerbachEngineering
         public float strength;                                  // for sorting
         public int picture = -1;                                // on the chooser's sheet
         public AvailablePart part;
+        public string design;                                   // one of the player's own designs, or null
     }
 
     /// <summary>One look of the part that is there now.</summary>
@@ -44,10 +45,12 @@ namespace KerbachEngineering
         public Func<string> look;
         public Action<string> setLook;
         public Func<bool> getExtra; public Action<bool> setExtra;      // a switch at the bottom
+        public Action own;                                      // opens the family's designer window; null: it has none
         public Func<bool> ready;                                // false: nothing to choose for
 
         public List<PartChoice> choices = new List<PartChoice>();
         public PartChoice wanted;                               // clicked; the family takes it in its next Update, outside the drawing
+        public bool design;                                     // "Design your own" was clicked; taken like wanted
         public string message = "";
         public bool open, small;
         public int era = Catalog.All, country = Catalog.All;
@@ -62,8 +65,9 @@ namespace KerbachEngineering
 
         public PartChooser(int id, string inputLock) { this.id = id; this.inputLock = inputLock; }
 
+        public Rect Place { get { return window; } set { window.position = value.position; } }
         public void Open() { PartsList.Beside(id, ref window, ref put); open = true; message = ""; }
-        public void Close() { open = false; wanted = null; InputLockManager.RemoveControlLock(inputLock); if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0; }
+        public void Close() { open = false; wanted = null; design = false; InputLockManager.RemoveControlLock(inputLock); if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0; }
 
         /// <summary>The choices stay from part to part, but never leave an empty list.</summary>
         public void Take(List<PartChoice> list) { choices = list; if (Shown().Count == 0) ShowAll(); }
@@ -130,6 +134,12 @@ namespace KerbachEngineering
                 GUI.Label(new Rect(Pad, y, Inner - (Narrowed ? 150 : 0), 25), message != "" ? Warning(message) : current == null ? "" : current.figures);
                 if (Narrowed) GUI.Label(new Rect(Wide - Pad - 140, y, 140, 25), "Among " + Shown().Count + " of " + choices.Count);
                 GUI.DragWindow(); return;
+            }
+            if (own != null)
+            {
+                GUI.Toggle(new Rect(Pad, y, 120, 25), true, "Ready-made", GUI.skin.button);
+                if (GUI.Toggle(new Rect(Pad + 125, y, 140, 25), false, "Design your own", GUI.skin.button)) design = true;
+                y += Choices.Step + 2;
             }
             GUI.Label(new Rect(Pad, y, Inner, 25), current == null ? empty : "<b>" + current.title + "</b>");
             y += Choices.Step;

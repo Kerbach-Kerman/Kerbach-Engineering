@@ -47,7 +47,20 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**230 parts** so far. Click a heading to open its list.
+**235 parts** so far. Click a heading to open its list.
+
+<details>
+<summary><b>Engine designer</b> (5)</summary>
+
+| Part | Country | Era | About |
+| --- | --- | --- | --- |
+| Designed Radial Engine (WWI) |  | WWI | An engine of your own design, cylinders in a circle. |
+| Designed Radial Engine (Interwar) |  | Interwar | An engine of your own design, cylinders in a circle. |
+| Designed Radial Engine (Early WWII) |  | WWII, to 1942 | An engine of your own design, cylinders in a circle. |
+| Designed Radial Engine (Late WWII) |  | WWII, from 1943 | An engine of your own design, cylinders in a circle. |
+| Designed Radial Engine (Postwar) |  | Postwar | An engine of your own design, cylinders in a circle. |
+
+</details>
 
 <details>
 <summary><b>Propeller engines</b> (36)</summary>
