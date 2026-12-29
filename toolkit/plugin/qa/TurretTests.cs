@@ -120,7 +120,8 @@ namespace KerbachQA
                 Report.Result result = report.Add("fairing on mount" + (i + 1) + ": " + (at.attachedPart == null ? "nothing" : at.attachedPart.partInfo.name));
                 if (at.attachedPart == null) { result.Fail("no turret hangs there"); continue; }
                 Transform t = at.attachedPart.FindModelTransform("TurretRing") ?? at.attachedPart.FindModelTransform("SperryRing") ?? at.attachedPart.FindModelTransform("Core");
-                float collar = t.GetComponent<MeshFilter>().sharedMesh.bounds.extents.x, ring = float.Parse(spots[i].Split(',')[3], System.Globalization.CultureInfo.InvariantCulture) / 2;
+                Transform told = at.attachedPart.FindModelTransform("SpotRing");
+                float collar = told != null ? told.localPosition.magnitude : t.GetComponent<MeshFilter>().sharedMesh.bounds.extents.x, ring = float.Parse(spots[i].Split(',')[3], System.Globalization.CultureInfo.InvariantCulture) / 2;
                 float off = (at.attachedPart.transform.position - body.transform.TransformPoint(at.position)).magnitude;
                 result.Notes.Add("collar " + collar.ToString("0.000") + " m, ring " + ring.ToString("0.000") + " m, turret " + off.ToString("0.000") + " m from its point");
                 if (ring > collar || ring < collar - .02f) result.Fail("the ring's radius is " + ring.ToString("0.000") + " m, the collar's " + collar.ToString("0.000") + " m");

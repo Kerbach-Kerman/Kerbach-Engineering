@@ -132,8 +132,8 @@ B36 = dict(H=.30, P=1.15, ring=.50, inner=.185, guns=.12)
 CHEEK = [(.36*math.cos(math.radians(a)), .10+.42*math.sin(math.radians(a))) for a in range(0, 181, 18)]      # side view of a cheek: (ahead, up)
 def b36(g, out):
     H, P, R_, w, q_ = B36.values(); root, mat = picture(g.id); stand = empty('turretBase', (0, 0, 0), 0, root); stand.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, stand); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
-    f = S4(0); upright(f, 't_steel', [(.030, R_-.03), (.016, R_), (-.170, R_)], 20)
-    for h, r, n_, d in ((.030, R_-.03, 'cast', 1), (-.170, R_, 'black', -1)): f.face([V((r*math.cos(2*math.pi*j/20), h, r*math.sin(2*math.pi*j/20))) for j in range(20)], [f.at(n_, .5+.4*math.cos(2*math.pi*j/20), .5+.4*math.sin(2*math.pi*j/20)) for j in range(20)], V((0, d, 0)))
+    f = S4(0); upright(f, 't_steel', [(.030, R_-.03), (.016, R_), (-.012, R_), (-.016, R_-.03), (-.170, .72*R_)], 20)      # a low ring and a cup that draws in below it, like the dome turrets'
+    for h, r, n_, d in ((.030, R_-.03, 'cast', 1), (-.170, .72*R_, 'black', -1)): f.face([V((r*math.cos(2*math.pi*j/20), h, r*math.sin(2*math.pi*j/20))) for j in range(20)], [f.at(n_, .5+.4*math.cos(2*math.pi*j/20), .5+.4*math.sin(2*math.pi*j/20)) for j in range(20)], V((0, d, 0)))
     y = S4(0); uv = lambda z, h: y.at('cheek', .5-z/.76, 1-h/.54)
     def cheek(s):                                       # shrinks outwards: a bulge that holds the ammunition
         rows = [(w, 1), (.30, .96), (.385, .80), (.430, .52)]; foot = [(.36, .03)]; C = foot+CHEEK+[(-.36, .03)]; at = lambda x, k, z, h: V((s*x, .03+(h-.03)*(.35+.65*k), z*k))
@@ -149,7 +149,7 @@ def b36(g, out):
         i = len(m.v); m.barrel('t_dark', [(0, .0195), (.085, .0195), (.088, .0155), (.520, .0165)], .010, 8); m.tube('spring', [(.520, .0265), (.730, .0265)], 8); m.cap('steel', .520, .0265, 8, k=.44); m.tube('t_steel', [(.730, .0440), (.800, .0440)], 8); m.cap('steel', .730, .0440, 8, k=.44); m.blk('iron', .800, P-.17, -.045, .045, .045, own=True, skip='k')      # M24: barrel, recoil spring, collar, sleeve
         for a in range(i, len(m.v)): m.v[a] = m.v[a]+V((s*q_, 0, 0))
     O = f.make('Core', mat, yaw, AIM), y.make('Bare', mat, yaw, AIM), m.make('Cowl', mat, pitch, AIM); total = sum(len(o.data.polygons) for o in O); print(g.id, 'total', total, 'triangles'); assert total <= 700
-    circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]; hull(O[0], 'CoreHull1', [AIM@V((R_*a, h, R_*b)) for h in (-.10, .02) for a, b in circle], 0)
+    circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]; hull(O[0], 'CoreHull1', [AIM@V((r*a, h, r*b)) for h, r in ((-.10, .8*R_), (-.012, R_), (.02, R_)) for a, b in circle], 0)
     for i, s in enumerate((1, -1)): hull(O[1], f'BareHull{i+1}', [AIM@V((s*x, h, z)) for x, k in ((w, 1), (.40, .7)) for z, h in ((.36*k, .03), (.33*k, .28*k+.03), (.12*k, .51*k), (-.12*k, .51*k), (-.33*k, .28*k+.03), (-.36*k, .03))], 0); hull(O[2], f'CowlHull{i+1}', [AIM@V((s*q_+.028*a, .028*b, P-x)) for x in (0, P-.20) for a, b in circle[::2]], L)
     for s in (1, -1):
         for n_, x in (('fireTransform', 0), ('muzzleTransform', -.16), ('muzzleTransform', -.30)): empty(n_, (s*q_, P-x, 0), 0, pitch)

@@ -47,6 +47,7 @@ def spot(id):
     i = list(DOMES).index(id); assert i < 3*COLS, 'the picture is full'; return (8+i % COLS*(CELL+8), 8+i//COLS*(CELL+8), CELL, CELL), (2492+i % COLS*(INNER+8), 8+i//COLS*(CELL+8), INNER, INNER)
 RECT_D = dict(collar=(12, 1892, 1800, 140), plain=(1840, 1892, 140, 140), metal=(2000, 1892, 140, 140), dark=(2160, 1892, 140, 140), trim=(2320, 1892, 140, 140), deck=(2492, 1880, 160, 160))
 for q in DOMES: RECT_D[q+'_out'], RECT_D[q+'_in'] = spot(q)
+RIM, CUP = .030, .170                                   # how far the ring stands out from the dome, and how deep the cup under it is; Fittings.cs builds the fairings of turret spots round them
 def area(uv): return abs(sum(uv[i-1][0]*uv[i][1]-uv[i][0]*uv[i-1][1] for i in range(len(uv))))      # twice a face's area on the picture; make() refuses faces without one
 class C(S):
     """S on the domes' picture."""
@@ -163,11 +164,12 @@ def dome(out, id):
     k = DOMES[id]; H, P, R_ = k.H, k.P, k.prof[-1][1]; root, mat = begin(id); skin = mat.copy(); skin.name = 'kerbach_domes'
     for i in skin.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_guns', 'kerbach_domes')
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
-    y = C(0); n = 40; c = [(math.sin(2*math.pi*j/n), math.cos(2*math.pi*j/n)) for j in range(n+1)]                                       # collar in the aircraft's skin
-    for (h0, r0), (h1, r1), v0, v1 in (((.012, R_+.060), (-.170, R_+.060), .12, .98), ((.034, R_+.038), (.012, R_+.060), 0, .10), ((.034, R_-.004), (.034, R_+.038), 0, .10)):
+    y = C(0); n = 40; c = [(math.sin(2*math.pi*j/n), math.cos(2*math.pi*j/n)) for j in range(n+1)]                                       # a low ring in the aircraft's skin, and under it a cup that draws in: nothing stands out below the ring (User 2026-12-29)
+    E_ = R_+RIM
+    for (h0, r0), (h1, r1), v0, v1, up in (((.034, R_-.004), (.034, E_-.015), 0, .10, 9), ((.034, E_-.015), (.012, E_), 0, .10, 1), ((.012, E_), (-.012, E_), .02, .14, 0), ((-.012, E_), (-.016, R_-.004), 0, .10, -9), ((-.016, R_-.004), (-CUP, .72*R_), .12, .98, -1)):
         for j in range(n):
-            (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 10)/10, (j % 10+1)/10; y.face([V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))], [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 1, q0+q1)))
-    y.face([V(((R_+.060)*p, -.170, (R_+.060)*q)) for p, q in c[:-1]], [y.at('dark', .5+.4*p, .5+.4*q) for p, q in c[:-1]], V((0, -1, 0)))       # closed underneath; seen from inside it is invisible, so it never blocks the gunner's view
+            (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 10)/10, (j % 10+1)/10; y.face([V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))], [y.at('collar', *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, up, q0+q1)))
+    y.face([V((.72*R_*p, -CUP, .72*R_*q)) for p, q in c[:-1]], [y.at('dark', .5+.4*p, .5+.4*q) for p, q in c[:-1]], V((0, -1, 0)))       # closed underneath; seen from inside it is invisible, so it never blocks the gunner's view
     for r0, r1, m in ((R_+.002, .27, 'deck'), (.27, 0, 'dark')):      # the floor round the gunner, just above the aircraft's skin, which would cut through anything deeper; he sits in the dark opening
         for (p0, q0), (p1, q1) in zip(c, c[1:]): f = [(r0, p0, q0), (r0, p1, q1), (r1, p1, q1), (r1, p0, q0)][:4 if r1 else 3]; y.face([V((r*p, .022 if m == 'deck' or r else .020, r*q)) for r, p, q in f], [y.at(m, .5+.49*r*p/R_, .5+.49*r*q/R_) for r, p, q in f], V((0, 1, 0)))
     b, w_ = C(0), S(0); shell(b, k, id, w_); g, L = barrels(k); pane = glazing.glass(); inner, furn = breeches(k), fittings(k); paint = furniture()
@@ -175,7 +177,7 @@ def dome(out, id):
     sight = empty('SightMount', (0, 0, H), 0, yaw); O.append(furn[0].make('Sight', paint, sight, AIM)); total = sum(len(o.data.polygons) for o in O); print(id, 'total', total, 'triangles'); assert total <= 9400      # as much as a fighter's cockpit
     if k.look: b2, w2 = C(0), S(0); k2 = DOMES[k.look[1]]; assert (k2.H, k2.P, k2.guns) == (H, P, k.guns); shell(b2, k2, k.look[1], w2); o2 = b2.make('TurretDome2', skin, yaw, AIM); w2.make('DomeGlass2', pane, o2, AIM)
     circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]
-    hull(O[0], 'RingHull', [AIM@V(((R_+.05)*p, h, (R_+.05)*q)) for h in (-.10, .02) for p, q in circle], 0)
+    hull(O[0], 'RingHull', [AIM@V((r*p, h, r*q)) for h, r in ((-.10, .8*R_), (-.012, E_), (.02, E_)) for p, q in circle], 0)
     hull(O[1], 'DomeHull', [AIM@V((r*p, h, r*q)) for h, r in k.prof for p, q in circle], 0)
     if k.look: hull(o2, 'DomeHull2', [AIM@V((r*p, h, r*q)) for h, r in k2.prof for p, q in circle], 0)
     for i, (q, u) in enumerate(k.guns): hull(O[2], f'GunHull{i+1}', [AIM@g.p(x, q+.028*a, u+.028*z) for x in (0, P-R_*.8) for a, z in circle[::2]], L)
