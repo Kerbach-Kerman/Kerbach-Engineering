@@ -53,10 +53,25 @@ def sperry(out, id='twin50_turret'):
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
     # No ring, collar or cup (User 2026-12-29: "the shroud is still far too long and the curve doesnt help"): the ball goes straight into the hull, held by two arms that reach
     # up beside its flat sides. Its upper half ends inside any hull. On a turret spot the fairing has the ring and the floor; SpotRing tells it how wide (the frame of the round window swings out to .613)
-    y = B(0); arc = [(.125*math.cos(math.radians(a)), H+.125*math.sin(math.radians(a))) for a in (0, 45, 90, 135, 180)]; shape = [(-.135, -.250), (.135, -.250)]+arc
+    y = B(0)
+    # The tilt drive, for show (User 2026-12-29: something on the side has to say that the ball is tilted from there). Real balls hang in elevation bearings on two hangers, with a gear and
+    # a hand crank at the side; motor, gearbox and the gear's size are made up. The arm carries them and only turns; the toothed wheel is on the ball and tilts with it.
+    # x = metres behind the axis, up = away from the aircraft. All of it stays within .60 m of the middle, inside SpotRing, and 3 cm outside the guns
+    A0, A1 = .432, .474                                 # the arm, from and to, sideways
+    arm = [(-.120, -.250), (.120, -.250)]+[(.100*math.cos(math.radians(a)), H+.100*math.sin(math.radians(a))) for a in range(-20, 201, 20)]
+    box = [(.060, -.115), (.235, -.115), (.255, -.095), (.255, .040), (.205, .095), (.060, .095)]; plate = [(.090, -.090), (.225, -.090), (.225, .030), (.190, .070), (.090, .070)]
     for q in (1, -1):
-        s_ = q*(HALF+.034); w = .024; y.slab('metal', shape, w, s_, own=True, skip='lr')
-        for m in (1, -1): y.face([y.p(x, s_+m*w, h) for x, h in shape], [y.at('bracket', .5+x/.36, (H+.135-h)/.52) for x, h in shape], V((m, 0, 0)))
+        def put(mat, pts, a, b, **k): y.slab(mat, pts, (b-a)/2, q*(a+b)/2, own=True, skip='l' if q > 0 else 'r', **k)       # from a to b sideways; its inner face is never seen
+        def disc(mat, x, up, r, a, b, seg): put(mat, [(x+r*math.cos(2*math.pi*(j+.5)/seg), up+r*math.sin(2*math.pi*(j+.5)/seg)) for j in range(seg)], a, b)
+        def bolts(n_, x, up, r, a, size=.008):
+            for j in range(n_): disc('dark', x+r*math.cos(2*math.pi*j/n_), up+r*math.sin(2*math.pi*j/n_), size, a, a+.006, 6)
+        put('metal', arm, A0, A1); put('dark', [(-.028, -.220), (.028, -.220), (.022, -.010), (-.022, -.010)], A1, A1+.003)       # with a slot in it
+        disc('trim', 0, H, .078, A1, A1+.016, 20); bolts(8, 0, H, .062, A1+.016); disc('metal', 0, H, .042, A1+.016, A1+.040, 16); disc('dark', 0, H, .018, A1+.040, A1+.046, 8)      # bearing cap
+        put('metal', box, A0+.004, .520); put('trim', plate, .520, .528)                                                          # gearbox behind the arm
+        for x, h in ((.103, -.077), (.212, -.077), (.212, .024), (.103, .057)): disc('dark', x, h, .008, .528, .534, 6)
+        disc('metal', .155, -.010, .034, .528, .546, 12); disc('dark', .155, -.010, .014, .546, .552, 8)                         # its shaft
+        n0 = len(y.v); m = -.012; y.tube('t_metal', [(-.262, .030), (-.258, .046), (-.212, .046), (-.210, .052), (-.110, .052), (-.108, .040), (-.050, .040)], 14, up=m, side=q*.484); y.cap('dark', -.262, .030, 14, up=m, side=q*.484, k=.4)      # motor ahead of it
+        for x in (-.196, -.176, -.156, -.136): y.tube('t_metal', [(x-.004, .0525), (x-.004, .055), (x+.004, .055), (x+.004, .0525)], 14, up=m, side=q*.484)
     empty('SpotRing', (0, .630, 0), 0, root)
     b, w_ = B(L), S(L); globe(b, w_)
     # guns: a cheek on the ball, then the bare barrel
@@ -67,6 +82,12 @@ def sperry(out, id='twin50_turret'):
         for i in range(n0, len(g.v)): g.v[i] = g.v[i]+V((q*G, 0, 0))
         for (p0, q0), (p1, q1) in zip(*[[(math.cos(2*math.pi*(j+k)/8), math.sin(2*math.pi*(j+k)/8)) for j in range(8)] for k in (0, 1)]):      # front of the cheek
             b.face([b.p(X, q*G+r_*p, r_*z) for r_, p, z in ((.044, p0, q0), (.044, p1, q1), (.026, p1, q1), (.026, p0, q0))], [b.at('metal', *z) for z in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 0, 1)))
+    for q in (1, -1):                                   # the toothed wheel on the ball's flat side, which the gearbox drives
+        def ring(mat, r, a, c, seg): b.slab(mat, [(P+r*math.cos(2*math.pi*j/seg), r*math.sin(2*math.pi*j/seg)) for j in range(seg)], (c-a)/2, q*(a+c)/2, own=True, skip='l' if q > 0 else 'r')
+        ring('metal', .166, HALF, HALF+.014, 36); ring('dark', .142, HALF+.014, HALF+.016, 24)
+        for j in range(36):
+            t = 2*math.pi*(j+.5)/36; e, f_ = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+            b.slab('metal', [(P+r*e[0]+k*f_[0], r*e[1]+k*f_[1]) for r, k in ((.164, -.0095), (.184, -.0055), (.184, .0055), (.164, .0095))], .007, q*(HALF+.007), own=True, skip='l' if q > 0 else 'r')
     O = [y.make('SperryRing', skin, yaw, AIM), b.make('SperryBall', skin, pitch, AIM), g.make('Cowl', mat, pitch, AIM)]
     import turret_iva as inner, glazing                  # what stands in the ball; as built the gunner's head is towards the aircraft, and KerbachCrew.dll turns GunnerSeat over when the turret sits on top of one
     man = empty('GunnerSeat', (0, 0, 0), 0, pitch); man.rotation_euler = (0, math.pi, 0); br, fit, _, chair = inner.furniture(inner.INTERIORS['sperry']); O += [w_.make('BallGlass', glazing.glass(), O[1], AIM), br.make('Breech', mat, man, AIM), fit.make('Fittings', inner.paint(), man, AIM), chair.make('GunnerChair', inner.paint(), man, AIM)]; print(id, 'total', sum(len(o.data.polygons) for o in O), 'triangles')
