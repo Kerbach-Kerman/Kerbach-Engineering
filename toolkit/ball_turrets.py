@@ -51,20 +51,13 @@ def sperry(out, id='twin50_turret'):
     root, mat = begin(id); skin = mat.copy(); skin.name = 'kerbach_turrets'
     for i in skin.mumatprop.texture.properties: i.tex = i.tex.replace('kerbach_guns', 'kerbach_turrets')
     base = empty('turretBase', (0, 0, 0), 0, root); base.rotation_euler = (0, 0, math.pi); yaw = empty('yawTransform', (0, 0, 0), 0, base); pitch = empty('pitchTransform', (0, 0, H), 0, yaw)
-    # a low ring in the aircraft's skin, with the two brackets that carry the ball, and a cup that follows the ball inwards: nothing stands out below the ring (User 2026-12-29).
-    # The cup is as narrow as the frame of the round window lets it be, which passes 12 cm below the ring when the guns are level
-    y = B(0); n = 36; c = [(math.cos(2*math.pi*j/n), math.sin(2*math.pi*j/n)) for j in range(n+1)]
-    CUP = ((-.012, .612), (-.05, .604), (-.10, .587), (-.17, .525), (-.25, .450), (-.34, .345), (-.445, .130)); rows = [(.030, .605), (.012, .625), (-.012, .625), *CUP]
-    for i, ((h0, r0), (h1, r1)) in enumerate(zip(rows, rows[1:])):
-        v0, v1 = [(0, .10), (.02, .14), (0, .10), (.12, .30), (.30, .56), (.56, .98), (.12, .55), (0, 1), (0, 1)][i]; name = 'dark' if i > 6 else 'collar'
-        for j in range(n):
-            (p0, q0), (p1, q1) = c[j], c[j+1]; u0, u1 = (j % 12)/12, (j % 12+1)/12; P4 = [V((r*a, h, r*b)) for h, r, a, b in ((h0, r0, p0, q0), (h1, r1, p0, q0), (h1, r1, p1, q1), (h0, r0, p1, q1))]
-            y.face(P4, [y.at(name, *q) for q in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))], V((p0+p1, 9 if i == 0 else 0 if i == 1 else -9 if i == 2 else -1, q0+q1)))
-    y.face([V((.130*p, -.445, .130*q)) for p, q in c[:-1]], [y.at('dark', .5+.4*p, .5+.4*q) for p, q in c[:-1]], V((0, -1, 0)))      # closed underneath. Seen from inside it is invisible
-    for (a0, b0), (a1, b1) in zip(c, c[1:]): y.face([V((x, h, z)) for x, h, z in ((.605*a0, .030, .605*b0), (.605*a1, .030, .605*b1), (.390*a1, .008, .520*b1), (.390*a0, .008, .520*b0))], [y.at('dark', *q) for q in ((.1, .1), (.9, .1), (.9, .9), (.1, .9))], V((0, 1, 0)))      # dark floor from the collar's lip to the ball; open in the middle, or it would block the gunner's view
-    arc = [(.125*math.cos(math.radians(a)), H+.125*math.sin(math.radians(a))) for a in (0, 45, 90, 135, 180)]; shape = [(-.165, -.060), (.165, -.060)]+arc
+    # No ring, collar or cup (User 2026-12-29: "the shroud is still far too long and the curve doesnt help"): the ball goes straight into the hull, held by two arms that reach
+    # up beside its flat sides. Its upper half ends inside any hull. On a turret spot the fairing has the ring and the floor; SpotRing tells it how wide (the frame of the round window swings out to .613)
+    y = B(0); arc = [(.125*math.cos(math.radians(a)), H+.125*math.sin(math.radians(a))) for a in (0, 45, 90, 135, 180)]; shape = [(-.135, -.250), (.135, -.250)]+arc
     for q in (1, -1):
-        s_ = q*(HALF+.034); w = .024; y.slab('metal', shape, w, s_, own=True, skip='lr'); y.face([y.p(x, s_+q*w, h) for x, h in shape], [y.at('bracket', .5+x/.36, (H+.135-h)/.33) for x, h in shape], V((q, 0, 0)))
+        s_ = q*(HALF+.034); w = .024; y.slab('metal', shape, w, s_, own=True, skip='lr')
+        for m in (1, -1): y.face([y.p(x, s_+m*w, h) for x, h in shape], [y.at('bracket', .5+x/.36, (H+.135-h)/.52) for x, h in shape], V((m, 0, 0)))
+    empty('SpotRing', (0, .630, 0), 0, root)
     b, w_ = B(L), S(L); globe(b, w_)
     # guns: a cheek on the ball, then the bare barrel
     g = S(L); X = P-.520
@@ -78,7 +71,7 @@ def sperry(out, id='twin50_turret'):
     import turret_iva as inner, glazing                  # what stands in the ball; as built the gunner's head is towards the aircraft, and KerbachCrew.dll turns GunnerSeat over when the turret sits on top of one
     man = empty('GunnerSeat', (0, 0, 0), 0, pitch); man.rotation_euler = (0, math.pi, 0); br, fit, _, chair = inner.furniture(inner.INTERIORS['sperry']); O += [w_.make('BallGlass', glazing.glass(), O[1], AIM), br.make('Breech', mat, man, AIM), fit.make('Fittings', inner.paint(), man, AIM), chair.make('GunnerChair', inner.paint(), man, AIM)]; print(id, 'total', sum(len(o.data.polygons) for o in O), 'triangles')
     circle = [(math.cos(math.pi/6*j), math.sin(math.pi/6*j)) for j in range(12)]
-    hull(O[0], 'RingHull', [AIM@V((r*p, h, r*q)) for h, r in ((-.10, .575), (-.012, .625), (.02, .615)) for p, q in circle], 0)
+    hull(O[0], 'RingHull', [AIM@V((r*p, h, r*q)) for h, r in ((-.10, .45), (0, .45)) for p, q in circle], 0)
     pt = lambda t, a: b.p(P-R*math.cos(a)*math.cos(t), R*math.sin(a), R*math.cos(a)*math.sin(t))
     hull(O[1], 'BallHull', [AIM@pt(2*math.pi*j/12, a) for j in range(12) for a in (-LAT, -LAT*.45, LAT*.45, LAT)], L)
     for q in (1, -1): hull(O[2], f'GunHull{q+2}', [AIM@g.p(x, q*G+.028*a, .028*z) for x in (0, X+.10) for a, z in circle[::2]], L)

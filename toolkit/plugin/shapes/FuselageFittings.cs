@@ -66,6 +66,8 @@ namespace KerbachEngineering
         float CollarOf(Part turret)
         {
             if (turret == null || turret.partInfo == null || !turret.partInfo.name.EndsWith("turret")) return 0;
+            Transform told = turret.FindModelTransform("SpotRing");      // a turret without a ring says how wide its spot must be, by how far this stands from the middle
+            if (told != null) return told.localPosition.magnitude * Mathf.Abs(told.parent.lossyScale.x / part.transform.lossyScale.x);
             MeshFilter found;
             if (!collars.TryGetValue(turret, out found) || found == null)
             {

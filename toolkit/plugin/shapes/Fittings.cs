@@ -679,7 +679,9 @@ namespace KerbachEngineering.Shapes
             Sheet(skin, on, rise, false);
             Vector3[] crest = ring(r + SpotRim * .75f, high + lip), edge = ring(r, high + lip), floor = ring(r, high);
             Sheet(skin, on, shoulder, crest); Sheet(skin, on, crest, edge); Sheet(skin, on, edge, floor);
-            Sheet(body.inner, on, new List<Vector3[]> { floor, ring(r * .5f, high) }, true);
+            // the floor's edge in the skin's paint: round the ball turret, which has no ring of its own, it shows
+            Vector3[] well = ring(r * .62f, high);         // under the ball even at its flat sides
+            Sheet(skin, on, floor, well); Sheet(body.inner, on, new List<Vector3[]> { well, ring(r * .3f, high) }, true);
             fit.spot.mountAt = on.c + n * high; fit.spot.mountWay = n;
             body.hulls.Add(Pile(new List<Vector3[]> { Each(foot, i => foot[i] - n * .004f), rise[3], shoulder, floor }));
             return Area(rise) - Area(new List<Vector3[]> { foot }) + Mathf.PI * r * r;

@@ -53,6 +53,9 @@ static class FittingTests
     }
 
     // does a line of this length from a point go through a triangle?
+    // how wide a turret spot's floor is: the farthest point of the skin in its plane
+    static float Floor(Body b, Spot s) { return b.skin.vertices.Where(v => Mathf.Abs(Vector3.Dot(v - s.mountAt, s.mountWay)) < 1e-4f).Select(v => (v - s.mountAt).magnitude).Where(d => d < 1.2f).DefaultIfEmpty(0).Max(); }
+
     static bool Crosses(Vector3 from, Vector3 way, float far, Vector3 a, Vector3 b, Vector3 c)
     {
         Vector3 e = b - a, f = c - a, p = Vector3.Cross(way, f); float det = Vector3.Dot(e, p);
@@ -159,25 +162,25 @@ static class FittingTests
             Body b = Sound(Part(null, 4, wide * .7f, wide * .7f, wide, wide, 0, t), "turret spot on " + wide, 1); Spot s = b.spots[0];
             Check(Mathf.Abs(s.mountWay.y) < 1e-4f && s.mountWay.z < -.999f, "a turret spot leans");
             Check(b.inner.vertices.All(v => Mathf.Abs(Vector3.Dot(v - s.mountAt, s.mountWay)) < 1e-4f), "a turret spot's floor is not flat");
-            Check(Mathf.Abs(b.inner.vertices.Max(v => v.x) - .55f) < .002f, "a turret spot is not as wide as set");
+            Check(Mathf.Abs(Floor(b, s) - .55f) < .002f, "a turret spot is not as wide as set");
             float over = b.plain.mesh.vertices.Where(v => new Vector2(v.x, v.y - s.middle.y).magnitude < .55f && v.z < 0).Select(v => Vector3.Dot(v - s.mountAt, s.mountWay)).DefaultIfEmpty(-1).Max();
             Check(over < 0, "the skin comes through a turret spot's floor by " + over);
         }
         // every turret with a ring stands in its fairing: the cup under its ring comes through the skin nowhere, no gap is left round it, and the fairing is nowhere wider than the ring.
-        // Rings and cups (depth, radius) as dome_turrets.py, guns4.py and ball_turrets.py (.625) build them
-        foreach (float collar in new[] { .47f, .50f, .53f, .60f, .61f, .69f, .625f })
+        // Rings and cups (depth, radius) as dome_turrets.py and guns4.py build them; the ball (.63) has neither, there it is the ball itself
+        foreach (float collar in new[] { .47f, .50f, .53f, .60f, .61f, .69f, .63f })
             foreach (float wide in new[] { 1.3f, 1.7f, 2.4f })
                 foreach (float end in new[] { 1, .7f })
                     foreach (float place in new[] { 0, .5f })
                 {
                     float[] deeps, cup;
-                    if (collar == .625f) { deeps = new[] { .012f, .05f, .10f, .17f, .25f, .34f }; cup = new[] { .612f, .604f, .587f, .525f, .45f, .345f }; }
+                    if (collar == .63f) { deeps = new[] { .012f, .05f, .10f, .17f, .25f, .34f }; cup = new[] { .611f, .601f, .584f, .478f, .419f, .317f }; }      // the ball, with the frame of its round window
                     else { float dome = collar - .034f, low = .72f * (collar - .03f); deeps = new[] { .016f, .05f, .10f, .144f, .17f }; cup = deeps.Select(d => Mathf.Lerp(dome, low, (d - .016f) / .154f)).ToArray(); }
                     Fitting t = Fitting.New(2); t.mount = 1; t.place = place; t.length = t.height = ShapeBuilder.SpotFor(collar);
                     Body b = Part(null, 5, wide * end, wide * end, wide, wide, 0, t).Build(); Spot s = b.spots[0]; string name = "ring of " + collar + " m on a fuselage of " + wide + " m, rear " + end + ", at " + place;
                     if (!s.fits) { if (collar < wide * .45f) Check(false, name + ": no room"); continue; }
                     Func<Vector3, float> off = v => Vector3.ProjectOnPlane(v - s.mountAt, s.mountWay).magnitude;
-                    float gap = b.inner.vertices.Max(off) - collar, out_ = b.hulls[b.hulls.Count - 1].vertices.Max(off) - collar;
+                    float gap = Floor(b, s) - collar, out_ = b.hulls[b.hulls.Count - 1].vertices.Max(off) - collar;
                     Check(gap < -.005f && gap > -.02f, name + ": a gap of " + gap);
                     Check(out_ < -.002f, name + ": the fairing stands out by " + out_);
                     int through = 0;
@@ -232,12 +235,12 @@ static class FittingTests
         Fitting metal = Fitting.New(1); metal.glass = false; metal.slim = true; metal.at = .3f; metal.length = 1.2f; metal.height = .4f; metal.rise = .16f; metal.both = true;
         Write(folder + "/b.json", Part(null, 6, 1.1f, 1.3f, 1.6f, 1.8f, .05f, dome, metal, new Fitting { count = 3, at = .72f, length = .55f, height = .4f, round = .35f, gap = .14f, both = true, place = .28f, bars = 1 }, new Fitting { place = 0, at = .7f, length = 1.2f, height = .6f, bars = 3, rails = 1, round = .3f }).Build());
         // turret spots as wide as the MV-3, the Delta and the Bristol make them, and one for the Sperry ball
-        var row = new List<Fitting>(); float[] collars = { .47f, .60f, .69f, .625f };
+        var row = new List<Fitting>(); float[] collars = { .47f, .60f, .69f, .63f };
         for (int i = 0; i < 4; i++) { Fitting spot = Fitting.New(Fitting.Turret); spot.at = .875f - .25f * i; spot.length = spot.height = ShapeBuilder.SpotFor(collars[i]); row.Add(spot); }
         Fitting.Number(row);
         Write(folder + "/e.json", Part(null, 8, 1.7f, 1.7f, 1.7f, 1.7f, 0, row.ToArray()).Build());
         // every turret on top and under the belly: Defiant, HDL 151, G4M; MV-3, EDL 131, Pe-8; Delta, Bristol, Sperry
-        float[][] rings = { new[] { .53f, .53f, .53f }, new[] { .47f, .47f, .61f }, new[] { .60f, .69f, .625f } };
+        float[][] rings = { new[] { .53f, .53f, .53f }, new[] { .47f, .47f, .61f }, new[] { .60f, .69f, .63f } };
         for (int k = 0; k < 3; k++)
         {
             var both = new List<Fitting>();
