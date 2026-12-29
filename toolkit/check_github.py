@@ -110,6 +110,8 @@ with zipfile.ZipFile(SHARED + 'jet-kit.zip') as z:
             bad.append('KIT ONLY ' + i.filename)
 SKIP = ('pc-', 'sound-tests', 'logo-options', 'ammo-boxes', 'light-guns', 'logs', 'repo-check')
 for d, dirs, fs in os.walk(SHARED):
+    if 'cockpit-research/bombers' in d:       # one-off measuring scripts beside the private drawings
+        continue
     if d == SHARED:
         dirs[:] = [x for x in dirs if not x.startswith(SKIP)]
     for f in fs:
