@@ -9,14 +9,13 @@ namespace KerbachEngineering.Shapes
 {
     public class Bay
     {
-        public const int Pair = 0, HingeRight = 1, HingeLeft = 2, RampFront = 3, RampRear = 4, Folding = 5;      // Folding: two doors, each split lengthwise in two, see Fold
+        public const int Pair = 0, HingeRight = 1, HingeLeft = 2, RampFront = 3, RampRear = 4, FoldOut = 5, FoldIn = 6;      // the last two: two doors, each hinged lengthwise in its middle too, see Fold
         public float place, width;                              // shares of the way round: the opening's middle, and how much of it is open
         public float from, to;                                  // shares of the length
         public int kind, rows;                                  // one of the above; how many doors one behind the other
         public float thick;                                     // metres; never more than the wall
         public bool atEnd;                                      // the opening is the rear end itself, see EndDoorBuilder.cs: kind is an EndKind then, width the share
         public float split = .6f;                               // of the end's height that opens, from the bottom, and split what a ramp with a door above it takes of that
-                                                                // folding doors: what the upper half, which goes outside, takes of a door's width
 
         /// <summary>Within bounds: some skin stays all round the opening.</summary>
         public Bay Tidied(float length, float around)
@@ -27,15 +26,17 @@ namespace KerbachEngineering.Shapes
             b.width = Mathf.Clamp(width, Mathf.Min(.3f, .1f / Mathf.Max(.01f, around)), Widest(kind));
             b.from = Mathf.Clamp(from, edge, 1 - edge - least);
             b.to = Mathf.Clamp(to, b.from + least, 1 - edge);
-            b.kind = Mathf.Clamp(kind, 0, Folding);
+            b.kind = Mathf.Clamp(kind, 0, FoldIn);
             b.rows = IsRamp(b.kind) ? 1 : Mathf.Clamp(rows, 1, 6);
             return b;
         }
 
         public static bool IsRamp(int kind) { return kind == RampFront || kind == RampRear; }
 
-        /// <summary>The largest share of the way round that may open. Folding doors need room beside it for their upper halves.</summary>
-        public static float Widest(int kind) { return kind == Folding ? .5f : .75f; }
+        /// <summary>The largest share of the way round that may open. Folding doors need room beside it.</summary>
+        public static float Widest(int kind) { return kind == FoldOut ? .5f : kind == FoldIn ? .4f : .75f; }
+
+        public static bool IsFolding(int kind) { return kind == FoldOut || kind == FoldIn; }
     }
 
     /// <summary>One door, closed, in the part's axes. It opens by turning about the line through pivot along axis, by a positive angle.</summary>
@@ -47,25 +48,31 @@ namespace KerbachEngineering.Shapes
         public float area;                                      // m2 of its outside
         public bool second;                                     // the door above a ramp, which has an angle of its own
 
-        // half of a folding door: how far it has moved and turned at places evenly spread over its way from closed to open. Null: it only turns
-        public Vector3[] shifts;
-        public float[] turns;
+        // a folding door is two of these. The lower half hangs on the upper one, on a hinge between them, and folds against it
+        public Door on;
+        public float[] links;                                   // folding inwards: how far down (degrees) the hinge to hinge and hinge to free edge lines point, their lengths, and how far the free edge may be
+        public float furthest = 180;                            // degrees it can turn before it touches something
 
-        /// <summary>Where the pivot is, and by how many degrees the door has turned about the axis, when it is this far open (0 to 1).</summary>
-        public void Place(float open, float opens, out Vector3 at, out float degrees)
+        /// <summary>By how many degrees it has turned about its own hinge when it is this far open (0 to 1).</summary>
+        public float Angle(float open, float opens)
         {
             open = Mathf.Clamp01(open);
-            if (shifts == null) { at = pivot; degrees = opens * open * open * (3 - 2 * open); return; }
-            float place = open * (shifts.Length - 1); int i = Mathf.Min((int)place, shifts.Length - 2);
-            at = pivot + Vector3.Lerp(shifts[i], shifts[i + 1], place - i); degrees = Mathf.Lerp(turns[i], turns[i + 1], place - i);
+            if (on != null)
+            {
+                // twice as fast as the upper half, so that the free edge runs straight for the hinge
+                float first = on.Angle(open, opens), second = 2 * first;
+                // a curved door that folds inwards is flattened first: then ahead of that, or its free edge would run into the other door's
+                if (links != null && first > 0) second = Mathf.Max(second, Mathf.Min(8 * first, first - links[1] + Mathf.Acos(Mathf.Clamp((links[4] - links[2] * Mathf.Cos((first - links[0]) * Mathf.Deg2Rad)) / links[3], -1, 1)) * Mathf.Rad2Deg));
+                return Mathf.Min(furthest, second);
+            }
+            return Mathf.Min(furthest, opens) * open * open * (3 - 2 * open);
         }
 
         /// <summary>A point of the closed door when it is this far open.</summary>
         public Vector3 Moved(Vector3 point, float open, float opens)
         {
-            Vector3 at; float degrees;
-            Place(open, opens, out at, out degrees);
-            return Turned(point, degrees) + at - pivot;
+            point = Turned(point, Angle(open, opens));
+            return on == null ? point : on.Moved(point, open, opens);
         }
 
         public Vector3 Turned(Vector3 point, float degrees)
@@ -273,124 +280,209 @@ namespace KerbachEngineering.Shapes
                     body.doors.Add(MakeDoor(outside, within, bay, u1 + gu, middle - gu / 2, a, b, body.around, length, Bay.HingeLeft));
                     body.doors.Add(MakeDoor(outside, within, bay, middle + gu / 2, u2 - gu, a, b, body.around, length, Bay.HingeRight));
                 }
-                else if (bay.kind == Bay.Folding)
+                else if (Bay.IsFolding(bay.kind))
                 {
-                    float middle = (u1 + u2) / 2, share = Mathf.Clamp(bay.split, .5f, .8f), left = Mathf.Lerp(u1 + gu, middle - gu / 2, share), right = Mathf.Lerp(u2 - gu, middle + gu / 2, share);
-                    Door upper = MakeDoor(outside, within, bay, u1 + gu, left - gu / 2, a, b, body.around, length, Bay.HingeLeft), lower = MakeDoor(outside, within, bay, left + gu / 2, middle - gu / 2, a, b, body.around, length, Bay.HingeLeft);
-                    Fold(upper, lower, outside, within, bay.thick, body.around, u1, 1, gu, left - u1 - gu / 2, left - u1 + gu / 2, middle - u1 - gu / 2);
-                    body.doors.Add(upper); body.doors.Add(lower);
-                    upper = MakeDoor(outside, within, bay, right + gu / 2, u2 - gu, a, b, body.around, length, Bay.HingeRight); lower = MakeDoor(outside, within, bay, middle + gu / 2, right - gu / 2, a, b, body.around, length, Bay.HingeRight);
-                    Fold(upper, lower, outside, within, bay.thick, body.around, u2, -1, gu, u2 - right - gu / 2, u2 - right + gu / 2, u2 - middle - gu / 2);
-                    body.doors.Add(upper); body.doors.Add(lower);
+                    // their hinges lean where the part tapers, which moves them a little lengthwise as they turn: more room at the ends
+                    a += gv; b -= gv;
+                    for (int side = 0; side < 2; side++)
+                    {
+                        int way = side == 0 ? 1 : -1, hinge = side == 0 ? Bay.HingeLeft : Bay.HingeRight;
+                        float edge = side == 0 ? u1 : u2, wide = (u2 - u1) / 2 - gu / 2, joint = bay.kind == Bay.FoldIn ? wide * .6f : Mathf.Min(wide * .6f, wide / 2 + .025f / body.around);
+                        // the lower half is the shorter one: outwards, so that its free edge passes the edge of the wall, inwards, so that it leaves more room
+                        System.Func<float, float, Door> make = (p, q) => MakeDoor(outside, within, bay, way > 0 ? edge + p : edge - q, way > 0 ? edge + q : edge - p, a, b, body.around, length, hinge);
+                        Door upper = make(gu, joint - gu / 2), lower = make(joint + gu / 2, wide);
+                        Fold(body, upper, lower, outside, within, bay.thick, body.around, length, edge, way, joint, gu, wide, a, b, bay.kind == Bay.FoldIn);
+                        body.doors.Add(upper); body.doors.Add(lower);
+                    }
                 }
                 else body.doors.Add(MakeDoor(outside, within, bay, u1 + gu, u2 - gu, a, b, body.around, length, bay.kind));
             }
         }
 
-        // Folding doors move like the Handley Page Halifax's: each is split lengthwise. The upper half comes out a little and slides up along the outside of
-        // the fuselage, the lower half slides after it and folds up against the wall inside. Open, they straddle the edge of the wall and nothing hangs down.
-        // All of it happens square to the hinge line, so it is worked out in flat slices across it: x from the edge of the opening towards its middle, y out
-        // of the part. A place round the skin is counted from that edge: more than 0 in the opening, less on the wall.
+        // A folding door is hinged in its middle as well as at the edge of the opening. Outwards: the edge hinge is on the skin, the middle one on the
+        // door's inside, and the halves fold together under the part and swing up beside it. Inwards it is the other way round: the edge hinge is on the
+        // lining, the middle one on the door's outside, and they end against the wall inside. How far they can turn is found in flat slices across the
+        // hinge line: x from the edge of the opening towards its middle, y out of the part. A place round the skin is counted from that edge: more than 0
+        // in the opening, less on the wall.
         class Slice { public List<float> q = new List<float>(); public List<Vector2> skin = new List<Vector2>(), lining = new List<Vector2>(); }
 
-        const int Steps = 40;
-        const float Clear = .012f;                              // metres between a moving door and the wall
+        const float Clear = .003f;                              // metres between a folded door and what it lies against, but for the pins that hold them apart
+        const float Pin = .011f, Leaf = .006f;                  // a hinge's radius, and how thick the plates are that hold it
 
-        static void Fold(Door upper, Door lower, Grid outside, Grid within, float thick, float around, float edge, int way, float a0, float a1, float b0, float b1)
+        static void Fold(Body body, Door upper, Door lower, Grid outside, Grid within, float thick, float around, float length, float edge, int way, float joint, float gap, float wide, float v1, float v2, bool inwards)
         {
-            Vector3 axis = upper.axis, origin = upper.pivot, y, near, begin; Vector4 t; Vector2 uv;
-            var halfway = new Line { first = outside.v.Length / 2 };
-            Sample(outside, halfway, Find(outside.u, Mathf.Repeat(edge, 1)), out begin, out y, out t, out uv);
-            Sample(outside, halfway, Find(outside.u, Mathf.Repeat(edge + way * a1 * .2f, 1)), out near, out y, out t, out uv);
-            y = (y - axis * Vector3.Dot(y, axis)).normalized;
-            Vector3 x = Vector3.Cross(y, axis);                 // turning by a positive angle takes x to y
-            if (Vector3.Dot(x, near - begin) < 0) { axis = -axis; x = -x; }
-            upper.axis = axis;
-            float low = float.MaxValue, high = float.MinValue;
-            foreach (Vector3 v in upper.mesh.vertices) { float d = Vector3.Dot(axis, v); low = Mathf.Min(low, d); high = Mathf.Max(high, d); }
+            // a place on the door or the wall: metres in from the skin, and the way out there
+            System.Func<float, float, float, Surface> at = (q, v, deep) =>
+            {
+                Line row = Find(outside.v, v), column = Find(outside.u, Mathf.Repeat(edge + way * q, 1)); Vector3 p, n; Vector4 t; Vector2 uv;
+                Sample(outside, row, column, out p, out n, out t, out uv);
+                Vector3 wall = Sample(within, row, column) - p; float most = wall.magnitude;
+                return new Surface { at = p + wall * Mathf.Min(1, deep / Mathf.Max(1e-6f, most)), out_ = n };
+            };
+            const float Through = 100;                          // deeper than any wall: on the lining
+            Hinge(upper, v => at(0, v, inwards ? Through : 0), inwards ? -1 : 1, v1, v2);
+            Hinge(lower, v => at(joint, v, inwards ? 0 : thick), inwards ? 1 : -1, v1, v2);
+            // which way round: the upper half's middle goes out or in, the lower half's the other way
+            Vector3 middle = at(joint / 2, (v1 + v2) / 2, 0).at, outer = at(joint / 2, (v1 + v2) / 2, 0).out_, below = at((joint + wide) / 2, (v1 + v2) / 2, 0).at, under = at((joint + wide) / 2, (v1 + v2) / 2, 0).out_;
+            if (Vector3.Dot(Vector3.Cross(upper.axis, middle - upper.pivot), outer) < 0 != inwards) upper.axis = -upper.axis;
+            if (Vector3.Dot(Vector3.Cross(lower.axis, below - lower.pivot), under) > 0 != inwards) lower.axis = -lower.axis;
+            lower.on = upper;
+            if (inwards)
+            {
+                // seen along the part: x level to the middle of the opening, y out
+                Vector3 up = at(wide, (v1 + v2) / 2, 0).out_, along = Vector3.Cross(up, upper.axis).normalized;
+                if (Vector3.Dot(along, below - middle) < 0) along = -along;
+                up = (up - along * Vector3.Dot(up, along)).normalized;
+                Vector3 a = lower.pivot - upper.pivot, b = at(wide, (v1 + v2) / 2, 0).at - lower.pivot;
+                float ax = Vector3.Dot(a, along), ay = Vector3.Dot(a, up), bx = Vector3.Dot(b, along), by = Vector3.Dot(b, up);
+                lower.links = new[] { Mathf.Atan2(ay, ax) * Mathf.Rad2Deg, Mathf.Atan2(by, bx) * Mathf.Rad2Deg, Mathf.Sqrt(ax * ax + ay * ay), Mathf.Max(.01f, Mathf.Sqrt(bx * bx + by * by)), ax + bx };
+            }
 
-            // the skin and lining in each slice, from beyond where the upper half will lie to the middle of the opening
-            float beyond = Mathf.Min((a1 - a0) * 1.3f, .2f);
-            float from = Mathf.Min(edge - way * beyond, edge + way * b1), to = Mathf.Max(edge - way * beyond, edge + way * b1);
+            // the slices, from beyond where the door will lie to the middle of the opening
+            Vector3 axis = upper.axis, y = (outer - axis * Vector3.Dot(outer, axis)).normalized, x = Vector3.Cross(y, axis);
+            int sign = inwards ? -1 : 1;                        // turning by a positive angle takes x to y, or away from it
+            x = x * sign;
+            float beyond = Mathf.Min(joint * 1.3f, .2f), from = Mathf.Min(edge - way * beyond, edge + way * wide), to = Mathf.Max(edge - way * beyond, edge + way * wide);
             var own = new List<float> { from, to };
-            foreach (float q in new[] { 0, a0, a1, b0 }) own.Add(edge + way * q);
+            foreach (float q in new[] { 0, gap, joint }) own.Add(edge + way * q);
             List<Line> lines = DoorLines(outside.u, from, to, own, true);
             if (way < 0) lines.Reverse();
             var slices = new List<Slice>();
             for (int i = 0; i < 5; i++)
             {
-                float at = Mathf.Lerp(low, high, .02f + .24f * i); var s = new Slice();
+                float place = Vector3.Dot(axis, Vector3.Lerp(at(0, v1, 0).at, at(0, v2, 0).at, .02f + .24f * i)); var s = new Slice();
                 foreach (Line line in lines)
                 {
-                    Vector3 p = Across(outside, line, axis, at) - origin, r = Across(within, line, axis, at) - origin;
+                    Vector3 p = Across(outside, line, axis, place) - upper.pivot, r = Across(within, line, axis, place) - upper.pivot;
                     s.q.Add((line.at - edge) * way); s.skin.Add(new Vector2(Vector3.Dot(p, x), Vector3.Dot(p, y))); s.lining.Add(new Vector2(Vector3.Dot(r, x), Vector3.Dot(r, y)));
                 }
                 slices.Add(s);
             }
-            // both halves in every slice, closed: outside, and inside
-            List<List<Vector2>> upperIn = slices.ConvertAll(s => Panel(s, a0, a1, thick)), lowerIn = slices.ConvertAll(s => Panel(s, b0, b1, thick));
-            List<List<Vector2>> lowerAll = new List<List<Vector2>>();
-            for (int i = 0; i < slices.Count; i++) { var all = new List<Vector2>(Part(slices[i], slices[i].skin, b0, b1)); var back = new List<Vector2>(lowerIn[i]); back.Reverse(); all.AddRange(back); all.Add(all[0]); lowerAll.Add(all); }
+            float near = Mathf.Min(.05f / around, joint * .25f);         // beside a hinge things are close anyway
+            Vector2 centre = new Vector2(Vector3.Dot(lower.pivot - upper.pivot, x), Vector3.Dot(lower.pivot - upper.pivot, y));
+            upper.furthest = Furthest(slices, (s, off) => inwards ? Part(s, s.lining, -beyond, -off) : Part(s, s.skin, -beyond, -off), s => inwards ? Panel(s, gap, joint, thick) : Part(s, s.skin, gap, joint), Vector2.zero, sign, inwards ? -1 : 1, near);
+            lower.furthest = Furthest(slices, (s, off) => inwards ? Part(s, s.skin, gap, joint - off) : Panel(s, gap, joint - off, thick), s => inwards ? Part(s, s.skin, joint, wide) : Panel(s, joint, wide, thick), centre, -sign, inwards ? 1 : -1, near);
 
-            Vector2 upper0 = Mean(slices, a0, false), upper1 = Mean(slices, a1, false), lower0 = Mean(slices, b0, false), lower1 = Mean(slices, b1, false);
-            float upperWay = Angle(upper1 - upper0), lowerWay = Angle(lower1 - lower0);
-
-            // where the lower half ends: folded over, along the lining, with its inside to it
-            Vector2 lip = Mean(slices, 0, true), along = (Mean(slices, -Mathf.Min(b1 - b0, beyond), true) - lip).normalized, inwards = new Vector2(-along.y, along.x);
-            float folded = Angle(along) - lowerWay;
-            while (folded > 0) folded -= 360;
-            while (folded <= -360) folded += 360;
-            float off = float.MinValue;
-            for (int i = 0; i < slices.Count; i++) off = Mathf.Max(off, Push(Part(slices[i], slices[i].lining, -beyond, 0), lowerIn[i].ConvertAll(p => Turn(p - lower0, folded) + lip), inwards));
-            Vector2 last = lip + inwards * Mathf.Max(0, off);
-
-            // the wall as the lower half meets it on the way: its edge, and the lining behind that
-            var walls = slices.ConvertAll(s => { var wall = new List<Vector2>(Part(s, s.lining, -beyond, 0)); wall.Add(Value(s, 0, false)); return wall; });
-            Vector2 corner = (inwards + (upper1 - upper0).normalized).normalized;
-
-            upper.shifts = new Vector3[Steps + 1]; upper.turns = new float[Steps + 1]; lower.shifts = new Vector3[Steps + 1]; lower.turns = new float[Steps + 1];
-            lower.axis = axis; lower.pivot = origin;
-            // the joint between the halves runs slanting through the wall where the lining is narrower than the skin: the upper half comes out along it
-            Vector2 slant = upper1 - Mean(slices, a1, true), level = (upper1 - upper0).normalized;
-            float aside = Mathf.Clamp(Vector2.Dot(slant, level) / Mathf.Max(1e-4f, Vector2.Dot(slant, new Vector2(-level.y, level.x))), -1, 0) * (thick + Clear);
-            // a door round a sharp corner stays bent: its upper half then keeps clear of the lower one too
-            float apart = 0;
-            float keep = Mathf.Min((thick + Clear) / around, b0);            // the lower half stops this far from the edge, and folds there
-            for (int step = Steps + 1; step-- > 0;)            // from the end, where that is found out
+            if (inwards)
             {
-                float open = (float)step / Steps, slide = Eased(open, .2f, .75f), fold = Eased(open, .5f, 1);
-                // the lower half: along the skin, and over
-                Vector2 one = Mean(slices, b0 - (b0 - keep) * slide, false), two = Mean(slices, b1 - (b0 - keep) * slide, false);
-                float turn = Mathf.Lerp(Turned180(Angle(two - one) - lowerWay), folded, fold);
-                Vector2 end = Vector2.Lerp(one, last, fold);
-                float lift = 0;
-                if (fold > 0) for (int i = 0; i < slices.Count; i++) lift = Mathf.Max(lift, Push(walls[i], lowerAll[i].ConvertAll(p => Turn(p - lower0, turn) + end), corner));
-                Set(lower, step, turn, end + corner * lift - Turn(lower0, turn), x, y);
-                var over = step < Steps ? null : lowerAll.ConvertAll(all => all.ConvertAll(p => Turn(p - lower0, turn) + end + corner * lift));
+                // the folded middle must not reach through the roof of a low bay, or the other wall
+                var round = new List<Vector2>();
+                for (int i = 0; i < 48; i++) { Vector3 p = at(i / 48f, (v1 + v2) / 2, Through).at - upper.pivot; round.Add(new Vector2(Vector3.Dot(p, x), Vector3.Dot(p, y))); }
+                Vector2 tip = centre * (1 + .05f / Mathf.Max(.05f, centre.magnitude));
+                float free = 60;
+                while (free < upper.furthest && Encloses(round, Turn(tip, sign * free))) free += 2.5f;
+                upper.furthest = Mathf.Min(upper.furthest, free);
+            }
 
-                // the upper half: out, then along the skin
-                one = Mean(slices, a0 - a1 * slide, false); two = Mean(slices, a1 - a1 * slide, false);
-                Vector2 out_ = (two - one).normalized;
-                out_ = new Vector2(-out_.y, out_.x);
-                turn = Turned180(Angle(two - one) - upperWay); lift = float.MinValue;
-                Vector2 beside = (two - one).normalized * aside, middle = (one + two) / 2, was = (upper0 + upper1) / 2;
-                for (int i = 0; i < slices.Count; i++)
-                {
-                    float spare = (a1 - a0) * .25f;
-                    lift = Mathf.Max(lift, Push(Part(slices[i], slices[i].skin, Mathf.Max(-beyond, a0 - a1 * slide - spare), a1 - a1 * slide + spare), upperIn[i].ConvertAll(p => Turn(p - was, turn) + middle + beside), out_));
-                }
-                if (over != null) for (int i = 0; i < slices.Count; i++) apart = Mathf.Max(apart, Push(over[i], upperIn[i].ConvertAll(p => Turn(p - was, turn) + middle + beside + out_ * lift), out_));
-                Set(upper, step, turn, middle + (beside + out_ * Mathf.Max(0, lift)) * Eased(open, 0, .2f) + out_ * (apart * fold) - Turn(was, turn), x, y);
+            // the hinges one can see: a pin with a plate on either side, every metre or so
+            float metres = (v2 - v1) * length; int count = Mathf.Clamp(Mathf.RoundToInt(metres / .8f) + 1, 2, 8);
+            float plate = Mathf.Min(.12f / around, joint * .4f), narrow = Mathf.Min((Post - .008f) / around, joint * .24f);
+            if (Mathf.Min(plate, narrow) * around < .012f || metres < .15f) count = 0;                 // no room on a tiny door
+            for (int i = 0; i < count; i++)
+            {
+                float inset = Mathf.Min(.14f / length, (v2 - v1) * .15f), v = Mathf.Lerp(v1 + inset, v2 - inset, (float)i / (count - 1)), broad = Mathf.Min(.09f, metres * .12f);
+                System.Func<float, float, float, Surface[]> strip = (q1, q2, deep) => new[] { at(q1, v, deep), at((q1 + q2) / 2, v, deep), at(q2, v, deep) };
+                float wallDeep = inwards ? Through : 0, edgeDeep = inwards ? thick : 0, jointDeep = inwards ? 0 : thick, bevel = .002f / around;
+                Plate(body.ends, upper, strip(-bevel, -plate, wallDeep), inwards, broad, true);
+                Plate(upper.mesh, upper, strip(gap + bevel, gap + (inwards ? narrow : plate), edgeDeep), inwards, broad, false);
+                Plate(upper.mesh, lower, strip(joint - gap / 2 - bevel, joint - gap / 2 - (inwards ? plate : narrow), jointDeep), !inwards, broad, true);
+                Plate(lower.mesh, lower, strip(joint + gap / 2 + bevel, joint + gap / 2 + (inwards ? plate : narrow), jointDeep), !inwards, broad, false);
             }
         }
 
-        static void Set(Door door, int step, float turn, Vector2 shift, Vector3 x, Vector3 y) { door.turns[step] = turn; door.shifts[step] = x * shift.x + y * shift.y; }
+        static bool Cross(List<Vector2> one, List<Vector2> two)
+        {
+            System.Func<Vector2, Vector2, Vector2, bool> left = (a, b, p) => (b.x - a.x) * (p.y - a.y) > (b.y - a.y) * (p.x - a.x);
+            for (int i = 0; i + 1 < one.Count; i++)
+                for (int k = 0; k + 1 < two.Count; k++)
+                    if (left(one[i], one[i + 1], two[k]) != left(one[i], one[i + 1], two[k + 1]) && left(two[k], two[k + 1], one[i]) != left(two[k], two[k + 1], one[i + 1])) return true;
+            return false;
+        }
 
-        static float Eased(float at, float from, float to) { at = Mathf.Clamp01((at - from) / (to - from)); return at * at * (3 - 2 * at); }
+        static bool Encloses(List<Vector2> round, Vector2 p)
+        {
+            bool inside = false;
+            for (int i = 0, j = round.Count - 1; i < round.Count; j = i++)
+                if (round[i].y > p.y != round[j].y > p.y && p.x < (round[j].x - round[i].x) * (p.y - round[i].y) / (round[j].y - round[i].y) + round[i].x) inside = !inside;
+            return inside;
+        }
 
-        static float Angle(Vector2 v) { return Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg; }
+        struct Surface { public Vector3 at, out_; }
 
-        static float Turned180(float degrees) { return Mathf.Repeat(degrees + 180, 360) - 180; }
+        // a door's hinge line, along these places from one end of the door to the other, standing a pin's radius off the outermost of them
+        static void Hinge(Door door, System.Func<float, Surface> line, int outwards, float v1, float v2)
+        {
+            Vector3 one = line(v1).at, two = line(v2).at, off = line((v1 + v2) / 2).out_ * outwards;
+            door.axis = (two - one).normalized;
+            off = (off - door.axis * Vector3.Dot(off, door.axis)).normalized;
+            float beyond = 0;
+            for (int i = 0; i <= 12; i++) beyond = Mathf.Max(beyond, Vector3.Dot(line(Mathf.Lerp(v1, v2, i / 12f)).at - one, off));
+            door.pivot = one + off * (beyond + Pin);
+        }
+
+        // how far a half can turn about its hinge before it comes near what it folds against. solid and moving are the two faces, side the way to be clear in
+        static float Furthest(List<Slice> slices, System.Func<Slice, float, List<Vector2>> solid, System.Func<Slice, List<Vector2>> moving, Vector2 centre, int turn, int side, float near)
+        {
+            List<List<Vector2>> still = slices.ConvertAll(s => solid(s, near)), whole = slices.ConvertAll(s => solid(s, 0)), closed = slices.ConvertAll(s => moving(s));
+            float last = 180;
+            for (int i = 0; i < slices.Count; i++)
+            {
+                List<Vector2> wall = still[i];
+                Vector2 along = (wall[wall.Count - 1] - wall[0]).normalized, clear = new Vector2(-along.y, along.x) * side;
+                for (float angle = 20; angle < last; angle += 2.5f)
+                {
+                    List<Vector2> there = closed[i].ConvertAll(p => Turn(p - centre, turn * angle) + centre);
+                    if (Push(wall, there, clear) > 0 || Push(whole[i], there, clear) > Clear + 1e-4f || Cross(whole[i], there)) { last = angle - 2.5f; break; }
+                }
+            }
+            return last;
+        }
+
+        // half a hinge: a plate that lies on a surface and reaches to the pin, and its share of the pin
+        static void Plate(MeshData mesh, Door hinge, Surface[] on, bool inside, float broad, bool ends)
+        {
+            Vector3 axis = hinge.axis, pin = hinge.pivot + axis * Vector3.Dot(on[0].at - hinge.pivot, axis);
+            int side = inside ? -1 : 1;
+            var low = new List<Vector3> { pin }; var up = new List<Vector3> { on[0].out_ * side * Leaf };
+            foreach (Surface s in on) { low.Add(s.at - s.out_ * side * .001f); up.Add(s.out_ * side * (Leaf + .001f)); }
+            var ring = new List<Vector3[]>();
+            for (int i = 0; i < low.Count; i++)
+            {
+                Vector3 half = axis * (broad / 2);
+                ring.Add(new[] { low[i] - half, low[i] + half, low[i] + half + up[i], low[i] - half + up[i] });
+            }
+            Bar(mesh, ring);
+            // the pin: its middle on one half, its ends on the other
+            Vector3 a = (hinge.axis.x * hinge.axis.x < .5f ? Vector3.Cross(axis, new Vector3(1, 0, 0)) : Vector3.Cross(axis, new Vector3(0, 0, 1))).normalized, b = Vector3.Cross(axis, a);
+            foreach (Vector2 piece in ends ? new[] { new Vector2(-.5f, -.18f), new Vector2(.18f, .5f) } : new[] { new Vector2(-.17f, .17f) })
+            {
+                var bar = new List<Vector3[]>();
+                foreach (float place in new[] { piece.x, piece.y })
+                {
+                    var round = new Vector3[8];
+                    for (int k = 0; k < 8; k++) round[k] = pin + axis * (place * broad) + (a * Mathf.Cos(k * Mathf.PI / 4) + b * Mathf.Sin(k * Mathf.PI / 4)) * Pin;
+                    bar.Add(round);
+                }
+                Bar(mesh, bar);
+            }
+        }
+
+        // a closed bar through rings of 4 or 8 corners
+        static void Bar(MeshData mesh, List<Vector3[]> rings)
+        {
+            int n = rings[0].Length, before = mesh.vertices.Count;
+            Vector3 first = Middle(rings[0]), last = Middle(rings[rings.Count - 1]), way = Middle(rings[1]) - first;
+            // which way round the corners run
+            bool turned = Vector3.Dot(Vector3.Cross(rings[0][1] - rings[0][0], rings[0][2] - rings[0][0]), way) < 0;
+            System.Action<Vector3, Vector3, Vector3, Vector3> face = (a, b, c, d) => { if (turned) Flat(mesh, d, c, b, a); else Flat(mesh, a, b, c, d); };
+            for (int r = 0; r + 1 < rings.Count; r++) for (int k = 0; k < n; k++) face(rings[r][k], rings[r][(k + 1) % n], rings[r + 1][(k + 1) % n], rings[r + 1][k]);
+            Vector3[] front = rings[0], back = rings[rings.Count - 1];
+            for (int k = 1; k + 2 < n; k += 2) { face(front[0], front[k + 2], front[k + 1], front[k]); face(back[0], back[k], back[k + 1], back[k + 2]); }
+            // all of it in the colour of the seam between two panels, dark on most skins, so that it stands out
+            for (int i = before; i < mesh.uv.Count; i++) mesh.uv[i] = new Vector2(.0029f, .26f);
+        }
+
+        static Vector3 Middle(Vector3[] ring) { Vector3 all = Vector3.zero; foreach (Vector3 v in ring) all += v; return all / ring.Length; }
 
         static Vector2 Turn(Vector2 v, float degrees)
         {
@@ -423,13 +515,6 @@ namespace KerbachEngineering.Shapes
             List<Vector2> of = lining ? s.lining : s.skin;
             for (int i = 0; i + 1 < s.q.Count; i++) if (q <= s.q[i + 1]) return Vector2.Lerp(of[i], of[i + 1], Mathf.Clamp01((q - s.q[i]) / Mathf.Max(1e-9f, s.q[i + 1] - s.q[i])));
             return of[of.Count - 1];
-        }
-
-        static Vector2 Mean(List<Slice> slices, float q, bool lining)
-        {
-            Vector2 all = Vector2.zero;
-            foreach (Slice s in slices) all += Value(s, q, lining);
-            return all / slices.Count;
         }
 
         // a stretch of the skin or lining
