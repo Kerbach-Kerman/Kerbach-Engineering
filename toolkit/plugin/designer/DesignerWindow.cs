@@ -12,7 +12,7 @@ namespace KerbachEngineering
 {
     public class DesignerWindow
     {
-        const float Wide = 660, Pad = 12, Inner = Wide - 2 * Pad, SketchHigh = 236, TabHigh = 27, BodyHigh = 212, DialHigh = 60, Gap = 5, Button = 27, Tall = 43, Label = 92;
+        const float Wide = 660, Pad = 12, Inner = Wide - 2 * Pad, SketchHigh = 236, TabHigh = 27, BodyHigh = 232, DialHigh = 60, Gap = 5, Button = 27, Tall = 43, Label = 92;
         static readonly Rect SidePlace = new Rect(14, 30, 400, 176), FrontPlace = new Rect(432, 22, 192, 190);
         const string Orange = "#ff9955";
         static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
@@ -262,7 +262,7 @@ namespace KerbachEngineering
 
         void DrawRows(Rect body, DesignTab shown)
         {
-            float y = body.y + 8, x = body.x + 8;
+            float y = body.y + 8, x = body.x + 8, step = shown.rows.Count > 7 ? 28 : 32;           // closer together if there are many
             foreach (Row row in shown.rows)
             {
                 GUI.Label(new Rect(x, y, Label, 25), row.title);
@@ -275,7 +275,7 @@ namespace KerbachEngineering
                     to = Mathf.Clamp(Mathf.Round(to / row.step) * row.step, row.least, row.most);
                     if (Mathf.Abs(to - value) > row.step / 2) Change(family.Set(design, row.key, to.ToString("0.###", Plain)), row.key);
                     GUI.Label(new Rect(left + 292, y, room - 292, 25), row.text);
-                    y += 32; continue;
+                    y += step; continue;
                 }
                 if (row.options == null) { GUI.Label(new Rect(left, y, room, 25), row.text); y += 32; continue; }
                 y = DrawOptions(row, left, y, room) + 6;
@@ -289,7 +289,7 @@ namespace KerbachEngineering
             foreach (Option option in row.options)
             {
                 string why = Reason(row, option), below = why ?? (option.hint != null ? option.hint : null); bool on = option.value == value;
-                float wide = Mathf.Max(option.title.Length < 3 ? 40 : 58, 18 + option.title.Length * 7.4f); if (tall && below != null) wide = Mathf.Max(wide, 14 + below.Length * 5.9f);
+                float wide = Mathf.Max(option.title.Length < 3 ? 40 : 58, 18 + option.title.Length * 7.4f); if (tall && below != null) wide = Mathf.Max(wide, 14 + below.Length * 6.6f);
                 if (x > left && x + wide > left + room) { x = left; y += high + Gap; }
                 GUI.enabled = why == null || on;
                 if (GUI.Toggle(new Rect(x, y, wide, high), on, tall && below != null ? option.title + "\n" + Small(below) : option.title, GUI.skin.button) && !on) Choose(row.key, option.value);
@@ -392,7 +392,7 @@ namespace KerbachEngineering
                 if (GUI.Button(new Rect(right.xMax - 250, y, 250, 27), Warned(words))) listing = !listing;
                 return;
             }
-            GUI.Label(right, warning != null ? Warned(warning) : family.Note(design));
+            GUI.Label(right, warning != null ? Warned(warning) : Small(family.Note(design)));
         }
     }
 }

@@ -44,7 +44,8 @@ namespace KerbachEngineering
                 EngineDesign d = EngineDesign.Parse(design);
                 int era = Enumerable.Range(0, 5).OrderBy(e => Math.Abs(e - d.era)).FirstOrDefault(e => EngineRack.Blocked(EngineFamily.PartName(d.layout, e)) == null);
                 if (EngineRack.Blocked(EngineFamily.PartName(d.layout, era)) != null) return "No engine can be designed yet";
-                d.era = era; design = Window.Swapped(d.ToString());
+                if (d.era != era) { d.era = era; design = d.ToString(); }
+                design = Window.Swapped(design);
             }
             Part now; string problem = Put(part, design, out now);
             if (problem != null) return problem;
@@ -109,19 +110,13 @@ namespace KerbachEngineering
 
         public static void Forget() { target = null; craftId = 0; Window.Forget(); }
 
-        // ---- where to begin: a design like the finished engine that is there now. Its figures then come from the choices, not from the real engine
-
-        static readonly Dictionary<string, string> Like = new Dictionary<string, string> {
-            { "jupiter7", "era:1 per:9 banks:1 lit:3.2 sup:0 cool:open blades:2 dia:2.7 cowl:0" }, { "r1340", "era:1 per:9 banks:1 lit:2.4 sup:0 cool:open blades:2 dia:2.7 cowl:4" }, { "m62", "era:2 per:9 banks:1 lit:3.3 sup:1 blades:3 dia:2.8 cowl:6" },
-            { "bmw132", "era:2 per:9 banks:1 lit:3.1 sup:1 blades:3 dia:3.2 cowl:4" }, { "mercury", "era:2 per:9 banks:1 lit:2.8 sup:1 blades:3 dia:3.2 cowl:5" }, { "r1820", "era:2 per:9 banks:1 lit:3.3 sup:1 blades:3 dia:3.4 cowl:1" },
-            { "a74", "era:1 per:7 banks:2 lit:2.2 sup:1 blades:3 dia:2.8 cowl:5" }, { "sakae12", "era:2 per:7 banks:2 lit:2 sup:1 blades:3 dia:2.9 cowl:7" }, { "r1830", "era:2 per:7 banks:2 lit:2.1 sup:1 blades:3 dia:3 cowl:1" }, { "hercules", "era:3 per:7 banks:2 lit:2.8 sup:1 blades:4 dia:3.9 cowl:3" },
-            { "bmw801", "era:2 per:7 banks:2 lit:3 sup:2 cool:fan blades:3 dia:3.3 cowl:2" }, { "ash82", "era:3 per:7 banks:2 lit:2.9 sup:2 blades:3 dia:3.1 cowl:6" }, { "r2800", "era:2 per:9 banks:2 lit:2.6 sup:2 blades:3 dia:4.1 cowl:1" }, { "r2800.four", "era:3 per:9 banks:2 lit:2.6 sup:2 blades:4 dia:4 cowl:1" },
-            { "centaurus", "era:3 per:9 banks:2 lit:3 sup:2 blades:5 dia:3.9 cowl:3" }, { "r3350", "era:4 per:9 banks:2 lit:3 sup:2 blades:4 dia:4.1 cowl:3" } };
+        // ---- where to begin: a design like the finished engine that is there now (EnginePresets.cs). Its figures then come from the choices
 
         static string Begin(Part part)
         {
-            string design, name = part.partInfo == null ? "" : part.partInfo.name.Replace('_', '.');
-            return name.StartsWith("kerbach.") && Like.TryGetValue(name.Substring(8), out design) ? EngineDesign.Parse(design).ToString() : null;
+            string name = part.partInfo == null ? "" : part.partInfo.name.Replace('_', '.');
+            EnginePreset like = EnginePreset.All.FirstOrDefault(p => p.part.Replace('_', '.') == name);
+            return like == null ? null : like.design;
         }
 
         // ---- the player's own presets, in a file beside the plugin's other settings

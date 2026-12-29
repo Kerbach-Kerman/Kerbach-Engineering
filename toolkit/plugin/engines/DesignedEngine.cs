@@ -83,7 +83,7 @@ namespace KerbachEngineering
             foreach (string name in new[] { "Core", "Cylinders", "Bare", "Cowl", "Hub", "Blades", "Blur", "Hub2", "Blades2", "Blur2" })
             {
                 PartMesh data; model.meshes.TryGetValue(name, out data);
-                Show(name, name == "Bare" && !(d.cowl == 0 || d.Cowling.ring) ? null : data);       // the engine's mount is inside a long cowl
+                Show(name, data);
             }
             Put("PropSpin", model.hub); Put("PropSpin2", d.contra == 1 ? model.hub2 : model.hub);
             Put("thrustTransform", model.hub); Put("Intake", model.hub); Put("exhaustTransform", model.exhaust);

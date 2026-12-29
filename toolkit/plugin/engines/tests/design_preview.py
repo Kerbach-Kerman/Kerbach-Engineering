@@ -1,5 +1,5 @@
 """Renders designed engines without KSP. Usage: python design_preview.py DUMP.json OUT.jpg [WIDTH HEIGHT COLUMNS]     (DUMP.json from DesignDump.cs)
-An entry "part:FILE.mu:LOOK" on its own line of the environment variable BESIDE puts a finished engine first, for comparing. VIEW=rear, side or front (usual). BLUR=1 shows the disc."""
+An entry "part:FILE:LOOK" on its own line of the environment variable BESIDE puts a finished engine first, for comparing. VIEW=rear, side or front (usual). BLUR=1 shows the disc."""
 import sys, os, json, math
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE+'/../../../showcase')
 import kit, bpy

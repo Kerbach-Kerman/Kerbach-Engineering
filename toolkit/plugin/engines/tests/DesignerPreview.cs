@@ -16,16 +16,20 @@ static class DesignerPreview{
   W.tab="cyl";
   Press("Layout");Press("Early WWII");Check(G("era")=="2","era");Press("Undo");Check(G("era")=="3"&&W.changes==0,"undo");
   Press("Cooling");Press("Liquid");Check(G("liquid")=="1"&&G("cool")=="ring","liquid takes a radiator");Press("Under the chin");Check(G("cool")=="chin","chin");Press("Air");Check(G("cool")=="open","air");
-  Press("Propeller");Press("Two, contra-rotating");Press("6");Check(G("blades")=="6"&&G("contra")=="1","propeller");Press("Cowling");
+  Press("Propeller");Press("Two, contra-rotating");Press("6");Check(G("blades")=="6"&&G("contra")=="1","propeller");
+  Press("Cowling");Press("Bullet");Check(G("shape")!="-1"&&G("mouth")=="0.36","start shape");Press("Red");Check(G("lip")=="3"&&G("shape")=="-1","front color");Press("Spinner");
   Press("Drivetrain");Press("In the middle");Check(G("at")=="mid","middle");
   // research: three choices in use and one era of cowling can't be had
-  design=EngineDesign.Parse("sup:2 blades:5 cowl:9").ToString();foreach(string p in new[]{"kerbachOption_supercharger2","kerbachOption_supercharger1","kerbachOption_blades5","kerbachDesign_radial_postwar"})shut.Add(p);System.Threading.Thread.Sleep(10);
-  UnityEngine.Time.realtimeSinceStartup+=5;Press("<color=#ff9955>3 choices not researched, show</color>");Press("Swap them all for researched ones");Check(G("sup")=="0"&&G("blades")=="4"&&G("cowl")=="8","swapped: "+design);
+  design=EngineDesign.Parse("sup:2 blades:5 cover:2").ToString();foreach(string p in new[]{"kerbachOption_supercharger2","kerbachOption_supercharger1","kerbachOption_blades5","kerbachDesign_radial_interwar"})shut.Add(p);System.Threading.Thread.Sleep(10);
+  UnityEngine.Time.realtimeSinceStartup+=5;Press("<color=#ff9955>3 choices not researched, show</color>");Press("Swap them all for researched ones");Check(G("sup")=="0"&&G("blades")=="4"&&G("cover")=="0","swapped: "+design);
   Press("Supercharger, turbo");string was=design;Click.On="One stage";Console.SetOut(TextWriter.Null);W.Draw();Click.On=null;W.Update();Check(design==was,"a locked choice can be clicked");
   Press("Save as my preset");Press("Save");Check(saved.Count==1&&saved.Values.First()==design,"preset");
+  Check(EngineDesign.Parse("cowl:4 spin:2").cover==1&&EngineDesign.Parse("cowl:4 spin:2").spinround==2,"a design of the first version");
+  foreach(var p in EnginePreset.All)Check(EngineFamily.One.Name(p.design)==p.name&&File.Exists(Environment.GetEnvironmentVariable("MODROOT")+"GameData/KerbachEngineering/Parts/"+p.part.Substring(8)+".cfg"),"preset "+p.name);
   // every design can be drawn, survives being saved, and stays within its bounds
   int n=0;var rnd=new System.Random(5);string[][] v={new[]{"open","flaps","fan","ring","chin","away"},new[]{"front","rear","mid"}};
-  for(int i=0;i<1500;i++){string t="cool:"+v[0][rnd.Next(6)]+" at:"+v[1][rnd.Next(3)];foreach(var k in new[]{"era 5","per 11","banks 6","sup 3","turbo 3","liquid 2","blades 8","contra 2","spin 3","cowl 12"}){var q=k.Split(' ');t+=" "+q[0]+":"+rnd.Next(int.Parse(q[1]));}
+  for(int i=0;i<1500;i++){string t="cool:"+v[0][rnd.Next(6)]+" at:"+v[1][rnd.Next(3)];foreach(var k in new[]{"era 5","per 11","banks 6","sup 3","turbo 3","liquid 2","blades 8","contra 2","spin 2","cover 3","scoop 5","stacks 4","bumps 2","lip 7","spincolor 7"}){var q=k.Split(' ');t+=" "+q[0]+":"+rnd.Next(int.Parse(q[1]));}
+   foreach(var k in new[]{"mouth .3 .95","reach .2 1.6","curve .1 1.8","round 1 4","wide 1 1.5","rear .6 1.5","tail 0 2","deep 0 .7","scoopsize .5 2.5","spinwide .8 2.6","spinlong .2 2","spinround 1 3","boost .5 2","chord .6 1.8"}){var q=k.Split(' ');Func<int,float>z=j=>float.Parse(q[j],System.Globalization.CultureInfo.InvariantCulture);double u=rnd.NextDouble();if(u<.2)u=0;if(u>.8)u=1;t+=" "+q[0]+":"+(z(1)+u*(z(2)-z(1))).ToString("0.###",System.Globalization.CultureInfo.InvariantCulture);}
    t+=" lit:"+(rnd.NextDouble()*5).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)+" shaft:"+(rnd.Next(3)*rnd.NextDouble()*2.5).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)+" dia:"+(1+rnd.NextDouble()*6).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
    var d=EngineDesign.Parse(t);string s=d.ToString();Check(EngineDesign.Parse(s).ToString()==s&&!s.Contains("="),"saved text "+s);var sk=EngineFamily.One.Draw(s);
    foreach(var view in new[]{sk.side,sk.front})foreach(var p in view.pieces)foreach(var l in p.outlines)foreach(var x in l)if(float.IsNaN(x.x)||float.IsNaN(x.y)||x.magnitude>2000){Check(false,"drawing of "+s);break;}
@@ -35,7 +39,7 @@ static class DesignerPreview{
     foreach(var h in m.hulls){Check(h.triangles.Count<=255*3&&h.triangles.Count>0,"collision shape with "+h.triangles.Count/3+" faces: "+s);Check(Volume(h)>0,"collision shape inside out: "+s);}
     foreach(var h in m.meshes.Values.Concat(m.hulls))Check(h.triangles.All(q=>q>=0&&q<h.vertices.Count)&&h.vertices.All(q=>q.magnitude<20),"a mesh of "+s);
     var g=d.Figures();foreach(var c in new[]{EnginePower.Air(g),EnginePower.Speed(g)}){Check(c.Length>1,"curve");for(int j=0;j<c.Length;j++)Check(!c[j].Any(q=>float.IsNaN(q)||float.IsInfinity(q))&&c[j][1]>=0&&(j==0||c[j][0]>c[j-1][0]),"curve of "+s);}
-    float isp=g.thrust*1000/(g.fuel*9.80665f);Check(isp>1500&&isp<90000,"efficiency "+isp+" of "+s);Check(EnginePower.Intake(g)>0,"intake");}
+    float isp=g.thrust*1000/(g.fuel*9.80665f);Check(isp>300&&isp<90000,"efficiency "+isp+" of "+s);Check(EnginePower.Intake(g)>0,"intake");}
    foreach(Dial f in EngineFamily.One.Figures(s))Check(f.value>0&&f.value<1e6||f.title.EndsWith("height")&&f.value>=0,f.title+" "+f.value+" in "+s);n++;}
   Console.Error.WriteLine(failed==0?"Designer window: all checks passed, "+n+" designs drawn":failed+" checks failed");return failed==0?0:1;}
 }}

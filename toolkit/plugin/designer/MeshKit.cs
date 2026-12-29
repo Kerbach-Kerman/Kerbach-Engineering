@@ -55,6 +55,8 @@ namespace KerbachEngineering.Design
         readonly List<Vector3> points = new List<Vector3>();
         readonly List<Vector2> spots = new List<Vector2>();
         readonly List<int> starts = new List<int>();
+        /// <summary>Moves every corner made so far.</summary>
+        public void Change(Func<Vector3, Vector3> to) { for (int i = 0; i < points.Count; i++) points[i] = to(points[i]); }
         public int Faces { get { return starts.Count; } }
 
         /// <summary>One face of three or more corners, anticlockwise seen from outside.</summary>
