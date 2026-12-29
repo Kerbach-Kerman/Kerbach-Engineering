@@ -9,6 +9,8 @@ ke_ww2early to the end of 1942, ke_ww2late 1943 to 1945, ke_postwar after that.
 Country (two joined by + when both really built or used it) = where it was designed or, for a licensed type, whose version it is; '' for ammo that guns of several countries share.
 """
 import glob, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import engine_choices
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
 ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile radar'.split()
@@ -16,6 +18,7 @@ ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile radar'.split
 # role: part name, era, country (two countries: uk+us)
 PARTS = {name: (era, country, role) for role, table in dict(
     engine='''
+        kerbachEngine_propeller ww1;    kerbachEngine_jet ww2late;
         kerbach_clerget9b ww1 fr;       kerbach_oberursel ww1 de;      kerbach_mercedes_d3a ww1 de;  kerbach_hispano8be ww1 fr
         kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_liberty_pusher ww1 us; kerbach_a74 interwar it
         kerbach_r1830 ww2early us;      kerbach_r1820 ww2early us;     kerbach_v1710 ww2early us;    kerbach_r2800 ww2early us
@@ -129,7 +132,7 @@ def tagged(text):
             line = re.sub(r'\s+ke_\w+', '', line.rstrip())+' '+words(name); inpart = False
         out.append(line)
     assert not inpart, f'{name} has no tags line'
-    return '\n'.join(out)
+    return engine_choices.member('\n'.join(out))                # the engine window's MODULE
 
 
 if __name__ == '__main__':

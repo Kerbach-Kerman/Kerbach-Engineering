@@ -47,10 +47,10 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**228 parts** so far. Click a heading to open its list.
+**230 parts** so far. Click a heading to open its list.
 
 <details>
-<summary><b>Propeller engines</b> (35)</summary>
+<summary><b>Propeller engines</b> (36)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -61,6 +61,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Liberty L-12 Pusher Propeller Engine | USA | WWI | The same big twelve-cylinder engine turned round, so that its propeller pushes from behind. |
 | Mercedes D.IIIa Inline Engine | Germany | WWI | Six tall cylinders in a row, cooled by water and left standing in the wind because nobody saw the point of hiding them. |
 | Oberursel UR.II Rotary Engine | Germany | WWI | Nine cylinders, 110 horsepower, and none of it stands still: the crankshaft is bolted to the aircraft, and the engine whirls round it together with the wooden propeller. |
+| Propeller Engine Mount |  | WWI | One mount for 35 propeller engines, from the rotaries of the First World War to a turboprop with 14,795 horses. |
 | BMW VI Propeller Engine | Germany | Interwar | Two banks of six separate cylinders, no supercharger and no gearing: 47 litres turning a big two-blade propeller straight off the crankshaft at 1,700 revolutions. |
 | Fiat A.74 Propeller Engine | Italy | Interwar | Fourteen cylinders in two rows and 858 horsepower, from the last of the great biplane fighters. |
 | Jupiter VII Propeller Engine | UK, Germany, USSR | Interwar | Nine big cylinders out in the wind, each with its own little fairing, and a wooden propeller. |
@@ -93,13 +94,14 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Jet, turboprop and rocket engines</b> (13)</summary>
+<summary><b>Jet, turboprop and rocket engines</b> (14)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
 | HWK 109-509A Rocket Motor | Germany | WWII, from 1943 | The throttleable rocket that pushed the Me 163B Komet up to altitude in minutes, and emptied its tanks almost as fast. |
 | J31 Turbojet | USA | WWII, from 1943 | The first jet engine to be mass-produced in the United States. |
 | J33 Turbojet | USA | WWII, from 1943 | The big American centrifugal turbojet that made the first jet fighter in regular United States service a success. |
+| Jet Engine Mount |  | WWII, from 1943 | One mount for 11 jet engines, and a rocket for the impatient. |
 | Jumo 004 Turbojet | Germany | WWII, from 1943 | One of the first jet engines built in large numbers. |
 | Ne-20 Turbojet | Japan | WWII, from 1943 | Japan's first jet engine to fly an aircraft, designed in a hurry from little more than a drawing. |
 | Welland Turbojet | UK | WWII, from 1943 | The first British jet engine to go to war. |
