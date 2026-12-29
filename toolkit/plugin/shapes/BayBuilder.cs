@@ -471,7 +471,7 @@ namespace KerbachEngineering.Shapes
         static void Bar(MeshData mesh, List<Vector3[]> rings)
         {
             int n = rings[0].Length, before = mesh.vertices.Count;
-            Vector3 first = Middle(rings[0]), last = Middle(rings[rings.Count - 1]), way = Middle(rings[1]) - first;
+            Vector3 way = Middle(rings[1]) - Middle(rings[0]);
             // which way round the corners run
             bool turned = Vector3.Dot(Vector3.Cross(rings[0][1] - rings[0][0], rings[0][2] - rings[0][0]), way) < 0;
             System.Action<Vector3, Vector3, Vector3, Vector3> face = (a, b, c, d) => { if (turned) Flat(mesh, d, c, b, a); else Flat(mesh, a, b, c, d); };
