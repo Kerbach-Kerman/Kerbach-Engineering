@@ -257,7 +257,9 @@ namespace KerbachQA
                 Part loose = null;
                 for (float from = Time.time; ReferenceEquals(loose, null) && Time.time - from < 4;)
                 {
-                    Reach.Call(manager, "FireMissile");
+                    // BDArmory threw an error of its own after the Lancaster's last bomb: note it and see whether the bomb went
+                    try { Reach.Call(manager, "FireMissile"); }
+                    catch (System.Reflection.TargetInvocationException e) { result.Notes.Add("BDArmory's own error while bomb " + (dropped + 1) + " went: " + e.InnerException.Message); }
                     for (int i = 0; i < 10 && ReferenceEquals(loose, null); i++)
                     {
                         yield return new WaitForFixedUpdate();
