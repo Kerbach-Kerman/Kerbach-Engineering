@@ -15,7 +15,8 @@ def shape():
             (.82, -.155, 1.48, -.20, 2.06, -.24, 2.9, -.275, L, -.30), (.82, -.33, 1.48, -.42, 2.6, -.49, L, -.55), (1.14, -.53, 2.06, -.66, 3.1, -.745, L, -.80), (2.06, -.80, 2.9, -.87, L, -.94)][1:]
     b = body(T, L, [0, .0204, .042, .075, .13, .20, .29, .40, .52, .65, .765, .80, .95, 1.12, 1.30, 1.48, 1.68, 1.9, 2.15, 2.4, 2.65, 2.9, 3.15, 3.4, 3.65, 3.95, 4.25, 4.55, L], 5, 19,
         windows=[('net', rect(-.1, .765/L, -.1, 1.1), 0, 'glass'), ('side', ((1.13, .50), (1.42, .51), (1.42, .05), (1.24, .05), (1.10, .13), (1.075, .30)), .05, 'glass'), ('side', rect(1.84, 2.23, .06, .36), .075, 'glass'), ('side', rect(2.41, 2.80, .06, .36), .075, 'glass'),
-                 ('top', ((.96, 0), (.96, .12), (1.34, .12), (1.34, 0)), 0, 'glass'), ('top', half, 0, 'hole')],
+                 ('top', ((.96, 0), (.96, .12), (1.34, .12), (1.34, 0)), 0, 'glass'), ('top', half, 0, 'hole'), ('bottom', [(CHIN[0]+x-2.03, y) for x, y in circle(CHIN[2], 48) if y >= -1e-9], 0, 'hole')],      # the last one: the belly behind the chin mount hangs lower than the mount, so it is cut out round it
+       
         lines=[('side', curve(q), 1) for q in long]+[('side', ((x, a), (x, c)), 2) for x, a, c in ((.815, -.69, .70), (1.48, -.90, .90), (2.9, -1.05, 1.0), (4.2, -1.1, .96))]+[('side', ((2.06, -1.0), (2.06, -.24)), 1), ('side', ((3.38, .92), (3.34, 1.02)), 0),
                ('bottom', ((3.42, .20), (3.98, .20), (3.98, .72), (3.42, .72), (3.42, .20)), 1), ('bottom', ((1.6, .35), (L, .35)), 1)],
         rivets=[('side', ((x, a), (x, c))) for x, a, c in ((1.0, -.5, .7), (1.24, -.8, 0), (1.76, -.9, .95), (2.32, -1.0, 1.0), (2.6, -1.0, 1.05), (3.2, -1.05, .95), (3.55, -1.05, .9), (3.87, -1.05, .93), (4.5, -1.05, .95), (4.8, -1.05, .95))])
@@ -57,9 +58,9 @@ def furnish(s):
     f2 = -.62; s.floor(.92, 3.30, f2, 'wood', 8); s.seat(1.42, 0, .42, 'green', high=.42, floor=f2)
     b.block(S('black'), .78, .98, -.10, .10, -.52, -.34); b.tube(S('black'), [(.86, 0, -.34), (.84, 0, -.12)], .085, 12); b.block(S('steel'), .80, .96, .05, .17, -.28, -.14); b.tube(S('black'), [(.92, 0, -.14), (1.00, 0, -.02)], .032, 10); b.tube(S('brass'), [(.86, .17, -.21), (.86, .21, -.21)], .04, 10)
     w = s.fit(1.02, 1.42, -.30, .04); b.block(S('crackle'), 1.02, 1.42, -w, -w+.16, -.30, .04); [s.dial(n, 1.424, -w+.08, z, .036) for n, z in (('airspeed', -.03), ('altimeter', -.12))]; s.levers(1.12, -w+.10, .04, ('red', 'black'), tall=.09)
-    for x0, x1 in ((1.90, 2.32), (2.32, 2.74)): w = s.fit(x0, x1, -.03, 0); b.block(S('wood'), x0, x1, -w, -.42, -.03, 0)
-    w = s.wide(2.2, 0); b.face([b.at(x, y, .004) for x, y in ((2.0, -w+.12), (2.0, -.48), (2.5, -.48), (2.5, -w+.12))], [office('card', *q) for q in ((.05, .2), (.05, .8), (.95, .8), (.95, .2))], V((0, -1, 0)))
-    b.tube(S('steel'), [(2.70, -.50, -.03), (2.70, -.50, f2)], .015, 6); s.seat(2.72, -.62, .42, 'green', high=.36, floor=f2); s.dial('compass', 1.905, -.60, .10, .05); b.block(S('black'), 1.86, 1.905, -.68, -.52, .0, .18)
+    for x0, x1 in ((1.90, 2.20), (2.20, 2.50)): w = s.fit(x0, x1, -.03, 0); b.block(S('wood'), x0, x1, -w, -.42, -.03, 0)
+    w = s.wide(2.2, 0); b.face([b.at(x, y, .004) for x, y in ((1.97, -w+.12), (1.97, -.48), (2.45, -.48), (2.45, -w+.12))], [office('card', *q) for q in ((.05, .2), (.05, .8), (.95, .8), (.95, .2))], V((0, -1, 0)))
+    b.tube(S('steel'), [(2.46, -.50, -.03), (2.46, -.50, f2)], .015, 6); s.seat(2.72, -.62, .42, 'green', high=.36, floor=f2); s.dial('compass', 1.905, -.60, .10, .05); b.block(S('black'), 1.86, 1.905, -.68, -.52, .0, .18)
     for x in (1.70, 2.10, 2.50): w = s.fit(x, x+.30, -.62, -.28); b.block(S('green'), x, x+.30, w-.24, w, -.62, -.28)                                    # ammunition boxes
     w = s.fit(2.9, 3.2, -.3, .25); [b.tube(S('yellow'), [(2.95+.14*i, w-.09, -.30), (2.95+.14*i, w-.09, .25)], .06, 10) for i in range(2)]
     return [('Pilot', (ex, -.42, ez), False), ('CoPilot', (ex, .42, ez), False), ('Bombardier', (1.42, 0, .42), False), ('Navigator', (2.72, -.62, .42), False)]
@@ -70,9 +71,10 @@ def outside(s, P):
     s.fr.tube(P('metal'), [(3.06, 0, 1.165), (3.32, 0, 1.43)], .013, 6); v = s.body.crease[0][0]; e = [tuple(s.body.at(x, v)) for x in np.linspace(.13, .775, 12)]
     s.fr.tube(P('metal'), [(x, -y, z) for x, y, z in e[::-1]]+e, .007, 6)
     # flat round mount under the nose, closed, where the G has its chin turret: a turret of the mod snaps on there
-    c, z, r = CHIN; n = 48; at = [(math.cos(2*math.pi*i/n), math.sin(2*math.pi*i/n)) for i in range(n)]; ring = lambda k, h: [(c+k*a, k*b, h) for a, b in at]; low, flat, high = ring(r, z+.015), ring(r-.015, z), [(x, y, max(z+.015, float(s.body.at(*s.body.find('bottom', (x, y)))[2])+.006)) for x, y, _ in ring(r, 0)]        # it ends just inside the skin
+    c, z, r = CHIN; n = 48; at = [(math.cos(2*math.pi*i/n), math.sin(2*math.pi*i/n)) for i in range(n)]; ring = lambda k, h: [(c+k*a, k*b, h) for a, b in at]; belly = [(x, y, float(s.body.at(*s.body.find('bottom', (x, abs(y))))[2])) for x, y, _ in ring(r, 0)]; low, flat, high = ring(r, z+.015), ring(r-.015, z), [(x, y, max(z+.015, h+.006)) for x, y, h in belly]        # it ends just inside the skin
     for i in range(n):
-        j = (i+1) % n; o = (at[i][0]+at[j][0], at[i][1]+at[j][1], 0); s.fr.sheet(P('plain'), [high[i], high[j], low[j], low[i]], o); s.fr.sheet(P('metal'), [low[i], low[j], flat[j], flat[i]], (o[0], o[1], -2)); s.fr.sheet(P('metal'), [flat[i], flat[j], (c, 0, z)], (0, 0, -1))
+        j = (i+1) % n; o = (at[i][0]+at[j][0], at[i][1]+at[j][1], 0); s.fr.sheet(P('plain'), [high[i], high[j], low[j], low[i]], o); s.fr.sheet(P('metal'), [low[i], low[j], flat[j], flat[i]], (o[0], o[1], -2)); s.fr.sheet(P('metal'), [flat[i], flat[j], (c, 0, z)], (0, 0, -1)); s.lining.sheet(s.sw('inner'), [low[i], low[j], (c, 0, z+.015)], (0, 0, 1))
+        if min(belly[i][2], belly[j][2]) < z+.015: s.fr.sheet(P('plain'), [(x, y, min(h, z+.015)) for x, y, h in (belly[i], belly[j])]+[low[j], low[i]], (-o[0], -o[1], 0))      # behind, the mount lies in a shallow well
 
 # what the .cfg needs; weight and cost are estimates. hatch = (x, up) of the way in on the left, lamps = (x, side, up, reach), wall = color of the lining
 CREW = dict(title='Boeing B-17G Flying Fortress Cockpit', kg=1150, cost=780, entry=5200, size='size2', hatch=(3.95, .75), lamps=((3.95, 0, 1.40, 1.9), (1.5, 0, .55, 2.0)),

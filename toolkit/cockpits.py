@@ -8,6 +8,7 @@ Never move the ends of a finished cockpit: saved craft depend on them."""
 from jetkit import *
 from collections import namedtuple
 from strategy_tags import tagged
+import crew_seat
 import a6m2_shape as zero, camel_shape as sop, dr1_shape as tri, koi_shapes as koi, radial9_shapes as early, ww1_shape as ww1, jet_shapes as jet, jets50_nose
 import seafury_shape as fury, beaufighter_shape as beau
 SIZE_C, TILE, PER = 2048, 1016, 4                      # picture, one cockpit's square on it, cockpits a picture
@@ -224,7 +225,7 @@ COCKPITS = dict(
   SPAD,
   # two panes that meet in a V
   ((((.158, .250, .568), (.140, .190, .584), (.118, .125, .596), (.078, 0, .600)), ((.192, .200, .682), (.174, .150, .710), (.154, .090, .727), (.128, 0, .732)), (.022, .014, .016, 0), True, 'across'),),
-  dict(roll=.016, start=.180, stick=.20, rest=((.640, .150, .684), (.87, .155, .684), (1.05, .155, .659), (1.25, .154, .624), (1.42, .148, .596), (1.55, .110, .580), (1.65, .020, .569)))),
+  dict(roll=.016, start=.180, stick=.27, rest=((.640, .150, .684), (.87, .155, .684), (1.05, .155, .659), (1.25, .154, .624), (1.42, .148, .596), (1.55, .110, .580), (1.65, .020, .569)))),
  # A6M2 Model 21: measured in a6m2_shape.py. Height 0 is the Sakae's propeller line.
  a6m2=Cockpit('Mitsubishi A6M2 Zero Cockpit', 'ww2early', 'jp', 2.77, zero.BODY, zero.SILL,
   (.345, .130, .703), (.685, .120, .938), ((.836, .348, .563), (.836, .200, .934), (.836, 0, 1.040)),
@@ -842,11 +843,7 @@ def inner(k, b):
     if ('grip',) in k.bits: b.tube(S('black'), [(gx, 0, gz-.07), (gx-.004, 0, gz-.01), (gx-.022, 0, gz+.075)], .019, 8); b.block(S('red'), gx-.045, gx-.030, -.006, .006, gz+.045, gz+.060)
     else: b.tube(S('black'), ring, .0125, 7, True); b.block(S('brass'), gx+.006, gx+.030, -.075, -.045, gz+.030, gz+.065); b.block(S('steel'), gx-.018, gx+.018, -.018, .018, gz-.085, gz-.055)
     # seat: pan with sides, back, cushion and straps
-    q = ex+.115; zs = ez-.80; w = .200; col = S('green' if k.wall == 'green' else 'steel')
-    b.block(col, q-.42, q+.02, -w, w, zs-.07, zs); b.block(S('leather'), q-.40, q-.02, -w+.025, w-.025, zs, zs+.045)
-    for m in (1, -1): b.block(col, q-.36, q+.03, m*w-.008, m*w+.008, zs-.02, zs+.17)
-    b.block(col, q, q+.022, -w, w, zs-.05, zs+.50, lean=.075); b.block(S('leather'), q-.028, q, -w+.03, w-.03, zs+.05, zs+.47, lean=.070, skip='k')
-    for m in (1, -1): b.block(S('belt'), q-.034, q-.028, m*.085-.021, m*.085+.021, zs+.12, zs+.505, lean=.064, skip='k')
+    col = S('green' if k.wall == 'green' else 'steel'); crew_seat.seat(b, S, (ex, 0, ez), sits(0), 'green' if k.wall == 'green' else 'steel', w=.200, top=ez-.30, behind=xk)
     # armour and head rest in front of the rear glazing
     side_ = [(v.x, -v.y) for v in rb[-1]]; mirror = lambda P: [(-y, z) for y, z in P[::-1]]          # the wall behind the seat follows the side walls: a body that bulges below the sill would leave gaps beside a straight one (check_holes.py)
     q = next((q for q in k.bits if q[0] == 'gunner'), None)
@@ -918,7 +915,7 @@ def gunner(k, fr, b):
         dark = lambda u, v: uv_of(k, 'dark', u, v); d = .010; flat(ri, ro, zr+h, 1); wall(ro, zr+h*.62, zr+h, o); flat(ro-d, ro, zr+h*.62, -1); wall(ro-d, zr+h*.38, zr+h*.62, o, dark); flat(ro-d, ro, zr+h*.38, 1); wall(ro, low, zr+h*.38, o); wall(ri, roof-.012, zr+h, inw)
     for i in range(12): a = 2*math.pi*(i+.5)/12; fr.tube(lambda u, v: uv_of(k, 'dark', u, v), [P((ri+ro)/2, a, zr+h-.002), P((ri+ro)/2, a, zr+h+.005)], .008, 6)      # studs
     # folding stool on a post, belt and drums
-    z = ez-.80; b.tube(S('steel'), [(ex, 0, fl), (ex, 0, z-.03)], .022, 8); b.tube(S('steel'), [(ex, 0, z-.045), (ex, 0, z-.01)], .165, 16); b.tube(S('leather'), [(ex, 0, z-.01), (ex, 0, z+.03)], .160, 16)
+    up, ahead = sits(1); z = ez+up-crew_seat.SOLE; x = ex+ahead; b.tube(S('steel'), [(x-.05, 0, fl), (x-.05, 0, z-.06)], .022, 8); b.tube(S('steel'), [(x-.05, 0, z-.075), (x-.05, 0, z-.04)], .185, 16); b.tube(S('leather'), [(x-.05, 0, z-.04), (x-.05, 0, z)], .180, 16); b.block(S('leather'), x-crew_seat.BACK, x-crew_seat.HEEL, -.12, .12, z, ez+up-crew_seat.SIT)       # a cushion behind his boots carries him (crew_seat.py)
     for x, up, m in q.get('drums', ()):
         y = m*(min(c[0] for c in outline(k, x)[:NS+1] if up-.10 < c[1] < up+.10)-.030); b.tube(S('black'), [(x, y, up), (x, y-m*.045, up)], .105, 18); b.tube(S('steel'), [(x, y-m*.045, up), (x, y-m*.058, up)], .034, 10)
 def uv_of(k, name, u, v): return uv(next(i for i, c in COCKPITS.items() if c is k), name, u, v)
@@ -930,8 +927,7 @@ def aft_gunner(k, b, q, wall, col, xk, fl, back, front):
     for x, o_ in ((xp, -1), (xp+.012, 1)): b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0))
     b.block(S('leather'), xp-.055, xp, -.085, .085, k.eye[1]-.095, k.eye[1]+.045)
     y, z = edge(k, xk); pl = back+[(-y, z) for y, z in back[::-1]]; [b.sheet(wall, [(x, *p) for p in pl], (o_, 0, 0)) for x, o_ in ((xk, -1), (xk+.012, 1))]
-    e = gx-.115; zs = gz-.80; b.block(col, e-.02, e+.40, -w, w, zs-.07, zs); b.block(S('leather'), e+.02, e+.38, -w+.025, w-.025, zs, zs+.045); b.block(col, e-.022, e, -w, w, zs-.05, zs+.42, lean=-.05); b.block(S('leather'), e, e+.028, -w+.03, w-.03, zs+.05, zs+.39, lean=-.045, skip='f')
-    for m in (1, -1): b.block(S('belt'), e+.028, e+.034, m*.085-.021, m*.085+.021, zs+.12, zs+.42, lean=-.04, skip='f')
+    zs = gz-.80; crew_seat.seat(b, S, (gx, 0, gz), sits(1), 'green' if k.wall == 'green' else 'steel', True, .20, gz-.38, behind=xp+.012)
     zg = edge(k, xm-.12)[1]+.085; b.tube(S('steel'), [(xm-.12, -edge(k, xm-.12)[0]+.03, zg-.085), (xm-.10, -.12, zg-.045), (xm-.10, .12, zg-.045), (xm-.12, edge(k, xm-.12)[0]-.03, zg-.085)], .012, 6); b.tube(S('steel'), [(xm-.10, 0, zg-.045), (xm-.10, 0, zg)], .012, 6)
     b.tube(S('black'), [(xm-.42, 0, zg-.005), (xm-.05, 0, zg+.02)], .030, 8); b.tube(S('steel'), [(xm-.05, 0, zg+.02), (xm+.34, 0, zg+.048)], .013, 8); b.tube(S('black'), [(xm-.22, .0, zg+.05), (xm-.12, 0, zg+.056)], .058, 10); b.tube(S('black'), [(xm-.40, 0, zg-.02), (xm-.43, 0, zg-.10)], .014, 6)      # machine gun, for show
     for i, m in ((0, 1), (1, 1), (2, -1), (3, -1)): x = xp+.10+.10*(i % 2); y = min(o_[0] for o_ in outline(k, x)[:NS+1] if zs < o_[1] < edge(k, x)[1])-.075; b.tube(S('black'), [(x, m*y, zs+.10), (x, m*y, zs+.16)], .058, 12)      # spare drums
@@ -946,7 +942,10 @@ def shader(name, kind, tex, nrm=True, shine=.35):
     if 'Translucent' in kind: i = p.float3.properties.add(); i.name, i.value = '_Fresnel', 0
     return mat
 
+SITS = []                                               # the kerbals' places, (up, ahead) from the pilot's eyes, read before a cockpit is built
+def sits(i): return SITS[i] if i < len(SITS) else (0, 0)
 def build(out, id):
+    SITS[:] = crew_seat.places(out, id)
     k = COCKPITS[id]; L = k.L; root, mat = start('cockpit_'+id); n, _ = rects(id); mat = shader(f'kerbach_cockpits{n}', 'KSP/Bumped Specular', f'kerbach_cockpits{n}')
     b = B(L); s = scale(k); g = girth(k); xs = stations(k); O = [outline(k, x) for x in xs]; D_ = [lengths(o) for o in O]; op = [opened(k, (a+c)/2) for a, c in zip(xs, xs[1:])]
     for i in range(len(xs)-1):
@@ -1063,6 +1062,7 @@ def interior(out, id, root, objs):
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/cockpit_iva_{id}.mu')); os.makedirs(out+'/../Spaces', exist_ok=True)
     open(f'{out}/../Spaces/cockpit_iva_{id}.cfg', 'w').write(f'// Interior of a cockpit. Written by toolkit/cockpits.py.\nINTERNAL\n{{\n\tname = kerbachCockpit_{id}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/cockpit_iva_{id}\n\t}}\n\tMODULE\n\t{{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat\n\t\tallowCrewHelmet = false\n\t}}\n'+('\tMODULE\n\t{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat2\n\t\tallowCrewHelmet = false\n\t}\n' if aft(k) else '')+'}\n')
 
+# The three modules with NEEDS are BDArmory's Weapon Manager, as in its own part: every cockpit brings one (big_cockpits.py takes them from here). Module Manager drops them without BDArmory; without Module Manager KSP passes over such a node.
 CFG = '''// A cockpit of Kerbach Engineering. Written by toolkit/cockpits.py; change the COCKPITS table there, not this file.
 PART
 {{
@@ -1130,6 +1130,18 @@ PART
 		canBeTransferredToInVessel = True
 		canTransferInVessel = True
 	}}
+	MODULE:NEEDS[BDArmory]
+	{{
+		name = MissileFire
+	}}
+	MODULE:NEEDS[BDArmory]
+	{{
+		name = RadarWarningReceiver
+	}}
+	MODULE:NEEDS[BDArmory]
+	{{
+		name = ModuleWingCommander
+	}}
 	RESOURCE
 	{{
 		name = ElectricCharge
@@ -1176,6 +1188,6 @@ IVA = 'iva' in sys.argv[3:]
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
     if len(sys.argv) > 2:
-        build(*sys.argv[1:3])
-        if not IVA: open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2])); subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True); subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew_fit.py'), *sys.argv[1:3]], check=True)          # and the place of the kerbal seen from outside
+        before = crew_seat.places(*sys.argv[1:3]); build(*sys.argv[1:3])
+        if not IVA: open(f'{sys.argv[1]}/cockpit_{sys.argv[2]}.cfg', 'w').write(config(sys.argv[2])); subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True); subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew_fit.py'), *sys.argv[1:3]], check=True); crew_seat.again(*sys.argv[1:3], before)          # and the place of the kerbal seen from outside, which the seat follows
     else: [subprocess.run([sys.executable, __file__, sys.argv[1], q], check=True) for q in PARTS]

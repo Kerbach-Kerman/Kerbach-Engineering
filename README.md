@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**225 parts** so far. Click a heading to open its list.
+**228 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Propeller engines</b> (35)</summary>
@@ -227,15 +227,18 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Turrets and flexible mounts</b> (20)</summary>
+<summary><b>Turrets and flexible mounts</b> (23)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
 | Lewis Mk III Flexible Mount | UK | WWI | The gunner's weapon of the Bristol Fighter and nearly every other Allied two-seater. |
 | Parabellum MG 14 Flexible Mount | Germany | WWI | The gun of German observers, Gotha crews and Zeppelin lookouts: a Maxim turned upside down inside and put on a diet. |
 | Breda-SAFAT 12.7 Flexible Mount | Italy | Interwar | The gun on the hump of the Italian SM.79 bomber. |
+| Browning .303 Ball Mount | UK | Interwar | A single .303 in a ball for a bomber's glass nose, like the Halifax's. |
 | Browning .303 Flexible Mount | UK | Interwar | A single .303 on a swivelling post for a gunner's window or a rear seat. |
+| Browning AN/M2 .50 cal Ball Mount | USA | Interwar | A .50 caliber gun in a ball, like the one in the glass nose of the B-25 Mitchell. |
 | Browning AN/M2 .50 cal Flexible Mount | USA | Interwar | A single .50 caliber gun on a swivelling post, like the ones fired from the waist windows of the B-17 and the rear seats of dive bombers. |
+| MG 15 Ball Mount | Germany | Interwar | The hand-held gun of the early German bombers, in the ball that let it swing in the glass of the He 111 and the Ju 88. |
 | MG 15 Flexible Mount | Germany | Interwar | The hand-held gun of the early German bombers and of the Ju 87's rear seat. |
 | ShKAS Flexible Mount | USSR | Interwar | The gunner's weapon of the SB and the TB-3, and by far the fastest one of the 1930s. |
 | Berezin UBT Flexible Mount | USSR | WWII, to 1942 | The gun behind the pilot of the Il-2 and the Pe-2. |

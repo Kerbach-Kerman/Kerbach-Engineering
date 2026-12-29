@@ -39,7 +39,7 @@ def furnish(s):
     for n, y, z, r in (('clock', -.20, .42, .034), ('compass', -.20, .32, .040), ('oxygen', -.31, .33, .030), ('volts', -.31, .24, .028), ('rpm', .29, .32, .034), ('boost', .37, .31, .030), ('rpm', .29, .235, .034), ('boost', .37, .235, .030), ('oilpress', .29, .15, .030), ('temp', .37, .16, .030), ('fuel', .21, .16, .032)): s.dial(n, xp+.002, y, z, r)
     s.card('switches', xp+.006, -.36, -.22, .10, .18); s.card('switches', xp+.006, -.02, .14, .08, .17)
     b.block(S('steel'), xp-.02, xp+.05, ey-.025, ey+.025, .55, .60); b.tube(S('black'), [(xp-.02, ey, .60), (xp-.02, ey, .67)], .030, 10); b.block(S('leather'), xp+.045, xp+.075, ey-.05, ey+.05, .575, .635)      # gun sight
-    s.yoke(2.00, ey, .33, fl, .06); s.seat(ex, ey, ez, 'grey', w=.20, floor=fl); [b.block(S('steel'), 1.90, 1.93, ey+y-.05, ey+y+.05, fl+.06, fl+.20, lean=-.03) for y in (-.13, .13)]
+    s.yoke(1.93, ey, .33, fl, .04); s.seat(ex, ey, ez, 'grey', w=.20, floor=fl); [b.block(S('steel'), 1.90, 1.93, ey+y-.05, ey+y+.05, fl+.06, fl+.20, lean=-.03) for y in (-.13, .13)]
     w = s.fit(1.94, 2.22, .10, .40); b.block(S('black'), 1.94, 2.22, -w, -w+.10, .10, .26); s.levers(2.08, -w+.05, .26, ('black', 'black', 'yellow', 'yellow'), .024, .10); w = s.fit(1.95, 2.35, .02, .22); b.block(S('crackle'), 1.95, 2.35, w-.10, w, .02, .22); s.card('switches', 1.952, w-.09, w-.01, .10, .2)
     b.block(S('steel'), 2.47, 2.485, ey-.22, ey+.22, .05, .72); b.block(S('leather'), 2.445, 2.47, ey-.09, ey+.09, .70, .86); b.block(S('steel'), 2.47, 2.485, ey-.12, ey+.12, .72, .90)                                # armour behind the pilot
     # navigator, facing the tail, with his radio and the ammunition for the gun

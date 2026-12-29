@@ -12,11 +12,12 @@ from mathutils import geometry
 from shapely.geometry import Point
 from shapely.ops import unary_union
 from strategy_tags import tagged
+import crew_seat
 DEEP = .020                                             # thickness of the skin with its lining
 
 class Nose:
     def __init__(s, id):
-        s.id = id; s.q = shapes.NOSES[id](); s.L = s.q['L']; s.r, s.s = shapes.layout(s.q); s.body = s.q['body']; s.port = s.q.get('port', s.body); s.skin, s.lining, s.fr, s.gl, s.off = (B(s.L) for _ in range(5))
+        s.id = id; s.wanted = []; s.q = shapes.NOSES[id](); s.L = s.q['L']; s.r, s.s = shapes.layout(s.q); s.body = s.q['body']; s.port = s.q.get('port', s.body); s.skin, s.lining, s.fr, s.gl, s.off = (B(s.L) for _ in range(5))
     def uv(s, name, u, v): x, y, w, h = s.r[name]; return (x+v*w)/shapes.SIZE, 1-(y+u*h)/shapes.SIZE        # u down the picture (rearwards), v across it
     def sw(s, name): return lambda u, v: s.uv(name, v, u)
     def outline(s, x):
@@ -99,11 +100,15 @@ class Nose:
         for (p, q), (u, v) in zip(c, c[1:]+c[:1]): b.sheet(S('steel'), [(x+d, y+p, z+q), (x+d, y+u, z+v), (x, y+u*1.12, z+v*1.12), (x, y+p*1.12, z+q*1.12)], (1, p+u, q+v))
         b.face([b.at(x+d, y+p, z+q) for p, q in c], [office(name, .5+.49*p/r, .5-.49*q/r) for p, q in c], V((0, 0, -1)))
     def card(s, name, x, y0, y1, z0, z1): s.off.face([s.off.at(x, y, z) for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1))], [office(name, u, v) for u, v in ((.03, .8), (.97, .8), (.97, .2), (.03, .2))], V((0, 0, -1)))
-    def seat(s, x, y, eye, mat='green', aft=False, w=.215, high=.56, floor=None):
-        """Bucket seat under eyes at (x, y, eye)."""
-        b = s.off; e = -1 if aft else 1; z = eye-.80; down = z-.42 if floor is None else floor; q = x+e*.115; bx = lambda sw, x0, x1, y0, y1, z0, z1, lean=0, skip='': b.block(sw, min(x0, x1), max(x0, x1), y+y0, y+y1, z0, z1, lean=lean, skip=skip)
-        bx(S(mat), q-e*.42, q+e*.02, -w, w, z-.06, z); bx(S('leather'), q-e*.40, q-e*.02, -w+.02, w-.02, z, z+.05); bx(S(mat), q, q+e*.022, -w, w, z-.05, z+high, e*.075); bx(S('leather'), q-e*.035, q, -w+.03, w-.03, z+.05, z+high-.03, e*.070)
-        for m in (1, -1): bx(S(mat), q-e*.34, q+e*.03, m*w-.008, m*w+.008, z-.02, z+.18); bx(S('belt'), q-e*.040, q-e*.034, m*.09-.022, m*.09+.022, z+.10, z+high-.02, e*.064); b.tube(S('steel'), [(q-e*.36, y+m*(w-.03), z-.05), (q-e*.36, y+m*(w-.03), down)], .014, 6); b.tube(S('steel'), [(q, y+m*(w-.03), z-.05), (q, y+m*(w-.03), down)], .014, 6)
+    def seat(s, x, y, eye, mat='green', aft=False, w=.215, high=.56, floor=None, behind=None):
+        """Notes a seat under a pilot's eyes at (x, y, eye); seats() builds it once the crew is known. high = the back's height over a pilot's seat .80 below his eyes, behind = x of a wall it must not run into."""
+        s.wanted.append((x, y, eye, dict(mat=mat, aft=aft, w=w, top=eye-.80+high, floor=eye-1.22 if floor is None else floor, behind=behind)))
+    def seats(s, crew, places):
+        """Builds every seat up to the kerbal who sits in it (crew_seat.py)."""
+        assert len(s.wanted) == len(crew), 'every seat needs its kerbal'
+        for x, y, eye, how in s.wanted:
+            i = min(range(len(crew)), key=lambda i: math.dist(crew[i][1], (x, y, eye))); assert math.dist(crew[i][1], (x, y, eye)) < .2 and crew[i][2] == how['aft'], crew[i][0]
+            crew_seat.seat(s.off, S, crew[i][1], places[i] if len(places) == len(crew) else (0, 0), **how)
     def yoke(s, x, y, up, foot, lean=.10):
         """Control column with a wheel, open at the top."""
         b = s.off; b.tube(S('steel'), [(x-lean, y, foot), (x-.03, y, up-.10), (x, y, up)], .026, 8); a = [math.radians(t) for t in range(-230, 51, 20)]; b.tube(S('black'), [(x+.02-.03*math.sin(t), y+.165*math.cos(t), up+.125*math.sin(t)) for t in a], .014, 7)
@@ -175,7 +180,7 @@ def config(id, n):
 def build(out, id, iva):
     k = CREWS[id]; s = Nose(id); q = s.q; root, _ = start('cockpit_'+id); tex = 'kerbach_nose_'+id; b = s.off; L = s.L
     for p in [s.body, *([s.port] if s.port is not s.body else []), *q['patches']]: s.patch(p)
-    crew = k['furnish'](s); P = s.sw
+    crew = k['furnish'](s); s.seats(crew, crew_seat.places(out, id)); P = s.sw
     rear = [tuple(s.body.at(L, v)[1:]) for v in np.linspace(0, s.body.W, 81)]; sill = q['rear'][0]; low = []                # the rear end: the body up to the sill, then the canopy
     for y, z in rear: 
         if y < sill[0] and z > 0: break
@@ -227,5 +232,5 @@ def interior(out, id, root, objs, crew):
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess
-    build(sys.argv[1], sys.argv[2], 'iva' in sys.argv[3:])
-    if 'iva' not in sys.argv[3:]: subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True); subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew_fit.py'), *sys.argv[1:3]], check=True)      # and the places of the kerbals seen from outside
+    before = crew_seat.places(*sys.argv[1:3]); build(sys.argv[1], sys.argv[2], 'iva' in sys.argv[3:])
+    if 'iva' not in sys.argv[3:]: subprocess.run([sys.executable, __file__, *sys.argv[1:3], 'iva'], check=True); subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'crew_fit.py'), *sys.argv[1:3]], check=True); crew_seat.again(*sys.argv[1:3], before)      # and the places of the kerbals seen from outside, which the seats follow

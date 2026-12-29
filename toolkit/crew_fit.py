@@ -4,7 +4,7 @@ Usage: python crew_fit.py PARTSDIR id [id ...]. cockpits.py runs it by itself; f
 The head has the measures of KSP's own kerbals (the woman's hair included) and SPARE metres to spare all round."""
 import sys, os, re, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy
+import bpy, crew_seat
 from mathutils import Vector as V, Quaternion as Q, Matrix
 from mathutils.bvhtree import BVHTree
 from io_object_mu.mu import Mu
@@ -38,11 +38,14 @@ def fit(glass, solid, eyes, way=1):
         n = 0
         for x, y, z in H: a = V((eyes.x, eyes.y-y-up, eyes.z+way*(ahead-.11))); d = V((eyes.x+x, a.y, eyes.z+way*(z+ahead)))-a; n += d.length > .01 and solid.ray_cast(a, d.normalized(), d.length)[0] is not None
         return n/len(H)
+    def squeezed(up, ahead):
+        """How far his back is inside the seat, whose back can't stand further aft than the wall behind it (Camel, Dr.I, Fury, SPAD)."""
+        hit = solid.ray_cast(V((eyes.x, eyes.y-up+.33, eyes.z+way*(ahead-.08))), V((0, 0, -way)), crew_seat.BACK-.08)[3]; return 0 if hit is None else max(0, crew_seat.BACK-.08-.03-hit)
     for ahead in (i*.02 for i in range(8)):
         for i in range(61):
             up = -.30+i*.005; g = hits(glass, up, ahead)
             if closed and g: break
-            r = up-ahead*.3-.6*through(up, ahead)                                             # what goes through the rim or the head rest counts against a place, by its share of the head
+            r = up-ahead*.3-.6*through(up, ahead)-squeezed(up, ahead)                                             # what goes through the rim or the head rest counts against a place, by its share of the head
             if best is None or r > best[0]: best = r, up, ahead
     return best and best[1:]
 def under(out, eyes):
