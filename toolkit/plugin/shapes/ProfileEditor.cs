@@ -537,7 +537,7 @@ namespace KerbachEngineering
             }
         }
 
-        static readonly string[] Kinds = { "Two doors", "One door, hinged right", "One door, hinged left", "Ramp, hinged in front", "Ramp, hinged behind" };
+        static readonly string[] Kinds = { "Two doors", "One door, hinged right", "One door, hinged left", "Ramp, hinged in front", "Ramp, hinged behind", "Two folding doors" };
 
         static readonly string[] EndKinds = { "Ramp", "Two side doors", "Ramp and upper door", "One door, hinged right", "One door, hinged left", "One door, hinged on top" };
 
@@ -585,7 +585,7 @@ namespace KerbachEngineering
             if (Number(x + 112, y, RightWide - 112, "Turned", "Where the opening is: 0 on the belly, 90 on one side, 180 on top, 270 on the other side", ref turned, 0, 355, 0, 5, "\u00b0")) { bay.place = Mathf.Repeat(turned / 360, 1); target.Edited(); }
             y += row;
             float wide = bay.width * around, rear = bay.rear * length, front = bay.front * length;
-            if (Number(x, y, RightWide, "Opening", "Width of the opening, measured along the skin", ref wide, .1f, around * .75f, .1f, .025f, "m")) { bay.width = Mathf.Clamp(wide / around, .01f, .75f); target.Edited(); }
+            if (Number(x, y, RightWide, "Opening", "Width of the opening, measured along the skin", ref wide, .1f, around * Bay.Widest(bay.kind), .1f, .025f, "m")) { bay.width = Mathf.Clamp(wide / around, .01f, Bay.Widest(bay.kind)); target.Edited(); }
             y += row;
             if (Number(x, y, RightWide, "Behind", "How much of the length stays closed behind the doors", ref rear, .03f, Mathf.Max(.05f, length - front - .1f), .03f, .025f, "m")) { bay.rear = Mathf.Clamp(rear / length, 0, .9f); target.Edited(); }
             y += row;
@@ -595,14 +595,19 @@ namespace KerbachEngineering
             if (Button(x, y, 26, "<", "Another kind of door")) { bay.kind = (kind + Kinds.Length - 1) % Kinds.Length; target.Edited(); }
             GUI.Label(new Rect(x + 32, y, 150, 25), Kinds[kind]);
             if (Button(x + 184, y, 26, ">", "Another kind of door")) { bay.kind = (kind + 1) % Kinds.Length; target.Edited(); }
-            if (kind < Bay.RampFront)
+            if (!Bay.IsRamp(kind))
             {
                 if (Button(x + 218, y, 26, "-", "Fewer doors one behind the other") && bay.rows > 1) { bay.rows--; target.Edited(); }
                 GUI.Label(new Rect(x + 250, y, 54, 25), new GUIContent(bay.rows + " in line", "Several short doors one behind the other follow a curved part better than one long one"));
                 if (Button(x + RightWide - 26, y, 26, "+", "More doors one behind the other") && bay.rows < 6) { bay.rows++; target.Edited(); }
             }
             y += row;
-            if (Number(x, y, RightWide, "Opens to", "How far the doors swing", ref bay.opens, 20, 170, 5, 5, "\u00b0")) target.Edited();
+            if (kind == Bay.Folding)
+            {
+                float split = bay.split * 100;
+                if (Number(x, y, RightWide, "Outside", "Like a British bomber's doors: this much of each slides up outside, the rest folds up inside. More leaves more room for bombs along the walls. Keep bombs about 15 cm further from the walls than with plain doors", ref split, 50, 80, 5, 5, "%")) { bay.split = split / 100; target.Edited(); }
+            }
+            else if (Number(x, y, RightWide, "Opens to", "How far the doors swing", ref bay.opens, 20, 170, 5, 5, "\u00b0")) target.Edited();
             y += row;
             float seconds = bay.seconds;
             if (Number(x, y, RightWide - 96, "Takes", "Time to open or close. BDArmory lets go of a bomb 2 seconds after it opens the bay, so keep a bomb bay under that", ref seconds, .5f, 10, .2f, .1f, "s")) { bay.SetSeconds(seconds); target.Edited(); }

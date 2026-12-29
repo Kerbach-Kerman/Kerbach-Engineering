@@ -189,8 +189,10 @@ namespace KerbachEngineering
             shown = open;
             for (int i = 0; i < panels.Count && i < doors.Count; i++)
             {
-                panels[i].localPosition = doors[i].pivot;
-                panels[i].localRotation = Quaternion.AngleAxis(Mathf.SmoothStep(0, doors[i].second ? opensTop : opens, open), doors[i].axis);
+                Vector3 at; float degrees;
+                doors[i].Place(open, doors[i].second ? opensTop : opens, out at, out degrees);
+                panels[i].localPosition = at;
+                panels[i].localRotation = Quaternion.AngleAxis(degrees, doors[i].axis);
                 panels[i].localScale = Vector3.one;
             }
         }
