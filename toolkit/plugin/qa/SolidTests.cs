@@ -23,9 +23,25 @@ namespace KerbachQA
             foreach (string path in node.GetValues("craft"))
             {
                 string copy = Path.Combine(report.Folder, "solid.craft");
-                File.Copy(Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), path), copy, true);
+                ConfigNode craft = ConfigNode.Load(Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), path));
+                if (craft == null) throw new Exception("no such craft: " + path);
+                if (node.HasValue("bay")) summary.Notes.Add(Path.GetFileNameWithoutExtension(path) + ": " + Shut(craft, node.GetValue("bay").Replace('_', '.')) + " bays were saved open and shut in the copy");
+                craft.Save(copy);
                 yield return One(copy, Path.GetFileNameWithoutExtension(path), node.GetValue("drop"), node.GetValue("bay"), report, alive);
             }
+        }
+
+        // A craft may have been saved with its doors open. KSP keeps that in the animation's own fields.
+        static int Shut(ConfigNode craft, string bay)
+        {
+            int open = 0;
+            foreach (ConfigNode m in craft.GetNodes("PART").Where(p => p.GetValue("part").StartsWith(bay + "_")).SelectMany(p => p.GetNodes("MODULE")).Where(m => m.GetValue("name") == "ModuleAnimateGeneric"))
+            {
+                if (m.GetValue("animSwitch") == "False") open++;
+                m.SetValue("animSwitch", "True", true);
+                m.SetValue("animTime", "0", true);
+            }
+            return open;
         }
 
         static IEnumerator One(string file, string name, string drop, string bayName, Report report, Action alive)
@@ -60,6 +76,8 @@ namespace KerbachQA
             PartModule shape = Reach.Module(bay, "KerbachProceduralFuselage");
             float half = (float)Reach.Get(shape, "length") / 2, wide = Mathf.Max((float)Reach.Get(shape, "frontWidth"), (float)Reach.Get(shape, "rearWidth")) / 2,
                 high = Mathf.Max((float)Reach.Get(shape, "frontHeight"), (float)Reach.Get(shape, "rearHeight")) / 2;
+            var doors = bay.FindModuleImplementing<ModuleAnimateGeneric>();
+            if (doors != null && doors.animTime > 0.01f) { result.Fail("the doors are not shut, so this proves nothing"); yield break; }
             Func<Part, Vector3> place = p => bay.transform.InverseTransformPoint(p.transform.position);
             var from = bombs.Select(place).ToArray();
             var far = (Vector3[])from.Clone();
