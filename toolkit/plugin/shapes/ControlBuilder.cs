@@ -19,6 +19,15 @@ namespace KerbachEngineering.Shapes
 
     public static class ControlBuilder
     {
+        /// <summary>How strongly a surface can turn the craft: the torque about each axis with the stick all the way over, never negative, in the craft's own
+        /// frame (x to the right, y forward). lever: from the centre of mass to where it lifts; up, down: the lift it gains when it turns either way; share:
+        /// how much of its travel the full stick gives it, for pitch, roll and yaw.</summary>
+        public static Vector3 Authority(Vector3 lever, Vector3 up, Vector3 down, Vector3 share)
+        {
+            Vector3 a = Vector3.Cross(lever, up), b = Vector3.Cross(lever, down);
+            return new Vector3((Mathf.Abs(a.x) + Mathf.Abs(b.x)) / 2 * share.x, (Mathf.Abs(a.y) + Mathf.Abs(b.y)) / 2 * share.y, (Mathf.Abs(a.z) + Mathf.Abs(b.z)) / 2 * share.z);
+        }
+
         public const float Gap = .006f;                         // metres between it and the wing
         const int Nose = 6;                                     // steps round the nose, an even number
         static readonly float[] Back = { 0, .1f, .25f, .45f, .65f, .84f, 1 };       // from the hinge to the tail

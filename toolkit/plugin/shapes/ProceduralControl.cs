@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace KerbachEngineering
 {
-    public class KerbachProceduralControl : PartModule, IPartMassModifier, IPartCostModifier
+    public class KerbachProceduralControl : PartModule, IPartMassModifier, IPartCostModifier, ITorqueProvider
     {
         const string Group = "kerbachShape", GroupTitle = "Shape";
         public const float LeastDepth = .04f, MostDepth = .65f, LeastLength = .1f;
@@ -339,6 +339,28 @@ namespace KerbachEngineering
             if (own == null) return;
             own.ctrlSurfaceRange = degrees;
             own.authorityLimiterUI = degrees * own.authorityLimiter / 100;
+        }
+
+        // SAS steers harder the less the parts say they can turn the craft, up to ten times. KSP's module gives the torque of "turned the positive way", which
+        // adds up over its own mirrored pairs, half a turn apart; ours stand the same way up on both sides, so left and right cancelled out, SAS took the craft
+        // for one without ailerons and rocked it. SAS adds up what all modules say: this one says what is missing from KSP's number to the true one.
+        public void GetPotentialTorque(out Vector3 pos, out Vector3 neg)
+        {
+            pos = neg = Vector3.zero;
+            var own = part.Modules.GetModule<ModuleControlSurface>();           // none with Ferram, which has its own
+            if (own == null || !HighLogic.LoadedSceneIsFlight || vessel == null || part.Rigidbody == null) return;
+            Vector3 theirPos, theirNeg;
+            own.GetPotentialTorque(out theirPos, out theirNeg);
+            Vector3 centre = vessel.CurrentCoM;
+            Transform frame = vessel.ReferenceTransform, t = part.partTransform;
+            // as in ModuleControlSurface.FixedCtrlSurfaceUpdate: the further out, the more of its travel a surface uses for the same roll
+            Vector3 inward = t.InverseTransformPoint(centre); inward.y = 0;
+            float across = Mathf.Abs(Vector3.Dot(inward.normalized, t.InverseTransformDirection(frame.up)));
+            var share = new Vector3(own.ignorePitch ? 0 : Mathf.Abs(Vector3.Dot(frame.right, t.right)), own.ignoreRoll ? 0 : Mathf.Clamp01(Mathf.Abs(inward.x) * (1 - across) / 2),
+                own.ignoreYaw ? 0 : Mathf.Abs(Vector3.Dot(frame.forward, t.right)));
+            Vector3 mine = ControlBuilder.Authority(frame.InverseTransformDirection(t.TransformPoint(part.CoLOffset) - centre),
+                frame.InverseTransformDirection(own.GetPotentialLift(true)), frame.InverseTransformDirection(own.GetPotentialLift(false)), share);
+            pos = mine - theirPos; neg = mine - theirNeg;
         }
 
         // ---- the part itself
