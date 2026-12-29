@@ -5,16 +5,20 @@ import numpy as np
 
 HEIGHT = 2.5            # of the cockpit's middle over the hangar floor
 SURFACE = {'wing': '-1|0|0', 'control': '0|1|0', 'retract': '0|1|0', 'fixed': '0|1|0', 'fuselage': '0|0|-1',
-           'hercules': '0|0|1', 'hispano': '0|0|-1', 'rp3': '0|1|0', 'mark12': '0|1|0', '20mm': '0|-1|0'}     # node_attach of each part's .cfg
-PLACE = {'hercules': '0|-1.04|-0.64', 'hispano': '0|0|-0.55', 'rp3': '0|0.215|0', 'mark12': '0|0.225|0'}      # where node_attach is, if not 0,0,0 (hispano: its gun port look)
+           'hercules': '0|0|1', 'hispano': '0|0|-1', 'rp3': '0|1|0', 'mark12': '0|1|0', '20mm': '0|-1|0',
+           'bay': '0|0|-1', 'hc4000': '0|1|0', 'gp500': '0|1|0', 'turret': '0|-1|0'}     # node_attach of each part's .cfg
+PLACE = {'hercules': '0|-1.04|-0.64', 'hispano': '0|0|-0.55', 'rp3': '0|0.215|0', 'mark12': '0|0.225|0', 'hc4000': '0|0.4318|0', 'gp500': '0|0.199|0'}      # where node_attach is, if not 0,0,0 (hispano: its gun port look)
 NODES = {'kerbachCockpit_spitfire': {'top': (0, 1.335, 0), 'bottom': (0, -1.335, -.084)}, 'kerbach_merlin': {'bottom': (0, -1.475, .12)},
          'kerbachCockpit_beaufighter': {'bottom': (0, -1.4, -.347)}, 'kerbach_hercules': {'bottom': (0, -3.25, 0)},      # hercules: its nacelle looks
-         'kerbachTorpedo_mark12': {'top': (0, .225, 0)}, 'kerbachRocket_rp3': {'top': (0, .215, 0)}}
+         'kerbachTorpedo_mark12': {'top': (0, .225, 0)}, 'kerbachRocket_rp3': {'top': (0, .215, 0)},
+         'kerbachCockpit_lancaster': {'bottom': (0, -3.167, -.21), 'turret': (0, 2.202, -.6)}, 'kerbach_defiant_turret': {'bottom': (0, 0, 0)},
+         'kerbachBomb_hc4000': {'top': (0, .4318, 0)}, 'kerbachBomb_gp500': {'top': (0, .199, 0)}}
 RESOURCES = {'kerbachCockpit_spitfire': [('ElectricCharge', 50), ('LiquidFuel', 56)], 'kerbach_merlin': [('IntakeAir', 1)],
-             'kerbachCockpit_beaufighter': [('ElectricCharge', 50)], 'kerbach_hercules': [('IntakeAir', 1)], 'kerbachRocket_rp3': [('RP3Rocket', 1)], 'kerbachAmmo_20mm': [('20mmWW2Ammo', 120)]}
+             'kerbachCockpit_beaufighter': [('ElectricCharge', 50)], 'kerbach_hercules': [('IntakeAir', 1)], 'kerbachRocket_rp3': [('RP3Rocket', 1)], 'kerbachAmmo_20mm': [('20mmWW2Ammo', 120)],
+             'kerbachCockpit_lancaster': [('ElectricCharge', 250)], 'kerbach_defiant_turret': [('303BritishAmmo', 2400)]}
 ENGINES = ('kerbach_merlin', 'kerbach_hercules')        # started together by the first press of the space bar
-ORDER = ['ModulePartVariants', 'KerbachFittedCowl', 'KerbachProceduralFuselage', 'KerbachProceduralWing', 'KerbachLandingGear', 'KerbachProceduralControl', 'ModuleControlSurface',
-         'ModuleWheelSteering', 'ModuleWheelBrakes']      # as in the .cfg files
+ORDER = ['ModulePartVariants', 'KerbachFittedCowl', 'KerbachBayDoors', 'KerbachProceduralFuselage', 'KerbachProceduralWing', 'KerbachLandingGear', 'KerbachProceduralControl', 'ModuleControlSurface',
+         'ModuleWheelSteering', 'ModuleWheelBrakes', 'ModuleAnimateGeneric']      # as in the .cfg files
 TO_HANGAR = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])
 
 
@@ -33,9 +37,12 @@ def matrix(q):
 def text(v, by=','): return by.join('%.9g' % (0 if abs(c) < 1e-9 else c) for c in v)
 
 
+def upright(p): return 'upright' in p['modules'].get('part', {})
+
+
 def nodes(p):
     if p['part'] in NODES: return NODES[p['part']]
-    if p['node']:
+    if 'KerbachProceduralFuselage' in p['modules'] and (p['node'] or upright(p)):
         f = {k: float(v) for k, v in p['modules']['KerbachProceduralFuselage'].items() if k in ('length', 'frontSide', 'frontUp', 'rearSide', 'rearUp')}
         return {'top': (f['frontSide'], f['length']/2, -f['frontUp']), 'bottom': (f['rearSide'], -f['length']/2, -f['rearUp'])}
     return {}
@@ -48,6 +55,7 @@ def modules(p):
     for name, fields in sorted(found.items(), key=lambda f: ORDER.index(f[0])):
         actions = {}
         if name == 'KerbachProceduralFuselage' and p['node']: fields['frontJoined'] = 'True'
+        if name == 'ModuleAnimateGeneric': actions = {'ToggleAction': fields.pop('group')}
         if name == 'KerbachLandingGear':
             for k in ('craftUp', 'craftForward'): fields[k] = '(' + fields[k].replace(',', ', ') + ')'
         if name == 'ModuleControlSurface':
@@ -66,7 +74,7 @@ def write(layout, name, path, about='Sample made by Claude. Flaps: action group 
     link = lambda i: '%s_%d' % (by[i]['part'].replace('_', '.'), number[i])
     for p in parts:
         axes = np.array([p['x'], p['y'], p['z']], float).T
-        if p['part'].endswith('fuselage') and not p['node']: axes = axes @ np.diag([-1, 1, -1])      # attached by its belly
+        if p['part'].endswith('fuselage') and not p['node'] and not upright(p): axes = axes @ np.diag([-1, 1, -1])      # attached by its belly
         p['turn'] = TO_HANGAR @ axes; p['pos'] = TO_HANGAR @ np.array(p['at'], float) + (0, HEIGHT, 0)
     skin = np.array([v for p in parts for m in p['meshes'] for v in m['verts'][::7]], float); size = np.ptp(skin, axis=0)[[0, 2, 1]].round(2)
     out = ['ship = ' + name, 'version = 1.12.5', 'description = ' + about, 'type = SPH', 'size = '+text(size),
@@ -90,7 +98,7 @@ def write(layout, name, path, about='Sample made by Claude. Flaps: action group 
             kind = p['part'].split('_')[-1]
             out.append('\tsrfN = srfAttach,%s,%s,%s,%s,%s' % (link(p['parent']), 'SkinHull' if up['part'].startswith('kerbachCockpit') else 'Hull', PLACE.get(kind, '0|0|0'), SURFACE[kind], PLACE.get(kind, '0|0|0')))
         for n, at in nodes(p).items():
-            place = '_'+text(at, '|')+'_'+('0|1|0' if n == 'top' else '0|-1|0')
+            place = '_'+text(at, '|')+'_'+{'top': '0|1|0', 'turret': '0|0|-1'}.get(n, '0|-1|0')
             out.append('\tattN = %s,%s%s%s' % (n, link(joined[n]) if n in joined else 'Null_0', place, place))
         for empty in ('EVENTS', 'ACTIONS', 'PARTDATA'): out += ['\t'+empty, '\t{', '\t}']
         for m, fields, actions in modules(p):
