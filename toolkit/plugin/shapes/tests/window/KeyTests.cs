@@ -23,6 +23,7 @@ namespace KerbachEngineering
         public bool smooth, roundTip, oneFoil = true, tank;
         public List<WingStation> ribs;
         public float moved;                                 // how far the part went back
+        public void Take(ReadyShape r) { span = r.size; smooth = r.smooth; roundTip = r.roundTip; ribs = r.ribs.ConvertAll(q => q.Clone()); }
         public int StationCount { get { return ribs.Count; } }
         public WingStation GetStation(int i) { return ribs[i].Clone(); }
         public WingShape Shape { get { var s = new WingShape { span = span, smooth = smooth, roundTip = roundTip }; foreach (WingStation r in ribs) s.stations.Add(r.Clone()); return s.Ready(); } }
@@ -200,7 +201,18 @@ static class KeyTests
         Key(KeyCode.Escape); Check(Get<WingStation>("current").foil.name == name && Mathf.Abs(Get<WingStation>("current").thickness - .12f) < .001f, "Esc brings back the airfoil and its name: " + Get<WingStation>("current").foil.name);
         Drag(Foil(4), Foil(4) + new Vector2(0, -20)); Near(Get<WingStation>("current").foil.top.nodes[3] - p6, new Vector2(0, 20 / 340f), "dragged together", .003f);
         Click(Foil(6)); Check(Picks == "6", "one again: " + Picks); Key(KeyCode.Delete); Check(Get<WingStation>("current").foil.top.nodes.Count == n - 1, "Delete takes a node out");
+        // the last rib is picked, and every ready-made wing is taken with fewer or more ribs than that
+        MakeWing(); ReadyWindow.Toggle(true, 0x4B455749, Get<Rect>("window"));
+        var list = (List<ReadyShape>)typeof(ReadyWindow).GetField("all", F).GetValue(null);
+        foreach (ReadyShape shape in list.FindAll(s => s.isWing))
+        {
+            Call("Show", wing.StationCount - 1, false);
+            typeof(ReadyWindow).GetField("clicked", F).SetValue(null, shape); Frame(); Frame();
+            Check(wing.span == shape.size && wing.StationCount == shape.ribs.Count && Get<int>("station") == 0, shape.title + " taken from the list");
+        }
+        Check(ReadyWindow.IsOpen(true), "the list stays open");
         WingEditor.Close();
+        Check(!ReadyWindow.IsOpen(true), "the list closes with the Shape window");
     }
 
     public static int Run(KerbachProceduralFuselage part)
@@ -215,7 +227,9 @@ static class KeyTests
     public static void DrawWing()
     {
         var said = Console.Out; Console.SetOut(System.IO.TextWriter.Null);
-        MakeWing(); Click(Edge(2)); Click(Edge(4), true); At(new Vector2(5, 5)); Frame();
+        MakeWing(); Click(Edge(2)); Click(Edge(4), true); At(new Vector2(5, 5));
+        if (Environment.GetEnvironmentVariable("READY") != null) ReadyWindow.Toggle(true, 0x4B455749, Get<Rect>("window"));
+        Frame();
         Console.SetOut(said); GUI.skin = WindowStyle.Skin; WindowStyle.Skin.Write(); Send(EventType.Repaint);
     }
 }

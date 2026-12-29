@@ -39,6 +39,7 @@ for fn in sys.argv[2:]:
             elif abs(w-8*f)<.6 and abs(h-8*f)<.6: d.rectangle([x,y,x+w,y+h],fill=c)
             elif w>9*f or a or h<3*f: d.line([x,y+h/2,x+w*math.cos(q),y+h/2+w*math.sin(q)],fill=c,width=max(1,round(h)))
             else: d.line([x,y,x+w,y+h/2],fill=c)
+        elif k=='pixels': q=t.split(','); p=Image.frombytes('RGBA',(int(q[0]),int(q[1])),bytes.fromhex(q[2])).transpose(Image.FLIP_TOP_BOTTOM).resize((round(w),round(h)),Image.BILINEAR); im.paste(p,(round(x),round(y)),p)
         elif k=='image': p=Image.open(t).convert('RGBA').resize((round(w),round(h)),Image.LANCZOS); im.paste(p,(round(x),round(y)),p)
         elif k=='part': q,u,v,n,m=t.split('|'); p=Image.open(q).convert('RGBA'); u,n=(round(float(z)*p.width) for z in(u,n)); v,m=(round(float(z)*p.height) for z in(v,m)); p=p.crop((u,p.height-v-m,u+n,p.height-v)).resize((round(w),round(h)),Image.BILINEAR); im.paste(p,(round(x),round(y)),p)
         elif k=='slider': put('slider',x,y,w,h); put('thumb',x+(w-12*f)*min(1,max(0,v)),y-f,12*f,h+2*f)

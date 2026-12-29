@@ -183,6 +183,15 @@ namespace KerbachEngineering
         /// <summary>A whole new row of ribs, as from a ready-made outline.</summary>
         public void SetStations(List<WingStation> all) { stations = all; Edited(); }
 
+        /// <summary>The whole shape of a ready-made one. Tank, strength and control surfaces stay, and so does "Conform to fuselage".</summary>
+        public void Take(ReadyShape shape)
+        {
+            if (!conform && HasFit) FlatRoot();                             // that fit belonged to the old root
+            span = shape.size; smooth = shape.smooth; roundTip = shape.roundTip;
+            oneFoil = shape.ribs.TrueForAll(rib => rib.foil.ToString() == shape.ribs[0].foil.ToString());
+            SetStations(shape.ribs.ConvertAll(rib => rib.Clone()));
+        }
+
         /// <summary>The same with a new span too. The root may have moved back: returns how far, and the part goes along, so that the wing stays in its place.</summary>
         public float SetStations(List<WingStation> all, float newSpan)
         {

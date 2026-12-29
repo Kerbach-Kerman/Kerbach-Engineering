@@ -102,6 +102,7 @@ namespace KerbachEngineering
         {
             if (keys.Active && target != null) TakeBack();
             open = false; dragging = boxing = false; keys.Forget();
+            if (ReadyWindow.IsOpen(false)) ReadyWindow.Close();
             LetGo();
             Light(null);
             InputLockManager.RemoveControlLock(Lock);
@@ -181,9 +182,11 @@ namespace KerbachEngineering
             window.width = target != null && small ? RightWide + 2 * Pad : Wide; window.height = target == null ? 104 : small ? SmallHigh + Below : High + Extra;
             Resize.Keep(Id, ref window);
             bool overWindow = Resize.Over(Id, window);
-            DrawHandles(overWindow || dragging || boxing || keys.Swallows);
+            DrawHandles(overWindow || dragging || boxing || keys.Swallows || ReadyWindow.Over);
             if (Event.current.type == EventType.Layout) Keys(overWindow);
             window = GUI.Window(Id, window, Window, "");
+            ReadyShape ready = ReadyWindow.Draw(false);
+            if (ready != null && target != null && target.IsShown && !keys.Active) TakeReady(ready);
             // while the pointer is over the window or a handle, clicks must not reach the craft behind it. Undo still works, except while typing
             if (overWindow || dragging || boxing || keys.Busy || HandleBusy) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 && overWindow ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, Lock);
             else InputLockManager.RemoveControlLock(Lock);
@@ -325,7 +328,7 @@ namespace KerbachEngineering
         static void Window(int id)
         {
             if (keys.Swallows && Event.current.type == EventType.MouseDown) Event.current.Use();       // the click that ends a move
-            WindowStyle.Header("Fuselage Shape");
+            WindowStyle.Header(target != null && small ? "Fuselage" : "Fuselage Shape");       // the small one has no room for more beside its buttons
             if (GUI.Button(new Rect(window.width - 32, 5, 24, 22), new GUIContent("X", "Close this window"))) { Close(); return; }
             if (target == null)
             {
@@ -335,6 +338,8 @@ namespace KerbachEngineering
                 return;
             }
             if (GUI.Button(new Rect(window.width - 98, 5, 62, 22), new GUIContent(small ? "Full" : "Small", small ? "Shows the outline and the ready-made shapes too" : "Shows only the numbers"))) { small = !small; Save(); return; }
+
+            if (GUI.Toggle(new Rect(window.width - 192, 5, 88, 22), ReadyWindow.IsOpen(false), new GUIContent("Ready-made", "Whole fuselage sections of real aircraft, to change from there"), GUI.skin.button) != ReadyWindow.IsOpen(false)) ReadyWindow.Toggle(false, Id, window);
 
             if (small)
             {
@@ -426,6 +431,13 @@ namespace KerbachEngineering
             if (crosses) GUI.contentColor = new Color(1, .4f, .3f);
             GUI.Label(new Rect(Pad, y, window.width - 2 * Pad, window.height - y - 4), help);
             GUI.contentColor = old;
+        }
+
+        static void TakeReady(ReadyShape shape)
+        {
+            target.Take(shape);
+            Show(target.StationCount - 1);
+            message = shape.title + ". Change it as you like; Ctrl+Z brings the old shape back.";
         }
 
         // steps through the fuselages on the craft; false if it turned to another one
