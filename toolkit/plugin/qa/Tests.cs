@@ -66,12 +66,13 @@ namespace KerbachQA
                     ? new List<string> { null } : part.variants.variantList.Select(v => v.Name).ToList();
                 var paint = new Paint(part);
                 List<string> paints = allLooks && paint.Names.Count > 0 ? paint.Names : new List<string> { null };
-                var sheet = new Photo.Sheet(paints.Count, looks.Count);
+                var sheet = new Photo.Sheet(paints.Count + (paints.Count > 1 ? 1 : 0), looks.Count);
                 result.Notes.Add("rows: " + string.Join(", ", looks.Select(l => l ?? "as it comes").ToArray()));
-                result.Notes.Add("columns: " + string.Join(", ", paints.Select(l => l ?? "as it comes").ToArray()));
+                result.Notes.Add("columns: " + string.Join(", ", paints.Select(l => l ?? "as it comes").ToArray()) + (paints.Count > 1 ? ", back to the first" : ""));
                 for (int row = 0; row < looks.Count; row++)
                 {
                     if (looks[row] != null) part.variants.SetVariant(looks[row]);
+                    Photo.Look original = null;
                     for (int column = 0; column < paints.Count; column++)
                     {
                         alive();
@@ -85,7 +86,16 @@ namespace KerbachQA
                         else if (seen.Brightness < 0.04f) result.Fail(where + "the picture is black");
                         foreach (string m in seen.Problems) result.Fail(where + m);
                         result.Notes.Add(where + string.Format("fills {0:0.0}% of the picture, brightness {1:0.00}", seen.Share * 100, seen.Brightness));
+                        if (column == 0) original = seen;
                     }
+                    if (paints.Count < 2) continue;
+                    // the first paint again must look as it did
+                    paint.Set(0);
+                    for (int i = 0; i < 3; i++) yield return null;
+                    yield return new WaitForEndOfFrame();
+                    Photo.Look again = sheet.Take(part, paints.Count, row);
+                    if (Mathf.Abs(again.Brightness - original.Brightness) > 0.01f || Mathf.Abs(again.Share - original.Share) > 0.005f)
+                        result.Fail(string.Format("{0}: back in the first paint, brightness {1:0.00} instead of {2:0.00}", looks[row] ?? "", again.Brightness, original.Brightness));
                 }
                 sheet.Save(Path.Combine(report.Folder, info.name + ".jpg"));
                 result.Pictures.Add(info.name + ".jpg");
