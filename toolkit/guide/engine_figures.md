@@ -30,3 +30,7 @@ Read in the original for this: AAF Statistical Digest 1946 table 68 (engine pric
 **Rejected.** British and German prices beside American ones (the lists cover different things; a Merlin differs 3.6 times). The R-4360's price (fewer than 600 built). 0.82 for toughness together with 0.5. The maker's claim of 25 % more thrust for one blade. The turbo's 25 % weight: the P-47's long ducts don't exist in the designer. Raw comparison of rotaries with later engines.
 
 **Nothing found.** Prices of superchargers, turbos, radiators, cowlings, shafts alone; efficiency of one blade; least power for a propeller; running time after losing coolant; whether turbos, rows or shafts make an engine more fragile.
+
+## V engines
+Weight has its own line in Numbers: .009 t a litre and .00028 t a horsepower (PerLitreV, PerHorsepowerV), both banks included, WWI 15 % more. Fitted to dry weights from memory, not looked up ( Merlin 61 about 745 kg, DB 605 756, V-1710 594, VK-105 620, AM-38 860, BMW VI 510, Liberty 383, Hispano 8Be about 200) and to our finished engines. Cost: nothing extra for the V itself, because liquid cooling already counts.
+The 14 V presets miss our finished engines by about 14 % in weight and 9 % in cost on average. Worst: BMW VI 37 % too heavy (a slow, very light engine for its size); Merlin 61 43 % too expensive, because its second supercharger stage counts three times like every extra.

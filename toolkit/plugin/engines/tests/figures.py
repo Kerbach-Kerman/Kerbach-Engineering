@@ -13,7 +13,7 @@ CHANGES = [('basic: 9 cylinders, 1 row', ''), ('no supercharger', 'sup:0'), ('tw
 def run(managed):
     t = tempfile.mkdtemp()
     for l in ('UnityEngine.CoreModule', 'UnityEngine.SharedInternalsModule'): shutil.copy(f'{managed}/{l}.dll', t)
-    src = [here + '/Figures.cs', P + '/designer/MeshKit.cs', S + '/CowlFit.cs', S + '/ShapeBuilder.cs', S + '/Fittings.cs', S + '/BayBuilder.cs', S + '/EndDoorBuilder.cs'] + [f'{P}/engines/Engine{n}.cs' for n in ('Design', 'Builder', 'Radiators', 'Bodies', 'Fit', 'Power', 'Presets')]
+    src = [here + '/Figures.cs', P + '/designer/MeshKit.cs', S + '/CowlFit.cs', S + '/ShapeBuilder.cs', S + '/Fittings.cs', S + '/BayBuilder.cs', S + '/EndDoorBuilder.cs'] + [f'{P}/engines/Engine{n}.cs' for n in ('Design', 'Builder', 'V', 'Radiators', 'Bodies', 'Fit', 'Power', 'Presets')]
     subprocess.run(['mcs', '-codepage:utf8', '-nowarn:436,1701,649,414,169,219', '-out:' + t + '/f.exe', '-r:' + t + '/UnityEngine.CoreModule.dll'] + src, check=True)
     out = subprocess.run(['mono', t + '/f.exe'] + [f'{n}={BASE}{c}' for n, c in CHANGES], check=True, capture_output=True, text=True).stdout; shutil.rmtree(t)
     return [(r[0], r[1], [float(x) for x in r[2:]]) for r in (l.split('\t') for l in out.splitlines())]

@@ -1,6 +1,7 @@
 """Checks a cockpit's view from the seat against its outside and renders both. Usage: python cockpit_view.py PARTSDIR id OUTPREFIX view [view ...]
 Put engine:NAME:Y:Z:HIDE+HIDE first to see an engine on the front (the y and z of its lower node from its .cfg, and the looks to hide).
 aft:NAME:Y:UP:HIDE+HIDE does the same for an engine behind the cockpit (the y of its upper node, and the height of the cockpit's rear attach point in the cockpit's own measures).
+dials:FOLDER lays the working dials over the painted ones. seat:turn,tilt,seat number,lens (1 = the pilot).
 Views: front, rear, side (true side view, to lay over a drawing; side:x,width for another middle and width in metres), top, wide:x0,x1 (a true side view from x0 to x1, for a cockpit with its engine), photo:x,side,up,tx,ts,tu,lens (camera and target in the part's metres), seat:left,up (degrees, from the pilot's eyes; a third number = another seat, as 3), seat2:left,up (the second seat's; a gunner looks aft).
 It places the interior as KSP does (turned half round the line between the part's Y and -Z) and stops if the furniture then is not where the outside shows it, or if the seat does not face the nose with its head to the roof."""
 import sys, os, math
@@ -44,6 +45,18 @@ if views[0].startswith('aft:'):
     _, n, front, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), -L/2-float(front)))@Matrix.Rotation(math.pi, 4, 'Z'), 'out', hide.split('+'))
 if views[0].startswith('spot:'):                        # a turret on its attach point: spot:defiant_turret:x:up:meshes to hide
     _, n, x_, up, hide = views.pop(0).split(':'); load(f'{d}/{n}.mu', Matrix.Translation((0, -float(up), L/2-float(x_)))@Matrix(((-1, 0, 0), (0, 0, -1), (0, -1, 0))).to_4x4(), 'out', hide.split('+'))
+if views[0].startswith('dials:'):                       # working dials as the plugin builds them (plugin/dials/build.sh writes them): dials:folder
+    F = views.pop(0)[6:]; V_, U_, T_, tex = [], [], [], None
+    for l in open(f'{F}/kerbachCockpit_{id}.txt'):
+        q = l.split()
+        if q[0] == 'v': x, y, z, a_, b_ = map(float, q[1:]); V_.append((x, z, y)); U_.append((a_, b_))      # Unity's y and z change places
+        elif q[0] == 't': i, j, k = map(int, q[1:]); T_.append((i, k, j))
+        else: tex = q[0].split('/', 1)[1]
+    dm = bpy.data.materials.new('dials'); dm.use_nodes = True; ti = dm.node_tree.nodes.new('ShaderNodeTexImage'); ti.image = bpy.data.images.load(os.path.abspath(f'{d}/../{tex}.png')); bs = dm.node_tree.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value = .7; dm.node_tree.links.new(ti.outputs[0], bs.inputs['Base Color'])
+    for key in ('out', 'in'):
+        b = bpy.data.meshes.new('dials'); b.from_pydata(V_, [], T_); w = b.uv_layers.new()
+        for l, k in zip(b.loops, w.data): k.uv = U_[l.vertex_index]
+        b.transform(found[key+'Office']); b.materials.append(dm); o = bpy.data.objects.new(key+'dials', b); S.collection.objects.link(o); groups[key].append(o)
 while views[0].startswith('node:'):                      # a gun straight on an attach point of the .cfg, as KSP puts it: node:mg15_ball:front; may be given several times
     import re; _, n, node = views.pop(0).split(':'); k = [float(q) for q in re.search(rf'node_stack_{node} = (.+)', open(f'{d}/cockpit_{id}.cfg').read())[1].split(',')]
     load(f'{d}/{n}.mu', Matrix.Translation((k[0], k[2], k[1]))@V((0, 0, 1)).rotation_difference(V((k[3], k[5], k[4])).normalized()).to_matrix().to_4x4(), 'out', ['TurretDome2'])
@@ -65,5 +78,5 @@ for i, v in enumerate(views):
     elif n == 'wide': cam.data.type = 'ORTHO'; cam.data.ortho_scale = a[1]-a[0]; S.render.resolution_x, S.render.resolution_y = 1800, 600; m = (a[0]+a[1])/2; aim(at(m, -5, .1), at(m, 0, .1))
     elif n == 'photo': cam.data.lens = a[6]; aim(at(*a[:3]), at(*a[3:6]))
     else:
-        cam.data.lens = 18; k = str(int(a[2])) if len(a) > 2 else '2' if n == 'seat2' else ''; eyes = found['inEyes'+k]; aft = found['inSeat'+k].to_3x3()@V((0, 1, 0)); y, t = map(math.radians, a[:2] or (0, 0)); y += math.pi*(aft.z < 0); p.location = eyes.translation+V((0, -.02, .2 if aft.z > 0 else -.2)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(eyes.translation, eyes.translation+Matrix.Rotation(t, 3, r)@f)
+        cam.data.lens = a[3] if len(a) > 3 else 18; k = str(int(a[2])) if len(a) > 2 and a[2] > 1 else '2' if n == 'seat2' else ''; eyes = found['inEyes'+k]; aft = found['inSeat'+k].to_3x3()@V((0, 1, 0)); y, t = map(math.radians, a[:2] or (0, 0)); y += math.pi*(aft.z < 0); p.location = eyes.translation+V((0, -.02, .2 if aft.z > 0 else -.2)); f = Matrix.Rotation(y, 3, V((0, -1, 0)))@V((0, 0, 1)); r = f.cross(V((0, -1, 0))).normalized(); aim(eyes.translation, eyes.translation+Matrix.Rotation(t, 3, r)@f)
     S.render.filepath = f'{out}{i}.jpg'; bpy.ops.render.render(write_still=True)

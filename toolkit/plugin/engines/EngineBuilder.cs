@@ -22,7 +22,7 @@ namespace KerbachEngineering.Design
 
     /// <summary>In metres along the engine from the middle of the front bank, backwards: last bank, joint, nose of the crankcase, propellers, front (tip of the hub),
     /// tail (the second joint of a propeller in the middle). The others are radii; size is that of a cylinder against the R-2800's.</summary>
-    public struct EngineMeasures { public float size, crankcase, head, pitch, last, joint, cowl, end, nose, hub, hub2, hubSize, front, tail, mouth, turbo, turboSize; public List<float> skin, spinner; public List<Duct> ducts; public float flat, ringInner; public Vector2 flatHalf; public List<Vector3> nacelle; public float ring, ringHalf, tailWide, tailFrom; public Func<float, float> deeper; }
+    public struct EngineMeasures { public float size, crankcase, head, pitch, last, joint, cowl, end, nose, hub, hub2, hubSize, front, tail, mouth, turbo, turboSize; public List<float> skin, spinner; public List<Duct> ducts; public float flat, ringInner; public Vector2 flatHalf; public List<Vector3> nacelle; /* a V engine: crankshaft, middle of the joint, its cross-section (distance for each angle), points of the left bank: foot, head, top, exhaust */ public float crank, jointUp, round, flatUp; public float[] section; public Vector2[] port; public float ring, ringHalf, tailWide, tailFrom; public Func<float, float> deeper; }
 
     public partial class EngineBuilder
     {
@@ -42,17 +42,26 @@ namespace KerbachEngineering.Design
             k = d.Size;
             // the crankcase: as on the R-2800 for nine to a bank, slimmer for fewer, but the cylinders' feet must have room side by side
             r0 = Mathf.Max(.30f * k * (.5f + .5f * d.per / 9), d.per > 2 ? .088f * k / Mathf.Sin(Mathf.PI / d.per) : 0);
-            head = R(.645f); gap = Pitch * k; last = (d.banks - 1) * gap;
-            RC = (head + (d.bumps == 1 ? .035f : .072f) * k) * d.wide; end = RC * d.rear;
-            joint = last + new[] { .62f, .80f, 1.04f }[d.sup] * k;
+            if (Vee)
+            {
+                r0 = .20f * k; gap = VPitch * k; last = (d.per - 1) * gap; Section();
+                float top = Body(90), low = Body(270), side = Mathf.Max(Body(0), Body(20)); RC = (side + (top + low) / 2) / 2; head = d.cool == "sides" ? Body(SideAngle) : low; end = RC * d.rear; jointUp = Mathf.Clamp((top - low) * .42f, -.6f * end, .6f * end);
+                joint = last + new[] { .52f, .74f, .92f }[d.sup] * k;
+            }
+            else
+            {
+                head = R(.645f); gap = Pitch * k; last = (d.banks - 1) * gap;
+                RC = (head + (d.bumps == 1 ? .035f : .072f) * k) * d.wide; end = RC * d.rear;
+                joint = last + new[] { .62f, .80f, 1.04f }[d.sup] * k;
+            }
             if (d.turbo > 0) { turboSize = TurboSize; turbo = B(1.68f) + turboSize + .02f; joint = Mathf.Max(joint, turbo + turboSize + .05f); }      // beside the superchargers, close behind the cylinders
             if (d.cover == 2) joint += d.tail;
-            gear = bare || d.HasFuselage ? -.49f * k : Mathf.Min(-.49f * k, Lip - FlatNose - .02f * k); // front of the nose case; a long cowling needs a longer one, or the propeller would cut into it
+            gear = bare || d.HasFuselage ? -.49f * k : Snug ? Lip - .02f * k : Mathf.Min(-.49f * k, Lip - FlatNose - .02f * k); // front of the nose case; a long cowling needs a longer one, or the propeller would cut into it
             hubSize = Mathf.Clamp(.45f * k + .55f * d.dia / 4.06f, .4f, 1.35f);
             float apart = .30f * hubSize;                                   // between two propellers
             float reach = d.at == "mid" ? .20f * hubSize + .06f : .15f * hubSize;
             plane2 = gear - d.shaft - reach; plane = d.contra == 1 ? plane2 - apart : plane2;
-            skin = Skin(); spinRadius = .27f * hubSize * d.spinwide; if (!bare) spinRadius = Mathf.Min(spinRadius, Mathf.Max(.27f * hubSize, Mouth - .035f * k));
+            skin = Skin(); spinRadius = .27f * hubSize * d.spinwide; if (Snug && !Fuse) spinRadius = (Mouth - .004f) * Mathf.Clamp(d.spinwide, .8f, 1); else if (!bare) spinRadius = Mathf.Min(spinRadius, Mathf.Max(.27f * hubSize, Mouth - .035f * k));
             spinTip = d.spin == 0 ? .44f * hubSize : Mathf.Max(.12f * hubSize, d.spinlong * hubSize * Mathf.Sqrt(d.spinwide));
         }
 
@@ -67,6 +76,8 @@ namespace KerbachEngineering.Design
                 skin = b.skin, mouth = b.bare ? 0 : b.Mouth, turbo = b.turbo, turboSize = b.turboSize, spinner = b.Spinner(), deeper = b.Deeper, ducts = b.Ducts(), flat = b.FlatNose, ringInner = b.RingInner, flatHalf = b.bare || design.cool == "flat" ? b.FlatHalf : Vector2.zero };
             m.front = b.plane - (design.at == "mid" ? .16f * b.hubSize : b.spinTip);
             if (design.at == "mid") m.tail = b.TailEnd;
+            if (b.Vee && !b.bare) { m.skin = new List<float>(); for (int i = 0; i < b.skin.Count; i += 2) { m.skin.Add(b.skin[i]); m.skin.Add(b.VSkin(b.skin[i], 90)); } m.cowl = b.Body(90); }
+            if (b.Vee) { m.deeper = x => b.VSkin(x, 270) / b.VSkin(x, 90); m.crank = b.crank; m.jointUp = b.jointUp; m.flatUp = b.FlatUp; m.round = b.bare ? b.head : b.RC; m.section = b.body; m.port = new[] { b.Bank(1, 0, Deck), b.Bank(1, 0, HeadLow), b.Bank(1, 0, CoverTop), b.Bank(1, HeadWide, Port) }; }
             m.nacelle = new List<Vector3>(); if (b.Nacelle) foreach (float t in NacelleRows) { float x = Mathf.Lerp(b.joint, b.NacelleEnd, t); Vector2 q = b.NacelleAt(x); m.nacelle.Add(new Vector3(x, q.x, q.y)); }
             if (b.Fuse) { m.ring = b.RingRadius; m.ringHalf = b.RingHalf; } m.tailWide = b.TailWide; m.tailFrom = b.TailFrom;
             return m;
@@ -87,14 +98,15 @@ namespace KerbachEngineering.Design
 
         EngineModel Make()
         {
-            for (int b = 0; b < d.banks; b++) for (int i = 0; i < d.per; i++) places.Add(new[] { b * gap, 90 + 360f / d.per * (i + (float)(d.banks - 1 - b) / d.banks), b });
-            Cylinders(); Crankcase(); Back(); if (d.cover < 2) Mount();              // a closed cowling hides the frame
+            if (!Vee) for (int b = 0; b < d.banks; b++) for (int i = 0; i < d.per; i++) places.Add(new[] { b * gap, 90 + 360f / d.per * (i + (float)(d.banks - 1 - b) / d.banks), b });
+            if (Vee) { if (!Snug || d.cover < 2) VEngine(); else VNose(Case); for (int i = 0; i < d.turbo; i++) TurboAt(VTurbo(i)); if (d.cover < 2) VMount(); }      // nobody sees into a snug cowling
+            else { Cylinders(); Crankcase(); Back(); if (d.cover < 2) Mount(); }              // a closed cowling hides the frame
             if (d.liquid == 1) Radiator();
             if (d.shaft > 0) Shaft();
-            if (gear < -.50f * k) core.Lathe(Case, new[] { gear, .058f * k, gear, .115f * k, gear + .03f * k, .125f * k, F(.68f) + .05f * k, .135f * k }, 28);      // the nose case drawn out
+            if (!Vee && gear < -.50f * k) core.Lathe(Case, new[] { gear, .058f * k, gear, .115f * k, gear + .03f * k, .125f * k, F(.68f) + .05f * k, .135f * k }, 28);      // the nose case drawn out
             if (d.cool == "fan" && !(d.shaft == 0 && d.contra == 0 && d.at != "mid")) Fan(core, 0);
-            if (!bare) Cowling();
-            if (d.deep > 0 && !bare) { cowl.Change(Deep); inside.Change(Deep); comb.Change(Deep); }
+            if (!bare) { if (Vee) VCowling(); else Cowling(); }
+            if ((Vee || d.deep > 0) && !bare) { cowl.Change(Deep); inside.Change(Deep); comb.Change(Deep); }
             var m = new EngineModel();
             m.meshes["Core"] = core.Ready(joint, turned); m.meshes["Cylinders"] = cylinders.Ready(joint, turned); m.meshes["Bare"] = mount.Ready(joint, turned); m.meshes["Cowl"] = cowl.Ready(joint, turned);
             foreach (MeshKit more in extra) Add(m.meshes["Cowl"], more.Ready(joint, turned));
@@ -211,6 +223,9 @@ namespace KerbachEngineering.Design
             for (int i = 0; i < d.turbo; i++) TurboAt(d.turbo == 1 ? Liquid("chin") || Liquid("pod") ? 215 : 270 : i == 0 ? 215 : 325);
         }
 
+        // on top if a radiator hangs below
+        float VTurbo(int i) { bool below = Liquid("chin") || Liquid("pod"); return d.turbo == 1 ? below ? 90 : 270 : below ? i == 0 ? 125 : 55 : i == 0 ? 220 : 320; }
+
         float TurboSize { get { return Mathf.Clamp(.18f * Mathf.Sqrt(d.Figures().horsepower / d.turbo / 1000), .07f, .22f); } }
 
         // as under the B-17's R-1820: the turbine's open face looks out of the skin, the compressor sits above it
@@ -227,6 +242,11 @@ namespace KerbachEngineering.Design
             }
             core.Bar("alu", MeshKit.On(x, r + .018f, a).Standing(), t * .44f, .030f, 16); core.Bar("iron", MeshKit.On(x, r + .036f, a).Standing(), t * .16f, .012f, 8);
             core.Bar("alu", MeshKit.On(x, r - .15f, a).Standing(), t * .82f, .08f, 20, .025f);
+            if (Vee)
+            {
+                foreach (int s in new[] { 1, -1 }) { Vector2 port = Bank(s, .125f, Port); core.Pipe("iron", t * .30f, 9, 3, S(last + .10f * k, port.magnitude, Angle(port)), S(BlockRear + .10f * k, Mathf.Min(port.magnitude, SkinAt(BlockRear, Angle(port)) - t * .4f), Angle(port)), S(x - t * .7f, r - .07f, a + s * (Mathf.Sin(a * Mathf.Deg2Rad) < 0 ? 1 : -1) * 14)); }
+                core.Pipe("white", t * .30f, 8, 3, new List<Vector3> { MeshKit.At(x, r - .16f, a), MeshKit.At(x - .02f * k, .20f * k, a), To(BlockRear + .16f * k, Low(0, .10f)) }); return;
+            }
             core.Pipe("iron", t * .36f, 10, 2, S(B(1.54f), R(.50f), a + 16), S(B(1.60f), Mathf.Min(R(.50f), r - .09f), a + 8), S(x - t * .6f, r - .065f, a));                                        // exhaust in
             core.Pipe("white", t * .28f, 8, 3, S(x, r - .16f, a), S(x + .02f, Mathf.Max(Q(.45f), r - .20f), a > 270 || a == 270 ? a + 20 : a - 20), S(x, Q(.47f), a > 270 || a == 270 ? a + 60 : a - 55), S(B(1.83f), Q(.47f), a > 270 || a == 270 ? 435 : 105));         // squeezed air to the carburettor
         }
@@ -305,9 +325,10 @@ namespace KerbachEngineering.Design
                 p.Clear();
                 for (int i = 0; i <= n; i++) { float w = Mathf.PI / 2 * i / n; p.Add(Lip + long_ * (1 - Mathf.Pow(Mathf.Cos(w), power))); p.Add(Mouth + (RC - Mouth) * Mathf.Pow(Mathf.Sin(w), power)); }
                 p[p.Count - 2] = Lip + long_;
-                if (Along(p, front) >= Mathf.Min(RC, head + .012f * k)) break;
+                noseLong = long_; if (Vee ? Grown(BlockFront - .01f * k) > .95f : Along(p, front) >= Mathf.Min(RC, head + .012f * k)) break;
                 long_ *= .93f;
             }
+            if (d.cover == 1 && Vee) { p.Add(FlapStart); p.Add(RC); return p; }
             if (d.cover == 1) { float back = Mathf.Max(Lip + long_ + .05f, last + .20f * k); p.Add(back); p.Add(RC * .985f); return p; }
             float start = FlapStart;
             p.Add(start); p.Add(RC);
@@ -317,21 +338,22 @@ namespace KerbachEngineering.Design
         }
 
         float FlapStart { get { return B(1.62f); } }
-        float Lip { get { return Fuse ? FuseLip : -d.reach * k; } }
+        float Lip { get { return Fuse ? FuseLip : -(Vee ? Mathf.Max(.3f, d.reach) : d.reach) * k; } }
         float Mouth                                             // room for the engine's nose
         {
-            get { if (Fuse) return RingRadius; float x = Lip, core = x > -.25f * k ? R(.345f) : x > -.40f * k ? R(.30f) : x > -.50f * k ? R(.17f) : .09f * k; return Mathf.Clamp(RC * d.mouth, core + .04f * k, RC * .96f); }
+            get { if (Fuse) return RingRadius; if (Vee && Liquid("flat")) { Vector2 h = FlatHalf; return Mathf.Max(.12f * k, .97f * Mathf.Min(Mathf.Min(h.x, h.y - Mathf.Abs(FlatUp)), RC)); } if (Vee) return Mathf.Clamp(1.15f * RC * d.mouth, Snug ? Mathf.Max(.10f * k, d.spin > 0 ? .26f * hubSize : 0) : .24f * k, Snug ? 1.1f * RC : Mathf.Max(.25f * k, 1.02f * body.Min())); float x = Lip, core = x > -.25f * k ? R(.345f) : x > -.40f * k ? R(.30f) : x > -.50f * k ? R(.17f) : .09f * k; return Mathf.Clamp(RC * d.mouth, core + .04f * k, RC * .96f); }
         }
 
         static float Along(List<float> p, float x) { if (x <= p[0]) return p[1]; for (int i = 2; i < p.Count; i += 2) if (x <= p[i]) return Mathf.Lerp(p[i - 1], p[i + 1], Mathf.InverseLerp(p[i - 2], p[i], x)); return p[p.Count - 1]; }
 
         // a deep cowling: how much further from the axis it is below; back to round at the joint
         float Deeper(float x) { return bare ? 1 : 1 + d.deep * (d.cover == 1 ? 1 : 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(FlapStart, joint, x))); }
-        Vector3 Deep(Vector3 p) { if (p.y < 0) p.y *= Deeper(-p.z); return p; }
+        Vector3 Deep(Vector3 p) { if (Vee) return bare ? p : Mold(p); if (p.y < 0) p.y *= Deeper(-p.z); return p; }
 
         /// <summary>Distance of the skin from the axis at a place and angle.</summary>
         float SkinAt(float x, float a)
         {
+            if (Vee) return VSkin(x, a);
             if (bare) return head;
             float r = Along(skin, x), c = Mathf.Cos(a * Mathf.Deg2Rad), s = Mathf.Sin(a * Mathf.Deg2Rad); if (s < 0) s /= Deeper(x);
             return r / Mathf.Sqrt(c * c + s * s);
@@ -418,7 +440,7 @@ namespace KerbachEngineering.Design
             
         }
 
-        void Bump(float x0, float x1, float a, float half, float high, Func<float, float> under)
+        void Bump(float x0, float x1, float a, float half, float high, Func<float, float> under, float v = .2f, float vs = .3f)
         {
             const int n = 8, m = 8; Func<int, int, Vector3> p = (i, j) =>
             {
@@ -427,7 +449,7 @@ namespace KerbachEngineering.Design
             };
             for (int i = 0; i < n; i++) for (int j = 0; j < m; j++)
                 {
-                    float v0 = MeshKit.V("paint", .2f + .3f * i / n), v1 = MeshKit.V("paint", .2f + .3f * (i + 1) / n), u0 = a / 360 + .02f * j / m, u1 = a / 360 + .02f * (j + 1) / m;
+                    float v0 = MeshKit.V("paint", v + vs * i / n), v1 = MeshKit.V("paint", v + vs * (i + 1) / n), u0 = a / 360 + .02f * j / m, u1 = a / 360 + .02f * (j + 1) / m;
                     cowl.Face(new[] { p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1) }, new[] { new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0) });
                 }
         }
@@ -549,23 +571,24 @@ namespace KerbachEngineering.Design
         {
             float front = plane - (d.at == "mid" ? .16f * hubSize : spinTip), tail = 0;
             m.radius = bare ? head : Mathf.Max(RC, end);
-            float wide = d.cover < 2 ? Foot * 1.1f : end;
+            float wide = Vee ? end : d.cover < 2 ? Foot * 1.1f : end;
             if (d.at == "mid")
             {
                 // the fixed tube through the propeller, and the cone the tail is bolted to
                 Add(m.meshes["Core"], FitTail(Tail())); tail = TailEnd; float w = TailWide, x = TailFrom, near = Fuse ? RingRadius : .3f * hubSize;
                 m.hulls.Add(Hull(new[] { tail, w, Mathf.Lerp(tail, x, .4f), Fuse ? Mathf.Lerp(w, near, .59f) : w, x, near })); FitTail(m.hulls[m.hulls.Count - 1]); front = tail; m.bottom = Part(tail, 0, 0); m.hasBottom = true; m.bottomWide = 2 * w;
             }
-            if (turned) { m.hasTop = true; m.top = Vector3.zero; m.topWide = 2 * wide; } else { m.hasBottom = true; m.bottom = Vector3.zero; m.bottomWide = 2 * wide; }
+            if (turned) { m.hasTop = true; m.top = Part(joint, jointUp, 90); m.topWide = 2 * wide; } else { m.hasBottom = true; m.bottom = Part(joint, jointUp, 90); m.bottomWide = 2 * wide; }
             if (Nacelle) { float q = NacelleEnd; Vector3 tip = Part(q, NacelleAt(q).y, 90); if (turned) { m.top = tip; m.topWide = 0; } else { m.bottom = tip; m.bottomWide = 0; } }
             m.length = NacelleEnd - front;
-            m.middle = Part(Mathf.Lerp(0, joint, .30f) - d.shaft * .08f, 0, 0); m.mount = Part(joint * .55f, d.cover < 2 ? head : SkinAt(joint * .55f, 90), 90); m.exhaust = Part(B(2.04f), SkinAt(B(2.04f), 270), 270);
+            m.middle = Part(Mathf.Lerp(0, joint, .30f) - d.shaft * .08f, 0, 0); m.mount = Part(joint * .55f, d.cover < 2 && !Vee ? head : SkinAt(joint * .55f, 90), 90); m.exhaust = Part(B(2.04f), SkinAt(B(2.04f), 270), 270);
             // the propeller has none, so it can't hit anything
             float rear = B(1.62f);
-            if (d.cover < 2) { m.hulls.Add(Hull(new[] { -.13f * k, m.radius, rear - .1f * k, m.radius })); m.hulls.Add(Hull(new[] { rear, R(.52f), joint, Foot * 1.05f })); }
+            if (Vee) m.hulls.AddRange(VHulls());
+            else if (d.cover < 2) { m.hulls.Add(Hull(new[] { -.13f * k, m.radius, rear - .1f * k, m.radius })); m.hulls.Add(Hull(new[] { rear, R(.52f), joint, Foot * 1.05f })); }
             else { m.hulls.Add(Hull(new[] { skin[0], skin[1], skin[6], skin[7], skin[12], skin[13], skin[18], RC, rear + .001f, RC }, true)); m.hulls.Add(Hull(new[] { rear, RC, Mathf.Lerp(rear, joint, .5f), (RC + end) / 2, joint, end }, true)); }
             m.hulls.AddRange(RadiatorHulls()); m.hulls.AddRange(BodyHulls());
-            m.hulls.Add(Hull(new[] { gear, R(.12f), F(.785f), R(.24f), F(.985f), R(.318f) }));
+            m.hulls.Add(Hull(Vee ? new[] { gear, .10f * k, gear + .10f * k, .16f * k, BlockFront, .20f * k } : new[] { gear, R(.12f), F(.785f), R(.24f), F(.985f), R(.318f) }));
             if (d.shaft > 0) m.hulls.Add(Hull(new[] { gear - d.shaft, .16f * hubSize, gear - d.shaft + .2f, .20f * hubSize, gear, .06f }));
         }
 

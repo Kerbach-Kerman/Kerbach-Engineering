@@ -18,7 +18,7 @@ namespace KerbachEngineering.Design
         Vector2 NacelleAt(float x)
         {
             float t = Mathf.Clamp01(Mathf.InverseLerp(joint, NacelleEnd, x)), lift = d.nacelle == 2 ? .46f * end * d.naclift : 0;
-            return new Vector2(end * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, d.nacround))) * (1 - .12f * t), lift * Mathf.Pow(t, 1.6f));
+            return new Vector2(end * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow(t, d.nacround))) * (1 - .12f * t), jointUp + lift * Mathf.Pow(t, 1.6f));
         }
 
         static readonly float[] NacelleRows = { 0, .04f, .10f, .19f, .29f, .40f, .51f, .62f, .72f, .80f, .87f, .925f, .965f, .99f, 1 };
