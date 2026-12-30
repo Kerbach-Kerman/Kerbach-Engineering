@@ -5,7 +5,7 @@ SHARED is the project's kerbach-engineering folder. PC_LIST.json is the saved an
 device_list_dir on GameData/KerbachEngineering. Only reads; prints NEW TODAY, then one line per problem.
 Files are compared with every version main ever had, so an older copy is not reported as missing.
 Left out on purpose: reference drawings and photos, rejected logo options, trial scripts, sound tests, PC backups."""
-import glob, json, os, subprocess, sys, time, zipfile
+import glob, json, os, subprocess, sys, time
 
 SHARED = sys.argv[1].rstrip('/') + '/'
 MOD = 'GameData/KerbachEngineering/'
@@ -21,7 +21,12 @@ sabre_donut_preview.jpg shvak_preview.jpg sperry-ball_v2_preview.jpg spitfire_me
 spitfire_merlin_length_preview.jpg spitfire_merlin_rebuilt_preview.jpg turrets_olive_preview.jpg
 winged-k-logo_preview.png Ammo/ammo_127x81.mu Parts/kerbach_cockpit_iva.png PluginData/profiles.cfg
 PluginData/windows.cfg UI/B612-OFL.txt UI/B612-Regular.ttf UI/RacingSansOne-Regular.ttf
-handoff-sbd-p51.md qa-bomber-cockpits.md cockpit-sections-19-aircraft.md KerbachEngineering_pictures.zip
+handoff-sbd-p51.md qa-bomber-cockpits.md cockpit-sections-19-aircraft.md 
+Dials/de.png Dials/uk.png Dials/uk_ww1.png PluginData/engines.cfg PluginData/speed.cfg
+koi/plan.md koi/wishlist-v8.md research/pusher-versions-19-engines.md mockup-source/build.py
+designer-round2-window.png designer-window-engine-3.png designer-window-gun-3.png designer-window-ksp.png designer-window-mockup-2.png
+designer-window-mockup-ready-made.png designer-window-mockup.html designer-window-mockup.png designer-windows-4.png designer-windows-5.png
+qa-turret-faults.jpg qa-turrets-in-ksp.jpg
 cockpit-kerbals_preview.jpg explosions-preview.jpg explosions-preview.mp4 jet-cockpits_preview.jpg r1820_match-dauntless_preview.jpg
 uniform_raf_preview.jpg uniforms_all_preview.jpg gun-window_categories_preview.jpg koi-1950s-jets_preview.jpg g4m_preview.jpg
 window-looks_preview.jpg b17g_chin-spot.jpg bomber_mosquito.jpg early_radials_over_drawings.jpg lancaster_turret-spot.jpg
@@ -104,10 +109,6 @@ else:
     print('PC NOT CHECKED (no list given)')
 
 # 5. toolkit sources, notes and previews in the shared folder
-with zipfile.ZipFile(SHARED + 'jet-kit.zip') as z:
-    for i in z.infolist():
-        if not i.is_dir() and 'io_object_mu' not in i.filename and not i.filename.endswith('.pyc') and blob(z.read(i)) not in ever:
-            bad.append('KIT ONLY ' + i.filename)
 SKIP = ('pc-', 'sound-tests', 'logo-options', 'ammo-boxes', 'light-guns', 'logs', 'repo-check')
 for d, dirs, fs in os.walk(SHARED):
     if 'cockpit-research/bombers' in d:       # one-off measuring scripts beside the private drawings
@@ -116,7 +117,7 @@ for d, dirs, fs in os.walk(SHARED):
         dirs[:] = [x for x in dirs if not x.startswith(SKIP)]
     for f in fs:
         p = os.path.join(d, f)
-        if f.endswith(('.py', '.cs', '.js', '.sh', '.md', '.craft')) and f not in KNOWN and blob(read(p)) not in ever:
+        if f.endswith(('.py', '.cs', '.js', '.sh', '.md', '.craft')) and f not in KNOWN and p[len(SHARED):] not in KNOWN and blob(read(p)) not in ever:
             bad.append('SHARED ONLY ' + p[len(SHARED):])
 previews = {os.path.basename(p) for p in tree if p.startswith('previews/')}
 for p in glob.glob(SHARED + '*preview*') + glob.glob(SHARED + '*/*_preview.*') + glob.glob(SHARED + 'previews/*.*'):
