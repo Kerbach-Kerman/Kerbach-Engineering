@@ -56,7 +56,7 @@ namespace KerbachEngineering
             float reach = 0;
             foreach (Part one in body)
             {
-                Gather(one, skin);
+                Gather(one, skin, Frame, null);
                 if (one != part.parent || skin.Count == 0) continue;
                 // the part's middle, or not far into another wing
                 reach = onWing ? .5f * Stations[0].chord : Mathf.Max(.02f, -(skin.least.x + skin.most.x) / 2);
@@ -117,13 +117,17 @@ namespace KerbachEngineering
         // one number for everything the fit depends on: the wing, its place, and the shapes of the parts beside it
         int State(List<Part> body)
         {
+            unchecked { return Surroundings(body, Frame, ((17 * 31 + ribs.GetHashCode()) * 31 + notches.GetHashCode()) * 31 + (smooth ? 1 : 0) + Mathf.RoundToInt(span * 2000) * 961); }
+        }
+
+        /// <summary>One number for the shapes of these parts and their places as seen from a transform; it changes when one of them does. Never 0. Turrets use it too.</summary>
+        internal static int Surroundings(List<Part> body, Transform frame, int start)
+        {
             unchecked
             {
-                int all = 17;
+                int all = start;
                 System.Action<float> put = f => all = all * 31 + Mathf.RoundToInt(f * 2000);
                 System.Action<Vector3> put3 = v => { put(v.x); put(v.y); put(v.z); };
-                Transform frame = Frame;
-                all = all * 31 + ribs.GetHashCode(); all = all * 31 + notches.GetHashCode(); all = all * 31 + (smooth ? 1 : 0); put(span);
                 foreach (Part one in body)
                 {
                     var fuselage = one.Modules.GetModule<KerbachProceduralFuselage>(); var wing = Of(one);
@@ -142,9 +146,9 @@ namespace KerbachEngineering
 
         static readonly List<Vector3> points = new List<Vector3>();
 
-        void Gather(Part some, RootSkin skin)
+        /// <summary>Adds a part's faces as seen from a transform, or only those that reach into a box there.</summary>
+        internal static void Gather(Part some, RootSkin skin, Transform frame, Bounds? room)
         {
-            Transform frame = Frame;
             foreach (MeshFilter filter in Shown(some))
             {
                 Mesh mesh = filter.sharedMesh;
@@ -160,6 +164,11 @@ namespace KerbachEngineering
                     for (int i = 0; i + 2 < corners.Length; i += 3)
                     {
                         Vector3 a = points[corners[i]], b = points[corners[i + (mirrored ? 2 : 1)]], c = points[corners[i + (mirrored ? 1 : 2)]];
+                        if (room != null)
+                        {
+                            Vector3 least = Vector3.Min(a, Vector3.Min(b, c)), most = Vector3.Max(a, Vector3.Max(b, c)), low = room.Value.min, high = room.Value.max;
+                            if (most.x < low.x || least.x > high.x || most.y < low.y || least.y > high.y || most.z < low.z || least.z > high.z) continue;
+                        }
                         skin.Add(a, b, c);
                     }
                 }

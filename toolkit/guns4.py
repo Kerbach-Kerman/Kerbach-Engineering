@@ -168,6 +168,7 @@ def config4(g, here):
     if n and not fixed: t, c = re.subn(r'(?m)^(\t\t(?:amount|maxAmount) = ).*$', rf'\g<1>{n}', t); assert c == 2
     if g.id == 'b36_turret':
         for a, b in (('yawSpeedDPS = 90', 'yawSpeedDPS = 60'), ('pitchSpeedDPS = 70', 'pitchSpeedDPS = 60'), ('minPitch = -22', 'minPitch = -5'), ('maxPitch = 50', 'maxPitch = 85')): assert t.count(a) == 1; t = t.replace(a, b)      # my estimates
+        import turret_fairing; t = turret_fairing.added(t, 'other', turret_fairing.b36())
     return t
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run

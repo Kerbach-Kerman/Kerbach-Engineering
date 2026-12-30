@@ -225,7 +225,8 @@ def dome_config(id, here):
     import re
     t, c = re.subn(r'(?m)^(\t\t(?:amount|maxAmount) = ).*$', rf'\g<1>{k.rounds}', t); assert c == 2; i = t.rindex('}')
     if k.look: t = t[:i]+LOOKS.format(k.look[0], k.look[2], *(q.lower().replace(' ', '') for q in (k.look[0], k.look[2])))+t[i:]; i = t.rindex('}')
-    return t[:i]+f'\tINTERNAL\n\t{{\n\t\tname = kerbachTurret_{id.removesuffix("_turret")}\n\t}}\n'+t[i:]      # built by dome_iva.py
+    import turret_fairing
+    return turret_fairing.added(t[:i]+f'\tINTERNAL\n\t{{\n\t\tname = kerbachTurret_{id.removesuffix("_turret")}\n\t}}\n'+t[i:], 'dome')      # built by dome_iva.py
 
 if __name__ == '__main__':                              # the .mu add-on can only be started once per run
     import subprocess

@@ -60,14 +60,14 @@ namespace KerbachEngineering
 
         // the collar of our turrets by the name of its mesh, and what was found on a part
         static readonly string[] Collars = { "TurretRing", "SperryRing", "Core" };
-        readonly Dictionary<Part, MeshFilter> collars = new Dictionary<Part, MeshFilter>();
+        static readonly Dictionary<Part, MeshFilter> collars = new Dictionary<Part, MeshFilter>();
 
         // 0 for whatever has no collar of a turret's size, such as an open gun mount
-        float CollarOf(Part turret)
+        internal static float CollarOf(Part turret, Transform measure)
         {
             if (turret == null || turret.partInfo == null || !turret.partInfo.name.EndsWith("turret")) return 0;
             Transform told = turret.FindModelTransform("SpotRing");      // a turret without a ring says how wide its spot must be, by how far this stands from the middle
-            if (told != null) return told.localPosition.magnitude * Mathf.Abs(told.parent.lossyScale.x / part.transform.lossyScale.x);
+            if (told != null) return told.localPosition.magnitude * Mathf.Abs(told.parent.lossyScale.x / measure.lossyScale.x);
             MeshFilter found;
             if (!collars.TryGetValue(turret, out found) || found == null)
             {
@@ -78,10 +78,11 @@ namespace KerbachEngineering
                     if (t != null) found = t.GetComponent<MeshFilter>();
                 }
                 if (found == null || found.sharedMesh == null) return 0;
+                if (collars.Count > 300) collars.Clear();       // parts that are gone
                 collars[turret] = found;
             }
             Vector3 size = found.sharedMesh.bounds.extents;
-            float radius = Mathf.Max(size.x, Mathf.Max(size.y, size.z)) * Mathf.Abs(found.transform.lossyScale.x / part.transform.lossyScale.x);       // TweakScale's size too
+            float radius = Mathf.Max(size.x, Mathf.Max(size.y, size.z)) * Mathf.Abs(found.transform.lossyScale.x / measure.lossyScale.x);       // TweakScale's size too
             return radius < .3f ? 0 : radius;
         }
 
@@ -98,7 +99,7 @@ namespace KerbachEngineering
                 foreach (int mount in new[] { f.mount, f.mirrorMount })
                 {
                     AttachNode node = mount > 0 ? p.FindAttachNode("mount" + mount) : null;
-                    if (node != null) widest = Mathf.Max(widest, CollarOf(node.attachedPart));
+                    if (node != null) widest = Mathf.Max(widest, CollarOf(node.attachedPart, part.transform));
                 }
             }
             return widest;
