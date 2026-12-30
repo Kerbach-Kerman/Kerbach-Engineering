@@ -57,6 +57,12 @@ namespace KerbachEngineering
         [KSPField(guiActiveEditor = true, guiName = "Weight", groupName = Group, groupDisplayName = GroupTitle)]
         public string weightText = "";
 
+        // where on the craft the part is, for a camouflage that runs on from part to part (SkinPaint.cs)
+        [KSPField(isPersistant = true)] public string paintPlace = "";
+        SkinPaint camouflage;
+        System.Func<float, float> fit;
+        internal SkinPaint Camouflage { get { return camouflage ?? (camouflage = new SkinPaint(part, false)); } }
+
         // set in the .cfg
         [KSPField] public float skinMass = .0135f;          // t per m2 of skin, frames and stringers included
         [KSPField] public float skinCost = 45f;             // funds per m2 of skin
@@ -150,6 +156,7 @@ namespace KerbachEngineering
         void OnDestroy()
         {
             ProfileEditor.Lost(this);
+            if (camouflage != null) camouflage.Destroy();
             Destroy(skinMesh); Destroy(endsMesh); Destroy(glassMesh); Destroy(insideMesh);
             foreach (Mesh mesh in hullMeshes) Destroy(mesh);
         }
@@ -337,6 +344,7 @@ namespace KerbachEngineering
             side = body.side; across = body.across;
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
+            Camouflage.Begin(); Camouflage.AddSkin(skinMesh, body.skin);        // the doors add themselves in Bay.Show
 
             // its collision shapes: one for each stretch, more where that is hollow. A copy of the part (symmetry, Alt-drag) arrives with the shapes its original had
             if (colliders.Count == 0)
@@ -372,6 +380,7 @@ namespace KerbachEngineering
             SetNode(part.FindAttachNode("top"), End(now, true), Mathf.Min(now.Front.width, now.Front.height));
             SetNode(part.FindAttachNode("bottom"), End(now, false), Mathf.Min(now.Rear.width, now.Rear.height));
             ShowFittings(body);
+            Camouflage.Done();
             if (part.srfAttachNode != null)
                 part.srfAttachNode.position = part.srfAttachNode.originalPosition = now.Belly;
             part.CoMOffset = body.skinCentre;
@@ -395,6 +404,7 @@ namespace KerbachEngineering
         {
             if (!isBuilt) return;
             if (HighLogic.LoadedSceneIsEditor) { WatchEnds(); WatchTurrets(); }
+            if (Camouflage.Tend(!settling, fit ?? (fit = asked => asked < 1 ? ShapeBuilder.PictureScale(across, asked) : asked), ref paintPlace)) { fitted = null; return; }
             if (skinRenderer == null) { Transform t = part.FindModelTransform("Skin"); skinRenderer = t == null ? null : t.GetComponent<Renderer>(); }
             Material paint = skinRenderer == null ? null : skinRenderer.sharedMaterial;
             if (paint == null) return;

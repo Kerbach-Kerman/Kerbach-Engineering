@@ -33,6 +33,11 @@ namespace KerbachEngineering
         [KSPField] public float skinMass = .0135f, skinCost = 45f;          // as the wing's
 
         ControlBody body;
+        // where on the craft the part is, for a camouflage that runs on from part to part (SkinPaint.cs)
+        [KSPField(isPersistant = true)] public string paintPlace = "";
+        SkinPaint camouflage;
+        SkinPaint Camouflage { get { return camouflage ?? (camouflage = new SkinPaint(part, true)); } }
+
         Mesh skinMesh, endsMesh;
         readonly List<MeshCollider> colliders = new List<MeshCollider>();
         readonly List<Mesh> hullMeshes = new List<Mesh>();
@@ -80,6 +85,7 @@ namespace KerbachEngineering
         {
             GameEvents.onEditorPartEvent.Remove(Moved);
             ControlEditor.Lost(this);
+            if (camouflage != null) camouflage.Destroy();
             Destroy(skinMesh); Destroy(endsMesh);
             foreach (Mesh mesh in hullMeshes) Destroy(mesh);
         }
@@ -95,7 +101,7 @@ namespace KerbachEngineering
             if (own != null) own.partDeployInvert = own.mirrorDeploy;
         }
 
-        void LateUpdate() { if (HighLogic.LoadedSceneIsEditor) SameWay(); }        // KSP sets mirrorDeploy again and again there
+        void LateUpdate() { if (HighLogic.LoadedSceneIsEditor) SameWay(); if (body != null) Camouflage.Tend(!settling, asked => asked, ref paintPlace); }        // KSP sets mirrorDeploy again and again there
 
         // ---- on and off the wing
 
@@ -380,6 +386,7 @@ namespace KerbachEngineering
             body = ControlBuilder.Build(wing.Ready(), Notch, flipped);
             KerbachProceduralWing.Show(part, "Skin", body.skin, ref skinMesh);
             KerbachProceduralWing.Show(part, "Ends", body.ends, ref endsMesh);
+            Camouflage.Begin(); Camouflage.AddSkin(skinMesh, body.skin); Camouflage.Done();
             KerbachProceduralWing.Collide(part, body.hulls, colliders, hullMeshes);
             part.CoMOffset = body.skinCentre;
             part.CoLOffset = part.CoPOffset = new Vector3(body.middle.x, body.middle.y / 2, body.middle.z / 2);
