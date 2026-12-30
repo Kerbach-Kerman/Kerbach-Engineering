@@ -20,11 +20,9 @@ namespace KerbachQA
         float stepLimit = 1800;
         bool closing;
 
-        static bool IsArgument(string a) { return a.Equals(Argument, StringComparison.OrdinalIgnoreCase) || a.StartsWith(Argument + "=", StringComparison.OrdinalIgnoreCase); }
-
         void Start()
         {
-            if (!Environment.GetCommandLineArgs().Any(IsArgument))
+            if (!Environment.GetCommandLineArgs().Any(a => a.Equals(Argument, StringComparison.OrdinalIgnoreCase)))
             {
                 Destroy(gameObject);
                 return;
@@ -32,13 +30,11 @@ namespace KerbachQA
             DontDestroyOnLoad(gameObject);
             Application.runInBackground = true;
             string home = Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "KerbachQA");
-            // -kerbachqa=run2.cfg takes that list instead of run.cfg, and leaves the pictures of the run before it alone
-            string asked = Environment.GetCommandLineArgs().First(IsArgument), list = asked.Length > Argument.Length ? Path.GetFileName(asked.Substring(Argument.Length + 1)) : "run.cfg";
-            if (list == "run.cfg") CleanUp(Path.Combine(home, "reports"));
+            CleanUp(Path.Combine(home, "reports"));
             report = new Report(Path.Combine(home, "reports", DateTime.Now.ToString("yyyy-MM-dd_HHmmss")));
             Application.logMessageReceived += report.OnLog;
             Step("start", 1800);
-            StartCoroutine(Run(Path.Combine(home, list)));
+            StartCoroutine(Run(Path.Combine(home, "run.cfg")));
         }
 
         // Only the newest run keeps its pictures and craft; of older ones report.json stays (a few hundred KB at most).
