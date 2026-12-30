@@ -18,6 +18,11 @@ namespace KerbachQA
         {
             float near = FlightTests.Number(node, "near", 30);
             bool looked = false;
+            // the lift leaves the parts hot for a moment; heat is not what is tested here
+            bool heat = CheatOptions.IgnoreMaxTemperature;
+            CheatOptions.IgnoreMaxTemperature = true;
+            try
+            {
             foreach (string line in node.GetValues("drop"))
             {
                 string[] words = line.Split(',').Select(w => w.Trim()).ToArray();
@@ -31,6 +36,8 @@ namespace KerbachQA
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
             }
+            }
+            finally { CheatOptions.IgnoreMaxTemperature = heat; }
         }
 
         static AvailablePart Named(string name)
@@ -67,7 +74,18 @@ namespace KerbachQA
             yield return Aloft.Lift(vessel, height, 0, null, result, alive, 0, -12000, 1200, true);
             if (vessel == null || result.Problems.Count > 0) yield break;
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.None;
-            for (int i = 0; i < 100; i++) { Fly(vessel); yield return new WaitForFixedUpdate(); }
+            Aloft.Cool(vessel);
+            int whole = vessel.parts.Count;
+            float hottest = 0, load_g = 0;
+            for (int i = 0; i < 100 && vessel != null && vessel.parts.Count == whole; i++)
+            {
+                Fly(vessel); yield return new WaitForFixedUpdate();
+                if (vessel == null) break;
+                hottest = Mathf.Max(hottest, (float)vessel.parts.Max(p => Math.Max(p.temperature, p.skinTemperature)));
+                load_g = Mathf.Max(load_g, (float)vessel.geeForce_immediate);
+            }
+            result.Notes.Add(string.Format("first 2 s of flight: hottest part {0:0} K, up to {1:0.0} g", hottest, load_g));
+            if (vessel == null || own == null || load == null || vessel.parts.Count != whole) { result.Fail("test: the craft broke up when it was let go to fly"); yield break; }
 
             Reach.Call(camera, "EnableCamera");
             for (int i = 0; i < 50; i++) { Fly(vessel); yield return new WaitForFixedUpdate(); }
@@ -176,6 +194,7 @@ namespace KerbachQA
         static void Fly(Vessel vessel)
         {
             if (vessel == null || vessel.packed) return;
+            vessel.IgnoreGForces(5);                    // from rest to full speed in one step
             Aloft.Straighten(vessel);
             vessel.SetWorldVelocity(Ahead(vessel) * Speed);
         }

@@ -40,6 +40,7 @@ namespace KerbachQA
                 Vector3d place = body.GetWorldSurfacePosition(latitude, longitude + far * east, from + high * height);
                 if (exact) vessel.SetPosition(place, true); else vessel.SetPosition(place);
                 Still(vessel);
+                if (exact) Cool(vessel);
                 yield return new WaitForFixedUpdate();
                 if (exact && vessel != null) foreach (Part p in vessel.parts)
                 {
@@ -76,6 +77,12 @@ namespace KerbachQA
             Quaternion level = Level(vessel, 0, 0);
             if (Quaternion.Angle(level, vessel.transform.rotation) > .2f) vessel.SetRotation(level);
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero;
+        }
+
+        // the jumps look like a flight at 1000 m/s, which leaves the skin glowing when they end
+        public static void Cool(Vessel vessel)
+        {
+            foreach (Part p in vessel.parts) p.temperature = p.skinTemperature = p.skinUnexposedTemperature = 280;
         }
 
         static void Still(Vessel vessel)
