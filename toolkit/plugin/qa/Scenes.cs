@@ -40,7 +40,8 @@ namespace KerbachQA
             yield return new WaitForSecondsRealtime(3);
             Remove(v => true);
             yield return null;
-            HighLogic.CurrentGame.flightState.protoVessels.RemoveAll(p => p.vesselType != VesselType.SpaceObject);
+            // a save fresh from the main menu has no flight state yet
+            if (HighLogic.CurrentGame.flightState != null) HighLogic.CurrentGame.flightState.protoVessels.RemoveAll(p => p.vesselType != VesselType.SpaceObject);
             GamePersistence.SaveGame("persistent", Save, SaveMode.OVERWRITE);
             ClearPopups();
         }
