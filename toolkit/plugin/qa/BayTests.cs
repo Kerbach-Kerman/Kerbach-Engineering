@@ -292,7 +292,7 @@ namespace KerbachQA
         }
 
         // The first kind of bomb in BDArmory's own list, as the player chooses it.
-        static bool Choose(PartModule manager)
+        internal static bool Choose(PartModule manager)
         {
             var weapons = (IList)Reach.Get(manager, "weaponArray");
             for (int i = 1; i < weapons.Count; i++)

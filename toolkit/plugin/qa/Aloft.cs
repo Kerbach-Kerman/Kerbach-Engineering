@@ -8,11 +8,12 @@ namespace KerbachQA
 {
     public static class Aloft
     {
+        // along: metres to the east on the way up, negative to the west, where land is
         // free: parts that may move on their joints and fall, such as bombs
-        public static IEnumerator Lift(Vessel vessel, float height, float pitch, Func<Part, bool> free, Report.Result result, Action alive, float bank = 0)
+        public static IEnumerator Lift(Vessel vessel, float height, float pitch, Func<Part, bool> free, Report.Result result, Action alive, float bank = 0, float along = 3000)
         {
             CelestialBody body = vessel.mainBody;
-            double latitude = vessel.latitude, longitude = vessel.longitude, from = vessel.altitude, east = 3000 / (body.Radius * Math.PI / 180);
+            double latitude = vessel.latitude, longitude = vessel.longitude, from = vessel.altitude, east = along / (body.Radius * Math.PI / 180);
             const int steps = 150;
             for (int i = 1; i <= steps; i++)
             {
@@ -37,6 +38,14 @@ namespace KerbachQA
             vessel.IgnoreGForces(20);
             Still(vessel);
             vessel.SetWorldVelocity(vessel.ReferenceTransform.up * speed);
+        }
+
+        // back to level flight, nose to the east
+        public static void Straighten(Vessel vessel)
+        {
+            Quaternion level = Level(vessel, 0, 0);
+            if (Quaternion.Angle(level, vessel.transform.rotation) > .2f) vessel.SetRotation(level);
+            foreach (Part p in vessel.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero;
         }
 
         static void Still(Vessel vessel)
