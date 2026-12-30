@@ -20,6 +20,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
     engine='''
         kerbachEngine_propeller ww1;    kerbachEngine_jet ww2late;
         kerbachDesign_radial_ww1 ww1;   kerbachDesign_radial_interwar interwar; kerbachDesign_radial_ww2early ww2early; kerbachDesign_radial_ww2late ww2late; kerbachDesign_radial_postwar postwar;
+        kerbachDesign_v_ww1 ww1;   kerbachDesign_v_interwar interwar; kerbachDesign_v_ww2early ww2early; kerbachDesign_v_ww2late ww2late; kerbachDesign_v_postwar postwar;
+        kerbachDesign_invv_ww1 ww1;   kerbachDesign_invv_interwar interwar; kerbachDesign_invv_ww2early ww2early; kerbachDesign_invv_ww2late ww2late; kerbachDesign_invv_postwar postwar;
         kerbach_clerget9b ww1 fr;       kerbach_oberursel ww1 de;      kerbach_mercedes_d3a ww1 de;  kerbach_hispano8be ww1 fr
         kerbach_falcon ww1 uk;          kerbach_liberty ww1 us;        kerbach_liberty_pusher ww1 us; kerbach_a74 interwar it
         kerbach_r1830 ww2early us;      kerbach_r1820 ww2early us;     kerbach_v1710 ww2early us;    kerbach_r2800 ww2early us

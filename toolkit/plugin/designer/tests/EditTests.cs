@@ -95,7 +95,7 @@ static class EditTests
             ConfigNode part = Read(file); string name = part.GetValue("name").Replace('_', '.');
             engines[name] = part; families[name] = CraftEdit.Module(part, "KerbachEngineMount").GetValue("family");
         }
-        Check(engines.Count == 50, "47 engines, 2 mounts and a designed one expected, " + engines.Count + " found");
+        Check(engines.Count == 52, "47 engines, 2 mounts and three designed ones expected, " + engines.Count + " found");
         int pairs = 0;
         foreach (var a in engines) foreach (var b in engines)
         {

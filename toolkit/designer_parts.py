@@ -7,9 +7,12 @@ Option parts do nothing. The window greys out an option while its part can't be 
 import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 PARTS = os.path.join(HERE, '../GameData/KerbachEngineering/Parts')
-# era word: title, the engine whose sounds and place in the tech tree it takes
+# era word: title, the engine whose place in the tech tree it takes, and whose sounds unless its layout names another
 ERAS = dict(ww1=('WWI', 'clerget9b'), interwar=('Interwar', 'jupiter7'), ww2early=('Early WWII', 'r1820'), ww2late=('Late WWII', 'r2800'), postwar=('Postwar', 'r3350'))
-LAYOUTS = dict(radial=('Radial', 'cylinders in a circle'))
+# part name: value of "layout" in EngineDesign.cs, title, what it is, engines instead of those in ERAS
+LAYOUTS = dict(radial=('Radial', 'Radial', 'cylinders in a circle', {}),
+    v=('V', 'V', 'two banks of cylinders in a V', dict(ww1='liberty', interwar='kestrel', ww2early='merlin3', ww2late='merlin')),
+    invv=('InvV', 'Upside-Down V', 'two banks of cylinders that hang below the crankshaft', dict(ww1='liberty', interwar='bmw6', ww2early='db605', ww2late='jumo213')))
 # name, title, era, in the tech node of
 OPTIONS = [('supercharger1', 'Supercharger, One Stage', 'ww2early'), ('supercharger2', 'Supercharger, Two Stages', 'ww2late'), ('turbo1', 'Turbocharger', 'ww2late'), ('turbo2', 'Two Turbochargers', 'postwar'),
     ('coolingFlaps', 'Cooling Flaps', 'ww2early'), ('coolingFan', 'Cooling Fan', 'ww2late'), ('radiatorChin', 'Radiator Under the Chin', 'interwar'), ('radiatorRing', 'Ring Radiator', 'ww2late'), ('radiatorAway', 'Radiator Elsewhere', 'interwar'),
@@ -35,7 +38,7 @@ def block(text, name):
 
 
 def engine(layout, era):
-    title, about = LAYOUTS[layout]; when, like = ERAS[era]; old = open(f'{PARTS}/{like}.cfg').read(); get = lambda k: re.search(r'(?m)^\t+'+k+r' = (\S+)', old)[1]
+    kind, title, about, likes = LAYOUTS[layout]; when, like = ERAS[era]; tech = open(f'{PARTS}/{like}.cfg').read(); like = likes.get(era, like); old = open(f'{PARTS}/{like}.cfg').read(); get = lambda k: re.search(r'(?m)^\t+'+k+r' = (\S+)', old)[1]
     return f'''PART
 {{
 	name = kerbachDesign_{layout}_{era}
@@ -51,8 +54,8 @@ def engine(layout, era):
 	node_stack_top = 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1
 	node_attach = 0.0, 0.5, -0.7, 0.0, 0.0, 1.0, 1
 	attachRules = 1,1,1,1,0
-	TechRequired = {get('TechRequired')}
-	entryCost = {get('entryCost')}
+	TechRequired = {re.search(r'TechRequired = (.*)', tech)[1]}
+	entryCost = {re.search(r'entryCost = (.*)', tech)[1]}
 	cost = 800
 	category = Engine
 	subcategory = 0
@@ -184,7 +187,7 @@ def engine(layout, era):
 	MODULE
 	{{
 		name = KerbachDesignedEngine		// KerbachEngines.dll
-		layout = {title}
+		layout = {kind}
 		era = {list(ERAS).index(era)}
 	}}
 	MODULE
@@ -192,7 +195,7 @@ def engine(layout, era):
 		name = KerbachEngineMount
 		family = propeller
 		designed = true
-		layout = {title}
+		layout = {'V' if kind == 'InvV' else kind}
 	}}
 }}
 '''

@@ -47,18 +47,28 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**235 parts** so far. Click a heading to open its list.
+**245 parts** so far. Click a heading to open its list.
 
 <details>
-<summary><b>Engine designer</b> (5)</summary>
+<summary><b>Engine designer</b> (15)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
 | Designed Radial Engine (WWI) |  | WWI | An engine of your own design, cylinders in a circle. |
+| Designed Upside-Down V Engine (WWI) |  | WWI | An engine of your own design, two banks of cylinders that hang below the crankshaft. |
+| Designed V Engine (WWI) |  | WWI | An engine of your own design, two banks of cylinders in a V. Right-click it and press Design engine to choose its cylinders, supercharger, cooling, propeller and cowling. |
 | Designed Radial Engine (Interwar) |  | Interwar | An engine of your own design, cylinders in a circle. |
+| Designed Upside-Down V Engine (Interwar) |  | Interwar | An engine of your own design, two banks of cylinders that hang below the crankshaft. |
+| Designed V Engine (Interwar) |  | Interwar | An engine of your own design, two banks of cylinders in a V. Right-click it and press Design engine to choose its cylinders, supercharger, cooling, propeller and cowling. |
 | Designed Radial Engine (Early WWII) |  | WWII, to 1942 | An engine of your own design, cylinders in a circle. |
+| Designed Upside-Down V Engine (Early WWII) |  | WWII, to 1942 | An engine of your own design, two banks of cylinders that hang below the crankshaft. |
+| Designed V Engine (Early WWII) |  | WWII, to 1942 | An engine of your own design, two banks of cylinders in a V. Right-click it and press Design engine to choose its cylinders, supercharger, cooling, propeller and cowling. |
 | Designed Radial Engine (Late WWII) |  | WWII, from 1943 | An engine of your own design, cylinders in a circle. |
+| Designed Upside-Down V Engine (Late WWII) |  | WWII, from 1943 | An engine of your own design, two banks of cylinders that hang below the crankshaft. |
+| Designed V Engine (Late WWII) |  | WWII, from 1943 | An engine of your own design, two banks of cylinders in a V. Right-click it and press Design engine to choose its cylinders, supercharger, cooling, propeller and cowling. |
 | Designed Radial Engine (Postwar) |  | Postwar | An engine of your own design, cylinders in a circle. |
+| Designed Upside-Down V Engine (Postwar) |  | Postwar | An engine of your own design, two banks of cylinders that hang below the crankshaft. |
+| Designed V Engine (Postwar) |  | Postwar | An engine of your own design, two banks of cylinders in a V. Right-click it and press Design engine to choose its cylinders, supercharger, cooling, propeller and cowling. |
 
 </details>
 
