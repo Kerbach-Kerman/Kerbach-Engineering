@@ -10,6 +10,7 @@ namespace KerbachQA
 {
     public static class TurretTests
     {
+        // fire = false: no shooting. A turret without a seat has no gunner and no glass to check
         // top, below = turrets, from the front; cockpit = part with a weapon manager for the front
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
@@ -70,7 +71,8 @@ namespace KerbachQA
                 bool under = root.transform.InverseTransformPoint(p.transform.position).z > 0;
                 Report.Result result = report.Add("turret: " + p.partInfo.name + (under ? " under the fuselage" : " on top"));
                 results[p] = result;
-                Look(p, under, vessel, report, lines, heads, before, result);
+                heads[p] = null;
+                if (p.CrewCapacity > 0) Look(p, under, vessel, report, lines, heads, before, result);
             }
             yield return new WaitForEndOfFrame();
             string sheet = "turrets_" + standing[0].partInfo.name + ".jpg";
@@ -95,7 +97,7 @@ namespace KerbachQA
             Photo.Views(new List<Part> { root }, Path.Combine(report.Folder, sheet), standing.Select(p => Views(root, p)[0]).ToList());
             summary.Pictures.Add(sheet);
 
-            foreach (Part p in standing)
+            foreach (Part p in node.GetValue("fire") == "false" ? new List<Part>() : standing)
             {
                 float began = Time.realtimeSinceStartup;
                 errors = report.ErrorCount;

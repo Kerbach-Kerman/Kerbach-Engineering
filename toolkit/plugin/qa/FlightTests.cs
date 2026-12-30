@@ -226,7 +226,7 @@ namespace KerbachQA
             }
         }
 
-        static IEnumerator RunEngine(Part part, ModuleEngines engine, bool ownAir, float limit, Report.Result result, Action alive)
+        internal static IEnumerator RunEngine(Part part, ModuleEngines engine, bool ownAir, float limit, Report.Result result, Action alive)
         {
             engine.independentThrottle = true;
             engine.independentThrottlePercentage = 100;

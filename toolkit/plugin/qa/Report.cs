@@ -50,9 +50,13 @@ namespace KerbachQA
         // What the mod's crew figures wrote to the log.
         public readonly List<string> CrewLines = new List<string>();
 
+        // What the cockpit dials wrote to the log.
+        public readonly List<string> DialLines = new List<string>();
+
         public void OnLog(string message, string trace, LogType type)
         {
             if (message.StartsWith("[KerbachCrew]")) CrewLines.Add(message);
+            if (message.StartsWith("[KerbachDials]") && type == LogType.Log) DialLines.Add(message);
             // the runner's own name is on the stack of everything it sets off, so it does not count
             bool ours = (message + (trace ?? "")).Replace("KerbachQA", "").IndexOf("kerbach", StringComparison.OrdinalIgnoreCase) >= 0;
             bool bad = type == LogType.Exception || type == LogType.Error || type == LogType.Assert;

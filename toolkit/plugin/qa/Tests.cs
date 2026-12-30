@@ -11,6 +11,9 @@ namespace KerbachQA
 {
     public static class Tests
     {
+        /// <summary>Puts back what a test changed of the player's settings. Done after the test, also if it failed.</summary>
+        public static Action Afterwards = () => { };
+
         public static IEnumerator Start(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             switch (node.GetValue("type"))
@@ -39,6 +42,13 @@ namespace KerbachQA
                 case "ready": return ReadyTests.Run(node, result, report, alive);
                 case "barrels": return BarrelTests.Run(node, result, report, alive);
                 case "chooser": return EngineWindowTests.Run(node, result, report, alive);
+                case "designer": return DesignerTests.Run(node, result, report, alive);
+                case "designer places": return DesignerTests.Places(node, result, report, alive);
+                case "designer fits": return DesignerTests.Fits(node, result, report, alive);
+                case "designer runs": return DesignerTests.Works(node, result, report, alive);
+                case "camouflage": return CamouflageTests.Run(node, result, report, alive);
+                case "units": return UnitTests.Run(node, result, report, alive);
+                case "dials": return DialTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
         }

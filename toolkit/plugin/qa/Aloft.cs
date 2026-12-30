@@ -9,7 +9,7 @@ namespace KerbachQA
     public static class Aloft
     {
         // free: parts that may move on their joints and fall, such as bombs
-        public static IEnumerator Lift(Vessel vessel, float height, float pitch, Func<Part, bool> free, Report.Result result, Action alive)
+        public static IEnumerator Lift(Vessel vessel, float height, float pitch, Func<Part, bool> free, Report.Result result, Action alive, float bank = 0)
         {
             CelestialBody body = vessel.mainBody;
             double latitude = vessel.latitude, longitude = vessel.longitude, from = vessel.altitude, east = 3000 / (body.Radius * Math.PI / 180);
@@ -20,7 +20,7 @@ namespace KerbachQA
                 if (vessel == null || vessel.state == Vessel.State.DEAD) { result.Fail("test: the craft broke up on its way up"); yield break; }
                 double t = i / (double)steps;
                 vessel.IgnoreGForces(10);
-                vessel.SetRotation(Level(vessel, pitch));
+                vessel.SetRotation(Level(vessel, pitch, bank));
                 vessel.SetPosition(body.GetWorldSurfacePosition(latitude, longitude + t * east, from + t * height));
                 Still(vessel);
                 yield return new WaitForFixedUpdate();
@@ -45,12 +45,13 @@ namespace KerbachQA
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero;
         }
 
-        // nose +y to the east and up by pitch degrees, roof -z up
-        static Quaternion Level(Vessel vessel, float pitch)
+        // nose +y to the east and up by pitch degrees, roof -z up; bank in degrees
+        static Quaternion Level(Vessel vessel, float pitch, float bank)
         {
             Vector3 up = vessel.upAxis, north = Vector3.ProjectOnPlane(vessel.mainBody.transform.up, up).normalized, east = Vector3.Cross(up, north);
             float a = pitch * Mathf.Deg2Rad;
-            return Quaternion.LookRotation(-(up * Mathf.Cos(a) - east * Mathf.Sin(a)), east * Mathf.Cos(a) + up * Mathf.Sin(a));
+            Quaternion level = Quaternion.LookRotation(-(up * Mathf.Cos(a) - east * Mathf.Sin(a)), east * Mathf.Cos(a) + up * Mathf.Sin(a));
+            return Quaternion.AngleAxis(bank, level * Vector3.up) * level;
         }
     }
 }
