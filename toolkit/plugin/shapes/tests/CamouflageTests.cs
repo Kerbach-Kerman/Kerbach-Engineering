@@ -68,6 +68,84 @@ static class CamouflageTests
         return p;
     }
 
+    // the finished picture, looked up as the game does it, must show each point's paint: the masks above say which. Tells brown from green by red against green
+    static double pictureTime; static int pictures;
+    static CamouflagePicture Picture(string name, MeshData skin, float scale, bool flat, Vector3 place, string folder)
+    {
+        Piece p = Make(skin, scale, flat, place, Camouflage.Disruptive);
+        var paints = new Paints { main = new Vector4(126, 106, 80, 40.8f) / 255, second = new Vector4(76, 84, 66, 40.8f) / 255, detail = new Vector4(112, 114, 114, 40.8f) / 255, lines = Vector3.one * 1.14f };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        CamouflagePicture made = CamouflagePicture.Make(Camouflage.Disruptive, new[] { skin }, flat, scale, p.at, paints, worn, null);
+        pictureTime += watch.Elapsed.TotalMilliseconds; pictures++;
+        int w = made.width, h = made.height; byte[] seen = Unpack(made.data, w, h);
+        MeshData shown = made.shift == null ? skin : CamouflagePicture.Unwrap(skin, made.shift);
+        Check(Mathf.Abs(Area(shown) / Area(skin) - 1) < 1e-4f && shown.triangles.Count == skin.triangles.Count, name + ": the skin lost something");
+        int wrong = 0, all = 0, brown = 0, outside = 0, lines = 0, off = 0;
+        for (int i = 0; i + 2 < skin.triangles.Count; i += 3)
+            for (int k = 0; k < 7; k++)
+            {
+                float a = .1f + .13f * k, b = (1 - a) * .37f, c = 1 - a - b; Func<MeshData, Vector2> middle = m => m.uv[m.triangles[i]] * a + m.uv[m.triangles[i + 1]] * b + m.uv[m.triangles[i + 2]] * c;
+                Vector2 to = middle(shown) * made.scale - made.from; to = new Vector2(to.x / made.size.x, to.y / made.size.y);
+                if (to.x < 0 || to.y < 0 || to.x > 1 || to.y > 1) { outside++; continue; }
+                int o = (Mathf.Min(h - 1, (int)(to.y * h)) * w + Mathf.Min(w - 1, (int)(to.x * w))) * 4;
+                Vector2 uv = middle(skin) * scale; Vector3 n = skin.normals[skin.triangles[i]] + skin.normals[skin.triangles[i + 1]] + skin.normals[skin.triangles[i + 2]];
+                var tile = new Tile { u = Mathf.FloorToInt(uv.x), v = Mathf.FloorToInt(uv.y), face = !flat ? 0 : Mathf.Abs(n.x) > 2.4f ? 2 : n.z > 0 ? 1 : 0 }; byte[] mask;
+                if (!p.masks.TryGetValue(tile, out mask)) continue;
+                int green = Green(mask, Mathf.Clamp((int)((uv.x - tile.u) * Camouflage.Size), 0, 511), Mathf.Clamp((int)((uv.y - tile.v) * Camouflage.Size), 0, 511));
+                if (green > 30 && green < 225) continue;                    // on an edge
+                bool isBrown = seen[o] > seen[o + 1]; all++;
+                // the panels' lines must lie where the relief has them
+                if (made.shift == null || made.shift[tile.face] == 0)
+                {
+                    float light = worn.Level(0)[(Mathf.Clamp((int)((uv.y - tile.v) * 1024), 0, 1023) * 1024 + Mathf.Clamp((int)((uv.x - tile.u) * 1024), 0, 1023)) * 4] / 255f, norm = isBrown ? .878f : .897f;
+                    lines++; if (Mathf.Abs(seen[o + 1] - (isBrown ? 106 : 84) * (1 + (light - norm) * 1.14f)) > 7) off++;
+                }
+                if (isBrown) brown++; if (isBrown != green < 128) wrong++;
+            }
+        Check(outside == 0, name + ": " + outside + " points outside the picture");
+        // a wing's far side lies elsewhere on the picture, where the ragged edges of the patches fall a little differently
+        Check(all > 100 && wrong < all * (flat ? .05f : .01f), name + ": " + wrong + " of " + all + " points in the wrong paint");
+        Check(lines > 50 && off < lines * .1f, name + ": the panels' lines are not in their place at " + off + " of " + lines);
+        Check(brown > all * .15f && brown < all * .85f, name + ": all one color, " + brown + " of " + all + " brown");
+        Console.WriteLine(name + ": " + w + " x " + h + ", " + brown * 100 / Math.Max(1, all) + " % brown");
+        if (folder != null) { File.WriteAllBytes(Path.Combine(folder, name + "_" + w + ".rgba"), seen); File.WriteAllBytes(Path.Combine(folder, name + ".dxt5"), made.data); }
+        return made;
+    }
+
+    static byte[] Unpack(byte[] dxt5, int w, int h)                         // WornSkin.Unpack takes squares only: cut into them
+    {
+        int side = Math.Min(w, h), n = Math.Max(w, h) / side; var to = new byte[w * h * 4];
+        for (int s = 0; s < n; s++)
+        {
+            var square = new byte[side * side]; int left = w > h ? s * side : 0, low = w > h ? 0 : s * side;
+            for (int y = 0; y < side; y += 4) Buffer.BlockCopy(dxt5, (low + y) * w + left * 4, square, y * side, side * 4);
+            byte[] got = WornSkin.Unpack(square, side);
+            for (int y = 0; y < side; y++) Buffer.BlockCopy(got, y * side * 4, to, ((low + y) * w + left) * 4, side * 4);
+        }
+        return to;
+    }
+
+    // stands in for the worn skin: light, with a darker line every half metre
+    static readonly WornSkin worn = new WornSkin(Lines(), 1024);
+    static byte[] Lines()
+    {
+        string[] args = Environment.GetCommandLineArgs(); string real = args.Length > 1 ? Path.Combine(args[1], "worn.rgba") : "";      // the real one, 1024 pixels square, for a look at the result
+        if (File.Exists(real)) return File.ReadAllBytes(real);
+        var p = new byte[1024 * 1024 * 4];
+        for (int i = 0; i < 1024 * 1024; i++) { byte v = (byte)(i % 128 < 2 || i / 1024 % 128 < 2 ? 150 : 226); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v; p[i * 4 + 3] = 40; }
+        return p;
+    }
+
+    // the tail in the User's bug report of 2026-12-29: 8.45 m, a smooth curve through nine outlines
+    static SectionSize Tail()
+    {
+        const string shape = "0,-1,0 0.2314,-0.9596,0.5 0.4335,-0.8574,0.5 0.5938,-0.7227,0.5 0.7138,-0.579,0.5 0.8014,-0.4395,0.5 0.8649,-0.3095,0.5 0.9178,-0.1685,0.5 0.9775,0.0781,0.5 0.9992,0.2976,0.5 0.998,0.5133,0.5 0.9867,0.6271,0.5 0.9514,0.7427,0.5 0.8738,0.848,0.5 0.7481,0.926,0.5 0.5926,0.9708,0.5 0.4323,0.991,0.5 0,1,0";
+        float[] at = { 0, .1006f, .2189f, .3373f, .4556f, .5858f, .7041f, .858f, 1 }, wide = { .1f, .38f, .66f, .9f, 1.14f, 1.27f, 1.37f, 1.42f, 1.424f }, high = { .7f, .995f, 1.14f, 1.32f, 1.505f, 1.715f, 1.87f, 1.98f, 1.994f };
+        var size = new SectionSize { length = 8.45f, smooth = true, stations = new List<Station>() };
+        for (int i = 0; i < at.Length; i++) size.stations.Add(new Station { at = at[i], width = wide[i], height = high[i], outline = Outline.Parse(shape) });
+        return size;
+    }
+
     static int Green(byte[] mask, int x, int y) { return mask[(y * Camouflage.Size + x) * 3 + 1]; }
 
     static int Main(string[] args)
@@ -135,6 +213,14 @@ static class CamouflageTests
             Body body = Tube(lengths[i], wide[i + 1], wide[i]).Build(); y -= lengths[i] / 2;
             spotted.Add(Make(body.skin, ShapeBuilder.PictureScale(body.across, .25f), false, new Vector3(0, y, 0), Camouflage.Mottle)); y -= lengths[i] / 2;
         }
+
+        string folder = args.Length > 0 ? args[0] : null;
+        Body tail = Tail().Build();
+        Picture("tail", tail.skin, ShapeBuilder.PictureScale(tail.across, .25f), false, new Vector3(0, -5.63f, -.35f), folder);
+        Picture("wing", wing.Ready().Build().skin, .25f, true, new Vector3(1, -5, 0), folder);
+        Picture("small", Tube(.8f, .5f, .6f).Build().skin, ShapeBuilder.PictureScale(2, .25f), false, new Vector3(0, 2, 0), null);
+        Picture("long", Tube(24, 3, 3).Build().skin, .25f, false, Vector3.zero, null);
+        if (args.Length > 0) Console.WriteLine("ms a picture, in the background: " + (pictureTime / pictures).ToString("0"));
 
         if (args.Length > 0) { Write(args[0], "disruptive", pieces.Concat(new[] { sides })); Write(args[0], "mottle", spotted); }
         Console.WriteLine(failed == 0 ? "Camouflage: all passed, likeness to itself at most " + worst.ToString("0.00") : "Camouflage: " + failed + " FAILED");

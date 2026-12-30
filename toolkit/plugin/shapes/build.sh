@@ -10,7 +10,7 @@ mcs -optimize+ -out:"$T/gear.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/Shap
 mcs -optimize+ -out:"$T/bay.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/BayTests.cs"
 mcs -optimize+ -out:"$T/fit.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/FittingTests.cs"
 mcs -codepage:utf8 -optimize+ -out:"$T/ready.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/ReadyShapes.cs" "$HERE/../catalog/Catalog.cs" "$HERE/tests/ReadyTests.cs"
-mcs -optimize+ -out:"$T/camo.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/Camouflage.cs" "$HERE/tests/CamouflageTests.cs"
+mcs -optimize+ -out:"$T/camo.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/Camouflage.cs" "$HERE/CamouflagePicture.cs" "$HERE/tests/CamouflageTests.cs"
 (mono "$T/camo.exe" > "$T/log8" 2>&1 < /dev/null || touch "$T/failed") &
 (mono "$T/ready.exe" "$HERE/../../../GameData/KerbachEngineering/Shapes/ready_shapes.cfg" > "$T/log7" 2>&1 < /dev/null || touch "$T/failed") &
 (mono "$T/gear.exe" "$OUT" > "$T/log6" 2>&1 < /dev/null || touch "$T/failed") &

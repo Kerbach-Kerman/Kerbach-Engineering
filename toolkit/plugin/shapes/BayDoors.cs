@@ -167,7 +167,7 @@ namespace KerbachEngineering
                 mesh.SetNormals(door.mesh.normals); mesh.SetTangents(door.mesh.tangents); mesh.SetUVs(0, door.mesh.uv); mesh.SetTriangles(door.mesh.triangles, 0);
                 mesh.RecalculateBounds();
                 panel.GetComponent<MeshFilter>().sharedMesh = mesh;
-                fuselage.Camouflage.Add(panel.GetComponent<MeshRenderer>(), mesh, door.mesh, door.pivot);
+                fuselage.Camouflage.Add(door.mesh);
 
                 var shapes = new List<MeshCollider>(panel.GetComponentsInChildren<MeshCollider>(true));
                 fresh |= shapes.Count != door.hulls.Count;
@@ -233,7 +233,7 @@ namespace KerbachEngineering
         // the doors wear what the skin wears, also after a change of paint
         void Paint()
         {
-            if (skin == null || fuselage.Camouflage.IsOn) return;           // a camouflage dresses the doors itself
+            if (skin == null) return;
             foreach (Transform panel in panels)
             {
                 var renderer = panel.GetComponent<MeshRenderer>();

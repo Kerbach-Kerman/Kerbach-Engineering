@@ -2,7 +2,8 @@
 // The skins' pictures are 4 m square and are laid side by side, which is fine for panels and rivets but shows in patches of color. So the patches come
 // from here: a number for every place on the craft, in metres, the same for whatever part is at that place. A part's skin is cut where one picture
 // ends and the next begins (a Tile), and each tile gets a mask of its own, 512 pixels square, which says how much of each paint a point has. The masks'
-// only repeating part are the little chips in the paint.
+// only repeating part are the little chips in the paint. That happens on paper only: CamouflagePicture.cs lays the tiles side by side and paints one picture
+// for the whole part from them. The part itself stays in one piece.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -252,6 +253,7 @@ namespace KerbachEngineering.Shapes
             static int Wrap(int i, int n) { i %= n; return i < 0 ? i + n : i; }
         }
         static Pair ragged, spots, dots, clouds, wisps;
+        static readonly object making = new object();
 
         static float Edge(float value, float at, float soft) { float t = (value - at) / soft + .5f; t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
 
@@ -263,8 +265,11 @@ namespace KerbachEngineering.Shapes
             var field = new float[Nodes * Nodes];
             Blots blots = kind == Mottle ? crowds : waves;
             for (int i = 0; i < field.Length; i++) field[i] = blots.At(places.at[i]);
-            if (kind == Mottle && spots == null) { spots = new Pair(11, 4.75f); dots = new Pair(13, 2); clouds = new Pair(15, 6.5f); wisps = new Pair(17, 2.5f); }
-            if (kind != Mottle && ragged == null) ragged = new Pair(19, 7.5f);
+            lock (making)                                           // parts are painted side by side in the background
+            {
+                if (kind == Mottle && spots == null) { dots = new Pair(13, 2); clouds = new Pair(15, 6.5f); wisps = new Pair(17, 2.5f); spots = new Pair(11, 4.75f); }
+                if (kind != Mottle && ragged == null) ragged = new Pair(19, 7.5f);
+            }
 
             var mask = new byte[Size * Size * 3];
             for (int y = 0; y < Size; y++)
