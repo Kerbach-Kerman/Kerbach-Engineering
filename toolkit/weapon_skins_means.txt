@@ -8,6 +8,8 @@ kerbach_radars 0.7302 0.0000 0.1500
 kerbach_rockets 0.7061 0.0000 0.3125
 kerbach_rockets2 0.7332 0.0000 0.2858
 kerbach_rockets_koi 0.7205 0.0000 0.3868
+kerbach_sam_stands 0.7207 0.0000 0.1500
+kerbach_sams 0.7005 0.0000 0.1500
 kerbach_sight 0.6956 0.0000 0.1500
 kerbach_torpedo 0.7326 0.0000 0.2917
 kerbach_torpedo2 0.7310 0.0000 0.4211

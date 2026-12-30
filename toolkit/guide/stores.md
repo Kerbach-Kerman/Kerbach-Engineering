@@ -14,3 +14,14 @@ Kerbals of Iron rockets: `koi_rockets.py GameData/KerbachEngineering/Parts [m8|s
 Guided weapons (KoI batch 12): guided.py writes every .mu and .cfg in Guided/ and their shared picture kerbach_guided.png; it borrows the shapes from bombs.py. Check with check_bomb.py. First part: Fritz X, the test of BDArmory's steering (homingType pronav, targetingType laser, so it needs a sight on the aircraft: ours is below, any BDArmory targeting camera also works). The steering works in the game (2026-12-29).
 New guided bomb: one more entry in GUIDED and RECT, its own <name>_tail and <name>_hulls functions, a block in paint() on a free part of the picture, then `weapon_skins.py ... kerbach_guided`. The VB-1 Azon was made that way from the AN-M65's outline.
 Bomb sight: `bomb_sight.py GameData/KerbachEngineering/Sights` writes the Lotfe 7 (.mu, .cfg, kerbach_sight.png). It is BDArmory's ModuleTargetingCamera on our own model, so nothing else needs code. The lens (camTransform) must sit below the tube and outside every collider, or the line of sight hits the sight itself; its parent's forward is the middle of the field it may look at (45 degrees down, limit 120, so it sees from the horizon ahead to behind the aircraft). The box has no collider, because it goes inside the fuselage. It is tagged ke_missile so that it sits beside the bombs in the parts tab. A new sight: same transforms, other model.
+
+## Early radar-guided missiles and their stands (`sams.py`)
+
+- `python3 toolkit/sams.py GameData/KerbachEngineering/Missiles` writes missile, stand and both pictures. Run `radars.py` first: the stands reuse the upper half of `kerbach_radars.png`. Then `weapon_skins.py ... kerbach_sams kerbach_sam_stands`, `check_textures.py`, `parts_list.py`.
+- The stand is one part that carries its missile (BDArmory's MultiMissileLauncher and ModuleMissileRearm). It shows the missile's model at `rocket_1`, whose +z points straight up, and starts the real missile part there. KSP turns the underscore in part names into a dot, so the .cfg must say `subMunitionName = kerbachMissile.wasserfall`.
+- The missile's MODEL may not be turned or moved: BDArmory's copy ignores that.
+- The stand's own MissileLauncher is what the weapon manager reads, so both get the same block from `launcher()`.
+- The stand has a ModuleRadar that only receives, so it can use the lock of a radar standing next to it. Its balance point stays low with the missile on it, because CoMOffset is fixed.
+- `stand_test.py GameData/KerbachEngineering/Missiles` checks that a stand stays put; `radar_preview.py` also takes `wasserfall`, `wasserfall_stand` and `wasserfall_stand:...:hide=rocket_1`.
+- The flight values are a first guess and have not been tried in KSP.
+- A flat cap made with `R.spin` must go from the rim to the middle, `[(0, r), (.001, 0)]`; the other way round it faces inwards and can't be seen (this was wrong on the wheels of three radars until December 2026).

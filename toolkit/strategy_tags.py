@@ -70,7 +70,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
     torpedo='''
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
     missile='''
-        kerbachMissile_fritzx ww2late de; kerbachMissile_azon ww2late us; kerbachSight_lotfe7 ww2early de''',
+        kerbachMissile_fritzx ww2late de; kerbachMissile_azon ww2late us; kerbachMissile_wasserfall ww2late de; kerbachMissile_wasserfall_stand ww2late de; kerbachSight_lotfe7 ww2early de''',
     ammo='''
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late
@@ -101,7 +101,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
     radar='''
         kerbachRadar_freya ww2early de;  kerbachRadar_redut ww2early ussr; kerbachRadar_scr270 ww2early us; kerbachRadar_chl ww2early uk
         kerbachRadar_sn2 ww2late de;     kerbachRadar_ai4 ww2early uk+us; kerbachRadar_gneis ww2late ussr
-        kerbachRadar_scr720 ww2late us+uk; kerbachRadar_berlin ww2late de
+        kerbachRadar_scr720 ww2late us+uk; kerbachRadar_berlin ww2late de; kerbachRadar_wurzburg ww2early de
         kerbachRadar_izumrud postwar ussr; kerbachRadar_fansong postwar ussr; kerbachRadar_ai17 postwar uk; kerbachRadar_e4 postwar us''',
     # structure and the engine designer's option parts have no role word of their own: era only. A radar's extra aerials are for looks, so they have none either
     none='''

@@ -1,4 +1,4 @@
-"""Radars for BDArmory: five ground sets, three sets of nose aerials, five nose radars. Usage: python radars.py GameData/KerbachEngineering/Radars [id ...]
+"""Radars for BDArmory: six ground sets, three sets of nose aerials, five nose radars. Usage: python radars.py GameData/KerbachEngineering/Radars [id ...]
 Writes radar_<id>.mu and .cfg for every entry of RADARS (or the ids named) and the two pictures they share: kerbach_radars.png (solid) and kerbach_radars_cut.png (lattice, wire mesh and railings, cut out through the alpha channel).
 Coordinates are KSP's own, in metres: x = right, y = up along the part, z. A ground radar stands on y = 0 and looks along +z.
 A nose radar sits on its rear face at y = 0 and looks along +y (BDArmory: radarTransform.up is forward); its roof side is -z, as on a stock cockpit.
@@ -65,7 +65,7 @@ class R(Mesh):
         c = [(depth*(r/rad)**2, r) for r in (0, rad*.5, rad*.8, rad)]; s.spin([(h, r) for h, r in c], seg, band, at, axis, inside=True, plain=True); s.spin([(h-.025, r) for h, r in c]+[(depth, rad)], seg, band, at, axis, plain=True)
     def wheel(s, c, r, w):
         s.spin([(-w/2, r*.62), (-w/2, r*.9), (-w*.3, r), (w*.3, r), (w/2, r*.9), (w/2, r*.62)], 14, 'dark', c, (1, 0, 0), plain=True)
-        for k in (1, -1): s.spin([(0, 0), (-.04, r*.62)], 10, s.tint, (c[0]+k*w*.42, c[1], c[2]), (k, 0, 0), plain=True)
+        for k in (1, -1): s.spin([(-.04, r*.62), (0, 0)], 10, s.tint, (c[0]+k*w*.42, c[1], c[2]), (k, 0, 0), plain=True)
     def sheet(s, a, b, h, kind, rows=1):
         """Cut-out strip from a to b, h = vector to its other long side; seen from both sides."""
         a, b, h = U(*a), U(*b), U(*h); y, tall, period = CUTS[kind]; y += NATION[s.tint]; L = (b-a).length; H = h.length/rows; cells = max(1, round(L/(H*period/tall))); u = cells*period/S
@@ -213,6 +213,44 @@ def redut(p):
     c.rod((0, H, z), (0, 6.0, z), .04, 'steel'); p.put(c, 'Cabin', t); p.block('CabinHull', (-1.03, 1.1, z-1.18), (1.03, 3.05, z+1.18), t); p.block('AerialHull', (-1.0, 5.25, z-1.1), (1.0, 5.55, z+4.1), t); p.block('MastHull', (-.1, 3.0, z-.1), (.1, 5.4, z+.1), t)
 
 # ---------------------------------------------------------------- aerials on an aircraft's nose
+def wurzburg(p):
+    b = p.new()                                                             # flat trailer on four wheels, standing on six outrigger feet (four of them carry it here)
+    b.box((0, .78, 0), (1.5, .1, 5.0)); b.box((0, .66, 0), (.9, .14, 4.7), plain=True)
+    for z in (-1.55, 1.55):
+        b.box((0, .5, z), (1.7, .1, .14), plain=True)
+        for x in (-.92, .92): b.wheel((x, .39, z), .39, .2)
+    for z in (-2.35, 2.35):
+        for x in (-1, 1): b.rod((x*.7, .72, z), (x*1.45, .55, z), .045); b.rod((x*.7, .62, z*.8), (x*1.45, .5, z), .03); b.rod((x*1.45, .75, z), (x*1.45, .06, z), .04, 'steel', 6); b.spin([(0, .2), (.05, .18), (.1, .06)], 8, at=(x*1.45, 0, z), plain=True)
+    b.rod((-.35, .62, 2.3), (0, .5, 3.1), .04); b.rod((.35, .62, 2.3), (0, .5, 3.1), .04); b.spin([(0, .06), (.03, .1), (.06, .06)], 8, at=(0, .47, 3.12), plain=True)          # drawbar
+    b.spin([(.83, .62), (.93, .62), (.93, 0)], 20, plain=True); p.put(b, 'Core')
+    p.block('DeckHull', (-.75, .58, -2.5), (.75, .83, 2.5)); p.feet([(x, z) for x in (-1.45, 1.45) for z in (-2.35, 2.35)], .36)
+    yaw = p.pivot('yawTransform', (0, .93, 0)); c = p.new()                 # everything on the turntable: cabinet in the middle, operator behind it
+    c.box((0, 1.72, .05), (.95, 1.5, .85)); c.box((0, 2.5, .05), (.8, .08, .7), plain=True)
+    for y in (1.35, 1.95): c.box((.485, y, .05), (.03, .5, .68)); c.box((-.485, y, .05), (.03, .5, .68))
+    c.box((0, 1.6, .49), (.7, 1.0, .04)); c.box((0, 1.0, -.55), (1.1, .1, 1.7), plain=True)
+    c.box((.12, 2.05, -.62), (.62, .42, .5)); c.spin([(0, .085), (.14, .1), (.14, .07)], 10, 'dark', (.0, 2.08, -.87), (0, 0, -1), plain=True); c.spin([(0, .085), (.14, .1), (.14, .07)], 10, 'dark', (.27, 2.08, -.87), (0, 0, -1), plain=True); c.box((.12, 2.3, -.6), (.4, .1, .3), 'dark', plain=True)      # oscilloscopes
+    c.spin([(0, .07), (.001, 0)], 10, 'white', (0, 2.08, -1.0), (0, 0, -1), plain=True); c.spin([(0, .07), (.001, 0)], 10, 'white', (.27, 2.08, -1.0), (0, 0, -1), plain=True)
+    for x in (-.36, .36):                                                    # the two leg guards either side of the seat
+        c.prism([(1.05, -1.5), (1.05, -.72), (1.5, -.62), (1.62, -.8), (1.55, -1.25), (1.3, -1.5)], x-.17, x+.17, at=(0, 0, 0))
+    c.box((0, 1.42, -1.3), (.42, .08, .36), 'dark', plain=True); c.rod((0, 1.05, -1.3), (0, 1.4, -1.3), .05); c.box((0, 1.68, -1.5), (.4, .3, .05), 'dark', RX(-10), True); c.rod((-.2, 1.9, -1.53), (.2, 1.9, -1.53), .02)
+    for x, y, z in ((-.62, 1.75, -.45), (.62, 1.75, -.45)): c.spin([(-.02, .15), (-.02, .2), (.02, .2), (.02, .15)], 12, 'steel', (x, y, z), (1, 0, 0), plain=True); c.rod((x*.77, y, z), (x*1.04, y, z), .02, 'steel'); c.box((x, y, z), (.02, .34, .04), 'steel', plain=True)          # hand wheels for bearing and height
+    c.box((-.32, 2.05, -.5), (.24, .5, .2)); c.box((.62, 1.3, .1), (.2, .5, .5)); c.box((-.62, 1.3, .1), (.2, .5, .5))
+    for x in (-.4, .4): c.box((x, 2.62, .1), (.1, .3, .3), plain=True)       # bearings of the dish
+    p.put(c, 'Cabinet', yaw); p.block('CabinetHull', (-.48, .95, -.45), (.48, 2.5, .48), yaw); p.block('SeatHull', (-.53, 1.0, -1.5), (.53, 1.6, -.5), yaw)
+    pit = p.pivot('pitchTransform', (0, 2.68, .1), yaw); a = p.new(); z0, R_, dep = .52, 1.5, .47; y0 = 2.8          # 3 m dish of sheet metal
+    a.dish((0, y0, z0), (0, 0, 1), R_, dep, seg=28); a.spin([(dep-.03, R_), (dep-.03, R_+.035), (dep+.02, R_+.035), (dep+.02, R_)], 28, at=(0, y0, z0), axis=(0, 0, 1), plain=True)
+    q = lambda r, t, d=0: (r*math.cos(math.radians(t)), y0+r*math.sin(math.radians(t)), z0+dep*(r/R_)**2-d)
+    for t in range(0, 360, 45):                                              # ribs behind it, deep at the middle and thin at the rim
+        k = t+90; w = (.02*math.cos(math.radians(k)), .02*math.sin(math.radians(k)))
+        for r0, r1, d0, d1 in ((.25, .8, .24, .17), (.8, 1.47, .17, .05)):
+            C = [q(r0, t, .02), q(r1, t, .02), q(r1, t, d1), q(r0, t, d0)]; A, B = [[(x+i*w[0], y+i*w[1], z) for x, y, z in C] for i in (1, -1)]; n = V((w[0], 0, w[1])); a.face([U(*v) for v in A], 'grey', n, True); a.face([U(*v) for v in B], 'grey', -n, True); a.face([U(*v) for v in (A[2], A[3], B[3], B[2])], 'grey', V((0, -1, 0)), True)
+    a.spin([(-.3, .3), (-.3, .36), (-.02, .42)], 12, at=(0, y0, z0), axis=(0, 0, 1), plain=True); a.spin([(0, .36), (.001, 0)], 12, at=(0, y0, z0-.3), axis=(0, 0, -1), plain=True)
+    for x in (-.4, .4): a.box((x, 2.72, .2), (.06, .28, .5), plain=True)
+    a.rod((0, y0, z0), (0, y0, z0+.72), .035, 'steel', 8); a.spin([(0, .11), (.05, .13), (.1, .11)], 12, 'dark', (0, y0, z0+.68), (0, 0, 1), plain=True); a.spin([(0, .11), (.001, 0)], 12, 'dark', (0, y0, z0+.78), (0, 0, 1), plain=True); a.spin([(0, .11), (.001, 0)], 12, 'dark', (0, y0, z0+.68), (0, 0, -1), plain=True)
+    a.rod((-.15, y0+.06, z0+.82), (.15, y0-.06, z0+.82), .016, 'steel', 5); a.rod((0, y0, z0+.78), (0, y0, z0+.83), .02, 'steel', 5)          # the whisk: a dipole that spins off centre
+    for x in (-.8, .8): a.rod((x, y0, z0+.12), (x*.92, y0, z0+.62), .025, 'steel', 5); a.rod((x*.92, y0-.48, z0+.62), (x*.92, y0+.48, z0+.62), .022, 'steel', 5)                      # aerials that ask the aircraft who it is
+    p.put(a, 'Mirror', pit); p.hull('MirrorHull', [q(R_, t) for t in range(0, 360, 30)]+[q(R_, t, .1) for t in range(0, 360, 30)]+[(x, y0+y, z0-.25) for x in (-.35, .35) for y in (-.3, .3)], pit)
+
 def cap(m, r, h, band=None): m.spin([(0, r), (h*.45, r*.88), (h*.8, r*.55), (h, 0)], 16, band, plain=True)
 def sn2(p):
     b = p.new(); cap(b, .32, .2); p.hull('CapHull', ring(12, .32, 0)+ring(12, .18, .16))
@@ -279,6 +317,9 @@ def izumrud(p):
 # Figures. kg = whole part. see = km at which a fighter-sized target (10 m2 in BDArmory) is just seen; sure = km inside which everything is seen; near = blind closer than this; lock = the same for following one target, None if the real set could not.
 G, A = 'ground', 'air'
 RADARS = dict(
+    wurzburg=dict(build=wurzburg, balance=(.75, .1), tint='grey', kind=G, title='FuMG 62 D "Würzburg" Radar', short='Würzburg D', kg=1500, cost=700, see=29, sure=12, near=.3, lock=25, rwr=0, sweep=24, drain=1.5, clutter=.1, turret=(24, 16, -2, 85), show=True,
+        text='The Luftwaffe\'s radar for its anti-aircraft guns, and the first that could tell a gunner where to aim. Its operator sits behind the 3 m dish and turns the whole set to follow the aircraft. It was also meant to guide the Wasserfall, which needs it, or another radar that can lock, in the game.',
+        tags='fumg 62 fumg62 fuse 62 fuse62 wuerzburg wurzburg flak luftwaffe german germany gun laying fire control tracking wasserfall ground', note='3 m dish, 5.0 by 3 m, 560 MHz, 29 km (Wikipedia, radartutorial.eu). Shape: figure in the German handbook and a side view of a scale model, scaled by the dish. Lock range and weight: est.'),
     fansong=dict(build=fansong, balance=(1.2, .2), tint='sov', kind=G, title='SNR-75 "Fan Song" Radar', short='Fan Song', kg=11000, cost=1900, see=60, sure=25, near=1.5, lock=55, rwr=0, sweep=60, drain=4, clutter=.12, turret=(20, 20, -5, 80), show=True,
         text='Guides the SA-75 missile, which can\'t fly without it. Two crossed troughs fan their beams over the sky, one across and one up and down, and the dish at the end radios the steering orders. The whole cabin turns towards the aircraft it has locked.',
         tags='snr-75 snr75 rsna sa-75 sa75 dvina s-75 sa-2 guideline sam missile guidance soviet russian ussr ground', note='Size: photo (SNR-75 at a show, scaled by its door and wheels; the two dishes on top belong to the later E model and are left out). Range: about 60 km for the first model. Weight: est.'),
@@ -308,6 +349,63 @@ RADARS = dict(
         text='The night radar of the Gloster Javelin. It sees a target as big as a Javelin at 37 km, which is not hard, because the Javelin was called the Flying Flat Iron for a reason.', tags='ai mk 17 ai17 ai.17 mark 17 british britain raf gloster javelin night fighter dish nose cone radome', note='Sees a Javelin at 37 km (Wikipedia). Dish 28 in, radome shape, angles and weight: est.'),
     e4=dict(build=e4, tint='olive', kind=A, title='Hughes E-4 Radar', short='Hughes E-4', kg=190, cost=1200, see=48, sure=18, near=.3, lock=28, sweep=200, drain=1.8, clutter=.08, az='134', el='-30,60', size=0, show=True,
         text='The brain of the F-86D Sabre Dog. It finds the bomber, locks on, and tells the pilot where to steer. All the pilot has to do is hold the trigger and trust a few hundred vacuum tubes.', tags='hughes e-4 e4 an/apg-37 apg37 apg-37 american usa f-86d f86d sabre dog interceptor dish nose cone radome', note='Radome: photo of an F-86D, scaled by its length of 12.27 m. Dish 18 in, range about 30 miles, lock range, angles and weight: est.'))
+
+def alone(drain):
+    """Modules that let a part on the ground work by itself; drain = what its radar uses."""
+    return f"""	// Stands alone: its own control, radio, generator and weapon manager. A BDArmory radar finds nothing on a craft without a weapon manager.
+	// No reaction wheel on purpose: nothing may push it over.
+	MODULE
+	{{
+		name = ModuleCommand
+		minimumCrew = 0
+		RESOURCE
+		{{
+			name = ElectricCharge
+			rate = 0.05
+		}}
+	}}
+	MODULE
+	{{
+		name = ModuleDataTransmitter
+		antennaType = INTERNAL
+		packetInterval = 1.0
+		packetSize = 2
+		packetResourceCost = 12.0
+		requiredResource = ElectricCharge
+		antennaPower = 500000
+		optimumRange = 2500
+		packetFloor = .1
+		packetCeiling = 5
+	}}
+	MODULE
+	{{
+		name = ModuleGenerator
+		isAlwaysActive = true
+		OUTPUT_RESOURCE
+		{{
+			name = ElectricCharge
+			rate = {drain*1.25+1:g}
+		}}
+	}}
+	MODULE
+	{{
+		name = MissileFire
+	}}
+	MODULE
+	{{
+		name = RadarWarningReceiver
+	}}
+	MODULE
+	{{
+		name = ModuleWingCommander
+	}}
+	RESOURCE
+	{{
+		name = ElectricCharge
+		amount = {max(drain, 1)*120:g}
+		maxAmount = {max(drain, 1)*120:g}
+	}}
+"""
 
 def config(name, r, out):
     air = r['kind'] == A; srf = r.get('surface'); look = r['build'] in (scr720, berlin, ai17, e4); n = 'node_stack_bottom = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, %d' % (r.get('size', 0) if air else 2); curve = lambda far, sure, first: '\n'.join(f'\t\t\tkey = {k:g} {c:g}' for k, c in ((r['near'], first), (sure, first*2 if first else 0), (sure+(far-sure)*.5, 4+first), (far, 10+first*2)))
@@ -400,60 +498,7 @@ def config(name, r, out):
 		maxAmount = 1.0
 	}
 """
-    if r['kind'] == G: module += f"""	// Stands alone: its own control, radio, generator and weapon manager. A BDArmory radar finds nothing on a craft without a weapon manager.
-	// No reaction wheel on purpose: nothing may push it over.
-	MODULE
-	{{
-		name = ModuleCommand
-		minimumCrew = 0
-		RESOURCE
-		{{
-			name = ElectricCharge
-			rate = 0.05
-		}}
-	}}
-	MODULE
-	{{
-		name = ModuleDataTransmitter
-		antennaType = INTERNAL
-		packetInterval = 1.0
-		packetSize = 2
-		packetResourceCost = 12.0
-		requiredResource = ElectricCharge
-		antennaPower = 500000
-		optimumRange = 2500
-		packetFloor = .1
-		packetCeiling = 5
-	}}
-	MODULE
-	{{
-		name = ModuleGenerator
-		isAlwaysActive = true
-		OUTPUT_RESOURCE
-		{{
-			name = ElectricCharge
-			rate = {r['drain']*1.25+1:g}
-		}}
-	}}
-	MODULE
-	{{
-		name = MissileFire
-	}}
-	MODULE
-	{{
-		name = RadarWarningReceiver
-	}}
-	MODULE
-	{{
-		name = ModuleWingCommander
-	}}
-	RESOURCE
-	{{
-		name = ElectricCharge
-		amount = {r['drain']*120:g}
-		maxAmount = {r['drain']*120:g}
-	}}
-"""
+    if r['kind'] == G: module += alone(r['drain'])
     use = '' if not r['kind'] else ' It looks forward from the nose.' if air else ' It looks all the way round. Put it on the ground by itself: it has its own generator, battery, controls, radio and weapon manager. Don\'t add a second weapon manager.'
     size = lambda k: 'size%d' % k
     open(f'{out}/radar_{name}.cfg', 'w').write(tagged(f"""// Written by toolkit/radars.py: change it there. Needs BDArmory Plus and Module Manager; skipped without them.
