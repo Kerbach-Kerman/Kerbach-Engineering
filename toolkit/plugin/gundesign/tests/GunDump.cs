@@ -10,7 +10,7 @@ static class GunDump{
   foreach(Vector3 v in q.vertices)if(Bad(v.x+v.y+v.z)||v.magnitude>9)return "vertex "+P(v);foreach(Vector3 n in q.normals)if(Bad(n.x+n.y+n.z)||Mathf.Abs(n.magnitude-1)>.01f)return "normal "+P(n);
   if(q.vertices.Min(v=>v.y)<-.001f)return "below the attach point "+N(q.vertices.Min(v=>v.y));
   int flat=0;for(int i=0;i<q.triangles.Count;i+=3){Vector2 a=q.uv[q.triangles[i]],b=q.uv[q.triangles[i+1]],c=q.uv[q.triangles[i+2]];if(Mathf.Abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))<1e-10f)flat++;}if(flat>0)return flat+" triangles without a place on the picture";
-  foreach(float x in new[]{f.rate,f.hot,f.ready,f.spread,f.kg,f.cost,f.hits})if(Bad(x)||x<=0)return "figures";if(d.nx>1&&d.gx<2*d.HalfWidth)return "overlap";if(GunDesign.Parse(d.ToString()).ToString()!=d.ToString())return "text changes when read again";
+  foreach(float x in new[]{f.rate,f.hot+.001f,f.ready,f.share,f.spread,f.kg,f.cost,f.hits})if(Bad(x)||x<=0)return "figures";if(d.nx>1&&d.gx<2*d.HalfWidth)return "overlap";if(GunDesign.Parse(d.ToString()).ToString()!=d.ToString())return "text changes when read again";
   if(q.vertices.Count>65000)return "too many corners";return null;}
  static int Main(string[] a){
   if(a[1]=="test"){var r=new System.Random(4);int failed=0,most=0;string worst="";for(int i=0;i<1200;i++){Func<string[],string> any=l=>l[r.Next(l.Length)];

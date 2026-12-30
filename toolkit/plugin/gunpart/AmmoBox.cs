@@ -27,9 +27,11 @@ namespace KerbachEngineering
             var all = new SortedDictionary<string, float>(System.StringComparer.Ordinal);
             foreach (Part one in craft) foreach (ModuleWeapon weapon in one.FindModulesImplementing<ModuleWeapon>())
             {
+                var designed = one.Modules.GetModule<KerbachDesignedGun>();       // its weapon module learns the rate later than the box may ask
+                float shots = designed != null ? designed.Rate : weapon.roundsPerMinute;
                 PartResourceDefinition ammo = string.IsNullOrEmpty(weapon.ammoName) ? null : PartResourceLibrary.Instance.GetDefinition(weapon.ammoName);
                 if (weapon.weaponType != "ballistic" || ammo == null || ammo.density <= 0 || one.Resources.Contains(weapon.ammoName)) continue;
-                float rate; all.TryGetValue(weapon.ammoName, out rate); all[weapon.ammoName] = rate + Mathf.Max(1, weapon.roundsPerMinute) / 60;
+                float rate; all.TryGetValue(weapon.ammoName, out rate); all[weapon.ammoName] = rate + Mathf.Max(1, shots) / 60;
             }
             return all;
         }

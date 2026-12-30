@@ -115,7 +115,7 @@ namespace KerbachEngineering.Design
             titles = new[] { "Bare barrel", "Perforated jacket", "Fins and air shroud", "Heavy barrel", "Water jacket" };
             one.rows.Add(Pick("cool", "Cooling", GunDesign.Coolings.Select((c, i) => { GunFigures o = with(x => x.cool = c).Figures(); return new Option(c, titles[i], N(o.hot, "0") + " s / " + N(o.ready, "0") + " s, " + Kg(o.kg), Lock(c)); }).ToArray()));
             one.rows.Add(Say("", "On the buttons: fires until it overheats / cools down again, weight of the part"));
-            float burst = f.hot * 2 / 3; one.rows.Add(Say("Long fight", "This one can fire <b>" + N(100 * burst / (burst + f.ready), "0") + "%</b> of the time"));
+            one.rows.Add(Say("Long fight", (f.hot == 0 ? "Each shot overheats it. It" : "This one") + " can fire <b>" + N(100 * f.share, "0") + "%</b> of the time"));
 
             one = tab("belt", "Belt"); string[] order = d.Order;
             one.rows.Add(new Row { key = "cut", title = "Order", tight = true, options = order.Select((r, i) => new Option(i, GunDesign.RoundWords[Array.IndexOf(GunDesign.Rounds, r)])).ToList() });

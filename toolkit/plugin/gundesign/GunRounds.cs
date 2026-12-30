@@ -42,10 +42,24 @@ namespace KerbachEngineering.Design
             return length < mm ? p * length / mm : p;
         }
 
-        /// <summary>BDArmory's maxHeat, heatLoss (a second) and heatPerShot (of one barrel), so that the gun overheats and cools in the times that Figures() gives.</summary>
+        // seconds of fire until it overheats, if its heat came evenly
+        float Steady { get { return 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large) / Mathf.Max(30, 675 * Z[1] * Z[2] - C[1]); } }
+
+        /// <summary>BDArmory's maxHeat, heatLoss (a second) and heatPerShot (of one barrel).</summary>
         public void Heat(out float most, out float loss, out float shot)
         {
-            GunFigures f = Figures(); most = 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large); loss = C[1] * Mathf.Exp(-.7f * Large); shot = (most / f.hot + loss) * 60 / f.rate;
+            most = 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large); loss = C[1] * Mathf.Exp(-.7f * Large); shot = (most / Steady + loss) * 60 / Rate;
+        }
+
+        // How long BDArmory lets it fire and rest. All barrels fire together and each volley brings its heat at once, so a slow gun stops at a whole shot:
+        // a 57 mm at its third, 3.8 s after the first, where even heat would give 5. It stops above maxHeat and fires again below a third of it.
+        void Times(GunFigures f)
+        {
+            float most, loss, shot; Heat(out most, out loss, out shot);
+            float volley = shot * Guns, wait = 60 * Guns / f.rate, more = volley - wait * loss, third = most / 3;
+            float last = Mathf.Max(0, Mathf.Floor((most - volley) / more) + 1); f.hot = last * wait; f.ready = (volley + last * more - third) / loss;
+            // in a long fight it starts each burst at a third
+            last = Mathf.Max(0, Mathf.Floor((most - third - volley) / more) + 1); f.share = Mathf.Min(1, (last + 1) * wait / (last * wait + (volley + last * more) / loss));
         }
 
         // ---- ammunition: the finished guns' own where the caliber is theirs, else a resource for each half millimetre (Ammo/designed_ammo.cfg, by gun_designer_parts.py)

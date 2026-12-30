@@ -101,12 +101,13 @@ namespace KerbachQA
             yield return Tests.Load(craft, cockpit, 3, report, result);
             if (result.Problems.Count > 0) yield break;
             yield return ShapeTests.Settle(alive);
+            List(result);           // the same with a first part in the hangar, when KSP drops rootPartsOnly
             Part gun = Guns(Ship).First();
             Reach.CallStatic(Designer, "Open", gun);
             yield return null;
             if (!(bool)Reach.Get(Window, "open")) { result.Fail("the window did not open"); yield break; }
             string start = Now;
-            Matches(gun, "as it comes", start, false, result);
+            Matches(gun, "as it comes", start, result);
             yield return WindowTests.Shoot(report, result, "gun_window_start", report.ErrorCount);
 
             var sheet = new Photo.Sheet(3, (designs.Length + 2) / 3);
@@ -116,7 +117,7 @@ namespace KerbachQA
                 yield return Take(designs[i], result, alive);
                 gun = Guns(Ship).FirstOrDefault();
                 if (gun == null) { result.Fail(names[i] + ": the gun is gone"); yield break; }
-                Matches(gun, names[i], designs[i], true, result);
+                Matches(gun, names[i], designs[i], result);
                 Filled(names[i], result);
                 for (int k = 0; k < 3; k++) yield return null;
                 yield return new WaitForEndOfFrame();
@@ -141,7 +142,7 @@ namespace KerbachQA
         }
 
         // The gun on the craft against what its design says.
-        static void Matches(Part gun, string name, string design, bool settled, Report.Result result)
+        static void Matches(Part gun, string name, string design, Report.Result result)
         {
             name += ": ";
             if (Text(gun) != design) { result.Fail(name + "the craft has " + Text(gun) + " instead of " + design); return; }
@@ -150,11 +151,8 @@ namespace KerbachQA
             if (weapon == null) { result.Fail(name + "no weapon module"); return; }
             int guns = (int)Reach.Get(d, "Guns"), barrels = gun.FindModelTransforms("fireTransform").Length;
             if (barrels != guns) result.Fail(name + barrels + " fireTransforms instead of " + guns);
-            if (!HighLogic.LoadedSceneIsEditor || !settled)
-            {
-                var used = Reach.Get(weapon, "fireTransforms") as Transform[];
-                if (used != null && used.Length != guns) result.Fail(name + "BDArmory uses " + used.Length + " barrels instead of " + guns);
-            }
+            var used = Reach.Get(weapon, "fireTransforms") as Transform[];
+            if (used != null && used.Length != guns) result.Fail(name + "BDArmory uses " + used.Length + " barrels instead of " + guns);
             Transform bare = gun.FindModelTransform("Bare");
             MeshFilter mesh = bare == null ? null : bare.GetComponent<MeshFilter>();
             int corners = mesh == null || mesh.sharedMesh == null ? 0 : mesh.sharedMesh.vertexCount;
@@ -261,7 +259,7 @@ namespace KerbachQA
             yield return ShapeTests.Settle(alive);
             if (Ship.Count != count) { result.Fail("after save and reload the craft has " + Ship.Count + " parts instead of " + count); yield break; }
             List<Part> guns = Guns(Ship);
-            for (int i = 0; i < designs.Length; i++) Matches(guns[i], "reloaded " + (i + 1), designs[i], false, result);
+            for (int i = 0; i < designs.Length; i++) Matches(guns[i], "reloaded " + (i + 1), designs[i], result);
             Filled("after save and reload", result);
             string after = Holds(Ship.First(p => p.partInfo.name == Box));
             if (after != before) result.Fail("after save and reload the box holds " + after + " instead of " + before);
@@ -321,7 +319,7 @@ namespace KerbachQA
             foreach (Part g in guns)
             {
                 if (g.partInfo.name != part) result.Fail(when + ": the part is " + g.partInfo.name + " instead of " + part);
-                Matches(g, when, design, false, result);
+                Matches(g, when, design, result);
                 int i = Vector3.Distance(At(g), places[0]) < Vector3.Distance(At(g), places[1]) ? 0 : 1;
                 float off = Vector3.Distance(At(g), places[i]) * 1000, turned = Quaternion.Angle(Quaternion.Inverse(Ship[0].transform.rotation) * g.transform.rotation, turns[i]);
                 if (off > 1 || turned > .1f) result.Fail(when + string.Format(": moved {0:0.0} mm and turned {1:0.0} degrees", off, turned));
@@ -377,7 +375,7 @@ namespace KerbachQA
             var guns = new List<Firing1>();
             for (int i = 0; i < parts.Count; i++)
             {
-                Matches(parts[i], names[i] + " on the runway", designs[i], true, result);
+                Matches(parts[i], names[i] + " on the runway", designs[i], result);
                 object d = Read(designs[i]);
                 var g = new Firing1 { Name = names[i] + ": ", Gun = parts[i], Design = d, Figures = Reach.Call(d, "Figures"), Ammo = (string)Reach.Get(d, "Ammo"), Weapon = Reach.Module(parts[i], "ModuleWeapon") };
                 g.Barrels = (Transform[])Reach.Get(g.Weapon, "fireTransforms");

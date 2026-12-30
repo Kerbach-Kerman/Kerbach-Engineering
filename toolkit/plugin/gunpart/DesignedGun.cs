@@ -56,8 +56,18 @@ namespace KerbachEngineering
             if (HighLogic.LoadedSceneIsFlight) { StartCoroutine(DragCube()); StartCoroutine(Toughen()); }
         }
 
-        // ModuleWeapon takes its rate of fire from the .cfg in its own OnStart, so this comes after it
-        public override void OnStartFinished(StartState state) { After(Weapon); }
+        // ModuleWeapon takes its rate of fire from the .cfg in its own OnStart, so this comes after it. In the hangar its Unity Start(), which sets rate and
+        // spread once more, runs later still: there everything is given to it again a frame later.
+        public override void OnStartFinished(StartState state)
+        {
+            After(Weapon);
+            if (HighLogic.LoadedSceneIsEditor) StartCoroutine(Again());
+        }
+
+        IEnumerator Again() { yield return null; yield return null; Change(Weapon); }
+
+        /// <summary>Rounds a minute of all barrels, as designed.</summary>
+        public float Rate { get { return Figures.rate; } }
 
         void OnDestroy() { if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); }
 
@@ -185,6 +195,7 @@ namespace KerbachEngineering
         void Change(ModuleWeapon weapon)
         {
             Before(weapon); After(weapon);
+            weapon.fireTransforms = part.FindModelTransforms(weapon.fireTransformName);     // the number of barrels may have changed
             weapon.baseDeviation = weapon.maxDeviation; weapon.WeaponDisplayName = weapon.shortName;
             List<string> kinds = weapon.bulletType.Split(';').Select(t => t.Trim()).ToList(), order = made.Order.Select(k => Shells.Name(made, k)).ToList();
             typeof(ModuleWeapon).GetField("bulletInfoList", Any).SetValue(weapon, kinds.Select(t => BulletInfo.bullets[t]).ToArray());

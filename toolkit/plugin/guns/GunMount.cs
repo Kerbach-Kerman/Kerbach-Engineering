@@ -84,13 +84,14 @@ namespace KerbachEngineering
         }
 
         // Asks the parts list itself, so that research, money and any other mod's rules count for a gun as for every part.
+        // KSP's rootPartsOnly doesn't: in an empty hangar it greys out every part that can't come first.
         static string Blocked(AvailablePart part)
         {
             if (EditorPartList.Instance == null) return null;
             foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.ExcludeFilters)
                 if (rule.ID != FilterName && !rule.FilterCriteria(part)) return "Not available yet";
             foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.GreyoutFilters)
-                if (!rule.FilterCriteria(part)) return string.IsNullOrEmpty(rule.criteriaFailMessage) ? "Not available yet" : rule.criteriaFailMessage;
+                if (rule.ID != "rootPartsOnly" && !rule.FilterCriteria(part)) return string.IsNullOrEmpty(rule.criteriaFailMessage) ? "Not available yet" : rule.criteriaFailMessage;
             return null;
         }
 

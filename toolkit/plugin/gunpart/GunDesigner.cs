@@ -90,13 +90,13 @@ namespace KerbachEngineering
         const string FilterName = "KerbachGunDesigner";
         static EditorPartListFilter<AvailablePart> filter;
 
-        /// <summary>Why a part can't be had yet, or null. Asks the parts list itself, so research and any other mod's rules count; our own filters, which only tidy the list, don't.</summary>
+        /// <summary>Why a part can't be had yet, or null. Asks the parts list itself, so research and any other mod's rules count. Two kinds don't: our own filters, which only tidy the list, and KSP's rootPartsOnly, which in an empty hangar greys out every part that can't come first.</summary>
         public static string Blocked(string name)
         {
             AvailablePart part = PartLoader.getPartInfoByName(name.Replace('_', '.'));
             if (part == null || EditorPartList.Instance == null) return null;
             foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.ExcludeFilters) if (!rule.ID.StartsWith("Kerbach") && !rule.FilterCriteria(part)) return "Not available yet";
-            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.GreyoutFilters) if (!rule.FilterCriteria(part)) return string.IsNullOrEmpty(rule.criteriaFailMessage) ? "Not available yet" : rule.criteriaFailMessage;
+            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.GreyoutFilters) if (rule.ID != "rootPartsOnly" && !rule.FilterCriteria(part)) return string.IsNullOrEmpty(rule.criteriaFailMessage) ? "Not available yet" : rule.criteriaFailMessage;
             return null;
         }
 
@@ -106,7 +106,7 @@ namespace KerbachEngineering
             var names = Enumerable.Range(0, 5).ToDictionary(e => GunFamily.PartName(e).Replace('_', '.'), e => e);
             filter = new EditorPartListFilter<AvailablePart>(FilterName, part => {
                 int era; if (part == null) return true; if (part.name.StartsWith("kerbachOption")) return false; if (!names.TryGetValue(part.name, out era)) return true;
-                return era == Enumerable.Range(0, 5).OrderBy(e => Math.Abs(e - 3)).ThenBy(e => e).FirstOrDefault(e => Blocked(GunFamily.PartName(e)) == null); });
+                return era == Enumerable.Range(0, 5).OrderBy(e => Math.Abs(e - 3)).ThenBy(e => e).Where(e => Blocked(GunFamily.PartName(e)) == null).DefaultIfEmpty(3).First(); });
             EditorPartList.Instance.ExcludeFilters.AddFilter(filter); EditorPartList.Instance.Refresh();
         }
 

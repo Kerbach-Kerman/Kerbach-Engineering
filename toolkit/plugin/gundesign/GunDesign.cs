@@ -8,7 +8,8 @@ using UnityEngine;
 
 namespace KerbachEngineering.Design
 {
-    public class GunFigures { public float rate, hot, ready, spread, kg, cost, turn, up, hits; public int rounds; }
+    // hot: seconds from the first shot to the one that overheats it; ready: seconds until it fires again; share: of a long fight, how much of it fires
+    public class GunFigures { public float rate, hot, ready, share, spread, kg, cost, turn, up, hits; public int rounds; }
 
     public partial class GunDesign
     {
@@ -165,10 +166,13 @@ namespace KerbachEngineering.Design
         // compared with the finished 45 to 75 mm cannons
         static float Price(float kg) { return kg < 100 ? 5 * kg : 50 * Mathf.Sqrt(kg); }
 
+        /// <summary>Rounds a minute of all barrels.</summary>
+        public float Rate { get { return Between(5) * Mathf.Exp(-.6f * Large) * Z[2] * Guns; } }
+
         public GunFigures Figures()
         {
-            float hold = (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large), gain = Mathf.Max(30, 675 * Z[1] * Z[2] - C[1]);
-            var f = new GunFigures { rate = Between(5) * Mathf.Exp(-.6f * Large) * Z[2] * Guns, hot = 3600 * C[0] * hold / gain, ready = 2400 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(.35f * Large) / C[1] };
+            var f = new GunFigures { rate = Rate };
+            Times(f);
             f.spread = Mathf.Tan(Deviation * Mathf.Deg2Rad) * 1.285f * 300;
             float guns = GunWeight * Guns, load = feed == "drum" ? drum * Between(7) * 1.2f : 0; f.up = Turns ? tilt : 0;
             f.kg = guns + load * Guns + 4 + Guns; f.cost = Guns * (Price(GunWeight / (1 + C[2])) * C[3] + Z[3] + (feed == "drum" ? 10 + drum * cal * .02f : 0)) + 40;
