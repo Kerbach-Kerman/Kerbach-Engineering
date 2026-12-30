@@ -73,6 +73,15 @@ namespace KerbachQA
             result.Notes.Add("loaded: " + string.Join(", ", ours.Select(p => p.name).ToArray()) + "; the list shows " + string.Join(", ", seen.ToArray()));
             if (ours.Count(p => p.name.StartsWith("kerbachDesign")) != 5) result.Fail("not all five eras' guns are loaded");
             if (seen.Count != 1 || seen[0] != Usual) result.Fail("the parts list should show " + Usual + " alone");
+            // in an empty hangar KSP's rule rootPartsOnly greys out every part that can't be a root, guns too: a filter of ours that asks "can it be had" must leave it out
+            Func<AvailablePart, string> against = p =>
+            {
+                var ids = new List<string>();
+                foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.ExcludeFilters) if (!rule.FilterCriteria(p)) ids.Add(rule.ID);
+                foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.GreyoutFilters) if (!rule.FilterCriteria(p)) ids.Add(rule.ID + " (grey)");
+                return ids.Count == 0 ? "none" : string.Join(", ", ids.ToArray());
+            };
+            foreach (AvailablePart p in ours.Where(p => p.name.StartsWith("kerbachDesign"))) result.Notes.Add(p.name + ": rules against it: " + against(p));
             if (!shown(Info(Box))) result.Fail("the self-filling box is not in the parts list");
             foreach (AvailablePart p in ours.Where(p => p.name.StartsWith("kerbachDesign")))
             {
@@ -226,7 +235,8 @@ namespace KerbachQA
         // All designs side by side with one box; saved, loaded, compared, and kept for the runway.
         static IEnumerator Boxed(AvailablePart cockpit, string[] designs, float load, string file, Report.Result result, Report report, Action alive)
         {
-            ConfigNode craft = Tests.OnePartCraft(cockpit);
+            // lying down, nose level: standing on its tail it would fire into the sky, and no shell would ever explode
+            ConfigNode craft = Tests.OnePartCraft(cockpit, Quaternion.Euler(90, 0, 0));
             for (int i = 0; i < designs.Length; i++) Settings(Tests.Hang(craft, PartOf(designs[i]), Place(i), Ahead, null, null), designs[i]);
             Tests.Hang(craft, Info(Box), new Vector3(0, -2, 0), Quaternion.identity, null, null);
             int count = designs.Length + 2;
@@ -472,15 +482,15 @@ namespace KerbachQA
             if (g.Hot > 0 && Mathf.Abs(g.Hot - g.Start - hot) > .15f * hot) result.Fail(g.Name + string.Format("overheats after {0:0.0} s, the window says {1:0.0}", g.Hot - g.Start, hot));
             if (g.Hot > 0 && (g.Ready < 0 || Mathf.Abs(g.Ready - g.Hot - ready) > .15f * ready)) result.Fail(g.Name + "cools in " + (g.Ready < 0 ? "?" : (g.Ready - g.Hot).ToString("0.0")) + " s, the window says " + ready.ToString("0.0"));
             if (g.Held) result.Fail(g.Name + "did not overheat, the window says after " + hot.ToString("0.0") + " s");
-            // the first barrel's rounds in the order they came: a belt that turns round and round, with a tracer every so many
+            // All barrels fire the same round at the same moment, and a shell may be credited to the barrel beside its own: so the belt is judged volley by volley.
             string[] order = Rounds(g.Design);
-            List<Shot> first = g.Shots.Where(s => s.Barrel == 0).ToList();
-            int wrong = first.Where((s, i) => s.Round != order[i % order.Length]).Count();
-            result.Notes.Add(g.Name + "belt " + string.Join(" ", first.Take(8).Select(s => s.Round + (s.Tracer ? "*" : "")).ToArray()) + " (* = tracer); " + wrong + " of " + first.Count + " out of order");
-            if (wrong > 0) result.Fail(g.Name + wrong + " of " + first.Count + " rounds of the first barrel are not in the belt's order");
-            int trace = (int)Reach.Get(g.Design, "trace"), lit = first.Count(s => s.Tracer), should = trace == 0 ? 0 : first.Count / trace;
-            result.Notes.Add(g.Name + lit + " tracers among " + first.Count + " rounds of the first barrel, one in " + trace + " wanted");
-            if (Mathf.Abs(lit - should) > 1) result.Fail(g.Name + lit + " tracers instead of " + should);
+            List<List<Shot>> volleys = g.Shots.GroupBy(s => s.At).OrderBy(v => v.Key).Select(v => v.ToList()).ToList();
+            int mixed = volleys.Count(v => v.Any(s => s.Round != v[0].Round)), wrong = volleys.Where((v, i) => v[0].Round != order[i % order.Length]).Count();
+            result.Notes.Add(g.Name + "belt " + string.Join(" ", volleys.Take(8).Select(v => v[0].Round + (v.Any(s => s.Tracer) ? "*" : "") + " x" + v.Count).ToArray()) + " (* = tracer); " + wrong + " of " + volleys.Count + " volleys out of order, " + mixed + " mixed");
+            if (wrong + mixed > 0) result.Fail(g.Name + wrong + " of " + volleys.Count + " volleys are not in the belt's order, " + mixed + " are mixed");
+            int trace = (int)Reach.Get(g.Design, "trace"), lit = g.Shots.Count(s => s.Tracer), should = trace == 0 ? 0 : g.Shots.Count / trace;
+            result.Notes.Add(g.Name + lit + " tracers among " + g.Shots.Count + " rounds, one in " + trace + " wanted");
+            if (Mathf.Abs(lit - should) > g.Barrels.Length) result.Fail(g.Name + lit + " tracers instead of " + should);
             bool explosive = ((string[])Reach.Get(g.Design, "Order")).Any(k => k == "HE" || k == "MINE");
             int bangs = exploded.Where(e => Mathf.Abs(e.Key - cal) < .3f).Sum(e => e.Value);
             if (explosive && bangs == 0) result.Fail(g.Name + "no explosion of a " + cal + " mm round was seen");
