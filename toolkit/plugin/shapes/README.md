@@ -18,6 +18,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | Airfoil.cs, WingBuilder.cs, ControlBuilder.cs | Mathematics of wing and control surface, testable without KSP: airfoils (nodes, NACA four and five digit, .dat files); ribs to skin, tip, collision shapes, area, sweep; the surface that fills a notch in the wing. See "How wings work" |
 | ProceduralWing.cs, ProceduralControl.cs | The modules `KerbachProceduralWing` and `KerbachProceduralControl`: saved fields, rebuild, copies, attached parts, lift, weight, cost, Ferram |
 | RootFit.cs, WingRoot.cs | "Conform to fuselage": RootFit is the mathematics (testable without KSP), WingRoot the part of `KerbachProceduralWing` that finds the neighbour's meshes and watches them |
+| RingFit.cs, TurretFairing.cs | The fairing under a turret on any part: RingFit is the mathematics (testable without KSP), TurretFairing the module `KerbachTurretFairing` on the turrets. See "Turret fairings on any part" |
 | WingEditor.cs, WingHandles.cs, ControlEditor.cs | The wing's window and its balls and arrows on the part (one class in two files); the control surface's window and balls |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
@@ -103,6 +104,15 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 - The fairing is NEVER wider than the turret's ring (User 2026-12-29, more important than realism): straight down from under the ring, and where the fuselage is narrower than the ring in along a quarter of an ellipse. The turrets have a low ring (2 to 4 cm) and under it a cup that draws in, no straight collar: on a mount without a fairing, such as a bomber cockpit's chin, that cup is what shows. FittingTests.cs knows rings and cups of all turrets; change both together.
 - Turrets (`*_turret`) belong on turret spots, ball mounts (`*_ball`) on gun plates (radius .15 m, `Collar`).
 - `Aim` finds the place on the skin under the pointer, for dragging. Tests: tests/FittingTests.cs; with a folder name it writes samples for `fitting_preview.py`, which draws them with real guns in Blender. The window: `SHELF` 4 in preview.sh, or SHELF=4 with `- drag`.
+
+## Turret fairings on any part
+
+- `KerbachTurretFairing` is on the ten enclosed turrets (`turret_fairing.py` writes it into their .cfg). It reads the skin of the part the turret sits on (and of parts joined to that one's ends) with the wing's `Gather`, five looks a second in the editor, and fits anew when `Surroundings`, one number for all it depends on, changes. The switch "Fairing to the skin" is in the right-click menu, on by default. Saved as `fairing`; flight only builds what was saved.
+- `RingFit.To`: at 64 places round the ring it looks straight down for the skin and takes the outermost place that is no steep side (`Steep`); the line is then smoothed, only inwards. `Build` goes straight down there, or in along a quarter of an ellipse where the part is narrower. Never wider than the ring. No skin under most of the ring: no fairing.
+- On a procedural fuselage's own turret spot (`mount1` to `mount8`) it stays out of the way, because the spot has a fairing.
+- The Sperry (`skirt = true`) also gets a floor and `RingFit.Skirt`, which turns with the turret and rises to the ball, on turret spots too. Its inner edge leaves room for the ball at every elevation and ahead for the round window's frame, so with the guns raised a small opening with the floor behind it shows there. Tested against both shapes.
+- It wears the material of the turret's own ring (`ring`, `strip`), shared, so paints and recoloring follow. Looks only: no weight, drag or collision.
+- Tests: tests/RingTests.cs; with a folder name it writes samples for `fitting_preview.py`.
 
 ## Where to change what in wings and control surfaces
 
