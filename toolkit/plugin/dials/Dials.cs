@@ -1,7 +1,7 @@
 // KerbachDials.dll: lays working faces and needles over the painted dials of our cockpits, in flight, in the view from the seat and in the part itself (seen through the glass).
 // No model is changed: Dials/dials.cfg says where the painted dials are. A cockpit without an entry there keeps its painted dials. Needs no other plugin.
 // Real flight data: airspeed, altitude, climb, heading, horizon, turn, slip, fuel (share of the craft's liquid fuel), clock (KSP's universal time).
-// Estimated from the engine's power: rpm, boost, oil pressure, coolant. Volts follow the electric charge. Oxygen stands still.
+// Estimated from the engine's power: rpm, boost, oil pressure, coolant, cylinder and exhaust heat. Volts follow the electric charge. Oxygen stands still.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -13,7 +13,7 @@ namespace KerbachEngineering
 {
     class Cockpit
     {
-        public DialFamily family; public string[] dials; public float revs;
+        public DialFaces faces; public string[] dials; public float revs;
         static Dictionary<string, Cockpit> all;
         public static Cockpit Of(Part part)
         {
@@ -26,20 +26,15 @@ namespace KerbachEngineering
         static void Read()
         {
             all = new Dictionary<string, Cockpit>();
-            Dictionary<string, DialFamily> families = new Dictionary<string, DialFamily>();
-            foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("KERBACH_DIAL_FAMILY"))
+            DialFaces f = new DialFaces();
+            foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("KERBACH_DIAL_FACES"))
             {
-                DialFamily f = new DialFamily { texture = node.GetValue("texture") };
+                f.texture = node.GetValue("texture");
                 foreach (string c in node.GetValues("colour")) f.Colour(c);
-                foreach (ConfigNode face in node.GetNodes("FACE")) f.Face(face.GetValue("name"), face.GetValue("cell"), face.GetValues("part"));
-                families[node.GetValue("name")] = f;
+                foreach (ConfigNode face in node.GetNodes("FACE")) f.Add(face.GetValue("name"), face.GetValue("place"), face.GetValues("part"));
             }
             foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("KERBACH_DIALS"))
-            {
-                DialFamily f;
-                if (!families.TryGetValue(node.GetValue("family") ?? "", out f)) { Debug.LogWarning("[KerbachDials] no family for " + node.GetValue("cockpit")); continue; }
-                all[node.GetValue("cockpit")] = new Cockpit { family = f, dials = node.GetValues("dial"), revs = Panel.Number(node.GetValue("rpm")) };
-            }
+                all[node.GetValue("cockpit")] = new Cockpit { faces = f, dials = node.GetValues("dial"), revs = Panel.Number(node.GetValue("rpm")) };
             Debug.Log("[KerbachDials] " + all.Count + " cockpits with working dials");
         }
     }
@@ -52,9 +47,9 @@ namespace KerbachEngineering
         public Vector3 Place { get { return made.transform.TransformPoint(mesh.bounds.center); } }
         public Shown(Cockpit cockpit, Transform office)
         {
-            Texture2D picture = GameDatabase.Instance.GetTexture(cockpit.family.texture, false);
-            if (picture == null) throw new Exception("no picture " + cockpit.family.texture);
-            panel = new Panel(cockpit.family, cockpit.dials);
+            Texture2D picture = GameDatabase.Instance.GetTexture(cockpit.faces.texture, false);
+            if (picture == null) throw new Exception("no picture " + cockpit.faces.texture);
+            panel = new Panel(cockpit.faces, cockpit.dials);
             mesh = new Mesh { name = "KerbachDials" };
             mesh.MarkDynamic();
             mesh.vertices = panel.vertices; mesh.normals = panel.normals; mesh.uv = panel.uv; mesh.triangles = panel.triangles;

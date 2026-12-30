@@ -15,7 +15,8 @@ namespace KerbachEngineering
         public float[] power = { 0f }, revs = { 0f }, heat = { 15f }, oil = { 0f };     // per engine, from left to right: power and speed as fractions, °C, oil pressure 0 to 1
         public float fullRevs = 3000f;
 
-        public float Get(string source, int engine)
+        /// <summary>i of n = which of several dials of this kind: they share the engines among them from left to right.</summary>
+        public float Get(string source, int i, int n)
         {
             switch (source)
             {
@@ -29,29 +30,41 @@ namespace KerbachEngineering
                 case "volts": return volts;
                 case "oxygen": return oxygen;
                 case "clock": return clock;
-                case "rpm": return Of(revs, engine) * fullRevs;
-                case "boost": return Of(revs, engine) <= 0.01f ? 0f : Mathf.Lerp(-6f, 15f, Of(power, engine));             // lb/sq in over the outside air
-                case "pressure": return Of(revs, engine) <= 0.01f ? 1f : Mathf.Lerp(0.7f, 1.42f, Of(power, engine));       // ata
-                case "coolant": return Of(heat, engine);
-                case "oilpress": return Of(oil, engine);
+                case "pitch": return pitch;
+                case "rpm": return Of(revs, i, n) * fullRevs;
+                case "boost": return Of(revs, i, n) <= 0.01f ? 0f : Mathf.Lerp(-6f, 15f, Of(power, i, n));             // lb/sq in over the outside air
+                case "pressure": return Of(revs, i, n) <= 0.01f ? 1f : Mathf.Lerp(0.7f, 1.42f, Of(power, i, n));       // ata
+                case "coolant": return Of(heat, i, n);
+                case "cylinder": return Of(heat, i, n) * 2f;                            // an air-cooled engine runs hotter
+                case "exhaust": return Of(heat, i, n) + (Of(revs, i, n) <= 0.05f ? 0f : 330f + 230f * Of(power, i, n));
+                case "power": return Of(power, i, n);
+                case "oilpress": return Of(oil, i, n);
             }
             throw new ArgumentException("no reading " + source);
         }
-        static float Of(float[] all, int i) { return all.Length == 0 ? 0f : all[Mathf.Clamp(i, 0, all.Length - 1)]; }
+        static float Of(float[] all, int i, int n)
+        {
+            if (all.Length == 0) return 0f;
+            if (n > 1) return all[Mathf.Clamp(i * all.Length / n, 0, all.Length - 1)];
+            float sum = 0f;                                                             // a single dial shows the mean of all engines
+            foreach (float f in all) sum += f;
+            return sum / all.Length;
+        }
     }
 
-    /// <summary>The dials of one country and time: which part of the picture is which face, and what moves on it.</summary>
-    public class DialFamily
+    /// <summary>All faces: where each lies on the picture, and what moves on it.</summary>
+    public class DialFaces
     {
         public string texture;
+        public class Face { public Vector3 place; public readonly List<string[]> parts = new List<string[]>(); }        // place = middle and half width on the picture
         public readonly Dictionary<string, Vector2> colours = new Dictionary<string, Vector2>();
-        public readonly Dictionary<string, KeyValuePair<int, List<string[]>>> faces = new Dictionary<string, KeyValuePair<int, List<string[]>>>();
+        public readonly Dictionary<string, Face> all = new Dictionary<string, Face>();
         public void Colour(string line) { string[] p = Panel.Split(line); colours[p[0]] = new Vector2(Panel.Number(p[1]), Panel.Number(p[2])); }
-        public void Face(string name, string cell, IEnumerable<string> parts)
+        public void Add(string name, string place, IEnumerable<string> parts)
         {
-            List<string[]> all = new List<string[]>();
-            foreach (string p in parts) all.Add(Panel.Split(p));
-            faces[name] = new KeyValuePair<int, List<string[]>>(int.Parse(cell, CultureInfo.InvariantCulture), all);
+            Face f = new Face { place = Panel.Vec(Panel.Split(place), 0) };
+            foreach (string p in parts) f.parts.Add(Panel.Split(p));
+            all[name] = f;
         }
     }
 
@@ -68,28 +81,27 @@ namespace KerbachEngineering
         readonly List<Vector2> u = new List<Vector2>();
         readonly List<int> t = new List<int>();
         readonly List<Action<Readings>> moves = new List<Action<Readings>>();
-        readonly DialFamily family;
+        readonly DialFaces faces;
 
-        class Dial { public Vector3 middle, right, up, front; public float r; public int engine; }
+        class Dial { public Vector3 middle, right, up, front; public float r; public int i, n; }
 
         public static string[] Split(string line) { string[] p = line.Split(','); for (int i = 0; i < p.Length; i++) p[i] = p[i].Trim(); return p; }
         public static float Number(string s) { return float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture); }
 
-        public Panel(DialFamily family, IEnumerable<string> dials)
+        /// <summary>A dial: face, middle, right, up, radius, i, n.</summary>
+        public Panel(DialFaces faces, IEnumerable<string> dials)
         {
-            this.family = family;
-            List<string[]> all = new List<string[]>();
-            foreach (string d in dials) all.Add(Split(d));
-            foreach (string[] p in all)
+            this.faces = faces;
+            foreach (string line in dials)
             {
-                Dial d = new Dial { middle = Vec(p, 1), right = Vec(p, 4), up = Vec(p, 7), r = Number(p[10]) };
+                string[] p = Split(line);
+                Dial d = new Dial { middle = Vec(p, 1), right = Vec(p, 4), up = Vec(p, 7), r = Number(p[10]), i = (int)Number(p[11]), n = (int)Number(p[12]) };
                 d.front = -Vector3.Cross(d.right, d.up);                                // towards the eye; Unity's axes are left-handed
-                foreach (string[] q in all) if (q[0] == p[0] && Number(q[1]) < Number(p[1]) - 1e-3f) d.engine++;         // several rpm dials: one per engine, from left to right
                 Build(p[0], d);
             }
             vertices = v.ToArray(); normals = n.ToArray(); uv = u.ToArray(); triangles = t.ToArray();
         }
-        static Vector3 Vec(string[] p, int i) { return new Vector3(Number(p[i]), Number(p[i + 1]), Number(p[i + 2])); }
+        public static Vector3 Vec(string[] p, int i) { return new Vector3(Number(p[i]), Number(p[i + 1]), Number(p[i + 2])); }
 
         public void Move(Readings now) { foreach (Action<Readings> m in moves) m(now); }
 
@@ -111,8 +123,8 @@ namespace KerbachEngineering
             int first = Add(d, layer, shape(new Readings()), picture);
             moves.Add(now => Set(d, layer, first, shape(now)));
         }
-        Func<Vector2, Vector2> Plain(string colour) { Vector2 c = family.colours[colour]; return p => c; }
-        static Func<Vector2, Vector2> Cell(int cell) { return p => new Vector2((cell % 4 + 0.5f + 0.5f * p.x) / 4f, 1f - (cell / 4 + 0.5f - 0.5f * p.y) / 4f); }
+        Func<Vector2, Vector2> Plain(string colour) { Vector2 c = faces.colours[colour]; return p => c; }
+        static Func<Vector2, Vector2> Cell(Vector3 at) { return p => new Vector2(at.x + at.z * p.x, at.y + at.z * p.y); }
 
         static Vector2[] Disc(Vector2 middle, float r, int corners, float turned = 0f)
         {
@@ -133,11 +145,11 @@ namespace KerbachEngineering
 
         void Build(string kind, Dial d)
         {
-            KeyValuePair<int, List<string[]>> face;
-            if (!family.faces.TryGetValue(kind, out face)) throw new ArgumentException("no face " + kind);
-            Add(d, 0, Disc(Vector2.zero, 0.995f, Round), Cell(face.Key));
+            DialFaces.Face face;
+            if (!faces.all.TryGetValue(kind, out face)) throw new ArgumentException("no face " + kind);
+            Add(d, 0, Disc(Vector2.zero, 0.995f, Round), Cell(face.place));
             int layer = 1;
-            foreach (string[] part in face.Value)
+            foreach (string[] part in face.parts)
             {
                 Func<int, float> f = i => Number(part[i]);
                 int on = layer;
@@ -147,24 +159,24 @@ namespace KerbachEngineering
                     case "hand":
                         {
                             float v0 = f(2), v1 = f(3), a0 = f(4), a1 = f(5), l = f(6), w = f(7), tail = f(8);
-                            Moving(d, on, "needle", now => Hand(Mathf.Lerp(a0, a1, (now.Get(source, d.engine) - v0) / (v1 - v0)), l, w, tail));
+                            Moving(d, on, "needle", now => Hand(Mathf.Lerp(a0, a1, (now.Get(source, d.i, d.n) - v0) / (v1 - v0)), l, w, tail));
                             break;
                         }
                     case "round":
                         {
                             float turn = f(2), l = f(3), w = f(4), tail = f(5);
-                            Moving(d, on, "needle", now => Hand(360f * Mathf.Repeat(Mathf.Max(0f, now.Get(source, 0)) / turn, 1f), l, w, tail));
+                            Moving(d, on, "needle", now => Hand(360f * Mathf.Repeat(Mathf.Max(0f, now.Get(source, 0, 1)) / turn, 1f), l, w, tail));
                             break;
                         }
                     case "slide":
                         {
                             float v0 = f(2), v1 = f(3), a0 = f(4), a1 = f(5), at = f(6), r = f(7);
-                            Moving(d, on, part[8], now => Disc(At(Mathf.Lerp(a0, a1, (now.Get(source, 0) - v0) / (v1 - v0)), at), r, 12));
+                            Moving(d, on, part[8], now => Disc(At(Mathf.Lerp(a0, a1, (now.Get(source, 0, 1) - v0) / (v1 - v0)), at), r, 12));
                             break;
                         }
                     case "card":
                         {
-                            float r = f(2); Func<Vector2, Vector2> cell = Cell((int)f(3));
+                            float r = f(2); Func<Vector2, Vector2> cell = Cell(Vec(part, 3));
                             int first = Add(d, on, Disc(Vector2.zero, r, Round), cell);
                             moves.Add(now => Set(d, on, first, Disc(Vector2.zero, r, Round, -now.heading)));
                             break;
