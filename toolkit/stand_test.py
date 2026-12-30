@@ -39,7 +39,7 @@ def main(D):
     for f in sorted(glob.glob(D+'/*.cfg')):
         t = open(f).read(); o = re.search(r'CoMOffset = (\S+), (\S+), (\S+)', t)
         if not o: continue
-        H, axis = hulls(f[:-4]+'.mu'); x, y, z = map(float, o.groups()); kg = float(re.search(r'\tmass = (\S+)', t)[1])*1000; com = (x, z, y); turn = float(re.search(r'scanRotationSpeed = (\S+)', t)[1])
+        H, axis = hulls(f[:-4]+'.mu'); x, y, z = map(float, o.groups()); kg = float(re.search(r'\tmass = (\S+)', t)[1])*1000; com = (x, z, y); turn = float((re.search(r'scanRotationSpeed = (\S+)', t) or [0, 0])[1])
         F = np.vstack([v for n, v, _ in H if n.startswith('Foot')]); low = min((v[:, 2].min(), n) for n, v, _ in H if not n.startswith('Foot'))
         edge = min(F[:, 0].max()-x, x-F[:, 0].min(), F[:, 1].max()-z, z-F[:, 1].min()); print(f'{os.path.basename(f)[:-4]}: tips over beyond {math.degrees(math.atan2(edge, y)):.0f} degrees; lowest other collider {low[1]} at {low[0]:.2f} m')
         cases = [('level', {}), ('level, aerial turning', dict(turn=turn)), ('2 m/s sideways', dict(push=2)), *(('landing 10 degrees askew', dict(lean=10, way=w)) for w in (0, 90, 180, 270)), ('15 cm stone, one foot', dict(bump=.15, turn=turn)), *((f'{a} degree slope', dict(slope=a, way=w, turn=turn)) for a in (5, 10, 15) for w in (0, 90, 180, 270))]; worst = {}

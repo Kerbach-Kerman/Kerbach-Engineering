@@ -41,8 +41,8 @@ def coat(path, uvs, colors=None):
     ok = (size > .0012*lab.size)  & ~((lum < .22) & (top-low < .035)); ok[0] = False
     whole = np.bincount(isl.ravel()); at = nd.maximum(isl, lab, np.arange(n+1)).astype(int); black = np.bincount(isl.ravel(), (mid.max(2) < .24).ravel()); share = size/np.maximum(whole[at], 1)
     ok &= ~((R > G*1.03) & ((top-low)/np.maximum(top, .01) > .45)) | ((share > .45) & (size > .008*lab.size) & (G > .6*R))        # yellow, red and brown are markings, brass and wood, unless a whole body is yellow
-    ok &= (share > .3) | ((top-low)/np.maximum(top, .01) < .40); ok &= black[at] < .35*whole[at]       # not: a band of strong color on something bigger; fuze vanes and nozzles, which are bare metal on black
-    for j in np.flatnonzero(~ok & (share > .5) & (size > 30) & (black[at] < .35*whole[at])): ok[j] = j > 0 and np.abs(base[ok]-base[j]).max(1).min() < .05       # struts and lugs in the color of a coat
+    ok &= (share > .3) | ((top-low)/np.maximum(top, .01) < .40); dark = .7 if path.endswith('kerbach_sams') else .35; ok &= black[at] < dark*whole[at]       # (a test missile is half black quarters) not: a band of strong color on something bigger; fuze vanes and nozzles, which are bare metal on black
+    for j in np.flatnonzero(~ok & (share > .5) & (size > 30) & (black[at] < dark*whole[at])): ok[j] = j > 0 and np.abs(base[ok]-base[j]).max(1).min() < .05       # struts and lugs in the color of a coat
     if strips: ok = size > 150; ok[0] = False
     lab = np.where(ok[lab], lab, 0); own = lab > 0; w = nd.gaussian_filter(own.astype('f4'), 6)
     ref = nd.labeled_comprehension(mid@np.array((.299, .587, .114), 'f4'), lab, np.arange(n+1), lambda x: np.percentile(x, 70), float, 1.)      # brightness: against the whole area; hue and lettering: against what is near, so soot stays part of the coat

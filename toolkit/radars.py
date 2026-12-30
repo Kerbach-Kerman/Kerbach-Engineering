@@ -1,4 +1,4 @@
-"""Radars for BDArmory: five ground sets, three sets of nose aerials, five nose radars. Usage: python radars.py GameData/KerbachEngineering/Radars [id ...]
+"""Radars for BDArmory: seven ground sets, three sets of nose aerials, five nose radars. Usage: python radars.py GameData/KerbachEngineering/Radars [id ...]
 Writes radar_<id>.mu and .cfg for every entry of RADARS (or the ids named) and the two pictures they share: kerbach_radars.png (solid) and kerbach_radars_cut.png (lattice, wire mesh and railings, cut out through the alpha channel).
 Coordinates are KSP's own, in metres: x = right, y = up along the part, z. A ground radar stands on y = 0 and looks along +z.
 A nose radar sits on its rear face at y = 0 and looks along +y (BDArmory: radarTransform.up is forward); its roof side is -z, as on a stock cockpit.
@@ -63,9 +63,30 @@ class R(Mesh):
                 s.quad(q, uv)
     def dish(s, at, axis, rad, depth, band=None, seg=20):
         c = [(depth*(r/rad)**2, r) for r in (0, rad*.5, rad*.8, rad)]; s.spin([(h, r) for h, r in c], seg, band, at, axis, inside=True, plain=True); s.spin([(h-.025, r) for h, r in c]+[(depth, rad)], seg, band, at, axis, plain=True)
+    def pierced(s, at, rad, depth, ribs=12, seg=30):
+        """Round dish of pierced sheet that looks along +z: hub, rings and ribs are solid, what lies between them is wire mesh. Seen from both sides."""
+        z = lambda r: depth*(r/rad)**2; P = lambda r, t, d=0: U(at[0]+r*math.cos(t), at[1]+r*math.sin(t), at[2]+z(r)+d); y, tall, _ = CUTS['mesh']; y += NATION[s.tint]
+        for r0, r1 in ((0, .16), (.16, .31), (.63, .7), (.955, 1)):
+            for j in range(seg):
+                a, b = 2*math.pi*j/seg, 2*math.pi*(j+1)/seg; m = U(0, 0, 1)
+                for k in (1, -1): s.face([P(r0*rad, a, k*.012), P(r1*rad, a, k*.012), P(r1*rad, b, k*.012)]+([P(r0*rad, b, k*.012)] if r0 else []), s.tint, m*k, True)
+        for j in range(ribs):
+            t = 2*math.pi*(j+.5)/ribs
+            for r0, r1, w in ((.3, .64, .034), (.69, .96, .012)):
+                for k in (1, -1): s.face([P(r0*rad, t-w/r0/2, k*.014), P(r1*rad, t-w/r1/2, k*.014), P(r1*rad, t+w/r1/2, k*.014), P(r0*rad, t+w/r0/2, k*.014)], s.tint, U(0, 0, k), True)
+        for r0, r1, turns in ((.31, .47, 1.5), (.47, .63, 1.5), (.7, .83, 2.5), (.83, .955, 2.5)):
+            for j in range(seg):
+                a, b = 2*math.pi*j/seg, 2*math.pi*(j+1)/seg; v0, v1 = (1-(y+tall)/S, 1-(y+tall/2)/S); uv = [(turns*j/seg, v0), (turns*j/seg, v1), (turns*(j+1)/seg, v1), (turns*(j+1)/seg, v0)]
+                for k in (1, -1):
+                    q = [P(r0*rad, a, k*.004), P(r1*rad, a, k*.004), P(r1*rad, b, k*.004), P(r0*rad, b, k*.004)]; n = (q[1]-q[0]).cross(q[2]-q[0]).dot(U(0, 0, k)) > 0; s.c.quad(q if n else q[::-1], uv if n else uv[::-1])
+        s.spin([(depth-.012, rad), (depth-.012, rad+.02), (depth+.012, rad+.02), (depth+.012, rad)], seg, at=at, axis=(0, 0, 1), plain=True)
+    def star(s, c, r, side):
+        """White five-pointed star on a wall that faces side (+1 = +x, -1 = -x)."""
+        P = lambda i, k: U(c[0], c[1]+k*math.cos(math.pi*i/5), c[2]+k*math.sin(math.pi*i/5))
+        for i in range(0, 10, 2): s.face([U(*c), P(i-1, r*.382), P(i, r), P(i+1, r*.382)], 'white', U(side, 0, 0), True)
     def wheel(s, c, r, w):
         s.spin([(-w/2, r*.62), (-w/2, r*.9), (-w*.3, r), (w*.3, r), (w/2, r*.9), (w/2, r*.62)], 14, 'dark', c, (1, 0, 0), plain=True)
-        for k in (1, -1): s.spin([(0, 0), (-.04, r*.62)], 10, s.tint, (c[0]+k*w*.42, c[1], c[2]), (k, 0, 0), plain=True)
+        for k in (1, -1): s.spin([(-.04, r*.62), (0, 0)], 10, s.tint, (c[0]+k*w*.42, c[1], c[2]), (k, 0, 0), plain=True)
     def sheet(s, a, b, h, kind, rows=1):
         """Cut-out strip from a to b, h = vector to its other long side; seen from both sides."""
         a, b, h = U(*a), U(*b), U(*h); y, tall, period = CUTS[kind]; y += NATION[s.tint]; L = (b-a).length; H = h.length/rows; cells = max(1, round(L/(H*period/tall))); u = cells*period/S
@@ -213,6 +234,97 @@ def redut(p):
     c.rod((0, H, z), (0, 6.0, z), .04, 'steel'); p.put(c, 'Cabin', t); p.block('CabinHull', (-1.03, 1.1, z-1.18), (1.03, 3.05, z+1.18), t); p.block('AerialHull', (-1.0, 5.25, z-1.1), (1.0, 5.55, z+4.1), t); p.block('MastHull', (-.1, 3.0, z-.1), (.1, 5.4, z+.1), t)
 
 # ---------------------------------------------------------------- aerials on an aircraft's nose
+def wurzburg(p):
+    b = p.new()                                                             # flat trailer on four wheels, standing on six outrigger feet (four of them carry it here)
+    b.box((0, .78, 0), (1.5, .1, 5.0)); b.box((0, .66, 0), (.9, .14, 4.7), plain=True)
+    for z in (-1.55, 1.55):
+        b.box((0, .5, z), (1.7, .1, .14), plain=True)
+        for x in (-.92, .92): b.wheel((x, .39, z), .39, .2)
+    for z in (-2.35, 2.35):
+        for x in (-1, 1): b.rod((x*.7, .72, z), (x*1.45, .55, z), .045); b.rod((x*.7, .62, z*.8), (x*1.45, .5, z), .03); b.rod((x*1.45, .75, z), (x*1.45, .06, z), .04, 'steel', 6); b.spin([(0, .2), (.05, .18), (.1, .06)], 8, at=(x*1.45, 0, z), plain=True)
+    b.rod((-.35, .62, 2.3), (0, .5, 3.1), .04); b.rod((.35, .62, 2.3), (0, .5, 3.1), .04); b.spin([(0, .06), (.03, .1), (.06, .06)], 8, at=(0, .47, 3.12), plain=True)          # drawbar
+    b.spin([(.83, .62), (.93, .62), (.93, 0)], 20, plain=True); p.put(b, 'Core')
+    p.block('DeckHull', (-.75, .58, -2.5), (.75, .83, 2.5)); p.feet([(x, z) for x in (-1.45, 1.45) for z in (-2.35, 2.35)], .36)
+    yaw = p.pivot('yawTransform', (0, .93, 0)); c = p.new()                 # everything on the turntable: cabinet in the middle, operator behind it
+    c.box((0, 1.72, .05), (.95, 1.5, .85)); c.box((0, 2.5, .05), (.8, .08, .7), plain=True)
+    for y in (1.35, 1.95): c.box((.485, y, .05), (.03, .5, .68)); c.box((-.485, y, .05), (.03, .5, .68))
+    c.box((0, 1.6, .49), (.7, 1.0, .04)); c.box((0, 1.0, -.55), (1.1, .1, 1.7), plain=True)
+    c.box((.12, 2.05, -.62), (.62, .42, .5)); c.spin([(0, .085), (.14, .1), (.14, .07)], 10, 'dark', (.0, 2.08, -.87), (0, 0, -1), plain=True); c.spin([(0, .085), (.14, .1), (.14, .07)], 10, 'dark', (.27, 2.08, -.87), (0, 0, -1), plain=True); c.box((.12, 2.3, -.6), (.4, .1, .3), 'dark', plain=True)      # oscilloscopes
+    c.spin([(0, .07), (.001, 0)], 10, 'white', (0, 2.08, -1.0), (0, 0, -1), plain=True); c.spin([(0, .07), (.001, 0)], 10, 'white', (.27, 2.08, -1.0), (0, 0, -1), plain=True)
+    for x in (-.36, .36):                                                    # the two leg guards either side of the seat
+        c.prism([(1.05, -1.5), (1.05, -.72), (1.5, -.62), (1.62, -.8), (1.55, -1.25), (1.3, -1.5)], x-.17, x+.17, at=(0, 0, 0))
+    c.box((0, 1.42, -1.3), (.42, .08, .36), 'dark', plain=True); c.rod((0, 1.05, -1.3), (0, 1.4, -1.3), .05); c.box((0, 1.68, -1.5), (.4, .3, .05), 'dark', RX(-10), True); c.rod((-.2, 1.9, -1.53), (.2, 1.9, -1.53), .02)
+    for x, y, z in ((-.62, 1.75, -.45), (.62, 1.75, -.45)): c.spin([(-.02, .15), (-.02, .2), (.02, .2), (.02, .15)], 12, 'steel', (x, y, z), (1, 0, 0), plain=True); c.rod((x*.77, y, z), (x*1.04, y, z), .02, 'steel'); c.box((x, y, z), (.02, .34, .04), 'steel', plain=True)          # hand wheels for bearing and height
+    c.box((-.32, 2.05, -.5), (.24, .5, .2)); c.box((.62, 1.3, .1), (.2, .5, .5)); c.box((-.62, 1.3, .1), (.2, .5, .5))
+    for x in (-.4, .4): c.box((x, 2.62, .1), (.1, .3, .3), plain=True)       # bearings of the dish
+    p.put(c, 'Cabinet', yaw); p.block('CabinetHull', (-.48, .95, -.45), (.48, 2.5, .48), yaw); p.block('SeatHull', (-.53, 1.0, -1.5), (.53, 1.6, -.5), yaw)
+    pit = p.pivot('pitchTransform', (0, 2.68, .1), yaw); a = p.new(); z0, R_, dep = .52, 1.5, .47; y0 = 2.8          # 3 m dish of sheet metal
+    a.dish((0, y0, z0), (0, 0, 1), R_, dep, seg=28); a.spin([(dep-.03, R_), (dep-.03, R_+.035), (dep+.02, R_+.035), (dep+.02, R_)], 28, at=(0, y0, z0), axis=(0, 0, 1), plain=True)
+    q = lambda r, t, d=0: (r*math.cos(math.radians(t)), y0+r*math.sin(math.radians(t)), z0+dep*(r/R_)**2-d)
+    for t in range(0, 360, 45):                                              # ribs behind it, deep at the middle and thin at the rim
+        k = t+90; w = (.02*math.cos(math.radians(k)), .02*math.sin(math.radians(k)))
+        for r0, r1, d0, d1 in ((.25, .8, .24, .17), (.8, 1.47, .17, .05)):
+            C = [q(r0, t, .02), q(r1, t, .02), q(r1, t, d1), q(r0, t, d0)]; A, B = [[(x+i*w[0], y+i*w[1], z) for x, y, z in C] for i in (1, -1)]; n = V((w[0], 0, w[1])); a.face([U(*v) for v in A], 'grey', n, True); a.face([U(*v) for v in B], 'grey', -n, True); a.face([U(*v) for v in (A[2], A[3], B[3], B[2])], 'grey', V((0, -1, 0)), True)
+    a.spin([(-.3, .3), (-.3, .36), (-.02, .42)], 12, at=(0, y0, z0), axis=(0, 0, 1), plain=True); a.spin([(0, .36), (.001, 0)], 12, at=(0, y0, z0-.3), axis=(0, 0, -1), plain=True)
+    for x in (-.4, .4): a.box((x, 2.72, .2), (.06, .28, .5), plain=True)
+    a.rod((0, y0, z0), (0, y0, z0+.72), .035, 'steel', 8); a.spin([(0, .11), (.05, .13), (.1, .11)], 12, 'dark', (0, y0, z0+.68), (0, 0, 1), plain=True); a.spin([(0, .11), (.001, 0)], 12, 'dark', (0, y0, z0+.78), (0, 0, 1), plain=True); a.spin([(0, .11), (.001, 0)], 12, 'dark', (0, y0, z0+.68), (0, 0, -1), plain=True)
+    a.rod((-.15, y0+.06, z0+.82), (.15, y0-.06, z0+.82), .016, 'steel', 5); a.rod((0, y0, z0+.78), (0, y0, z0+.83), .02, 'steel', 5)          # the whisk: a dipole that spins off centre
+    for x in (-.8, .8): a.rod((x, y0, z0+.12), (x*.92, y0, z0+.62), .025, 'steel', 5); a.rod((x*.92, y0-.48, z0+.62), (x*.92, y0+.48, z0+.62), .022, 'steel', 5)                      # aerials that ask the aircraft who it is
+    p.put(a, 'Mirror', pit); p.hull('MirrorHull', [q(R_, t) for t in range(0, 360, 30)]+[q(R_, t, .1) for t in range(0, 360, 30)]+[(x, y0+y, z0-.25) for x in (-.35, .35) for y in (-.3, .3)], pit)
+
+def scr584(p):
+    """The van of the photo (technical manual, figure 22): semi-trailer with a raised front, both doors open, standing on its jacks, the dish on the roof. +z is the raised front end, where the lorry goes."""
+    b = p.new(); X, top, low, rear, front = 1.22, 3.15, 1.1, -2.97, 2.97
+    arch = [(.45, low), (.62, 1.27), (.85, 1.42), (1.15, 1.51), (1.5, 1.55)]    # the floor steps up to the front
+    for x in (-X, X):
+        o = V((x, 0, 0))
+        if x < 0: b.face([U(x, low, rear), U(x, top, rear), U(x, top, .45), U(x, low, .45)], 'olive', o)
+        else:                                                               # doorway on the right-hand side
+            for z0, z1, y1 in ((rear, -1.62, top), (-.46, .45, top)): b.face([U(x, low, z0), U(x, y1, z0), U(x, y1, z1), U(x, low, z1)], 'olive', o)
+            b.face([U(x, 3.0, -1.62), U(x, top, -1.62), U(x, top, -.46), U(x, 3.0, -.46)], 'olive', o)
+        for (za, ya), (zb, yb) in zip(arch, arch[1:]): b.face([U(x, ya, za), U(x, top, za), U(x, top, zb), U(x, yb, zb)], 'olive', o, True)
+        b.face([U(x, 1.55, 1.5), U(x, top, 1.5), U(x, top, front), U(x, 1.55, front)], 'olive', o)
+        s = 1 if x > 0 else -1; b.star((x+s*.012, 2.6, 2.35), .27, s)
+        for z0, z1 in ((rear, -1.66), (-.42, front)) if x > 0 else ((rear, front),): b.box((x+s*.01, 2.16, (z0+z1)/2), (.03, .045, z1-z0), plain=True)
+        b.box((x+s*.02, low+.02, (rear+.45)/2) if x < 0 else (x+.02, low+.02, -.0), (.05, .07, .45-rear) if x < 0 else (.05, .07, .9), plain=True); b.box((x+s*.02, 1.56, (1.5+front)/2), (.05, .07, front-1.5), plain=True)
+        for (za, ya), (zb, yb) in zip(arch, arch[1:]): b.rod((x+s*.01, ya, za), (x+s*.01, yb, zb), .04, seg=4, ends=False)
+    b.face([U(x, y, rear) for x, y in ((-X, low), (X, low), (X, top), (-X, top))], 'olive', U(0, 0, -1)); b.face([U(x, y, front) for x, y in ((-X, 1.55), (X, 1.55), (X, top), (-X, top))], 'olive', U(0, 0, 1))
+    b.face([U(x, top, z) for x, z in ((-X, rear), (X, rear), (X, front), (-X, front))], 'olive', U(0, 1, 0)); b.face([U(x, low, z) for x, z in ((-X, rear), (X, rear), (X, .45), (-X, .45))], 'olive', U(0, -1, 0), True); b.face([U(x, 1.55, z) for x, z in ((-X, 1.5), (X, 1.5), (X, front), (-X, front))], 'olive', U(0, -1, 0), True)
+    for (za, ya), (zb, yb) in zip(arch, arch[1:]): b.face([U(-X, ya, za), U(X, ya, za), U(X, yb, zb), U(-X, yb, zb)], 'olive', U(0, -1, .6), True)
+    for x in (-X, X): b.box((x, top, 0), (.1, .08, front-rear+.1), plain=True)          # rain gutter round the roof
+    for z in (rear, front): b.box((0, top, z), (2*X+.1, .08, .1), plain=True)
+    b.prism([(.95*math.cos(math.radians(22.5+45*i)), -.2+.95*math.sin(math.radians(22.5+45*i))) for i in range(8)], top, top+.05, axis='y')                         # the lift that carried the dish down into the van
+    for x in (-.62, .62): b.box((x, 2.72, front+.09), (.42, .5, .18)); b.box((x, 2.72, front+.185), (.32, .38, .02), 'dark', plain=True)                      # air ducts at the front
+    for x in (-.6, .6): b.box((x, 2.1, rear-.015), (1.1, 1.7, .04)); b.rod((x*.15, 1.7, rear-.05), (x*.15, 2.4, rear-.05), .015, 'steel')                                      # rear doors
+    d, z0, z1 = .75, -1.62, -.46                                            # the open doorway, a dark recess with racks of sets in it
+    for q, n in (([(X, low), (X-d, low), (X-d, 3.0), (X, 3.0)], z0), ([(X, low), (X-d, low), (X-d, 3.0), (X, 3.0)], z1)): b.face([U(x, y, n) for x, y in q], 'dark', U(0, 0, 1 if n == z0 else -1), True)
+    b.face([U(X-d, low, z0), U(X-d, 3.0, z0), U(X-d, 3.0, z1), U(X-d, low, z1)], 'dark', U(1, 0, 0), True); b.face([U(X, 3.0, z0), U(X-d, 3.0, z0), U(X-d, 3.0, z1), U(X, 3.0, z1)], 'dark', U(0, -1, 0), True); b.face([U(X, low+.01, z0), U(X-d, low+.01, z0), U(X-d, low+.01, z1), U(X, low+.01, z1)], 'wood', U(0, 1, 0), True)
+    for z in (-1.32, -.76): b.box((X-d+.12, 2.0, z), (.22, 1.7, .48), 'grey'); [b.spin([(0, .07), (.001, 0)], 10, 'white', (X-d+.235, y, z), (1, 0, 0), plain=True) for y in (2.45, 2.1)]
+    for z, a in ((z0, 1), (z1, -1)): e = .56; b.box((X+.03+e/2*.94, 2.04, z-a*.1), (e, 1.9, .045), 'olive', RZ(-a*20))                                                       # the two leaves, swung out
+    for x in (-.93, .93):                                                   # one axle with twin wheels, under the rear
+        for k in (-.15, .15): b.wheel((x+k, .5, -2.38), .5, .25)
+    b.rod((-.9, .5, -2.38), (.9, .5, -2.38), .07, 'steel', 6); b.box((0, 1.0, -1.2), (1.5, .2, 3.4), plain=True)
+    for x in (-.6, .6): b.rod((x, .55, -2.38), (x, 1.0, -2.0), .05, 'steel'); b.rod((x, .55, -2.38), (x, 1.0, -2.75), .05, 'steel')
+    for x in (-1.08, 1.08):                                                 # jacks
+        for z, y in ((-1.72, low), (1.62, 1.55)): b.rod((x, y, z), (x, .05, z), .055, seg=6); b.spin([(0, .19), (.05, .18), (.1, .07)], 10, at=(x, 0, z), plain=True); b.rod((x, .35, z), (x*.7, y, z+(.6 if z < 0 else -.45)), .03, 'steel')
+    for x in (-1, 1):                                                       # slanting stays from the roof to the ground
+        for z in (-2.9, .12): b.rod((x*(X+.05), 3.05, z), (x*2.0, .04, z-.15), .03, 'steel', 6); b.spin([(0, .12), (.04, .05)], 8, 'steel', (x*2.0, 0, z-.15), plain=True)
+    for z in (-1.25, -.83): b.rod((X+.08, 1.08, z), (X+.5, .14, z), .025, 'wood')
+    for i in range(4): f = .15+.24*i; b.box((X+.08+.42*f, 1.08-.94*f, -1.04), (.14, .025, .42), 'wood', plain=True)
+    b.box((X+.65, .07, -1.04), (.8, .09, 1.3), 'wood', plain=True)          # duckboard at the foot of the ladder
+    c = p.new(); c.spin([(top+.05, .52), (top+.12, .5), (top+.2, .45), (top+.62, .3), (top+.62, 0)], 16, at=(0, 0, -.2)); c.spin([(0, .13), (.02, .13), (.02, 0)], 12, 'steel', (.375, top+.38, -.2), (.93, .33, 0), plain=True)
+    p.put(b, 'Core'); p.put(c, 'Pedestal'); p.block('VanHull', (-X, low, rear), (X, top, .45)); p.block('FrontHull', (-X, 1.55, .4), (X, top, front)); p.hull('PedestalHull', [(x*r, y, -.2+z*r) for y, r in ((top, .52), (top+.6, .32)) for x in (-1, 1) for z in (-1, 1)]); p.block('AxleHull', (-1.15, .15, -2.85), (1.15, 1.0, -1.9)); p.feet([(x, z) for x in (-1.08, 1.08) for z in (-1.72, 1.62)], .36)
+    y, z = 4.2, -.2; yaw = p.pivot('yawTransform', (0, top+.62, z)); m = p.new()     # fork on the pedestal
+    m.spin([(top+.62, .34), (top+.7, .34), (top+.7, 0)], 16, at=(0, 0, z), plain=True); m.box((0, top+.76, z), (.62, .14, .4))
+    for x in (-.28, .28): m.box((x, y-.16, z), (.07, .55, .3)); m.spin([(-.05, .17), (.05, .17), (.05, 0)], 14, at=(x*1.12, y, z), axis=(1 if x > 0 else -1, 0, 0), plain=True)
+    p.put(m, 'Fork', yaw); p.block('ForkHull', (-.33, top+.64, z-.2), (.33, y+.1, z+.2), yaw)
+    pit = p.pivot('pitchTransform', (0, y, z), yaw); a = p.new(); f = z+.34; R_, dep = .914, .27; a.pierced((0, y, f), R_, dep)
+    a.box((0, y, z+.02), (.42, .34, .5)); a.spin([(0, .3), (.1, .17), (.16, .17)], 14, at=(0, y, f+.02), axis=(0, 0, -1), plain=True)                          # gearbox and the boss that holds the dish
+    a.spin([(0, .19), (.3, .19), (.33, .14), (.33, 0)], 14, at=(0, y, z-.2), axis=(0, 0, -1), plain=True); a.box((.12, y-.12, z-.62), (.2, .2, .22), plain=True)      # motor that spins the aerial, behind
+    a.spin([(0, .1), (.17, .1), (.17, 0)], 12, 'dark', (0, y, f), (0, 0, 1), plain=True); a.rod((0, y, f+.17), (0, y, f+.42), .022, 'steel', 6); a.spin([(.4, .03), (.47, .055), (.56, .06), (.56, 0)], 10, 'dark', (0, y, f), (0, 0, 1), plain=True)
+    for t in range(4): t = math.radians(45+90*t); a.rod((.16*math.cos(t), y+.16*math.sin(t), z+.2), (.6*math.cos(t), y+.6*math.sin(t), f+dep*(.6/R_)**2-.01), .022, 'steel', ends=False)
+    p.put(a, 'Mirror', pit); p.hull('MirrorHull', [(R_*math.cos(math.radians(t)), y+R_*math.sin(math.radians(t)), f+dep) for t in range(0, 360, 30)]+[(x, y+k, z-.5) for x in (-.18, .18) for k in (-.15, .15)], pit)
+
 def cap(m, r, h, band=None): m.spin([(0, r), (h*.45, r*.88), (h*.8, r*.55), (h, 0)], 16, band, plain=True)
 def sn2(p):
     b = p.new(); cap(b, .32, .2); p.hull('CapHull', ring(12, .32, 0)+ring(12, .18, .16))
@@ -279,6 +391,12 @@ def izumrud(p):
 # Figures. kg = whole part. see = km at which a fighter-sized target (10 m2 in BDArmory) is just seen; sure = km inside which everything is seen; near = blind closer than this; lock = the same for following one target, None if the real set could not.
 G, A = 'ground', 'air'
 RADARS = dict(
+    wurzburg=dict(build=wurzburg, balance=(.75, .1), tint='grey', kind=G, title='FuMG 62 D "Würzburg" Radar', short='Würzburg D', kg=1500, cost=700, see=29, sure=12, near=.3, lock=25, rwr=0, sweep=24, drain=1.5, clutter=.1, turret=(24, 16, -2, 85), show=True,
+        text='The Luftwaffe\'s radar for its anti-aircraft guns, and the first that could tell a gunner where to aim. Its operator sits behind the 3 m dish and turns the whole set to follow the aircraft. It was also meant to guide the Wasserfall, which needs it, or another radar that can lock, in the game.',
+        tags='fumg 62 fumg62 fuse 62 fuse62 wuerzburg wurzburg flak luftwaffe german germany gun laying fire control tracking wasserfall ground', note='3 m dish, 5.0 by 3 m, 560 MHz, 29 km (Wikipedia, radartutorial.eu). Shape: figure in the German handbook and a side view of a scale model, scaled by the dish. Lock range and weight: est.'),
+    scr584=dict(build=scr584, balance=(1.0, -.12), tint='olive', kind=G, title='SCR-584 Radar', short='SCR-584', kg=9070, cost=1200, see=64, sure=22, near=.5, lock=29, rwr=0, sweep=30, drain=3, clutter=.12, turret=(35, 25, -9.8, 88), show=True,
+        text='The American gun-laying radar of 1944, and the best of the war: it searched the sky by itself and then followed one aircraft without anyone touching it. In Kent it aimed the guns that shot down the V-1s. After the war it tracked missiles, and it can guide the Lark.',
+        tags='scr-584 scr584 k-78 k78 mpg army usa american gun laying fire control tracking flak anti aircraft lark v-1 ground', note='19.5 by 8 ft K-78 van, 10 short tons, 6 ft dish, searches 64 km, tracks 29 km, elevation -9.8 to +88.9 degrees, 5 turns a minute (Wikipedia, radartutorial.eu). Shape: photo in its technical manual and one of the dish. The depth of the dish and everything inside the doors: est.'),
     fansong=dict(build=fansong, balance=(1.2, .2), tint='sov', kind=G, title='SNR-75 "Fan Song" Radar', short='Fan Song', kg=11000, cost=1900, see=60, sure=25, near=1.5, lock=55, rwr=0, sweep=60, drain=4, clutter=.12, turret=(20, 20, -5, 80), show=True,
         text='Guides the SA-75 missile, which can\'t fly without it. Two crossed troughs fan their beams over the sky, one across and one up and down, and the dish at the end radios the steering orders. The whole cabin turns towards the aircraft it has locked.',
         tags='snr-75 snr75 rsna sa-75 sa75 dvina s-75 sa-2 guideline sam missile guidance soviet russian ussr ground', note='Size: photo (SNR-75 at a show, scaled by its door and wheels; the two dishes on top belong to the later E model and are left out). Range: about 60 km for the first model. Weight: est.'),
@@ -308,6 +426,63 @@ RADARS = dict(
         text='The night radar of the Gloster Javelin. It sees a target as big as a Javelin at 37 km, which is not hard, because the Javelin was called the Flying Flat Iron for a reason.', tags='ai mk 17 ai17 ai.17 mark 17 british britain raf gloster javelin night fighter dish nose cone radome', note='Sees a Javelin at 37 km (Wikipedia). Dish 28 in, radome shape, angles and weight: est.'),
     e4=dict(build=e4, tint='olive', kind=A, title='Hughes E-4 Radar', short='Hughes E-4', kg=190, cost=1200, see=48, sure=18, near=.3, lock=28, sweep=200, drain=1.8, clutter=.08, az='134', el='-30,60', size=0, show=True,
         text='The brain of the F-86D Sabre Dog. It finds the bomber, locks on, and tells the pilot where to steer. All the pilot has to do is hold the trigger and trust a few hundred vacuum tubes.', tags='hughes e-4 e4 an/apg-37 apg37 apg-37 american usa f-86d f86d sabre dog interceptor dish nose cone radome', note='Radome: photo of an F-86D, scaled by its length of 12.27 m. Dish 18 in, range about 30 miles, lock range, angles and weight: est.'))
+
+def alone(drain):
+    """Modules that let a part on the ground work by itself; drain = what its radar uses."""
+    return f"""	// Stands alone: its own control, radio, generator and weapon manager. A BDArmory radar finds nothing on a craft without a weapon manager.
+	// No reaction wheel on purpose: nothing may push it over.
+	MODULE
+	{{
+		name = ModuleCommand
+		minimumCrew = 0
+		RESOURCE
+		{{
+			name = ElectricCharge
+			rate = 0.05
+		}}
+	}}
+	MODULE
+	{{
+		name = ModuleDataTransmitter
+		antennaType = INTERNAL
+		packetInterval = 1.0
+		packetSize = 2
+		packetResourceCost = 12.0
+		requiredResource = ElectricCharge
+		antennaPower = 500000
+		optimumRange = 2500
+		packetFloor = .1
+		packetCeiling = 5
+	}}
+	MODULE
+	{{
+		name = ModuleGenerator
+		isAlwaysActive = true
+		OUTPUT_RESOURCE
+		{{
+			name = ElectricCharge
+			rate = {drain*1.25+1:g}
+		}}
+	}}
+	MODULE
+	{{
+		name = MissileFire
+	}}
+	MODULE
+	{{
+		name = RadarWarningReceiver
+	}}
+	MODULE
+	{{
+		name = ModuleWingCommander
+	}}
+	RESOURCE
+	{{
+		name = ElectricCharge
+		amount = {max(drain, 1)*120:g}
+		maxAmount = {max(drain, 1)*120:g}
+	}}
+"""
 
 def config(name, r, out):
     air = r['kind'] == A; srf = r.get('surface'); look = r['build'] in (scr720, berlin, ai17, e4); n = 'node_stack_bottom = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, %d' % (r.get('size', 0) if air else 2); curve = lambda far, sure, first: '\n'.join(f'\t\t\tkey = {k:g} {c:g}' for k, c in ((r['near'], first), (sure, first*2 if first else 0), (sure+(far-sure)*.5, 4+first), (far, 10+first*2)))
@@ -400,60 +575,7 @@ def config(name, r, out):
 		maxAmount = 1.0
 	}
 """
-    if r['kind'] == G: module += f"""	// Stands alone: its own control, radio, generator and weapon manager. A BDArmory radar finds nothing on a craft without a weapon manager.
-	// No reaction wheel on purpose: nothing may push it over.
-	MODULE
-	{{
-		name = ModuleCommand
-		minimumCrew = 0
-		RESOURCE
-		{{
-			name = ElectricCharge
-			rate = 0.05
-		}}
-	}}
-	MODULE
-	{{
-		name = ModuleDataTransmitter
-		antennaType = INTERNAL
-		packetInterval = 1.0
-		packetSize = 2
-		packetResourceCost = 12.0
-		requiredResource = ElectricCharge
-		antennaPower = 500000
-		optimumRange = 2500
-		packetFloor = .1
-		packetCeiling = 5
-	}}
-	MODULE
-	{{
-		name = ModuleGenerator
-		isAlwaysActive = true
-		OUTPUT_RESOURCE
-		{{
-			name = ElectricCharge
-			rate = {r['drain']*1.25+1:g}
-		}}
-	}}
-	MODULE
-	{{
-		name = MissileFire
-	}}
-	MODULE
-	{{
-		name = RadarWarningReceiver
-	}}
-	MODULE
-	{{
-		name = ModuleWingCommander
-	}}
-	RESOURCE
-	{{
-		name = ElectricCharge
-		amount = {r['drain']*120:g}
-		maxAmount = {r['drain']*120:g}
-	}}
-"""
+    if r['kind'] == G: module += alone(r['drain'])
     use = '' if not r['kind'] else ' It looks forward from the nose.' if air else ' It looks all the way round. Put it on the ground by itself: it has its own generator, battery, controls, radio and weapon manager. Don\'t add a second weapon manager.'
     size = lambda k: 'size%d' % k
     open(f'{out}/radar_{name}.cfg', 'w').write(tagged(f"""// Written by toolkit/radars.py: change it there. Needs BDArmory Plus and Module Manager; skipped without them.
