@@ -53,6 +53,7 @@ namespace KerbachEngineering
             foreach (SpeedUnit u in Enum.GetValues(typeof(SpeedUnit))) Same(SpeedUnits.Named(SpeedUnits.LabelOf(u)), u, "name");
             Same(SpeedUnits.Named(null), ms, "no file"); Same(SpeedUnits.Named("furlongs"), ms, "a broken file");
 
+            Same(AltitudeUnits.ClimbFrom(5.08), 5.08, "climb in m/s");
             // heights: feet to 999,999, then miles; below sea level too
             bool miles;
             Same(Math.Round(AltitudeUnits.Digits(304.8, out miles), 6), 1000.0, "1000 ft"); Same(miles, false, "in feet");
@@ -62,6 +63,7 @@ namespace KerbachEngineering
             Same(Math.Round(AltitudeUnits.Digits(-30.48, out miles), 6), -100.0, "under water"); Same(miles, false, "under water in feet");
             Same(AltitudeUnits.Current, AltitudeUnit.Metres, "metres at first"); Same(AltitudeUnits.From(100), 100.0, "100 m");
             AltitudeUnits.Current = AltitudeUnits.After(AltitudeUnits.Current); Same(AltitudeUnits.Current, AltitudeUnit.Feet, "feet"); Same(Math.Round(AltitudeUnits.From(3.048), 6), 10.0, "10 ft");
+            Same(Math.Round(AltitudeUnits.ClimbFrom(5.08), 6), 1000.0, "1000 ft/min"); Same(Math.Round(AltitudeUnits.ClimbFrom(-.508), 6), -100.0, "sinking");
             Forget(typeof(AltitudeUnits)); Same(AltitudeUnits.Current, AltitudeUnit.Feet, "feet, loaded again"); Same(SpeedUnits.Current, ms, "the speed's unit is another one");
             AltitudeUnits.Current = AltitudeUnits.After(AltitudeUnits.Current); Same(AltitudeUnits.Label, "m", "back to metres");
             Console.WriteLine(bad == 0 ? "Units: all right" : bad + " wrong");

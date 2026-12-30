@@ -32,6 +32,9 @@ namespace KerbachEngineering
         /// <summary>A height in metres, in the chosen unit: metres or feet.</summary>
         public static double From(double metres) { return Current == AltitudeUnit.Feet ? metres / Foot : metres; }
 
+        /// <summary>A climb in metres per second, in the unit that goes with the height: metres per second or feet per minute.</summary>
+        public static double ClimbFrom(double metresPerSecond) { return Current == AltitudeUnit.Feet ? metresPerSecond / Foot * 60 : metresPerSecond; }
+
         public static AltitudeUnit After(AltitudeUnit unit) { return unit == AltitudeUnit.Metres ? AltitudeUnit.Feet : AltitudeUnit.Metres; }
 
         /// <summary>What the six digits show for a height: feet, and miles once the feet no longer fit, as KSP goes from metres to kilometres.</summary>
