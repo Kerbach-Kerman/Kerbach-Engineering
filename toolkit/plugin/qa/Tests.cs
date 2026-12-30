@@ -55,6 +55,8 @@ namespace KerbachQA
                 case "setdown": return SetDownTests.Run(node, result, report, alive);
                 case "crowd": return CrowdTests.Run(node, result, report, alive);
                 case "gun designer": return GunDesignTests.Run(node, result, report, alive);
+                case "tank armor": return TankTests.Armor(node, result, report, alive);
+                case "tank tracks": return TankTests.Tracks(node, result, report, alive);
                 case "dials": return DialTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
