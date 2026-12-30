@@ -23,5 +23,9 @@ Bomb sight: `bomb_sight.py GameData/KerbachEngineering/Sights` writes the Lotfe 
 - The stand's own MissileLauncher is what the weapon manager reads, so both get the same block from `launcher()`.
 - The stand has a ModuleRadar that only receives, so it can use the lock of a radar standing next to it. Its balance point stays low with the missile on it, because CoMOffset is fixed.
 - `stand_test.py GameData/KerbachEngineering/Missiles` checks that a stand stays put; `radar_preview.py` also takes `wasserfall`, `wasserfall_stand` and `wasserfall_stand:...:hide=rocket_1`.
-- The flight values are a first guess and have not been tried in KSP.
+- Flight values: `sam_flight.py [missile]` flies a missile in two dimensions with BDArmory's own lift, drag and steering formulas and prints how near it passes, how fast and how hard it turns. The values of both missiles reach their targets there; nothing has been flown in KSP yet.
+- A missile with a booster that drops off (Lark): keys booster_kg, cruise = (kN, seconds, kg of fuel), boost_exhaust, and a function `<name>_booster` that builds the booster under its own object `Booster` with its colliders. lift, drag and torque are then 'with booster, without'. BDArmory pushes the booster along the missile's forward axis, so boosterDecoupleSpeed is negative.
+- A missile that starts slanted (key pitch) must not use pronav all the way: BDArmory's version does not hold it up against gravity and it sinks into the ground on far, low shots. Lark uses aamlead first and pronav from `final` metres on.
+- Text on a fin is mirrored on one side: give the side towards smaller angles its own mirrored picture (wing, wingm).
+- The SCR-584's dish is `R.pierced` in radars.py: solid hub, rings and ribs with wire mesh between.
 - A flat cap made with `R.spin` must go from the rim to the middle, `[(0, r), (.001, 0)]`; the other way round it faces inwards and can't be seen (this was wrong on the wheels of three radars until December 2026).

@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**250 parts** so far. Click a heading to open its list.
+**253 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -348,7 +348,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Guided weapons</b> (5)</summary>
+<summary><b>Guided weapons</b> (7)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -357,6 +357,8 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | VB-1 Azon Guided Bomb | USA | WWII, from 1943 | A 1,000 lb bomb with a radio tail and a bright flare, which broke bridges in Burma that ordinary bombs kept missing. |
 | Wasserfall Anti-Aircraft Missile | Germany | WWII, from 1943 | The first big missile built to shoot down bombers, a V-2 shrunk to a quarter of the weight. |
 | Wasserfall Launch Stand | Germany | WWII, from 1943 | The light four-legged table on which a Wasserfall stands before it leaves, with a cone underneath that spreads the flame. |
+| Lark Launcher | USA | Postwar | A frame of steel tubes on heavy beams that holds a Lark at 40 degrees, booster and all. |
+| SAM-N-2 Lark Anti-Aircraft Missile | USA | Postwar | The US Navy ordered it in January 1945 against kamikaze attacks, and it became one of the first missiles to bring down a target aircraft by radar. |
 
 </details>
 
@@ -372,7 +374,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Radars</b> (15)</summary>
+<summary><b>Radars</b> (16)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
@@ -386,6 +388,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | FuG 220 Lichtenstein SN-2 Radar | Germany | WWII, from 1943 | Night fighter crews called these the stag's antlers. |
 | FuG 240 Berlin Radar | Germany | WWII, from 1943 | Germany's answer to the Allied dish radars, copied from one that fell out of the sky near Rotterdam. |
 | Gneis-2 Radar | USSR | WWII, from 1943 | The first Soviet airborne radar. |
+| SCR-584 Radar | USA | WWII, from 1943 | The American gun-laying radar of 1944, and the best of the war: it searched the sky by itself and then followed one aircraft without anyone touching it. |
 | SCR-720 Radar | USA, UK | WWII, from 1943 | The dish in the nose of the P-61 Black Widow. |
 | AI Mk 17 Radar | UK | Postwar | The night radar of the Gloster Javelin. |
 | Hughes E-4 Radar | USA | Postwar | The brain of the F-86D Sabre Dog. |
