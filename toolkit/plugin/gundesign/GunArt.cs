@@ -29,6 +29,7 @@ namespace KerbachEngineering.Design
             { "cast", new float[] { 1220, 1478, 64, 64 } },
             { "dark", new float[] { 1296, 1478, 64, 64 } },
             { "brass", new float[] { 1448, 1478, 64, 64 } },
+            { "red", new float[] { 1524, 1478, 64, 64 } },
             { "plate", new float[] { 1600, 1478, 64, 64 } },
             { "castplate", new float[] { 1676, 1478, 64, 64 } },
             { "m4_side", new float[] { 426, 1590, 515, 99 } },
@@ -36,6 +37,7 @@ namespace KerbachEngineering.Design
             { "jacket99", new float[] { 1115, 1590, 230, 149 } },
             { "spring", new float[] { 1512, 1590, 134, 60 } },
             { "m4_top", new float[] { 738, 1871, 515, 69 } },
+            { "olive", new float[] { 1956, 352, 64, 64 } },
         };
     }
 }

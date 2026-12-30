@@ -18,7 +18,7 @@ namespace KerbachEngineering.Design
     {
         const float Foot = .034f;                               // from the frame's underside to the lowest gun
         readonly GunDesign d; readonly GunBody b; readonly float k, front, attach; readonly MeshKit kit = new MeshKit();
-        float s0, y0;                                           // the gun being built: its bore
+        float s0, y0; bool lastInRow;                                           // the gun being built: its bore
 
         GunBuilder(GunDesign d) { this.d = d; b = d.Body; k = d.Scale; front = d.Front; attach = front + .45f * (b.rear - b.front) * k; }
 
@@ -187,24 +187,48 @@ namespace KerbachEngineering.Design
                 }
                 return;
             }
-            // the belt leaves the feed opening and hangs down beside the gun, as far as the next gun leaves room
-            float room = d.nx > 1 ? d.gx - 2 * d.HalfWidth : 1, off = Mathf.Min(c * 3.2f, room - .006f), side = b.slabs[0].w * k, l2 = c * 5.6f, thick = c * .5f; if (off < c * 1.2f) return;
-            float y = y0 + (b.view[3] + b.view[2]) * .5f * k + .02f * k, down = Mathf.Max(Foot * .35f, d.ny > 1 ? y0 - d.gy * .45f : 0); var line = new List<Vector2> { new Vector2(s0 + side - .004f, y) };
-            float bend = Mathf.Min(off * .8f, y - down); for (int i = 0; i <= 5; i++) { float a = Mathf.PI / 2 * i / 5; line.Add(new Vector2(s0 + side + off - thick - bend + bend * Mathf.Sin(a), y - bend + bend * Mathf.Cos(a))); }
-            line.Add(new Vector2(s0 + side + off - thick, down)); float run = 0, whole = 8 * 1.35f * c;
-            for (int i = 0; i < line.Count - 1; i++)
+            Belt(middle, lastInRow);
+        }
+
+        // the tip of each kind of round, as on the window's belt; Ball: bare copper
+        static readonly Dictionary<string, string> Tips = new Dictionary<string, string> { { "AP", "black" }, { "API", "iron" }, { "INC", "red" }, { "HE", "brass" }, { "MINE", "olive" } };
+
+        /// <summary>Real rounds in steel links (User, 2026-12-30: "model the rounds in the belt better than those stickers"). The belt leaves the feed opening and hangs down beside the gun, as far as the next gun leaves room.</summary>
+        void Belt(float middle, bool free)
+        {
+            float c = d.cal / 1000, r = .72f * c, pitch = 1.98f * r, room = free ? 1 : d.gx - 2 * d.HalfWidth, side = (b.feedSide + .0005f) * k; if (room < 2.4f * r) return;
+            float length = Mathf.Min(c * Mathf.Max(6, 10 * Mathf.Min(1, Mathf.Pow(13 / d.cal, .75f))), 1.2f * (b.feedTo - b.feedFrom) * k), off = Mathf.Min(r * 4.2f, room - 1.2f * r), y = y0 + b.feedUp * k, down = Mathf.Max(Foot * .3f + r, d.ny > 1 ? y0 - d.gy * .4f : 0);
+            float bend = Mathf.Min(off * .85f, Mathf.Max(r, y - down)); var line = new List<Vector2> { new Vector2(s0 + side - r * .4f, y), new Vector2(s0 + side + off - bend, y) };
+            for (int i = 1; i <= 6; i++) { float a = Mathf.PI / 2 * i / 6; line.Add(new Vector2(s0 + side + off - bend + bend * Mathf.Sin(a), y - bend + bend * Mathf.Cos(a))); }
+            line.Add(new Vector2(s0 + side + off, Mathf.Min(down, y - bend))); string[] order = d.belt.Split(','); float next = 0, run = 0; int n = 0;
+            for (int i = 0; i < line.Count - 1 && n < 14; i++)
             {
-                Vector2 p = line[i], q = line[i + 1]; float long_ = (q - p).magnitude; if (long_ < 1e-4f) continue; Vector2 n = new Vector2(-(q - p).y, (q - p).x) / long_ * thick; if (n.x < 0 && i == line.Count - 2) n = -n;
-                // eight rounds on the picture: cut where it repeats
-                for (float done = 0; done < long_ - 5e-4f;)
-                {
-                    float v = run / whole % 1, take = Mathf.Min(long_ - done, (1 - v) * whole); if (take < 5e-4f) { run += take; done += take; continue; } Vector2 g = Vector2.Lerp(p, q, done / long_), e = Vector2.Lerp(p, q, Mathf.Min(1, (done + take) / long_)); float v1 = Mathf.Min(1, v + take / whole);
-                    foreach (int z in new[] { -1, 1 })
-                        Face(new[] { V(middle - l2 / 2, g.x + z * n.x, g.y + z * n.y), V(middle + l2 / 2, g.x + z * n.x, g.y + z * n.y), V(middle + l2 / 2, e.x + z * n.x, e.y + z * n.y), V(middle - l2 / 2, e.x + z * n.x, e.y + z * n.y) },
-                            new[] { At("belt", .02f, .02f + .96f * v), At("belt", .98f, .02f + .96f * v), At("belt", .98f, .02f + .96f * v1), At("belt", .02f, .02f + .96f * v1) }, new Vector3(z * n.x, z * n.y, 0));
-                    done += take; run += take;
-                }
+                float step = (line[i + 1] - line[i]).magnitude; if (step < 1e-6f) continue; Vector2 way = (line[i + 1] - line[i]) / step;
+                for (; next <= run + step && n < 14; next += pitch, n++) Round(middle, line[i] + way * (next - run), length, r, order[n % order.Length], Mathf.Atan2(way.y, way.x));
+                run += step;
             }
+        }
+
+        static Vector2 Flat(string art, float u, float v) { return At(art, .3f + .4f * Mathf.Clamp01(u), .3f + .4f * Mathf.Clamp01(v)); }
+
+        void Round(float middle, Vector2 at, float length, float r, string kind, float turn)
+        {
+            float x0 = middle - length / 2; const int m = 6;     // nose forwards: tip, bullet, neck, case, base
+            float[] x = { 0, .13f, .27f, .36f, 1 }, q = { 0, .72f * r * .62f / .72f, .68f * r, r, r };
+            Func<int, int, Vector3> p = (i, j) => { float a = turn + 2 * Mathf.PI * (j + .5f) / m; return V(x0 + x[i] * length, at.x + q[i] * Mathf.Cos(a), at.y + q[i] * Mathf.Sin(a)); };
+            for (int j = 0; j < m; j++)
+            {
+                float a = turn + 2 * Mathf.PI * (j + 1) / m; var o = new Vector3(Mathf.Cos(a), Mathf.Sin(a), .2f); string tip; bool bare = !Tips.TryGetValue(kind, out tip);
+                // copper: the bullets on the belt's picture
+                Func<float, float, Vector2> color = (u, v) => bare ? At("belt", .10f + .06f * u, .055f + .02f * v) : Flat(tip, u, v);
+                Face(new[] { p(0, j), p(1, j), p(1, j + 1) }, new[] { color(.5f, 0), color(0, 1), color(1, 1) }, o);
+                Face(new[] { p(1, j), p(2, j), p(2, j + 1), p(1, j + 1) }, new[] { At("belt", .10f, .055f), At("belt", .16f, .055f), At("belt", .16f, .075f), At("belt", .10f, .075f) }, o);
+                for (int i = 2; i < 4; i++) Face(new[] { p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1) }, new[] { Flat("brass", x[i], j / 6f), Flat("brass", x[i + 1], j / 6f), Flat("brass", x[i + 1], (j + 1) / 6f), Flat("brass", x[i], (j + 1) / 6f) }, o);
+                // the link: a band round the case that touches the next one
+                Func<float, int, Vector3> w = (z, i) => { float g = turn + 2 * Mathf.PI * (i + .5f) / m; return V(x0 + z * length, at.x + 1.14f * r * Mathf.Cos(g), at.y + 1.14f * r * Mathf.Sin(g)); };
+                Face(new[] { w(.50f, j), w(.68f, j), w(.68f, j + 1), w(.50f, j + 1) }, new[] { Flat("cast", 0, 0), Flat("cast", 1, 0), Flat("cast", 1, 1), Flat("cast", 0, 1) }, o);
+            }
+            Face(Enumerable.Range(0, m).Select(j => p(4, j)).ToArray(), Enumerable.Range(0, m).Select(j => Flat("brass", .5f + .5f * Mathf.Cos(j * Mathf.PI / 3), .5f + .5f * Mathf.Sin(j * Mathf.PI / 3))).ToArray(), Vector3.back);
         }
 
         // ---- the frame that carries the guns
@@ -231,7 +255,7 @@ namespace KerbachEngineering.Design
             var g = new GunBuilder(d); var m = new GunModel(); float low = Foot - g.b.under * g.k, W = (d.nx - 1) * d.gx / 2;
             for (int j = 0; j < d.ny; j++) for (int i = 0; i < d.nx; i++)
                 {
-                    g.s0 = -W + i * d.gx; g.y0 = low + j * d.gy; g.Barrel(); g.Receiver(); g.Feed();
+                    g.s0 = -W + i * d.gx; g.y0 = low + j * d.gy; g.lastInRow = i == d.nx - 1; g.Barrel(); g.Receiver(); g.Feed();
                     m.muzzles.Add(new Vector3(g.s0, g.y0, -g.attach)); m.ejects.Add(new Vector3(g.s0, g.y0 + g.b.under * g.k, g.X((g.b.feedFrom + g.b.feedTo) / 2) - g.attach));
                 }
             g.Frame(low); m.mesh = g.kit.Ready(0, false, 38);

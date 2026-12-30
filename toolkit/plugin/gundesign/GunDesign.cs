@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace KerbachEngineering.Design
 {
-    public class GunFigures { public float rate, hot, ready, spread, kg, cost, turn, up; public int rounds; }
+    public class GunFigures { public float rate, hot, ready, spread, kg, cost, turn, up, hits; public int rounds; }
 
     public class GunDesign
     {
@@ -17,25 +17,27 @@ namespace KerbachEngineering.Design
         static readonly float[][] Real = {
             new[] { 7.7f, 79, 762, .0113f, .0003f, 1150, 10, .024f }, new[] { 11, 75, 800, .025f, .0007f, 900, 20, .07f }, new[] { 12.7f, 72, 866, .0459f, .0012f, 800, 29, .117f }, new[] { 13.2f, 72, 790, .051f, .0014f, 800, 31, .125f },
             new[] { 15, 82, 850, .07f, .003f, 700, 40, .165f }, new[] { 20, 80, 860, .13f, .0104f, 650, 48, .21f }, new[] { 23, 72, 905, .2f, .014f, 600, 66, .33f }, new[] { 30, 53, 780, .41f, .04f, 600, 68, .48f },
-            new[] { 37, 44, 590, .72f, .045f, 150, 96, .9f }, new[] { 40, 43, 585, 1.25f, .07f, 100, 134, 2 } };
+            new[] { 37, 44, 590, .72f, .045f, 150, 96, .9f }, new[] { 40, 43, 585, 1.25f, .07f, 100, 134, 2 },
+            // BK 5 and Molins: from here on guns are very heavy (User, 2026-12-30: up to 60 mm, "very heavy", turrets that turn slowly)
+            new[] { 50, 60, 920, 2.06f, .17f, 45, 540, 4 }, new[] { 57, 50, 831, 3.2f, .45f, 55, 816, 6.3f } };
         public static readonly string[] Eras = { "WWI", "Interwar", "Early WWII", "Late WWII", "Postwar" }, Muzzles = { "plain", "cone", "brake", "boost" }, Coolings = { "bare", "jacket", "fins", "heavy", "water" },
-            Feeds = { "belt", "drum" }, Mounts = { "fixed", "ring", "sock", "dome", "ball" }, Drives = { "hand", "elec", "hyd" };
+            Rounds = { "Ball", "AP", "API", "INC", "HE", "MINE" }, Feeds = { "belt", "drum" }, Mounts = { "fixed", "ring", "sock", "dome", "ball" }, Drives = { "hand", "elec", "hyd" };
         static readonly float[] Good = { 8, 10, 13.2f, 23, 45 };                                 // an era's guns are at their best up to this caliber
         // heat it holds, heat it loses a second, extra weight, extra cost, spread
         static readonly float[][] Cool = { new[] { .6f, 360, 0, 1, 1 }, new[] { 1, 300, .08f, 1.1f, 1 }, new[] { 1.1f, 380, .25f, 1.3f, 1 }, new[] { 2.2f, 200, .45f, 1.4f, .85f }, new[] { 2.6f, 520, .85f, 1.8f, 1 } };
         // spread, heat, fire rate, cost
         static readonly float[][] Muzzle = { new[] { 1, 1, 1, 0f }, new[] { .95f, 1.04f, 1, 8 }, new[] { .82f, 1.08f, 1, 25 }, new[] { 1.15f, 1.05f, 1.12f, 20 } };
         /// <summary>The largest ring and ball, m, and the most that a gunner can swing without a motor, kg. A tank's window brings its own.</summary>
-        public const float LargestRing = 2, LargestBall = .6f, ByHand = 120;
+        public const float LargestRing = 2, LargestBall = .6f, ByHand = 120, LargestCaliber = 60;
 
         // ---- choices. Lengths in metres, caliber in mm, barrel in calibers
         public int era = 3, nx = 1, ny = 1, drum = 60; public float cal = 12.7f, bar = 72, gx = .2f, gy = .2f, ring = 1, tilt = 80; public bool inside = true;
-        public string muz = "cone", cool = "jacket", feed = "belt", mount = "fixed", drive = "elec";
+        public string muz = "cone", cool = "jacket", feed = "belt", mount = "fixed", drive = "elec", belt = "AP,API,INC";     // belt: the order of the rounds
 
         static string N(float f) { return f.ToString("0.###", CultureInfo.InvariantCulture); }
         public override string ToString()
         {
-            return "era:" + era + " cal:" + N(cal) + " bar:" + N(bar) + " muz:" + muz + " cool:" + cool + " feed:" + feed + " drum:" + drum + " nx:" + nx + " ny:" + ny + " gx:" + N(gx) + " gy:" + N(gy)
+            return "era:" + era + " cal:" + N(cal) + " bar:" + N(bar) + " muz:" + muz + " cool:" + cool + " feed:" + feed + " belt:" + belt + " drum:" + drum + " nx:" + nx + " ny:" + ny + " gx:" + N(gx) + " gy:" + N(gy)
                 + " mount:" + mount + " ring:" + N(ring) + " drive:" + drive + " crew:" + (inside ? "in" : "out") + " tilt:" + N(tilt);
         }
 
@@ -49,7 +51,7 @@ namespace KerbachEngineering.Design
                 string k = word.Substring(0, at), v = word.Substring(at + 1); float f; bool number = float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out f) && !float.IsNaN(f) && !float.IsInfinity(f);
                 switch (k)
                 {
-                    case "muz": d.muz = v; break; case "cool": d.cool = v; break; case "feed": d.feed = v; break; case "mount": d.mount = v; break; case "drive": d.drive = v; break; case "crew": d.inside = v != "out"; break;
+                    case "muz": d.muz = v; break; case "cool": d.cool = v; break; case "feed": d.feed = v; break; case "belt": d.belt = v; break; case "mount": d.mount = v; break; case "drive": d.drive = v; break; case "crew": d.inside = v != "out"; break;
                     default:
                         if (!number) break;
                         switch (k) { case "era": d.era = (int)f; break; case "cal": d.cal = f; break; case "bar": d.bar = f; break; case "drum": d.drum = (int)f; break; case "nx": d.nx = (int)f; break; case "ny": d.ny = (int)f; break;
@@ -67,11 +69,13 @@ namespace KerbachEngineering.Design
         /// <summary>Keeps the choices possible: guns never overlap, a turret's ring is never too small for them.</summary>
         public void Tidy()
         {
-            era = Mathf.Clamp(era, 0, 4); cal = Snap(Mathf.Clamp(cal, 7.5f, 40)); cal = Snap(Mathf.Round(cal * 2) / 2 == cal || Real.Any(r => r[0] == cal) ? cal : Mathf.Round(cal * 2) / 2);
+            era = Mathf.Clamp(era, 0, 4); cal = Snap(Mathf.Clamp(cal, 7.5f, LargestCaliber)); cal = Snap(Mathf.Round(cal * 2) / 2 == cal || Real.Any(r => r[0] == cal) ? cal : Mathf.Round(cal * 2) / 2);
             // written with three decimals, so kept with three
             Func<float, float> three = f => Mathf.Round(f * 1000) / 1000; bar = three(bar); gx = three(gx); gy = three(gy); ring = three(ring); tilt = Mathf.Round(tilt);
             bar = Mathf.Clamp(bar, 15, 110); nx = Mathf.Clamp(nx, 1, 6); ny = Mathf.Clamp(ny, 1, 4);
             muz = One(Muzzles, muz, "plain"); cool = One(Coolings, cool, "bare"); feed = One(Feeds, feed, "belt"); mount = One(Mounts, mount, "fixed"); drive = One(Drives, drive, "elec");
+            // explosive rounds need a caliber of 12.5 mm, thin-walled mine shells 20
+            var order = belt.Split(',').Where(Rounds.Contains).Select(b => b == "MINE" && cal < 20 ? "HE" : b).Select(b => b == "HE" && cal < 12.5f ? "INC" : b).Take(10).ToArray(); belt = order.Length > 0 ? string.Join(",", order) : "Ball";
             drum = Mathf.Clamp(drum, 10, DrumMost); gx = Mathf.Clamp(gx, Gap, Gap + .6f); gy = Mathf.Clamp(gy, Rise, Rise + .6f);
             if (Closed && !inside && drive == "hand") drive = "elec";
             if (Ringed) ring = Mathf.Clamp(ring, Mathf.Min(Need(mount), LargestRing), LargestRing);
@@ -86,7 +90,7 @@ namespace KerbachEngineering.Design
             return a[i] * Mathf.Pow(b[i] / a[i], t);
         }
         public GunBody Body { get { return GunBody.For(cal); } }
-        public float Scale { get { return Mathf.Pow(cal / Body.caliber, .6f); } }
+        public float Scale { get { return Mathf.Pow(cal / Body.caliber, .6f) * Mathf.Pow(Mathf.Max(1, cal / 40), .6f); } }
         public float HalfWidth { get { return Body.wide * Scale; } }
         public float Barrel { get { return bar * cal / 1000; } }
         /// <summary>From the muzzle to the front of the receiver: the barrel's last part is inside.</summary>
@@ -120,11 +124,32 @@ namespace KerbachEngineering.Design
         public float Room { get { return Ringed ? Mathf.Max(0, ring / Need(mount) - 1) : 0; } }
         /// <summary>How far the guns can leave the level, degrees: in a tight ring their rear ends meet it sooner.</summary>
         public float Steepest { get { return mount == "sock" ? 45 : mount == "ring" ? 70 : Mathf.Round(Mathf.Min(mount == "ball" ? 90 : 85, 70 + 100 * Room)); } }
-        /// <summary>Why these guns can't go on that mount, or null.</summary>
-        public string Stuck(string on)
+        GunDesign With(Action<GunDesign> change)
         {
-            if ((on == "ring" || on == "sock") && GunWeight * Guns > ByHand) return "guns too heavy";
-            return Need(on) > (on == "sock" ? LargestBall : LargestRing) ? on == "sock" ? "guns too wide" : "guns too big" : null;
+            var d = (GunDesign)MemberwiseClone(); change(d); d.cal = Snap(d.cal); d.gx = Mathf.Max(d.gx, d.Gap); d.gy = Mathf.Max(d.gy, d.Rise); return d;
+        }
+        static bool Handheld(string on) { return on == "ring" || on == "sock"; }
+        static float Largest(string on) { return on == "sock" ? LargestBall : LargestRing; }
+        bool Heavy(string on) { return Handheld(on) && GunWeight * Guns > ByHand; }
+        bool Fits(string on) { return !Heavy(on) && Need(on) <= Largest(on) + 1e-4f; }
+        /// <summary>For the button of a mount that these guns can't go on, or null.</summary>
+        public string Stuck(string on) { return Fits(on) ? null : Heavy(on) ? "too heavy, why?" : "too big, why?"; }
+
+        /// <summary>By how much the guns fail on that mount, and each single change that would let them pass (User, 2026-12-30), or null.</summary>
+        public string Why(string on)
+        {
+            if (Fits(on)) return null;
+            string text = ""; Func<float, string> cm = f => Mathf.RoundToInt(f * 100) + " cm"; float kg = GunWeight * Guns, need = Need(on), most = Largest(on);
+            if (Heavy(on)) text += "The guns weigh " + Mathf.RoundToInt(kg) + " kg, a gunner can swing " + ByHand + " kg: " + Mathf.CeilToInt(kg - ByHand) + " kg too heavy. ";
+            if (need > most + 1e-4f) text += "They need a " + (on == "sock" ? "ball" : "ring") + " of " + cm(need) + ", the largest is " + cm(most) + ": " + cm(need - most) + " too wide. ";
+            var fix = new List<string>(); GunDesign d;
+            if ((on == "dome" || on == "ball") && inside && With(x => x.inside = false).Fits(on)) fix.Add("remote control");
+            for (int c = Mathf.RoundToInt(gx * 100) - 1; nx > 1 && c >= Mathf.RoundToInt(Gap * 100); c--) if (With(x => x.gx = c / 100f).Fits(on)) { fix.Add("spacing of " + c + " cm"); break; }
+            for (int n = nx - 1; n > 0; n--) if (With(x => x.nx = n).Fits(on)) { fix.Add(n + " side by side"); break; }
+            for (int n = ny - 1; n > 0; n--) if (With(x => x.ny = n).Fits(on)) { fix.Add(n == 1 ? "one row" : n + " rows"); break; }
+            if (Heavy(on) && cool != "bare" && With(x => x.cool = "bare").Fits(on)) fix.Add("bare barrels");
+            for (float c = Mathf.Ceil(cal * 2) / 2 - .5f; c >= 7.5f; c -= .5f) { d = With(x => x.cal = c); if (d.cal < cal && d.Fits(on)) { fix.Add(N(d.cal) + " mm caliber"); break; } }
+            return text + (fix.Count == 0 ? "No single change is enough." : (fix.Count > 1 ? "Any one of these would" : "This would") + " make them fit: " + string.Join(", ", fix.ToArray()) + ".");
         }
 
         // ---- figures
@@ -137,18 +162,24 @@ namespace KerbachEngineering.Design
         /// <summary>BDArmory's maxDeviation, degrees.</summary>
         public float Deviation { get { return .18f * Mathf.Pow(Longer, -.5f) * Z[0] * C[4] * (cal > 28 ? 1.3f : 1); } }
 
+        // compared with the finished 45 to 75 mm cannons
+        static float Price(float kg) { return kg < 100 ? 5 * kg : 50 * Mathf.Sqrt(kg); }
+
         public GunFigures Figures()
         {
             float hold = (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large), gain = Mathf.Max(30, 675 * Z[1] * Z[2] - C[1]);
             var f = new GunFigures { rate = Between(5) * Mathf.Exp(-.6f * Large) * Z[2] * Guns, hot = 3600 * C[0] * hold / gain, ready = 2400 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(.35f * Large) / C[1] };
             f.spread = Mathf.Tan(Deviation * Mathf.Deg2Rad) * 1.285f * 300;
             float guns = GunWeight * Guns, load = feed == "drum" ? drum * Between(7) * 1.2f : 0; f.up = Turns ? tilt : 0;
-            f.kg = guns + load * Guns + 4 + Guns; f.cost = Guns * (GunWeight / (1 + C[2]) * 5 * C[3] + Z[3] + (feed == "drum" ? 10 + drum * cal * .02f : 0)) + 40;
+            f.kg = guns + load * Guns + 4 + Guns; f.cost = Guns * (Price(GunWeight / (1 + C[2])) * C[3] + Z[3] + (feed == "drum" ? 10 + drum * cal * .02f : 0)) + 40;
+            // a guess: a finished gun has 100, a heavier one more
+            f.hits = Guns * 100 * Mathf.Clamp(Mathf.Pow(GunWeight / 29, .4f), .8f, 4);
             if (!Turns) return f;
             if (!Closed) { float m = (mount == "ring" ? 18 * ring : 9) + guns * .35f; f.kg += m; f.cost += 40 + m * 3; f.turn = Mathf.Min(100, 90 * Mathf.Pow(50 / (guns + m), .35f)); return f; }
             // checked against the finished turrets: weight, cost and turning speed within a fifth of five of them
             float shell = (130 * Mathf.Pow(ring, 2.5f) * (inside ? 1 : .7f) + 1.6f * guns) * (drive == "hand" ? .65f : drive == "hyd" ? 1.08f : 1), inertia = (shell + guns) * ring * ring / 240;
-            f.kg += shell; f.cost += shell * 2.4f * (inside ? 1 : 1.4f); f.turn = drive == "hand" ? 46 * Mathf.Pow(inertia, -.35f) : drive == "hyd" ? 62 * Mathf.Pow(inertia, -.07f) : 64 * Mathf.Pow(inertia, -.17f);
+            f.kg += shell; f.cost += shell * 2.4f * (inside ? 1 : 1.4f); f.turn = (drive == "hand" ? 46 * Mathf.Pow(inertia, -.35f) : drive == "hyd" ? 62 * Mathf.Pow(inertia, -.07f) : 64 * Mathf.Pow(inertia, -.17f)) / (1 + Mathf.Pow(guns / (drive == "hand" ? 250 : drive == "hyd" ? 900 : 500), 1.2f)); f.turn = Mathf.Max(1, f.turn);
+            f.hits = (f.hits + 10 * Mathf.Pow(shell, .6f)) * (drive == "hyd" ? .7f : 1);     // hydraulic oil burns (User, 2026-12-30: fewer hit points)
             f.rounds = feed == "drum" ? 0 : Mathf.RoundToInt(60 * ring * ring * (1 + Room) / Between(7) / 10) * 10; return f;
         }
     }
