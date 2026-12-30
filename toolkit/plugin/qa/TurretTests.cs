@@ -46,6 +46,7 @@ namespace KerbachQA
             if (summary.Problems.Count > 0) yield break;
             yield return ShapeTests.Settle(alive);
             Fairings(turrets.Count, report);
+            Skirts(EditorLogic.fetch.ship.parts, "in the hangar", summary);
             EditorLogic.fetch.ship.SaveShip().Save(file);
 
             int lines = report.CrewLines.Count;
@@ -80,6 +81,25 @@ namespace KerbachQA
             summary.Pictures.Add(sheet);
             summary.Notes.Add("pictures, four for each: from the front right, the right side, from behind on the left, from ahead; " + string.Join(", ", standing.Select(p => p.partInfo.name).ToArray()));
 
+            Skirts(vessel.parts, "in flight", summary);
+            foreach (Part p in standing.Where(HasSkirt))
+            {
+                // the gap round the ball from above, or from below under a belly: guns level, then 45 degrees up
+                Transform tilt = p.FindModelTransform("pitchTransform");
+                Vector3 at = root.transform.InverseTransformPoint(p.transform.position), way = root.transform.InverseTransformDirection(p.transform.up);
+                var views = new List<Photo.View> { new Photo.View { From = way + Vector3.up * .5f, At = at, Distance = 2.2f }, new Photo.View { From = way * .7f + Vector3.right, At = at, Distance = 2.2f } };
+                foreach (float up in new[] { 0f, 45f })
+                {
+                    for (int i = 0; i < 10; i++) { if (tilt != null) tilt.localRotation = Quaternion.Euler(-up, 0, 0); yield return null; }
+                    if (tilt != null) tilt.localRotation = Quaternion.Euler(-up, 0, 0);
+                    yield return new WaitForEndOfFrame();
+                    string skirt = "skirt_" + (way.z < 0 ? "top_" : "below_") + up.ToString("0") + ".jpg";
+                    Photo.Views(new List<Part> { root }, Path.Combine(report.Folder, skirt), views);
+                    summary.Pictures.Add(skirt);
+                }
+                if (tilt != null) tilt.localRotation = Quaternion.identity;
+            }
+
             // guns to the side, away from each other
             Action aside = () => { foreach (Part p in standing) { Transform yaw = p == null ? null : p.FindModelTransform("yawTransform"); if (yaw != null) yaw.localRotation = Quaternion.Euler(0, 90, 0); } };
             for (int i = 0; i < 30; i++) { aside(); yield return null; }
@@ -108,6 +128,19 @@ namespace KerbachQA
                 results[p].Seconds = Time.realtimeSinceStartup - began;
             }
             report.Write();
+        }
+
+        static bool HasSkirt(Part p) { PartModule m = Reach.Module(p, "KerbachTurretFairing"); return m != null && (bool)Reach.Get(m, "skirt"); }
+
+        // On a turret spot the fuselage makes the fairing: a turret adds none of its own, only the ball its skirt.
+        static void Skirts(IEnumerable<Part> parts, string when, Report.Result result)
+        {
+            foreach (Part p in parts.Where(p => Reach.Module(p, "KerbachTurretFairing") != null))
+            {
+                Func<string, bool> shown = n => p.GetComponentsInChildren<MeshRenderer>(true).Any(m => m.name == n && m.gameObject.activeInHierarchy);
+                if (shown("TurretFairing")) result.Fail(p.partInfo.name + " " + when + ": has a fairing of its own on a turret spot");
+                if (shown("TurretSkirt") != HasSkirt(p)) result.Fail(p.partInfo.name + " " + when + ": " + (HasSkirt(p) ? "the skirt round the ball is missing" : "has a skirt"));
+            }
         }
 
         // Is the ring of each turret spot just inside its turret's collar? Wider leaves a green gap, narrower lets the collar through the fairing.
@@ -151,11 +184,11 @@ namespace KerbachQA
             float tilt = Vector3.Angle(holder.up, -vessel.ReferenceTransform.forward);
             result.Notes.Add(name + ": the head is up within " + tilt.ToString("0") + " degrees");
             // in the ball the gunner lies back and tilts with the guns
-            if (tilt > 60) result.Fail(name + " sits upside down or on the side: " + tilt.ToString("0") + " degrees");
+            bool ball = p.FindModelTransform("GunnerSeat") != null;
+            if (tilt > (ball ? 60 : 50)) result.Fail(name + " sits upside down or on the side: " + tilt.ToString("0") + " degrees");
             Transform head = holder.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "bn_headPivot_b01");
             if (head == null || glass.Count == 0) return;
             // a ball turret's window is in front of the gunner, so there the whole shell counts
-            bool ball = p.FindModelTransform("GunnerSeat") != null;
             if (ball) glass = p.FindModelComponents<Renderer>().Where(r => r is MeshRenderer && r.enabled && r.gameObject.activeInHierarchy).ToList();
             // the box round the glass, in the turret's own directions
             Vector3 low = Vector3.one * 99, high = -low;

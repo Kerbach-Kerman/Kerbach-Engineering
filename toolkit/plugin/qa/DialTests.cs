@@ -145,6 +145,8 @@ namespace KerbachQA
             List<ModuleEngines> engines = vessel.parts.Where(p => p != cockpit).OrderBy(p => Vector3.Dot(p.transform.position - cockpit.transform.position, cockpit.transform.right)).Select(p => p.FindModuleImplementing<ModuleEngines>()).ToList();
             if (engines.Count != count || engines.Any(e => e == null)) { result.Fail("test: " + engines.Count + " engines instead of " + count); yield break; }
             string name = "dials_" + words[0].Substring(words[0].IndexOf('_') + 1);
+            string room = cockpit.partInfo.internalConfig.GetValue("name");
+            float full = float.Parse(GameDatabase.Instance.GetConfigNodes("KERBACH_DIALS").First(n => n.GetValue("cockpit") == room).GetValue("rpm"), System.Globalization.CultureInfo.InvariantCulture);
             bool cheat = CheatOptions.InfinitePropellant;
             CheatOptions.InfinitePropellant = true;
             try
@@ -177,7 +179,9 @@ namespace KerbachQA
                         result.Notes.Add(what + was.Value.ToString("0.#") + " became " + h.Value.ToString("0.#") + string.Format(", turned by {0:0.0} degrees", Mathf.Abs(h.Angle - was.Angle)));
                         if (h.N == 1)
                         {
-                            if (h.Source == "rpm" && Mathf.Abs(h.Value - was.Value * (count - 1) / count) > .02f * was.Value) result.Fail(what + h.Value.ToString("0") + " is not the mean of all engines, " + (was.Value * (count - 1) / count).ToString("0"));
+                            // each engine by its own power, worked out here again
+                            float mean = engines.Average(e => e.EngineIgnited && !e.flameout ? .22f + .78f * Mathf.Sqrt(e.currentThrottle) : 0) * full;
+                            if (h.Source == "rpm" && Mathf.Abs(h.Value - mean) > .02f * full) result.Fail(what + h.Value.ToString("0") + " is not the mean of all engines, " + mean.ToString("0"));
                         }
                         else if (h.N == count && h.I == dead)
                         {
@@ -389,6 +393,16 @@ namespace KerbachQA
             Reach.Set(InternalCamera.Instance, "currentPitch", 35f);
             yield return null; yield return null;
             yield return new WaitForEndOfFrame();
+            // the whole panel in the middle of the picture
+            MeshFilter dials = cockpit.internalModel.FindModelTransform("Office").GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(m => m.name == "KerbachDials");
+            var eye = Reach.Get(InternalCamera.Instance, "_camera") as Camera;
+            if (down != null && dials != null && eye != null)
+            {
+                Vector3 to = eye.transform.InverseTransformPoint(dials.transform.TransformPoint(dials.sharedMesh.bounds.center));
+                Reach.Set(InternalCamera.Instance, "currentPitch", Mathf.Clamp(35 - Mathf.Atan2(to.y, to.z) * Mathf.Rad2Deg, 0, 70));
+                yield return null; yield return null;
+                yield return new WaitForEndOfFrame();
+            }
             if (down != null) down();
             Photo.Screen(Path.Combine(report.Folder, name + "_panel.jpg"));
             result.Pictures.Add(name + "_panel.jpg");
