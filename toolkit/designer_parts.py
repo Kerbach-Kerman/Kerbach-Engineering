@@ -11,7 +11,7 @@ PARTS = os.path.join(HERE, '../GameData/KerbachEngineering/Parts')
 ERAS = dict(ww1=('WWI', 'clerget9b'), interwar=('Interwar', 'jupiter7'), ww2early=('Early WWII', 'r1820'), ww2late=('Late WWII', 'r2800'), postwar=('Postwar', 'r3350'))
 # part name: value of "layout" in EngineDesign.cs, title, what it is, engines instead of those in ERAS
 LAYOUTS = dict(radial=('Radial', 'Radial', 'cylinders in a circle', {}),
-    v=('V', 'V', 'two banks of cylinders in a V', dict(ww1='liberty', interwar='kestrel', ww2early='merlin3', ww2late='merlin')),
+    v=('V', 'V', 'two banks of cylinders in a V shape', dict(ww1='liberty', interwar='kestrel', ww2early='merlin3', ww2late='merlin')),
     invv=('InvV', 'Upside-Down V', 'two banks of cylinders that hang below the crankshaft', dict(ww1='liberty', interwar='bmw6', ww2early='db605', ww2late='jumo213')))
 # name, title, era, in the tech node of
 OPTIONS = [('supercharger1', 'Supercharger, One Stage', 'ww2early'), ('supercharger2', 'Supercharger, Two Stages', 'ww2late'), ('turbo1', 'Turbocharger', 'ww2late'), ('turbo2', 'Two Turbochargers', 'postwar'),
