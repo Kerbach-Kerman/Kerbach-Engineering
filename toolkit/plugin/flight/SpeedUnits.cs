@@ -7,7 +7,7 @@ namespace KerbachEngineering
 {
     public enum SpeedUnit { MetresPerSecond, KilometresPerHour, MilesPerHour }
 
-    public static partial class SpeedUnits
+    public static class SpeedUnits
     {
         static readonly string[] Labels = { "m/s", "km/h", "mph" };
         static readonly double[] Factors = { 1, 3.6, 3600 / 1609.344 };
@@ -20,12 +20,12 @@ namespace KerbachEngineering
 
         public static SpeedUnit Current
         {
-            get { if (current == null) current = Load(); return current.Value; }
+            get { if (current == null) current = Named(UnitStore.Load("unit")); return current.Value; }
             set
             {
                 if (value == Current) return;
                 current = value;
-                Save(value);
+                UnitStore.Save("unit", LabelOf(value));
                 if (Changed != null) Changed();
             }
         }
