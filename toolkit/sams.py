@@ -1,5 +1,5 @@
 """Early radar-guided missiles that start from the ground, each with a launch stand that carries it.
-Usage: python sams.py GameData/KerbachEngineering/Missiles [id ...]      (radars.py must have been run: the stands borrow its paint strips)
+Usage: python sams.py GameData/KerbachEngineering/Missiles [id ...]      (radars.py must have been run: the stands borrow its paint strips; exhausts.py makes the flames and smoke)
 Writes <id>.mu and .cfg (the missile), <id>_stand.mu and .cfg (its stand) for every entry of SAMS, kerbach_sams.png (the missiles) and kerbach_sam_stands.png.
 A missile flies along KSP's +z with +y as its top; its origin is the centre of gravity. h = metres above the rear end of the body, r = distance from the axis,
 a = degrees round it from the top. A stand uses the helpers and axes of radars.py: metres, y = up, z = forward, on y = 0.
@@ -18,7 +18,7 @@ def arc(h0, h1, n, r, R_, end):
     return [(h0+(h1-h0)*i/n, max(end, r-(R_-math.sqrt(R_**2-((h1-h0)*i/n)**2)))) for i in range(n+1)]
 
 SAMS = dict(wasserfall=dict(title='Wasserfall Anti-Aircraft Missile', short='Wasserfall', era='ww2late', country='de', kg=3700, tnt=235, cost=1400, cg=4.0974*CAL, seg=24, radar='Würzburg',
-        thrust=78, burn=45, fuel=1900, wait=5, lift=.0075, drag=.0165, steer=5, torque=320, ramp=70, speed=150, aoa=22, near=3000, far=24000, rcs=.6, exhaust='large', nozzle=.05,
+        thrust=78, burn=45, fuel=1900, wait=5, lift=.0075, drag=.0165, steer=5, torque=320, ramp=70, speed=150, aoa=22, near=3000, far=24000, rcs=.6, exhaust='wasserfall', nozzle=.05,
         body=[(CAL*h, CAL*r) for h, r in arc(1.795, 0, 4, .5, 10, .3)[::-1]+arc(5.342, 8.455, 9, .5, 10, .012)],
         text='The first big missile built to shoot down bombers, a V-2 shrunk to a quarter of the weight. It stands on its fins, climbs straight up for a few seconds and then leans over towards its target. It flew about three dozen times in tests and never at an enemy.',
         tags='wasserfall w-10 w10 c2 ferngelenkte flakrakete peenemunde v2 v-2 german germany luftwaffe flak ww2',
@@ -26,7 +26,7 @@ SAMS = dict(wasserfall=dict(title='Wasserfall Anti-Aircraft Missile', short='Was
         stand='Wasserfall Launch Stand', stand_kg=1400, stand_cost=300, stand_text='The light four-legged table on which a Wasserfall stands before it leaves, with a cone underneath that spreads the flame.', stand_balance=(.55, .05)),
     lark=dict(title='SAM-N-2 Lark Anti-Aircraft Missile', short='Lark', era='postwar', country='us', kg=920, tnt=45, cost=900, cg=1.9, seg=20, radar='SCR-584',
         # leaves on a solid booster, which drops off; then a small liquid rocket keeps it at speed. booster_kg is the empty case
-        thrust=70, burn=4.5, fuel=165, booster_kg=205, cruise=(2.76, 190, 260), homing='aamlead', final=4000, late_fuze=True, glimit=10, wait=2, lift='.0055, .003', drag='.007, .0036', steer=5, torque='110, 60', ramp=60, speed=250, aoa=20, near=3000, far=55000, rcs=.2, exhaust='small', boost_exhaust='large', nozzle=.02,
+        thrust=70, burn=4.5, fuel=165, booster_kg=205, cruise=(2.76, 190, 260), homing='aamlead', final=4000, late_fuze=True, glimit=10, wait=2, lift='.0055, .003', drag='.007, .0036', steer=5, torque='110, 60', ramp=60, speed=250, aoa=20, near=3000, far=55000, rcs=.2, exhaust='lark', boost_exhaust='lark_booster', nozzle=.02,
         body=[(0, .165), (.35, .195), (.8, .225), (1.1, .23), (3.05, .23), (3.35, .222), (3.62, .2), (3.87, .163), (4.06, .115), (4.18, .063), (4.24, .015)],
         text='The US Navy ordered it in January 1945 against kamikaze attacks, and it became one of the first missiles to bring down a target aircraft by radar. A solid booster with a box of four fins throws it off its launcher and drops away. Then a small liquid rocket carries it on, slower than sound.',
         tags='lark sam-n-2 samn2 kaq kaq-1 ctv-n-9 fairchild convair skylark navy usn american usa',
@@ -168,7 +168,7 @@ def fuel(b):
 		boosterDecoupleSpeed = -6
 		boostTransformName = Booster
 		boostExhaustTransformName = boostTransform
-		boostExhaustPrefabPath = BDArmory/Models/exhaust/{b['boost_exhaust']}Exhaust
+		boostExhaustPrefabPath = KerbachEngineering/Missiles/exhaust_{b['boost_exhaust']}
 """
     return t
 
@@ -218,7 +218,7 @@ PART:NEEDS[BDArmory]
 	MODEL
 	{{
 		model = KerbachEngineering/Missiles/{n[len('kerbachMissile_'):]}
-	}}
+{radars.raised() if n.endswith('_stand') else ''}	}}
 	rescaleFactor = 1
 	TechRequired = precisionEngineering
 	entryCost = {cost*4}
@@ -262,7 +262,7 @@ PART:NEEDS[BDArmory]
 		DetonationDistance = -1
 		missileRadarCrossSection = {b['rcs']}
 		audioClipPath = BDArmory/Sounds/rocketLoop
-		exhaustPrefabPath = BDArmory/Models/exhaust/{b['exhaust']}Exhaust
+		exhaustPrefabPath = KerbachEngineering/Missiles/exhaust_{b['exhaust']}
 		explModelPath = BDArmory/Models/explosion/explosionLarge
 		explSoundPath = BDArmory/Sounds/explode1
 	}}
@@ -273,13 +273,13 @@ PART:NEEDS[BDArmory]
 	}}
 }}
 """))
-    open(f'{out}/{name}_stand.cfg', 'w').write(tagged(head(f'kerbachMissile_{name}_stand', b['stand'], b['stand_kg'], b['stand_cost'], f"{b['stand_text']} One missile is included, and the price and weight count it. Put the stand on the ground by itself: it has its own generator, battery, controls, radio and weapon manager. It can't see, so launch a {b['radar']} next to it, link to its radar in the stand's radar window, lock an aircraft and fire. Keep the lock until the missile arrives.", 'missile launcher launch stand pad base')+f"""	node_attach = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1
-	node_stack_bottom = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 2
-	attachRules = 1,1,1,0,1
+    open(f'{out}/{name}_stand.cfg', 'w').write(tagged(head(f'kerbachMissile_{name}_stand', b['stand'], b['stand_kg'], b['stand_cost'], f"{b['stand_text']} One missile is included, and the price and weight count it. Put the stand on the ground by itself: it has its own generator, battery, controls, radio and weapon manager. It can't see, so launch a {b['radar']} next to it, link to its radar in the stand's radar window, lock an aircraft and fire. Keep the lock until the missile arrives.", 'missile launcher launch stand pad base')+f"""	node_attach = 0.0, -{radars.LIFT:.1f}, 0.0, 0.0, -1.0, 0.0, 1
+	node_stack_bottom = 0.0, -{radars.LIFT:.1f}, 0.0, 0.0, -1.0, 0.0, 2
+	attachRules = 1,1,1,1,1
 	bulkheadProfiles = srf, size2
 	vesselType = Base
 	// balance point, kept low also with the missile on it
-	CoMOffset = 0, {b['stand_balance'][0]}, {b['stand_balance'][1]}
+	CoMOffset = 0, {round(b['stand_balance'][0]-radars.LIFT, 3)}, {b['stand_balance'][1]}
 	maximum_drag = 0.2
 	minimum_drag = 0.2
 	crashTolerance = 12

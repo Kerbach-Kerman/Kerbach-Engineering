@@ -1,5 +1,6 @@
 """Does a ground radar stand still? Drops every ground radar's colliders, read back from its .mu with the weight and balance point of its .cfg, in MuJoCo (pip install mujoco), and watches it.
 Usage: python stand_test.py RADARSDIR. Not KSP's own physics (PhysX): it checks shape, feet and balance, not KSP's joints or terrain.
+First: the part's origin must be well above its feet (radars.py, raised()).
 Cases: 0.3 m drop on level ground; a hard 2 m/s sideways landing; landing 10 degrees askew; a 15 cm stone under one foot; slopes of 5, 10 and 15 degrees in four directions; its aerial turning at the .cfg's speed for as long as it stands."""
 import sys, os, re, glob, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,8 +40,9 @@ def main(D):
     for f in sorted(glob.glob(D+'/*.cfg')):
         t = open(f).read(); o = re.search(r'CoMOffset = (\S+), (\S+), (\S+)', t)
         if not o: continue
-        H, axis = hulls(f[:-4]+'.mu'); x, y, z = map(float, o.groups()); kg = float(re.search(r'\tmass = (\S+)', t)[1])*1000; com = (x, z, y); turn = float((re.search(r'scanRotationSpeed = (\S+)', t) or [0, 0])[1])
+        H, axis = hulls(f[:-4]+'.mu'); x, y, z = map(float, o.groups()); kg = float(re.search(r'\tmass = (\S+)', t)[1])*1000; lift = -float((re.search(r'\tposition = \S+, (\S+),', t) or [0, 0])[1]); y += lift; com = (x, z, y); turn = float((re.search(r'scanRotationSpeed = (\S+)', t) or [0, 0])[1])
         F = np.vstack([v for n, v, _ in H if n.startswith('Foot')]); low = min((v[:, 2].min(), n) for n, v, _ in H if not n.startswith('Foot'))
+        high = lift-F[:, 2].min(); bad += high < .5; print(f'{os.path.basename(f)[:-4]}: the part\'s origin is {high:.2f} m above its feet  {"ok" if high >= .5 else "PROBLEM: KSP can destroy it after a quickload"}')
         edge = min(F[:, 0].max()-x, x-F[:, 0].min(), F[:, 1].max()-z, z-F[:, 1].min()); print(f'{os.path.basename(f)[:-4]}: tips over beyond {math.degrees(math.atan2(edge, y)):.0f} degrees; lowest other collider {low[1]} at {low[0]:.2f} m')
         cases = [('level', {}), ('level, aerial turning', dict(turn=turn)), ('2 m/s sideways', dict(push=2)), *(('landing 10 degrees askew', dict(lean=10, way=w)) for w in (0, 90, 180, 270)), ('15 cm stone, one foot', dict(bump=.15, turn=turn)), *((f'{a} degree slope', dict(slope=a, way=w, turn=turn)) for a in (5, 10, 15) for w in (0, 90, 180, 270))]; worst = {}
         for n, k in cases:

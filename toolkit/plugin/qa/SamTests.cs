@@ -66,13 +66,15 @@ namespace KerbachQA
                 if (Mathf.Abs(nose - rise) > 2) result.Fail("the rail points " + nose.ToString("0.0") + " degrees above level instead of " + rise);
                 List<Renderer> shown = one.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r is MeshRenderer).ToList();
                 if (shown.Count == 0) { result.Fail("no missile is shown on the stand"); continue; }
-                // from the stand's own foot, by the corners of every mesh
+                // from the stand's own feet (its bottom node; the part's origin lies 1 m above them), by the corners of every mesh
+                AttachNode sole = stand.FindAttachNode("bottom");
+                float feet = sole == null ? 0 : sole.position.y;
                 float low = float.MaxValue, high = float.MinValue;
                 foreach (MeshFilter f in shown.Select(r => r.GetComponent<MeshFilter>()).Where(f => f != null && f.sharedMesh != null))
                     for (int i = 0; i < 8; i++)
                     {
                         Vector3 corner = f.sharedMesh.bounds.center + Vector3.Scale(f.sharedMesh.bounds.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
-                        float at = Vector3.Dot(f.transform.TransformPoint(corner) - stand.transform.position, stand.transform.up);
+                        float at = Vector3.Dot(f.transform.TransformPoint(corner) - stand.transform.position, stand.transform.up) - feet;
                         low = Mathf.Min(low, at); high = Mathf.Max(high, at);
                     }
                 result.Notes.Add(string.Format("the missile shown reaches from {0:0.00} to {1:0.00} m above the stand's foot", low, high));

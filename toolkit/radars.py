@@ -245,7 +245,7 @@ def wurzburg(p):
     b.rod((-.35, .62, 2.3), (0, .5, 3.1), .04); b.rod((.35, .62, 2.3), (0, .5, 3.1), .04); b.spin([(0, .06), (.03, .1), (.06, .06)], 8, at=(0, .47, 3.12), plain=True)          # drawbar
     b.spin([(.83, .62), (.93, .62), (.93, 0)], 20, plain=True); p.put(b, 'Core')
     p.block('DeckHull', (-.75, .58, -2.5), (.75, .83, 2.5)); p.feet([(x, z) for x in (-1.45, 1.45) for z in (-2.35, 2.35)], .36)
-    yaw = p.pivot('yawTransform', (0, .93, 0)); c = p.new()                 # everything on the turntable: cabinet in the middle, operator behind it
+    yaw = p.pivot('yawTransform', (0, .93, 0), p.pivot('sweepTransform', (0, .93, 0))); c = p.new()                 # everything on the turntable: cabinet in the middle, operator behind it
     c.box((0, 1.72, .05), (.95, 1.5, .85)); c.box((0, 2.5, .05), (.8, .08, .7), plain=True)
     for y in (1.35, 1.95): c.box((.485, y, .05), (.03, .5, .68)); c.box((-.485, y, .05), (.03, .5, .68))
     c.box((0, 1.6, .49), (.7, 1.0, .04)); c.box((0, 1.0, -.55), (1.1, .1, 1.7), plain=True)
@@ -314,7 +314,7 @@ def scr584(p):
     b.box((X+.65, .07, -1.04), (.8, .09, 1.3), 'wood', plain=True)          # duckboard at the foot of the ladder
     c = p.new(); c.spin([(top+.05, .52), (top+.12, .5), (top+.2, .45), (top+.62, .3), (top+.62, 0)], 16, at=(0, 0, -.2)); c.spin([(0, .13), (.02, .13), (.02, 0)], 12, 'steel', (.375, top+.38, -.2), (.93, .33, 0), plain=True)
     p.put(b, 'Core'); p.put(c, 'Pedestal'); p.block('VanHull', (-X, low, rear), (X, top, .45)); p.block('FrontHull', (-X, 1.55, .4), (X, top, front)); p.hull('PedestalHull', [(x*r, y, -.2+z*r) for y, r in ((top, .52), (top+.6, .32)) for x in (-1, 1) for z in (-1, 1)]); p.block('AxleHull', (-1.15, .15, -2.85), (1.15, 1.0, -1.9)); p.feet([(x, z) for x in (-1.08, 1.08) for z in (-1.72, 1.62)], .36)
-    y, z = 4.2, -.2; yaw = p.pivot('yawTransform', (0, top+.62, z)); m = p.new()     # fork on the pedestal
+    y, z = 4.2, -.2; yaw = p.pivot('yawTransform', (0, top+.62, z), p.pivot('sweepTransform', (0, top+.62, z))); m = p.new()     # fork on the pedestal
     m.spin([(top+.62, .34), (top+.7, .34), (top+.7, 0)], 16, at=(0, 0, z), plain=True); m.box((0, top+.76, z), (.62, .14, .4))
     for x in (-.28, .28): m.box((x, y-.16, z), (.07, .55, .3)); m.spin([(-.05, .17), (.05, .17), (.05, 0)], 14, at=(x*1.12, y, z), axis=(1 if x > 0 else -1, 0, 0), plain=True)
     p.put(m, 'Fork', yaw); p.block('ForkHull', (-.33, top+.64, z-.2), (.33, y+.1, z+.2), yaw)
@@ -391,10 +391,10 @@ def izumrud(p):
 # Figures. kg = whole part. see = km at which a fighter-sized target (10 m2 in BDArmory) is just seen; sure = km inside which everything is seen; near = blind closer than this; lock = the same for following one target, None if the real set could not.
 G, A = 'ground', 'air'
 RADARS = dict(
-    wurzburg=dict(build=wurzburg, balance=(.75, .1), tint='grey', kind=G, title='FuMG 62 D "Würzburg" Radar', short='Würzburg D', kg=1500, cost=700, see=29, sure=12, near=.3, lock=25, rwr=0, sweep=24, drain=1.5, clutter=.1, turret=(24, 16, -2, 85), show=True,
+    wurzburg=dict(build=wurzburg, balance=(.75, .1), tint='grey', kind=G, title='FuMG 62 D "Würzburg" Radar', short='Würzburg D', kg=1500, cost=700, see=29, sure=12, near=.3, lock=25, rwr=0, sweep=24, drain=1.5, clutter=.1, turret=(24, 16, -2, 85), show=True, spins=True,
         text='The Luftwaffe\'s radar for its anti-aircraft guns, and the first that could tell a gunner where to aim. Its operator sits behind the 3 m dish and turns the whole set to follow the aircraft. It was also meant to guide the Wasserfall, which needs it, or another radar that can lock, in the game.',
         tags='fumg 62 fumg62 fuse 62 fuse62 wuerzburg wurzburg flak luftwaffe german germany gun laying fire control tracking wasserfall ground', note='3 m dish, 5.0 by 3 m, 560 MHz, 29 km (Wikipedia, radartutorial.eu). Shape: figure in the German handbook and a side view of a scale model, scaled by the dish. Lock range and weight: est.'),
-    scr584=dict(build=scr584, balance=(1.0, -.12), tint='olive', kind=G, title='SCR-584 Radar', short='SCR-584', kg=9070, cost=1200, see=64, sure=22, near=.5, lock=29, rwr=0, sweep=30, drain=3, clutter=.12, turret=(35, 25, -9.8, 88), show=True,
+    scr584=dict(build=scr584, balance=(1.0, -.12), tint='olive', kind=G, title='SCR-584 Radar', short='SCR-584', kg=9070, cost=1200, see=64, sure=22, near=.5, lock=29, rwr=0, sweep=30, drain=3, clutter=.12, turret=(35, 25, -9.8, 88), show=True, spins=True,
         text='The American gun-laying radar of 1944, and the best of the war: it searched the sky by itself and then followed one aircraft without anyone touching it. In Kent it aimed the guns that shot down the V-1s. After the war it tracked missiles, and it can guide the Lark.',
         tags='scr-584 scr584 k-78 k78 mpg army usa american gun laying fire control tracking flak anti aircraft lark v-1 ground', note='19.5 by 8 ft K-78 van, 10 short tons, 6 ft dish, searches 64 km, tracks 29 km, elevation -9.8 to +88.9 degrees, 5 turns a minute (Wikipedia, radartutorial.eu). Shape: photo in its technical manual and one of the dish. The depth of the dish and everything inside the doors: est.'),
     fansong=dict(build=fansong, balance=(1.2, .2), tint='sov', kind=G, title='SNR-75 "Fan Song" Radar', short='Fan Song', kg=11000, cost=1900, see=60, sure=25, near=1.5, lock=55, rwr=0, sweep=60, drain=4, clutter=.12, turret=(20, 20, -5, 80), show=True,
@@ -427,6 +427,14 @@ RADARS = dict(
     e4=dict(build=e4, tint='olive', kind=A, title='Hughes E-4 Radar', short='Hughes E-4', kg=190, cost=1200, see=48, sure=18, near=.3, lock=28, sweep=200, drain=1.8, clutter=.08, az='134', el='-30,60', size=0, show=True,
         text='The brain of the F-86D Sabre Dog. It finds the bomber, locks on, and tells the pilot where to steer. All the pilot has to do is hold the trigger and trust a few hundred vacuum tubes.', tags='hughes e-4 e4 an/apg-37 apg37 apg-37 american usa f-86d f86d sabre dog interceptor dish nose cone radome', note='Radome: photo of an F-86D, scaled by its length of 12.27 m. Dish 18 in, range about 30 miles, lock range, angles and weight: est.'))
 
+LIFT = 1                                                                    # m; see raised()
+def raised():
+    """The .cfg lines that put a ground part's origin LIFT metres above its feet. The .mu itself stands on y = 0.
+    KSP blows up a craft that is off the ground while its first part's origin is lower than the terrain. With the origin at the feet a hair is enough:
+    Physics Range Extender lifts distant ground craft for a moment after a quickload, and the Wasserfall's stand was destroyed that way ("crashed through terrain" in KSP.log)."""
+    return f"""		// the feet are {LIFT} m below the part's origin: with the origin on the ground KSP can destroy the part after a quickload
+		position = 0.0, -{LIFT:.1f}, 0.0
+"""
 def alone(drain):
     """Modules that let a part on the ground work by itself; drain = what its radar uses."""
     return f"""	// Stands alone: its own control, radio, generator and weapon manager. A BDArmory radar finds nothing on a craft without a weapon manager.
@@ -485,7 +493,7 @@ def alone(drain):
 """
 
 def config(name, r, out):
-    air = r['kind'] == A; srf = r.get('surface'); look = r['build'] in (scr720, berlin, ai17, e4); n = 'node_stack_bottom = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, %d' % (r.get('size', 0) if air else 2); curve = lambda far, sure, first: '\n'.join(f'\t\t\tkey = {k:g} {c:g}' for k, c in ((r['near'], first), (sure, first*2 if first else 0), (sure+(far-sure)*.5, 4+first), (far, 10+first*2)))
+    air = r['kind'] == A; srf = r.get('surface'); look = r['build'] in (scr720, berlin, ai17, e4); low = f'{-LIFT if r["kind"] == G else 0:.1f}'; n = 'node_stack_bottom = 0.0, %s, 0.0, 0.0, -1.0, 0.0, %d' % (low, r.get('size', 0) if air else 2); curve = lambda far, sure, first: '\n'.join(f'\t\t\tkey = {k:g} {c:g}' for k, c in ((r['near'], first), (sure, first*2 if first else 0), (sure+(far-sure)*.5, 4+first), (far, 10+first*2)))
     module = '' if not r['kind'] else f"""	MODULE
 	{{
 		name = ModuleRadar
@@ -528,6 +536,15 @@ def config(name, r, out):
 		yawRange = 360
 		smoothRotation = true
 		smoothMultiplier = 5
+	}}
+"""
+    if r.get('spins'): module += f"""	// turns the aerial round while the radar searches, together with the line on its screen, and stops when it locks a target
+	MODULE
+	{{
+		name = KerbachRadarSweep
+		sweepTransformName = sweepTransform
+		// degrees a second
+		speed = {r['sweep']}
 	}}
 """
     if look: module += """	MODULE
@@ -588,9 +605,9 @@ PART:NEEDS[BDArmory]
 	MODEL
 	{{
 		model = KerbachEngineering/Radars/radar_{name}
-	}}
+{raised() if r['kind'] == G else ''}	}}
 	rescaleFactor = 1
-{'	node_attach = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1'+chr(10) if srf or not air else ''}{'	'+n+chr(10) if r['kind'] else ''}	attachRules = {'1,1' if srf or not air else '1,0'},1,{'0,0' if srf else '1,0' if air else '0,1'}
+{f'	node_attach = 0.0, {low}, 0.0, 0.0, -1.0, 0.0, 1'+chr(10) if srf or not air else ''}{'	'+n+chr(10) if r['kind'] else ''}	attachRules = {'1,1' if srf or not air else '1,0'},1,{'0,0' if srf else '1,0' if air else '1,1'}
 	TechRequired = precisionEngineering
 	entryCost = {r['cost']*4}
 	cost = {r['cost']}
@@ -603,7 +620,7 @@ PART:NEEDS[BDArmory]
 	description = {r['text']}{use}
 	tags = {r['tags']} radar antenna aerial kerbach
 	mass = {r['kg']/1000:g}
-{'	vesselType = Base'+chr(10)+'	// balance point, low down where the heavy parts of the real one are (est.)'+chr(10)+'	CoMOffset = 0, %g, %g' % r['balance']+chr(10) if r['kind'] == G else ''}	dragModelType = default
+{'	vesselType = Base'+chr(10)+'	// balance point, low down where the heavy parts of the real one are (est.)'+chr(10)+'	CoMOffset = 0, %g, %g' % (round(r['balance'][0]-LIFT, 3), r['balance'][1])+chr(10) if r['kind'] == G else ''}	dragModelType = default
 	maximum_drag = 0.2
 	minimum_drag = 0.2
 	angularDrag = 1
