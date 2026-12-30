@@ -94,6 +94,7 @@ namespace KerbachQA
             PartModule enemy = aircraft.parts.SelectMany(p => p.Modules.Cast<PartModule>()).FirstOrDefault(m => m.moduleName == "MissileFire");
             if (enemy != null) Reach.Call(enemy, "SetTeamByName", "B");
             int whole = aircraft.parts.Count;
+            float health = 0;
             float from = Time.time;
             double metre = 1 / (body.Radius * Math.PI / 180);
             Func<bool> carry = () => Carry(aircraft, body, latitude - 1500 * metre + (Time.time - from) * Speed * metre, longitude, height);
@@ -142,6 +143,9 @@ namespace KerbachQA
             if (Mathf.Abs(slant - rise) > 3) result.Fail("the missile starts " + slant.ToString("0.0") + " degrees above level instead of " + rise);
             Transform booster = gone.FindModelTransform("Booster");
             bool touched = false, lost = false, dropped = false;
+            float skin = float.MaxValue;
+            string passing = "";
+            health = Health(aircraft);
             float close = float.MaxValue, behind = 0, droppedAt = 0;
             var way = new List<string>();
             var pictures = new Queue<float>(new[] { .8f, 3f, 6f });
@@ -155,7 +159,19 @@ namespace KerbachQA
                 // the closest point on the way between two steps
                 Vector3 step = now - gap;
                 float share = step.sqrMagnitude < 1e-6f ? 0 : Mathf.Clamp01(-Vector3.Dot(gap, step) / step.sqrMagnitude);
-                nearest = Mathf.Min(nearest, (gap + step * share).magnitude);
+                Vector3 at = gap + step * share;
+                nearest = Mathf.Min(nearest, at.magnitude);
+                if (there && at.magnitude < 100)
+                {
+                    float part = Nearest(aircraft, aircraft.CoM + at);
+                    if (part < skin)
+                    {
+                        skin = part;
+                        Vector3 along = aircraft.srf_velocity.normalized, top = aircraft.upAxis;
+                        passing = string.Format("{0:0} m ahead, {1:0} m above, {2:0} m to the right of the aircraft's centre, flying {3:0} degrees across its way (0 = same way)",
+                            Vector3.Dot(at, along), Vector3.Dot(at, top), Vector3.Dot(at, Vector3.Cross(top, along)), Vector3.Angle(gone.vessel.srf_velocity, along));
+                    }
+                }
                 gap = now;
                 float speed = (float)gone.vessel.srfSpeed, high = (float)gone.vessel.altitude;
                 fastest = Mathf.Max(fastest, speed); highest = Mathf.Max(highest, high);
@@ -187,6 +203,10 @@ namespace KerbachQA
             for (int i = 0; i < 100; i++) { carry(); yield return new WaitForFixedUpdate(); }
             result.Notes.Add("the flight: " + string.Join("; ", way.ToArray()));
             result.Notes.Add(string.Format("flew {0:0.0} s, fastest {1:0} m/s, highest {2:0} m, passed the aircraft at {3:0} m; the aircraft has {4} of {5} parts left", flown, fastest, highest, nearest, aircraft == null || aircraft.state == Vessel.State.DEAD ? 0 : aircraft.parts.Count, whole));
+            float left = Health(aircraft);
+            result.Notes.Add(string.Format("nearest to a part of the aircraft (its collider's box): {0:0.0} m; there it was {1}; the aircraft flew north, the stand is west of it", skin, passing));
+            result.Notes.Add(string.Format("BDArmory's hit points of the aircraft: {0:0} before, {1:0} after", health, left));
+            if (aircraft != null && aircraft.state != Vessel.State.DEAD && aircraft.parts.Count >= whole) result.Fail("the aircraft kept all its parts");
             if (booster != null || dropped) result.Notes.Add(dropped ? string.Format("the booster fell off after {0:0.0} s and was then {1:0.0} m behind at the last look, never nearer than {2:0.0} m", droppedAt, behind, close) : "the booster stayed on");
             if (missile.name.EndsWith("lark") && !dropped) result.Fail("the booster did not fall off");
             if (touched) result.Fail("the missile touched something in its first 3 s");
@@ -194,6 +214,18 @@ namespace KerbachQA
             if (moved > .1f) result.Fail("the start pushed the stand by " + moved.ToString("0.00") + " m");
             if (gone != null && gone.State != PartStates.DEAD) result.Fail("the missile still flew after 150 s");
             if (nearest > 60) result.Fail("the missile passed the aircraft at " + nearest.ToString("0") + " m");
+        }
+
+        static float Health(Vessel craft)
+        {
+            if (craft == null || craft.state == Vessel.State.DEAD) return 0;
+            return craft.parts.Select(p => Reach.Module(p, "HitpointTracker")).Where(m => m != null).Sum(m => Convert.ToSingle(Reach.Get(m, "Hitpoints")));
+        }
+
+        static float Nearest(Vessel craft, Vector3 point)
+        {
+            return craft.parts.SelectMany(p => p.FindModelComponents<Collider>()).Where(c => c.enabled && !c.isTrigger && c.gameObject.activeInHierarchy)
+                .Select(c => (c.ClosestPointOnBounds(point) - point).magnitude).DefaultIfEmpty(float.MaxValue).Min();
         }
 
         static AvailablePart Named(string name)
