@@ -9,10 +9,12 @@ mcs -optimize+ -out:"$T/wing.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/Shap
 mcs -optimize+ -out:"$T/gear.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/GearShape.cs" "$HERE/GearPresets.cs" "$HERE/tests/GearTests.cs"
 mcs -optimize+ -out:"$T/bay.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/BayTests.cs"
 mcs -optimize+ -out:"$T/fit.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/tests/FittingTests.cs"
+mcs -optimize+ -out:"$T/ring.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/RingFit.cs" "$HERE/tests/RingTests.cs"
 mcs -codepage:utf8 -optimize+ -out:"$T/ready.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/ReadyShapes.cs" "$HERE/../catalog/Catalog.cs" "$HERE/tests/ReadyTests.cs"
 mcs -optimize+ -out:"$T/camo.exe" -r:"$T/UnityEngine.CoreModule.dll" "$HERE/ShapeBuilder.cs" "$HERE/Fittings.cs" "$HERE/BayBuilder.cs" "$HERE/EndDoorBuilder.cs" "$HERE/Airfoil.cs" "$HERE/WingBuilder.cs" "$HERE/RootFit.cs" "$HERE/Camouflage.cs" "$HERE/CamouflagePicture.cs" "$HERE/tests/CamouflageTests.cs"
 (mono "$T/camo.exe" > "$T/log8" 2>&1 < /dev/null || touch "$T/failed") &
 (mono "$T/ready.exe" "$HERE/../../../GameData/KerbachEngineering/Shapes/ready_shapes.cfg" > "$T/log7" 2>&1 < /dev/null || touch "$T/failed") &
+(mono "$T/ring.exe" > "$T/log9" 2>&1 < /dev/null || touch "$T/failed") &
 (mono "$T/gear.exe" "$OUT" > "$T/log6" 2>&1 < /dev/null || touch "$T/failed") &
 (mono "$T/wing.exe" "$T/wing.json" "$T/control.json" > "$T/log5" 2>&1 < /dev/null || touch "$T/failed") &
 # four runs side by side, a quarter of the random shapes each

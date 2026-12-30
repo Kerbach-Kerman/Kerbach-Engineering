@@ -102,7 +102,8 @@ def ball_config(id, here):
     for a, b in ((k.text+' Needs a supply of .50 cal ammunition.', k.text), (k.tags+' gun weapon ww2 kerbach', k.tags+' gun weapon'), ('yawSpeedDPS = 90', f'yawSpeedDPS = {k.yaw_speed}'), ('pitchSpeedDPS = 70', f'pitchSpeedDPS = {k.pitch_speed}'), ('minPitch = -22', 'minPitch = 0'), ('maxPitch = 50', 'maxPitch = 90'), ('mount = 100', f'mount = {k.rounds}')):
         assert a in t, a; t = t.replace(a, b)
     t = t.replace('\tdragModelType', '\tCrewCapacity = 1\n\tdragModelType', 1); i = t.rindex('}')
-    return t[:i]+'\tINTERNAL\n\t{\n\t\tname = kerbachTurret_sperry\n\t}\n'+t[i:]      # built by turret_iva.py
+    import turret_fairing
+    return turret_fairing.added(t[:i]+'\tINTERNAL\n\t{\n\t\tname = kerbachTurret_sperry\n\t}\n'+t[i:], 'ball')      # built by turret_iva.py
 
 if __name__ == '__main__':
     sperry(sys.argv[1]); open(f'{sys.argv[1]}/twin50_turret.cfg', 'w').write(tagged(snap(ball_config('twin50_turret', os.path.dirname(os.path.abspath(__file__))))))

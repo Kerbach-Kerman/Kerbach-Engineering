@@ -1,5 +1,5 @@
 """Renders turrets from outside with their gunner, on a piece of fuselage, and from the gunner's seat. Usage: python turret_view.py PARTSDIR OUT.jpg id[:yaw,pitch[:hide+hide]] [id ...]   (put belly first for a turret under an aircraft; add photo:side,ahead,up,lens[,target ahead] first for another camera; the guns point to minus ahead, so a front view needs a negative second number)
-The kerbal is a stand-in of the right size, or KSP's own seated one if KERBACH_KERBAL names a .npz made from the game's files (never put that in the repository)."""
+The kerbal is a stand-in of the right size, or KSP's own seated one if KERBACH_KERBAL (and KERBACH_KERBAL_BELOW with the knees drawn up, for a dome under a belly) names a .npz made from the game's files (never put that in the repository)."""
 import sys, os, math, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np
@@ -19,7 +19,7 @@ def plain(name, c, rough=.6): m = bpy.data.materials.new(name); m.use_nodes = Tr
 def add(name, P, T, mat, smooth=True): b = bpy.data.meshes.new(name); b.from_pydata(P, [], T); b.materials.append(mat); smooth and b.shade_smooth(); o = bpy.data.objects.new(name, b); bpy.context.scene.collection.objects.link(o); return o
 def kerbal(at):
     """at = matrix from (side to the left seen from behind = -x, ahead = y, up = z) of the eyes to the world."""
-    f = os.environ.get('KERBACH_KERBAL')
+    f = os.environ.get('KERBACH_KERBAL_BELOW' if DOWN and LOW else 'KERBACH_KERBAL')
     if f:
         z = np.load(f, allow_pickle=True)
         for n in z['names']: o = add(str(n), [at@V(p) for p in z[f'{n}_v']], [tuple(int(i) for i in t) for t in z[f'{n}_t']], plain(str(n), z[f'{n}_c'])); 
@@ -41,7 +41,9 @@ def scene(id, yaw, pitch, hide, cam_at, belly=False):
             o.data.normals_split_custom_set_from_vertices([V(n) for n in mesh.normals]); o.data.transform(w)
         for c in m.children: walk(c, w)
     walk(mu.obj, Matrix()); c = f and re.search(r'kerbachCrewAt = (\w+), (.+)', open(f).read())
-    if c: x, u, a = map(float, c[2].split(',')); u, a = (u, a) if DOWN else (u+more[0], a+more[1]); kerbal(place[c[1]]@Matrix.Translation((-x, a, u)))
+    low = DOWN and f and re.search(r'kerbachCrewBelow = (.+)', open(f).read()); global LOW; LOW = bool(low)
+    if low: x, u, a, lean, _ = map(float, low[1].split(',')); kerbal(place[c[1]]@Matrix.Translation((-x, a, u))@Matrix.Rotation(math.pi, 4, 'Y')@Matrix.Rotation(-math.radians(lean), 4, 'X'))      # upright under a belly
+    elif c: x, u, a = map(float, c[2].split(',')); u, a = (u, a) if DOWN else (u+more[0], a+more[1]); kerbal(place[c[1]]@Matrix.Translation((-x, a, u)))
     n = 64; r = 1.05; add('Fuselage', [(r*math.sin(2*math.pi*i/n), y, r*math.cos(2*math.pi*i/n)-r) for y in (-3, 3) for i in range(n)], [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)], plain('skin', (.42, .43, .45), .45))
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; p = V(cam_at[:3]); t = V((0, 0 if len(cam_at) < 5 else cam_at[4], .20)); cam.data.lens = cam_at[3]; cam.data.clip_start = .02; f = (t-p).normalized(); s = f.cross(V((0, 0, -1 if DOWN else 1))).normalized(); cam.matrix_world = Matrix.Translation(p)@Matrix((s, s.cross(f), -f)).transposed().to_4x4()
     for e, v in ((2.3, (-.6, .5, 1.1)), (.6, (.8, -.6, .3))): l = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); l.data.energy = e; l.data.angle = .1; l.rotation_euler = V((v[0], v[1], v[2]*(-.15 if DOWN else 1))).normalized().to_track_quat('Z', 'Y').to_euler(); S.collection.objects.link(l)

@@ -30,8 +30,8 @@ def interior(out, id):
     lamp = bpy.data.objects.new('Lamp', l); bpy.context.collection.objects.link(lamp); lamp.parent = man; lamp.location = (0, -.22, ey-.10)
     for o in bpy.data.objects: o.muproperties.layer = 20
     bpy.context.view_layer.update(); bpy.context.view_layer.objects.active = root; print(bpy.ops.export_object.ksp_mu(filepath=f'{out}/turret_iva_{name}.mu')); print(name, 'inside', sum(len(o.data.polygons) for o in O), 'triangles')
-    os.makedirs(out+'/../Spaces', exist_ok=True); at = turret_crew.place(k); module = lambda **k: '\tMODULE\n\t{\n'+''.join(f'\t\t{a} = {b}\n' for a, b in k.items())+'\t}\n'
-    open(f'{out}/../Spaces/turret_iva_{name}.cfg', 'w').write(f'// Interior of a turret. KerbachTurretView is in Plugins/KerbachEngineering.dll and turns the view with the guns. Written by dome_iva.py.\nINTERNAL\n{{\n\tname = kerbachTurret_{name}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/turret_iva_{name}\n\t}}\n\tkerbachCrewAt = yawTransform, {at[0]:.3f}, {at[1]:.3f}, {at[2]:.3f}\n'
+    os.makedirs(out+'/../Spaces', exist_ok=True); at = turret_crew.place(k); low = turret_crew.under(k); module = lambda **k: '\tMODULE\n\t{\n'+''.join(f'\t\t{a} = {b}\n' for a, b in k.items())+'\t}\n'
+    open(f'{out}/../Spaces/turret_iva_{name}.cfg', 'w').write(f'// Interior of a turret. KerbachTurretView is in Plugins/KerbachEngineering.dll and turns the view with the guns. Written by dome_iva.py.\nINTERNAL\n{{\n\tname = kerbachTurret_{name}\n\tMODEL\n\t{{\n\t\tmodel = KerbachEngineering/Parts/turret_iva_{name}\n\t}}\n\tkerbachCrewAt = yawTransform, {at[0]:.3f}, {at[1]:.3f}, {at[2]:.3f}\n\tkerbachCrewBelow = {low[0]:.3f}, {low[1]:.3f}, {low[2]:.3f}, {low[3]}, {low[4]}\n'
         +module(name='InternalSeat', seatTransformName='Seat', allowCrewHelmet='true')+module(name='KerbachTurretView', pivotName='TurretPivot', outsideName='pitchTransform')+module(name='KerbachTurretView', pivotName='YawPivot', outsideName='yawTransform', gunnerName='None', eyesName='None')+'}\n')
 
 def picture(out):
