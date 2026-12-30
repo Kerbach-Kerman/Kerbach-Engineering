@@ -51,6 +51,7 @@ namespace KerbachQA
                 case "fairings": return FairingTests.Run(node, result, report, alive);
                 case "launches": return SamTests.Run(node, result, report, alive);
                 case "guided": return GuidedTests.Run(node, result, report, alive);
+                case "quickload": return QuickloadTests.Run(node, result, report, alive);
                 case "dials": return DialTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }

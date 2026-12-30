@@ -84,6 +84,24 @@ namespace KerbachQA
             Photo.Views(new List<Part> { stand }, Path.Combine(report.Folder, name + "_stand.jpg"), new List<Photo.View> { new Photo.View { From = new Vector3(1, .2f, 0) }, new Photo.View { From = new Vector3(0, .2f, 1) }, new Photo.View { From = new Vector3(-.7f, .5f, -.7f) } });
             result.Pictures.Add(name + "_stand.jpg");
 
+            // the aerial turns all the way round while it searches
+            Transform sweep = set.FindModelTransform("sweepTransform");
+            if (sweep != null)
+            {
+                Reach.Call(radar, "EnableRadar");
+                float round = 0, last = sweep.localEulerAngles.y;
+                for (float t = Time.time; Time.time - t < 20;)
+                {
+                    alive(); yield return new WaitForFixedUpdate();
+                    float now = sweep.localEulerAngles.y;
+                    round += Mathf.DeltaAngle(last, now); last = now;
+                }
+                result.Notes.Add("searching, the aerial turned " + round.ToString("0") + " degrees in 20 s");
+                Reach.Call(radar, "DisableRadar");
+                yield return new WaitForSeconds(1);
+                if (Mathf.Abs(round) < 360) result.Fail("the aerial does not turn all the way round while it searches: " + round.ToString("0") + " degrees in 20 s");
+            }
+
             // the aircraft east of the runway, over the sea
             CelestialBody body = own.mainBody;
             double latitude = own.latitude, longitude = own.longitude + km * 1000 / (body.Radius * Math.PI / 180);
@@ -123,7 +141,21 @@ namespace KerbachQA
                 if (Shows(theirs, aircraft)) locked = (bool)seek.Invoke(theirs, new object[] { aircraft, false });
             }
             if (!locked) { result.Fail("the radar did not lock the aircraft in 45 s"); yield break; }
-            for (int i = 0; i < 150; i++) { carry(); yield return new WaitForFixedUpdate(); }
+            float stopped = 0;
+            for (int i = 0; i < 150; i++)
+            {
+                float before = sweep == null ? 0 : sweep.localEulerAngles.y;
+                carry(); yield return new WaitForFixedUpdate();
+                if (sweep != null && i >= 100) stopped += Mathf.Abs(Mathf.DeltaAngle(before, sweep.localEulerAngles.y));
+            }
+            Transform dish = set.FindModelTransform("pitchTransform");
+            if (dish != null)
+            {
+                float beside = Vector3.Angle(dish.forward, aircraft.CoM - dish.position);
+                result.Notes.Add(string.Format("3 s after the lock the dish points {0:0.0} degrees beside the aircraft; its search turned {1:0.0} degrees on in the last second", beside, stopped));
+                if (beside > 5) result.Fail("the dish points " + beside.ToString("0.0") + " degrees beside the locked aircraft");
+                if (stopped > .5f) result.Fail("the aerial goes on searching after the lock");
+            }
             result.Notes.Add(string.Format("locked {0:0.0} km away, {1:0} m up; the stand sees {2} locked target(s)", Vector3.Distance(own.CoM, aircraft.CoM) / 1000, aircraft.altitude, Reach.Get(mine, "numLockedTargets")));
             if ((int)Reach.Get(mine, "numLockedTargets") == 0) { result.Fail("the stand does not get the locked target from the radar"); yield break; }
 
@@ -151,7 +183,7 @@ namespace KerbachQA
             health = Health(aircraft);
             float close = float.MaxValue, behind = 0, droppedAt = 0;
             var way = new List<string>();
-            var pictures = new Queue<float>(new[] { .8f, 3f, 6f });
+            var pictures = new Queue<float>(new[] { .8f, 2f, 6f, 12f });
             Vector3 gap = gone.transform.position - aircraft.CoM;
             while (gone != null && gone.State != PartStates.DEAD && Time.time - start < 150)
             {
@@ -199,11 +231,24 @@ namespace KerbachQA
                     if (gone == null) break;
                     Photo.Views(new List<Part> { gone }, Path.Combine(report.Folder, shot), new List<Photo.View> { new Photo.View { From = new Vector3(1, 0, .3f), At = Vector3.zero, Distance = 9 }, new Photo.View { From = new Vector3(.3f, 0, 1), At = Vector3.zero, Distance = 9 } });
                     result.Pictures.Add(shot);
+                    // the trail from far enough to see it whole, and what hangs over the launcher
+                    string wide = shot.Replace("s.jpg", "s_trail.jpg");
+                    if (since > 1.5f && since < 4 || since > 10)
+                    {
+                        Photo.Views(new List<Part> { gone }, Path.Combine(report.Folder, wide), new List<Photo.View> { new Photo.View { From = new Vector3(1, 0, .3f), At = Vector3.zero, Distance = 150 } });
+                        result.Pictures.Add(wide);
+                        Smoke(stand, since, result);
+                    }
                 }
                 yield return new WaitForFixedUpdate();
             }
             float flown = Time.time - start;
-            for (int i = 0; i < 100; i++) { carry(); yield return new WaitForFixedUpdate(); }
+            for (int i = 0; i < 100 || Time.time - start < 20; i++) { alive(); carry(); yield return new WaitForFixedUpdate(); }
+            // no cloud may hang over the launcher any more
+            yield return new WaitForEndOfFrame();
+            Smoke(stand, Time.time - start, result);
+            Photo.Views(new List<Part> { stand }, Path.Combine(report.Folder, name + "_site.jpg"), new List<Photo.View> { new Photo.View { From = new Vector3(1, .2f, .3f), At = Vector3.zero, Distance = 120 } });
+            result.Pictures.Add(name + "_site.jpg");
             result.Notes.Add("the flight: " + string.Join("; ", way.ToArray()));
             result.Notes.Add(string.Format("flew {0:0.0} s, fastest {1:0} m/s, highest {2:0} m, passed the aircraft at {3:0} m; the aircraft has {4} of {5} parts left", flown, fastest, highest, nearest, aircraft == null || aircraft.state == Vessel.State.DEAD ? 0 : aircraft.parts.Count, whole));
             float left = Health(aircraft);
@@ -218,6 +263,36 @@ namespace KerbachQA
             if (moved > .1f) result.Fail("the start pushed the stand by " + moved.ToString("0.00") + " m");
             if (gone != null && gone.State != PartStates.DEAD) result.Fail("the missile still flew after 150 s");
             if (nearest > 60) result.Fail("the missile passed the aircraft at " + nearest.ToString("0") + " m");
+        }
+
+        // The largest puff there is, and how many still hang within 100 m of the launcher. By name: the tests are built without Unity's particle library.
+        static void Smoke(Part stand, float since, Report.Result result)
+        {
+            float largest = 0;
+            int all = 0, near = 0;
+            foreach (Component c in UnityEngine.Object.FindObjectsOfType<Component>().Where(c => c.GetType().Name == "ParticleSystem"))
+            {
+                Type system = c.GetType();
+                int count = (int)system.GetProperty("particleCount").GetValue(c, null);
+                KSPParticleEmitter own = c.GetComponent<KSPParticleEmitter>();
+                if (count == 0 || own == null) continue;
+                Array list = Array.CreateInstance(system.GetNestedType("Particle"), count);
+                count = (int)system.GetMethod("GetParticles", new[] { list.GetType() }).Invoke(c, new object[] { list });
+                PropertyInfo place = list.GetType().GetElementType().GetProperty("position");
+                MethodInfo size = list.GetType().GetElementType().GetMethod("GetCurrentSize", new[] { system });
+                for (int i = 0; i < count; i++)
+                {
+                    object one = list.GetValue(i);
+                    var at = (Vector3)place.GetValue(one, null);
+                    if (!own.useWorldSpace) at = c.transform.TransformPoint(at);
+                    largest = Mathf.Max(largest, (float)size.Invoke(one, new object[] { c }));
+                    all++;
+                    if ((at - stand.transform.position).magnitude < 100) near++;
+                }
+            }
+            result.Notes.Add(string.Format("{0:0} s after the start: {1} puffs of flame and smoke, the largest {2:0.0} m, {3} within 100 m of the launcher", since, all, largest, near));
+            if (largest > 8.5f) result.Fail(string.Format("a puff of smoke grows to {0:0} m", largest));
+            if (since > 15 && near > 0) result.Fail(near + " puffs still hang over the launcher " + since.ToString("0") + " s after the start");
         }
 
         static float Health(Vessel craft)
@@ -241,7 +316,7 @@ namespace KerbachQA
 
         // Level to the north at one speed. False when the aircraft is gone.
         static float stale, staleUp;
-        static bool Carry(Vessel aircraft, CelestialBody body, double latitude, double longitude, double height)
+        internal static bool Carry(Vessel aircraft, CelestialBody body, double latitude, double longitude, double height)
         {
             if (aircraft == null || aircraft.state == Vessel.State.DEAD) return false;
             if (aircraft.packed) return true;

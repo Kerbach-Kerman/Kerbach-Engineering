@@ -122,6 +122,7 @@ namespace KerbachQA
             string picture = "guided_" + load.partInfo.name + "_" + (height / 1000).ToString("0") + "km";
             Photo.Screen(Path.Combine(report.Folder, picture + "_sight.jpg"));
             result.Pictures.Add(picture + "_sight.jpg");
+            Seen(result);
             yield return Hidden(vessel, report, result, picture);
             float left = float.MaxValue;
             for (float from = Time.time; left > reach && Time.time - from < 25;)
@@ -185,6 +186,24 @@ namespace KerbachQA
             if (load != null && load.State != PartStates.DEAD) result.Fail("the bomb did not go off");
             if (high > 60) result.Fail("the bomb went off " + high.ToString("0") + " m above the ground");
             if (!(miss <= near)) result.Fail(string.Format("the bomb came down {0:0} m from the locked point, more than {1:0}", miss, near));
+        }
+
+        // Does the sight's window show a picture? Dark and even means that BDArmory draws nothing.
+        static void Seen(Report.Result result)
+        {
+            Type type = AssemblyLoader.loadedAssemblies.Select(a => a.assembly.GetType("BDArmory.Targeting.TargetingCamera")).FirstOrDefault(t => t != null);
+            var texture = type == null ? null : Reach.Get(type.GetField("Instance").GetValue(null), "targetCamRenderTexture") as RenderTexture;
+            if (texture == null) { result.Fail("the bomb sight's window has no picture at all"); return; }
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = texture;
+            var copy = new Texture2D(texture.width, texture.height, TextureFormat.RGB24, false);
+            copy.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+            RenderTexture.active = before;
+            Color32[] pixels = copy.GetPixels32();
+            UnityEngine.Object.Destroy(copy);
+            double mean = pixels.Average(p => (double)p.g), spread = Math.Sqrt(pixels.Average(p => (p.g - mean) * (p.g - mean)));
+            result.Notes.Add(string.Format("the sight's picture: brightness {0:0} of 255, spread {1:0.0}", mean, spread));
+            if (mean < 8) result.Fail("the bomb sight's window is black");
         }
 
         static Vector3 Seen(Vessel vessel, Part part) { return vessel.rootPart.transform.InverseTransformPoint(part.transform.position); }
