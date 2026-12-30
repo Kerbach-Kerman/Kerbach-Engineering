@@ -106,7 +106,8 @@ namespace KerbachEngineering.Design
                     Slide("boost", "Tuning", .5f, 2, .01f, "<b>" + N(d.boost * 100) + " %</b> of the usual power") }),
                 tab("sup", "Supercharger, turbo", new[] {
                     Pick("sup", "Supercharger", new Option(0, "None"), new Option(1, "One stage", "good at medium height", Marker + "supercharger1"), new Option(2, "Two stages", "good up high", Marker + "supercharger2")),
-                    Pick("turbo", "Turbocharger", new Option(0, "None"), new Option(1, "One", "driven by the exhaust", Marker + "turbo1"), new Option(2, "Two", "one on each side", Marker + "turbo2")) }),
+                    Pick("speeds", "Speeds", new Option(1, "One"), new Option(2, "Two", "a second gear for thin air", null, d.sup == 1 ? null : d.sup == 2 ? "Two stages have it built in" : "Needs a supercharger")),
+                    Pick("turbo", "Turbocharger", new Option(0, "None"), new Option(1, "One", "driven by the exhaust", Marker + "turbo1"), new Option(2, "Two", "above " + N(Numbers.TurboHorsepower) + " horsepower", Marker + "turbo2")) }),
                 tab("cool", "Cooling", new[] { Pick("liquid", "Cooled by", new Option(0, "Air", "more hit points"), new Option(1, "Liquid", "more power per litre")), cooling }),
                 tab("drive", "Drivetrain", new[] {
                     Pick("at", "Propeller", new Option("front", "In front", "tractor"), new Option("rear", "Behind", "pusher"), new Option("mid", "In the middle", "joint on each end", Marker + "propellerMiddle")),

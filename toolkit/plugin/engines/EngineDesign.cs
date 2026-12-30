@@ -8,36 +8,52 @@ using UnityEngine;
 
 namespace KerbachEngineering.Design
 {
-    /// <summary>EVERY PLACEHOLDER IN ONE PLACE. Costs, weights and power per litre are rough until the research on real engines is in: replace the numbers
-    /// here and nothing else. Eras: WWI, Interwar, Early WWII, Late WWII, Postwar.</summary>
-    public static class Rough
+    /// <summary>EVERY FIGURE IN ONE PLACE, from research on real engines of 1935 to 1950: sources and what was rejected are in toolkit/guide/engine_figures.md. "(guess)" = nothing
+    /// reliable was found. After a change run tests/figures.py. Eras: WWI, Interwar, Early WWII, Late WWII, Postwar. A share of .1 = a tenth of the engine.</summary>
+    public static class Numbers
     {
         // power
-        public static readonly float[] HorsepowerPerLitre = { 11, 18, 31, 41.5f, 52 };          // with the era's best supercharger, 2.5 litres a cylinder
-        public static readonly float[] SuperchargerPower = { .68f, .88f, 1 };                   // none, one stage, two stages
-        public const float TurboPower = .04f, LiquidPower = 1.15f, FanPower = .97f, ShaftLoss = .005f;     // for each turbo; for each metre of shaft
-        // up to where the engine keeps its power, km; and what turbos add to that: one, two, for each number of supercharger stages
-        public static readonly float[] FullHeight = { .5f, 2.5f, 5.5f }, TurboHeight = { 5, 5.5f, 4 };
-        // propeller: horsepower that a blade can use, and needs at least, for each square metre of diameter
-        public const float PropellerMost = 75, PropellerLeast = 5, ContraMost = 1.8f;
-        public static readonly float[] BladeThrust = { 0, 1.05f, 1.03f, 1.01f, 1, .98f, .96f };    // one blade is the most efficient
-        public const float ContraThrust = 1.06f;
-        public const float FuelPerHorsepower = .55f;                                            // lb an hour
-        public static readonly float[] FuelEra = { 1.15f, 1.05f, 1, .97f, .9f };
+        public static readonly float[] HorsepowerPerLitre = { 11, 24, 38, 44, 50 };             // at sea level, 2.5 litres a cylinder. WWI is a guess for a radial (rotaries: 8 to 9)
+        public static readonly float[] SuperchargerPower = { .68f, 1, 1, 1 };                   // four kinds: none (guess); one stage; two stages; one stage with two speeds. At sea level the last two gain nothing
+        public const float LiquidPower = 1.2f, FanPower = .97f, ShaftLoss = .0017f;             // shaft: for each metre
+        // up to where the engine keeps its power, km; and what a turbo adds to that for each number of supercharger stages. At 7.6 km that leaves 53 % of the
+        // power for one stage, 82 for two stages, 61 for two speeds, 95 for one stage and turbo; real ones: 46 to 62, 79 to 88, 56 to 66, 91 to 97 %. One turbo has air for 2,000 horsepower (General Electric's type C)
+        public static readonly float[] FullHeight = { .5f, 3.2f, 6.6f, 4.3f }, TurboHeight = { 5, 4.8f, 2.9f, 3.7f };
+        public const float TurboHorsepower = 2000;
+        // propeller: horsepower that three blades can use for each square metre of diameter, and how that changes with the number of blades. B-17, P-38, P-47 and P-51 are just
+        // within it at their best heights. Least: a game rule. One blade: the most that was ever tried
+        public const float PropellerMost = 225, PropellerLeast = 5, ContraMost = 2, OneBladeMost = 150;
+        public static readonly float[] BladeGrip = { 0, .4f, .72f, 1, 1.31f, 1.6f, 1.88f };
+        public static readonly float[] BladeThrust = { 0, 1.05f, 1, 1, .985f, .98f, .97f };     // one blade being the most efficient is a game choice: no measurement exists, and a test in 2018 says otherwise
+        public const float ContraThrust = 1.03f;
+        public const float FuelPerHorsepower = .55f;                                            // lb an hour, between cruise (.44) and full power (.7 to .78)
+        public static readonly float[] FuelEra = { 1.15f, 1.05f, 1, .97f, .9f }, FuelSupercharger = { 1, 1, 1.03f, 1.02f };
+        public const float FuelTurbo = .95f;                                                    // disputed: .93 to 1.05
 
-        // weight, tonnes
-        public const float PerLitre = .0112f, PerHorsepower = .00032f, Mount = .025f, Blade = .0012f, SuperchargerStage = .03f, Turbo = .04f, TurboPerHorsepower = .00003f,
-            Shaft = .03f, ShaftMetre = .014f, MiddleMount = .05f, Radiator = .02f, RadiatorPerHorsepower = .00006f;
-        // hit points for each kg of engine: one hit in a radiator stops a liquid-cooled one; and for each kg of cowling
-        public const float ToughAir = 1.2f, ToughLiquid = .8f, ToughCowl = 1.6f, TurboFrail = .09f, ShaftFrail = .04f;
-
-        // cost, in funds. "times" = times the engine's own price, the rest is added
-        public const float Base = 50, CostPerHorsepower = .11f, ExtraBankTimes = .2f, LiquidTimes = 1.2f;
-        public static readonly float[] EraTimes = { 1.2f, 1.1f, 1, 1.15f, 1.5f }, SuperchargerTimes = { 1, 1.2f, 1.6f }, TurboTimes = { 1, 1.7f, 2.3f };
-        public static readonly Dictionary<string, float> Cooling = new Dictionary<string, float> { { "open", 0 }, { "flaps", 25 }, { "fan", 120 }, { "chin", 60 }, { "ring", 90 }, { "sides", 90 }, { "flat", 40 }, { "pod", 50 }, { "away", 140 } };
-        public static readonly Dictionary<string, float> Place = new Dictionary<string, float> { { "front", 0 }, { "rear", 40 }, { "mid", 260 } };
-        public const float BladeCost = 6, ContraTimes = 2, ContraGearbox = 350, ShaftCost = 90, ShaftMetreCost = 110, Spinner = 12, CowlCost = 15, CowlKg = 1;
+        // weight. The engine alone, tonnes; then shares of that; then the propeller, kg
+        public const float PerLitre = .0135f, PerHorsepower = .00016f, Mount = .025f, MiddleMount = .05f;        // both mounts are guesses
+        public static readonly float[] EraWeight = { .75f, 1, 1, 1, 1 }, BankWeight = { 0, 1, 1.1f, 1.1f, 1.1f }, SuperchargerWeight = { .96f, 1, 1.11f, 1.02f }, TurboWeight = { 0, .18f, .28f };
+        public const float ShaftWeight = .033f, ShaftMetreWeight = .0115f, ContraWeight = .04f;
+        public static readonly Dictionary<string, float> CoolingWeight = new Dictionary<string, float> { { "open", 0 }, { "flaps", 0 }, { "fan", .03f }, { "chin", .22f }, { "ring", .3f }, { "sides", .22f }, { "flat", .22f }, { "pod", .22f }, { "away", .24f } };
+        public const float BladeKg = 1.4f, ContraBlades = 1.45f;                                // * blades * root of the horsepower * (diameter / 3.5) ^ .7
+        public static readonly float[] BladeEra = { .35f, .95f, 1, 1, 1 }, BladeEraCost = { .35f, .88f, 1, 1, 1 };        // wood, two positions, constant speed
         public const float CowlSquareMetre = 12;                                                // kg of cowling
+        // hit points for each kg of engine and of cowling: weak evidence says a liquid-cooled engine is lost twice as often. Turbo and shaft are guesses
+        public const float ToughAir = 1.2f, ToughLiquid = .6f, ToughCowl = 1.6f, TurboFrail = .09f, ShaftFrail = .04f;
+
+        // COST, in funds; one is about 29 dollars of 1943. Real extras are small (turbo a fifth, second stage a tenth), so each one counts this many times: 1 = as in reality
+        public const float Stretch = 3;
+        public static float Extra(float share) { return share > 0 ? 1 + Stretch * share : 1 + share; }
+        public const float Engine = 3.75f, EnginePower = .6f;                                  // Engine * horsepower ^ EnginePower: fitted to the finished engines. With Stretch 2 Engine must be 4.2, with 1 it must be 5.2
+        public static readonly float[] EraCost = { 0, 0, 0, 0, .1f };                           // small numbers after the war (guess)
+        public static readonly float[] BankCost = { 0, 0, .1f, .12f, .15f }, SuperchargerCost = { -.1f, 0, .1f, .03f }, TurboCost = { 0, .2f, .35f };
+        // liquid: .13 for the engine, the rest for its radiator (guess)
+        public static readonly Dictionary<string, float> CoolingCost = new Dictionary<string, float> { { "open", 0 }, { "flaps", .01f }, { "fan", .04f }, { "chin", .18f }, { "ring", .21f }, { "sides", .19f }, { "flat", .16f }, { "pod", .17f }, { "away", .22f } };
+        public static readonly Dictionary<string, float> PlaceCost = new Dictionary<string, float> { { "front", 0 }, { "rear", .03f }, { "mid", .2f } };      // guesses
+        public const float ShaftCost = .05f, ShaftMetreCost = .033f, ContraGear = .04f, TuningCost = .5f;
+        // a propeller with three blades of 3.4 m for 1,200 horsepower, and what others cost against it; one, two and six blades are guesses
+        public const float Propeller = 53, ContraCost = 2.5f, Spinner = 12, CowlCost = 8, CowlKg = .5f;
+        public static readonly float[] BladeCost = { 0, .7f, -.3f, 0, .6f, 1.2f, 1.9f };
     }
 
     /// <summary>A shape to begin with: its name, and the choices it sets.</summary>
@@ -50,7 +66,7 @@ namespace KerbachEngineering.Design
 
         // the choices. Names and values are saved in craft files and in presets: never rename one
         public string layout = Radial, cool = "flaps", at = "front";
-        public int era = 3, per = 9, banks = 2, sup = 2, turbo, liquid, blades = 4, contra, spin;
+        public int era = 3, per = 9, banks = 2, sup = 2, speeds = 1, turbo, liquid, blades = 4, contra, spin;
         public float lit = 2.6f, shaft, dia = 4, boost = 1, chord = 1;          // boost: harder driven than usual; chord: width of the blades against the usual
         // the cowling: none, a ring round the cylinders, closed. Then its shape, in shares of the engine's own size:
         public int cover = 2;
@@ -99,6 +115,8 @@ namespace KerbachEngineering.Design
         /// <summary>The shape that this cowling is, unchanged; or -1.</summary>
         public int Begun { get { string now = ToString(); for (int i = 0; i < Shapes.Length; i++) { EngineDesign d = Clone(); d.Begin(i); if (d.ToString() == now) return i; } return -1; } }
 
+        /// <summary>The kind of supercharger, as the lists in Numbers count: none, one stage, two stages, one stage with two speeds.</summary>
+        public int Blower { get { return sup == 1 && speeds == 2 ? 3 : sup; } }
         public int Cylinders { get { return per * banks; } }
         public float Litres { get { return lit * Cylinders; } }
         /// <summary>Size of a cylinder against the 2.55 litres of an R-2800.</summary>
@@ -154,7 +172,7 @@ namespace KerbachEngineering.Design
         {
             if (layout != Radial) layout = Radial;                      // the others are still to be built
             era = Mathf.Clamp(era, 0, 4); per = Mathf.Clamp(per, 1, 9); banks = per == 1 ? 1 : Mathf.Clamp(banks, 1, 4);
-            sup = Mathf.Clamp(sup, 0, 2); turbo = Mathf.Clamp(turbo, 0, 2); liquid = Mathf.Clamp(liquid, 0, 1); blades = Mathf.Clamp(blades, 1, 6);
+            sup = Mathf.Clamp(sup, 0, 2); speeds = sup == 1 ? Mathf.Clamp(speeds, 1, 2) : 1; turbo = Mathf.Clamp(turbo, 0, 2); liquid = Mathf.Clamp(liquid, 0, 1); blades = Mathf.Clamp(blades, 1, 6);
             contra = Mathf.Clamp(contra, 0, 1); spin = Mathf.Clamp(spin, 0, 1); cover = Mathf.Clamp(cover, 0, 2);
             lit = Mathf.Clamp(Mathf.Round(lit * 10) / 10, .5f, 4); shaft = Mathf.Clamp(Mathf.Round(shaft * 10) / 10, 0, 4); dia = Mathf.Clamp(Mathf.Round(dia * 10) / 10, 1.5f, 6);
             boost = Within(boost, .5f, 2, .01f); chord = Within(chord, .6f, 1.8f, .05f);
@@ -181,25 +199,30 @@ namespace KerbachEngineering.Design
 
         public EngineFigures Figures()
         {
-            var f = new EngineFigures(); float two = contra == 1 ? Rough.ContraMost : 1;
-            f.horsepower = Mathf.Max(8, Rough.HorsepowerPerLitre[era] * Rough.SuperchargerPower[sup] / (sup > 0 || era > 1 ? 1 : .68f) * boost * (1 + Rough.TurboPower * turbo) * (liquid == 1 ? Rough.LiquidPower : 1)
-                * (cool == "fan" ? Rough.FanPower : 1) * Litres * Mathf.Pow(2.5f / lit, .2f) * (1 - Rough.ShaftLoss * shaft));
-            f.most = Rough.PropellerMost * blades * two * dia * dia; f.least = Rough.PropellerLeast * (1 + blades) * two * dia * dia;
+            var f = new EngineFigures(); float two = contra == 1 ? Numbers.ContraMost : 1;
+            f.horsepower = Mathf.Max(8, Numbers.HorsepowerPerLitre[era] * (sup == 0 && era < 2 ? 1 : Numbers.SuperchargerPower[Blower]) * boost * (liquid == 1 ? Numbers.LiquidPower : 1)
+                * (cool == "fan" ? Numbers.FanPower : 1) * Litres * Mathf.Pow(2.5f / lit, .2f) * (1 - Numbers.ShaftLoss * shaft));
+            f.most = Numbers.PropellerMost * Numbers.BladeGrip[blades] * two * dia * dia; f.least = Numbers.PropellerLeast * (1 + blades) * two * dia * dia;
+            if (blades == 1) { f.most = Mathf.Min(f.most, Numbers.OneBladeMost * two); f.least = Mathf.Min(f.least, f.most / 2); }
             f.used = Mathf.Min(f.horsepower, f.most);
-            // a small supercharger leaks more and drives less air: below 300 horsepower it helps less and less
-            f.full = Rough.FullHeight[0] + (Rough.FullHeight[sup] - Rough.FullHeight[0] + (turbo > 0 ? Rough.TurboHeight[sup] : 0)) * Mathf.Min(1, Mathf.Pow(f.horsepower / 300, .4f));
-            f.thrust = .0645f * Mathf.Pow(f.used * dia, 2f / 3) * Rough.BladeThrust[blades] * (1 - .06f * Mathf.Abs(chord - 1)) * (contra == 1 ? Rough.ContraThrust : 1) * Mathf.Min(1, f.horsepower / f.least);
-            float cowlKg = cover == 0 ? 0 : cover == 1 ? 6 + 28 * Size * Size : Rough.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * (1 + .5f * deep) * ((reach + .24f * (banks - 1) + .55f + .2f * sup) * Size + tail) * (1 + .08f * bumps) + (scoop == 0 ? 0 : (scoop > 2 ? 2 : 1) * 5 * scoopsize * Size);
-            if (HasNacelle) cowlKg += Rough.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * rear * EngineBuilder.NacelleLong * naclong * Size * .75f;
-            if (HasFuselage) cowlKg += Rough.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * midring * (midlong * (1 + midrear) / 2 + shaft * .97f + .4f);
-            f.bare = Rough.PerLitre * Litres + Rough.PerHorsepower * f.horsepower + Rough.Mount + blades * (1 + contra) * Rough.Blade * dia * dia * (.5f + .5f * chord) + sup * Rough.SuperchargerStage + turbo * (Rough.Turbo + Rough.TurboPerHorsepower * f.horsepower)
-                + (shaft > 0 ? Rough.Shaft + Rough.ShaftMetre * shaft : 0) + (at == "mid" ? Rough.MiddleMount : 0) + (liquid == 1 ? (Rough.Radiator + Rough.RadiatorPerHorsepower * f.horsepower) * (cool == "away" ? 1 : .6f + .4f * radsize) : 0);
+            // a small supercharger leaks more and drives less air: below 300 horsepower it helps less and less. A turbo that is too small for the engine helps less too
+            f.full = Numbers.FullHeight[0] + (Numbers.FullHeight[Blower] - Numbers.FullHeight[0] + (turbo > 0 ? Numbers.TurboHeight[Blower] * Mathf.Min(1, turbo * Numbers.TurboHorsepower / f.horsepower) : 0)) * Mathf.Min(1, Mathf.Pow(f.horsepower / 300, .4f));
+            f.thrust = .0645f * Mathf.Pow(f.used * dia, 2f / 3) * Numbers.BladeThrust[blades] * (1 - .06f * Mathf.Abs(chord - 1)) * (contra == 1 ? Numbers.ContraThrust : 1) * Mathf.Min(1, f.horsepower / f.least);
+            float cowlKg = cover == 0 ? 0 : cover == 1 ? 4 + 18 * Size * Size : Numbers.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * (1 + .5f * deep) * ((reach + .24f * (banks - 1) + .55f + .2f * sup) * Size + tail) * (1 + .08f * bumps) + (scoop == 0 ? 0 : (scoop > 2 ? 2 : 1) * 5 * scoopsize * Size);
+            if (HasNacelle) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * rear * EngineBuilder.NacelleLong * naclong * Size * .75f;
+            if (HasFuselage) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * midring * (midlong * (1 + midrear) / 2 + shaft * .97f + .4f);
+            // the engine alone, what hangs on it, and the propeller, which must be strong enough for its size even behind a small engine
+            float engine = (Numbers.PerLitre * Litres + Numbers.PerHorsepower * f.horsepower) * Numbers.EraWeight[era] * Numbers.BankWeight[banks] * Numbers.SuperchargerWeight[Blower], grip = Mathf.Max(f.used, f.least);
+            float extras = Numbers.TurboWeight[turbo] + Numbers.CoolingWeight[cool] * (liquid == 1 && cool != "away" ? .6f + .4f * radsize : 1) + (shaft > 0 ? Numbers.ShaftWeight + Numbers.ShaftMetreWeight * shaft : 0) + contra * Numbers.ContraWeight;
+            float propeller = Numbers.BladeKg * blades * Mathf.Sqrt(grip) * Mathf.Pow(dia / 3.5f, .7f) * (.5f + .5f * chord) * Numbers.BladeEra[era] * (contra == 1 ? Numbers.ContraBlades : 1);
+            f.bare = engine * (1 + extras) + propeller / 1000 + Numbers.Mount + (at == "mid" ? Numbers.MiddleMount : 0);
             f.tonnes = f.bare + cowlKg / 1000;
-            f.hitPoints = 1000 * f.bare * (liquid == 1 ? Rough.ToughLiquid : Rough.ToughAir) * (1 - Rough.TurboFrail * turbo) * (1 - Rough.ShaftFrail * shaft) / Mathf.Sqrt(boost) + Rough.ToughCowl * cowlKg;
-            f.cost = (Rough.Base + f.horsepower * Rough.CostPerHorsepower) * Mathf.Max(1, boost) * Rough.EraTimes[era] * (1 + Rough.ExtraBankTimes * (banks - 1)) * Rough.SuperchargerTimes[sup] * Rough.TurboTimes[turbo] * (liquid == 1 ? Rough.LiquidTimes : 1)
-                + Rough.Cooling[cool] + blades * Rough.BladeCost * Mathf.Pow(dia, 1.2f) * (contra == 1 ? Rough.ContraTimes : 1) + contra * Rough.ContraGearbox + Rough.Place[at]
-                + (shaft > 0 ? Rough.ShaftCost + Rough.ShaftMetreCost * shaft : 0) + (spin > 0 ? Rough.Spinner : 0) + (cover > 0 ? Rough.CowlCost + Rough.CowlKg * cowlKg : 0);
-            f.fuel = f.horsepower * Rough.FuelPerHorsepower * Rough.FuelEra[era] * .4536f / 3600;
+            f.hitPoints = 1000 * f.bare * (liquid == 1 ? Numbers.ToughLiquid : Numbers.ToughAir) * (1 - Numbers.TurboFrail * turbo) * (1 - Numbers.ShaftFrail * shaft) / Mathf.Sqrt(boost) + Numbers.ToughCowl * cowlKg;
+            f.cost = Numbers.Engine * Mathf.Pow(f.horsepower, Numbers.EnginePower) * (1 + Numbers.TuningCost * Mathf.Max(0, boost - 1)) * Numbers.Extra(Numbers.EraCost[era]) * Numbers.Extra(Numbers.BankCost[banks]) * Numbers.Extra(Numbers.SuperchargerCost[Blower])
+                    * Numbers.Extra(Numbers.TurboCost[turbo]) * Numbers.Extra(Numbers.CoolingCost[cool]) * Numbers.Extra(Numbers.PlaceCost[at] + (shaft > 0 ? Numbers.ShaftCost + Numbers.ShaftMetreCost * shaft : 0) + contra * Numbers.ContraGear)
+                + Numbers.Propeller * Mathf.Sqrt(grip / 1200) * dia / 3.4f * Numbers.BladeEraCost[era] * Numbers.Extra(Numbers.BladeCost[blades]) * (contra == 1 ? Numbers.Extra(Numbers.ContraCost) : 1)
+                + (spin > 0 ? Numbers.Spinner : 0) + (cover > 0 ? Numbers.CowlCost + Numbers.CowlKg * cowlKg : 0);
+            f.fuel = f.horsepower * Numbers.FuelPerHorsepower * Numbers.FuelEra[era] * Numbers.FuelSupercharger[Blower] * (turbo > 0 ? Numbers.FuelTurbo : 1) * .4536f / 3600;
             f.best = Mathf.Min(f.full, Height(f.horsepower / f.most)) * EnginePower.Kerbin; f.top = EnginePower.Ceiling(f);
             return f;
         }
