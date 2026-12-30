@@ -42,6 +42,7 @@ namespace KerbachEngineering
         int era = Catalog.All;
         List<Dial> before;                                      // the figures ahead of the last change
         string dragged;                                         // the slider in hand
+        string explained;                                       // key and value of a refused choice that was clicked
         string wanted; bool goBack, goReady;                    // done in Update, outside the drawing
 
         // worked out anew only when the design changes
@@ -72,7 +73,7 @@ namespace KerbachEngineering
 
         string Get(string key) { return family.Get(design, key); }
 
-        void Choose(string key, string value) { Change(family.Set(wanted ?? design, key, value), null); }
+        void Choose(string key, string value) { explained = null; Change(family.Set(wanted ?? design, key, value), null); }
 
         void Change(string to, string slider)
         {
@@ -162,9 +163,12 @@ namespace KerbachEngineering
             float y = 38;
             if (small) { GUI.Label(new Rect(Pad, y, Inner, 25), "<b>" + family.Name(design) + "</b>: " + string.Join(", ", dials.Take(4).Select(d => d.title.ToLowerInvariant() + " " + Number(d.value, d.decimals) + d.unit).ToArray())); GUI.DragWindow(); return; }
 
-            if (GUI.Toggle(new Rect(Pad, y, 120, 25), false, "Ready-made", GUI.skin.button)) goReady = true;
-            GUI.Toggle(new Rect(Pad + 125, y, 140, 25), true, "Design your own", GUI.skin.button);
-            GUI.Label(new Rect(Pad + 280, y, Inner - 280, 25), "<b>" + family.Name(design) + "</b>");
+            if (readyMade != null)                              // a family without finished parts to exchange shows only the name
+            {
+                if (GUI.Toggle(new Rect(Pad, y, 120, 25), false, "Ready-made", GUI.skin.button)) goReady = true;
+                GUI.Toggle(new Rect(Pad + 125, y, 140, 25), true, "Design your own", GUI.skin.button);
+            }
+            float at = readyMade != null ? 280 : 4; GUI.Label(new Rect(Pad + at, y, Inner - at, 25), "<b>" + family.Name(design) + "</b>");
             y += 32;
             List<Missing> missing = Unresearched(tabs, Get, Locked);
             if (missing.Count == 0) listing = false;
@@ -213,7 +217,7 @@ namespace KerbachEngineering
         void Paint(Rect place, float size, string want)
         {
             sketch = family.Draw(design);
-            side = new Fit(sketch.side.frame, SidePlace, 1.4f); front = new Fit(sketch.front.frame, FrontPlace, 1.4f);
+            side = new Fit(sketch.side.frame, SidePlace, sketch.most); front = new Fit(sketch.front.frame, FrontPlace, sketch.most);
             var painter = new Painter(Mathf.RoundToInt(place.width * size), Mathf.RoundToInt(place.height * size), size, WindowStyle.Hex(0x191b18));
             painter.Paint(sketch.side, side, new Rect(2, 24, 422, SketchHigh - 48), tab, WindowStyle.Hex(0xf2c230)); painter.Paint(sketch.front, front, new Rect(426, 2, Inner - 428, SketchHigh - 26), tab, WindowStyle.Hex(0xf2c230));
             if (paper != null) UnityEngine.Object.Destroy(paper);
@@ -233,7 +237,7 @@ namespace KerbachEngineering
             GUI.Label(new Rect(x + wide + 4, y - 12, 60, 24), cm == 100 ? "1 m" : cm + " cm");
         }
 
-        void Go(string to) { tab = to; listing = false; scroll = Vector2.zero; typed = ""; era = Catalog.All; }
+        void Go(string to) { explained = null; tab = to; listing = false; scroll = Vector2.zero; typed = ""; era = Catalog.All; }
 
         void DrawTabs(ref float y, List<Missing> missing)
         {
@@ -286,22 +290,39 @@ namespace KerbachEngineering
         // buttons as wide as their words need, in as many lines as it takes
         float DrawOptions(Row row, float left, float y, float room)
         {
-            string value = Get(row.key); bool tall = row.options.Any(o => o.hint != null || Reason(row, o) != null && o.title.Length > 2) && row.options.Count <= 5; float high = tall ? Tall : Button, x = left;
+            string value = Get(row.key); bool tall = row.options.Any(o => o.hint != null || Reason(row, o) != null && o.title.Length > 2) && (row.tall || row.options.Count <= 5); float high = tall ? Tall : Button, x = left;
             foreach (Option option in row.options)
             {
-                string why = Reason(row, option), below = why ?? (option.hint != null ? option.hint : null); bool on = option.value == value;
-                float wide = Mathf.Max(option.title.Length < 3 ? 40 : 58, 18 + option.title.Length * 7.4f); if (tall && below != null) wide = Mathf.Max(wide, 14 + below.Length * 6.6f);
+                string why = Reason(row, option), below = row.tall && option.hint != null ? option.hint : why ?? option.hint; bool on = option.value == value;
+                float wide = Mathf.Max(option.title.Length < 3 || row.tight ? 40 : 58, (row.tight ? 14 : 18) + option.title.Length * 7.4f); if (tall && below != null) wide = Mathf.Max(wide, 14 + below.Length * 6.6f);
                 if (x > left && x + wide > left + room) { x = left; y += high + Gap; }
                 GUI.enabled = why == null || on;
-                if (GUI.Toggle(new Rect(x, y, wide, high), on, tall && below != null ? option.title + "\n" + Small(below) : option.title, GUI.skin.button) && !on) Choose(row.key, option.value);
+                Color was = GUI.color; if (option.why != null && !on) GUI.color = new Color(1, 1, 1, .6f);
+                if (GUI.Toggle(new Rect(x, y, wide, high), on, tall && below != null ? option.title + "\n" + Small(below) : option.title, GUI.skin.button) && !on)
+                    if (option.why != null) explained = row.key + ":" + option.value; else Choose(row.key, option.value);
+                GUI.color = was;
                 GUI.enabled = true;
                 if (on && Locked(option) != null) Dot(x + wide - 11, y + 4);
                 x += wide + Gap;
             }
+            Option asked_ = row.options.Find(o => o.why != null && row.key + ":" + o.value == explained);
+            if (asked_ != null)
+            {
+                y += high + 2;
+                foreach (string line in Lines(asked_.title + ": " + asked_.why, Mathf.FloorToInt(room / 7.1f))) { GUI.Label(new Rect(left, y, room, 22), Warned(line)); y += 18; }
+                return y;
+            }
             // small buttons have no room for the reason
-            string[] greyed = tall ? new string[0] : row.options.Where(o => o.value != value).Select(o => Reason(row, o)).Where(w => w != null).Distinct().ToArray();
+            string[] greyed = tall && !row.tall ? new string[0] : row.options.Where(o => o.value != value).Select(o => Reason(row, o)).Where(w => w != null).Distinct().ToArray();
             if (greyed.Length > 0) { y += high; GUI.Label(new Rect(left, y, room, 22), Small("Greyed out: " + string.Join(", ", greyed))); return y + 18; }
             return y + high;
+        }
+
+        static List<string> Lines(string text, int most)
+        {
+            var lines = new List<string> { "" };
+            foreach (string word in text.Split(' ')) if (lines[lines.Count - 1].Length + word.Length >= most) lines.Add(word); else lines[lines.Count - 1] += (lines[lines.Count - 1] == "" ? "" : " ") + word;
+            return lines;
         }
 
         string Reason(Row row, Option option) { return option.off ?? stuck(row.key, option.value) ?? Locked(option); }

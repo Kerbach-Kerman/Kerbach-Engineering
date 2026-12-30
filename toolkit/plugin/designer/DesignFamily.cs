@@ -8,6 +8,8 @@ namespace KerbachEngineering.Design
     public class Option
     {
         public string value, title, hint, part, off, country;
+        /// <summary>Set: the choice is refused, but it can be clicked and the window then shows this text below the buttons.</summary>
+        public string why;
         public int era = -1;                                    // of Catalog.Eras; for a long list with a search
         public Option(object value, string title, string hint = null, string part = null, string off = null) { this.value = System.Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture); this.title = title; this.hint = hint; this.part = part; this.off = off; }
     }
@@ -17,7 +19,7 @@ namespace KerbachEngineering.Design
     {
         public string key, title, text;                         // text: beside a slider, or alone
         public List<Option> options;
-        public bool search;
+        public bool search, tall, tight;                       // tall: hints on the buttons even if there are more than five; tight: narrow buttons
         public float least, most, step;
     }
 

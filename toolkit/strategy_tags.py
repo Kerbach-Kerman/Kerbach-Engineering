@@ -34,6 +34,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbach_j47 postwar us;         kerbach_avon postwar uk;       kerbach_rd45f postwar ussr;   kerbach_vk1f postwar ussr;    kerbach_welland ww2late uk
         kerbach_jupiter7 interwar uk+de+ussr; kerbach_r1340 interwar us; kerbach_bmw132 ww2early de;  kerbach_m62 ww2early ussr;    kerbach_mercury ww2early uk''',
     gun='''
+        kerbachDesign_gun_ww1 ww1; kerbachDesign_gun_interwar interwar; kerbachDesign_gun_ww2early ww2early; kerbachDesign_gun_ww2late ww2late; kerbachDesign_gun_postwar postwar;
         kerbach_mg17 interwar de;       kerbach_shkas interwar ussr;   kerbach_mg131 ww2early de;    kerbach_ubs ww2early ussr
         kerbach_vickers_s ww2late uk;   kerbach_aden postwar uk;       kerbach_m39 postwar us;       kerbach_nr30 postwar ussr
         kerbach_ww1_vickers ww1 uk;     kerbach_ww1_lmg0815 ww1 de
@@ -72,6 +73,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
     missile='''
         kerbachMissile_fritzx ww2late de; kerbachMissile_azon ww2late us; kerbachMissile_wasserfall ww2late de; kerbachMissile_wasserfall_stand ww2late de; kerbachMissile_lark postwar us; kerbachMissile_lark_stand postwar us; kerbachSight_lotfe7 ww2early de''',
     ammo='''
+        kerbachAmmo_auto ww1;
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late
         kerbachAmmo_57mm ww2late;       kerbachAmmo_75mm ww2late;      kerbachAmmo_120mm postwar''',
@@ -103,10 +105,11 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachRadar_sn2 ww2late de;     kerbachRadar_ai4 ww2early uk+us; kerbachRadar_gneis ww2late ussr
         kerbachRadar_scr720 ww2late us+uk; kerbachRadar_berlin ww2late de; kerbachRadar_wurzburg ww2early de; kerbachRadar_scr584 ww2late us
         kerbachRadar_izumrud postwar ussr; kerbachRadar_fansong postwar ussr; kerbachRadar_ai17 postwar uk; kerbachRadar_e4 postwar us''',
-    # structure and the engine designer's option parts have no role word of their own: era only. A radar's extra aerials are for looks, so they have none either
+    # structure and the designers' option parts have no role word of their own: era only. A radar's extra aerials are for looks, so they have none either
     none='''
         kerbachRadar_ai4_rx ww2early uk+us
         kerbachOption_supercharger1 ww2early; kerbachOption_supercharger2 ww2late; kerbachOption_turbo1 ww2late; kerbachOption_turbo2 postwar; kerbachOption_coolingFlaps ww2early; kerbachOption_coolingFan ww2late; kerbachOption_radiatorChin interwar; kerbachOption_radiatorRing ww2late; kerbachOption_radiatorAway interwar; kerbachOption_propellerMiddle postwar; kerbachOption_contra postwar; kerbachOption_blades1 ww2early; kerbachOption_blades3 interwar; kerbachOption_blades4 ww2early; kerbachOption_blades5 ww2late; kerbachOption_blades6 postwar
+        kerbachOption_gunFlashCone interwar; kerbachOption_gunBrake ww2late; kerbachOption_gunHeavyBarrel ww2early; kerbachOption_gunRoundsAP interwar; kerbachOption_gunRoundsAPI interwar; kerbachOption_gunRoundsMine ww2late
         kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',

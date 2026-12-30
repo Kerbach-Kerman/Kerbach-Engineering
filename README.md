@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**253 parts** so far. Click a heading to open its list.
+**259 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -69,6 +69,19 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Designed Radial Engine (Postwar) |  | Postwar | An engine of your own design, cylinders in a circle. |
 | Designed Upside-Down V Engine (Postwar) |  | Postwar | An engine of your own design, two banks of cylinders that hang below the crankshaft. |
 | Designed V Engine (Postwar) |  | Postwar | An engine of your own design, two banks of cylinders in a V shape. |
+
+</details>
+
+<details>
+<summary><b>Gun designer</b> (5)</summary>
+
+| Part | Country | Era | About |
+| --- | --- | --- | --- |
+| Designed Gun (WWI) |  | WWI | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
+| Designed Gun (Interwar) |  | Interwar | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
+| Designed Gun (Early WWII) |  | WWII, to 1942 | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
+| Designed Gun (Late WWII) |  | WWII, from 1943 | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
+| Designed Gun (Postwar) |  | Postwar | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
 
 </details>
 
@@ -398,11 +411,12 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Ammunition boxes</b> (9)</summary>
+<summary><b>Ammunition boxes</b> (10)</summary>
 
 | Part | About |
 | --- | --- |
 | .303 / 7.92 mm Ammo Box | A steel box with 800 rounds of .303 / 7.92 mm ammunition for every rifle caliber gun: Browning .303, Vickers, Lewis, LMG 08/15, Parabellum, MG 15, MG 17 and ShKAS. |
+| Self-Filling Ammo Box | Fills itself with whatever the guns on your aircraft fire, and shares its room among them so that they all run dry together. |
 | .50 cal Ammo Box | A steel box with 200 rounds of .50 cal ammunition for every .50 cal and 12.7 mm gun: Browning AN/M2, MG 131, Berezin UBS and UBT, Ho-103 and Breda-SAFAT. |
 | 20 mm Ammo Box | A steel box with 120 rounds of 20 mm ammunition for all our 20 mm guns: Hispano, MG 151/20, ShVAK, Type 99, M39 and the M24 of the B-36 turret. |
 | 23x152 mm Ammo Box | A steel box with 45 rounds of 23x152 mm ammunition for the VYa-23. |

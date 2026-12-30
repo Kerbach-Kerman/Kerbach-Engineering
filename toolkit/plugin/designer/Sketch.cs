@@ -43,7 +43,8 @@ namespace KerbachEngineering.Design
     /// <summary>A name in the drawing, shown while its tab is open. at: in the first view.</summary>
     public struct SketchLabel { public string tab, text; public Vector2 at; public SketchLabel(string tab, string text, float x, float y) { this.tab = tab; this.text = text; at = new Vector2(x, y); } }
 
-    public class Sketch { public SketchView side = new SketchView { title = "Side" }, front = new SketchView { title = "Front" }; public List<SketchLabel> labels = new List<SketchLabel>(); }
+    /// <summary>most: window units for a centimetre, at most.</summary>
+    public class Sketch { public float most = 1.4f; public SketchView side = new SketchView { title = "Side" }, front = new SketchView { title = "Front" }; public List<SketchLabel> labels = new List<SketchLabel>(); }
 
     /// <summary>Where a view stands in the window, and how large.</summary>
     public struct Fit

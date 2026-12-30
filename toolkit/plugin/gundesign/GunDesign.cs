@@ -10,7 +10,7 @@ namespace KerbachEngineering.Design
 {
     public class GunFigures { public float rate, hot, ready, spread, kg, cost, turn, up, hits; public int rounds; }
 
-    public class GunDesign
+    public partial class GunDesign
     {
         // ---- tables
         // real calibers: mm, barrel in calibers, m/s, kg of a solid round, kg of filling, rounds per minute, kg of the gun, kg of a whole round. Between them: Between()
@@ -31,13 +31,13 @@ namespace KerbachEngineering.Design
         public const float LargestRing = 2, LargestBall = .6f, ByHand = 120, LargestCaliber = 60;
 
         // ---- choices. Lengths in metres, caliber in mm, barrel in calibers
-        public int era = 3, nx = 1, ny = 1, drum = 60; public float cal = 12.7f, bar = 72, gx = .2f, gy = .2f, ring = 1, tilt = 80; public bool inside = true;
-        public string muz = "cone", cool = "jacket", feed = "belt", mount = "fixed", drive = "elec", belt = "AP,API,INC";     // belt: the order of the rounds
+        public int era = 3, nx = 1, ny = 1, drum = 60, trace = 4; public float cal = 12.7f, bar = 72, gx = .2f, gy = .2f, ring = 1, tilt = 80; public bool inside = true;
+        public string muz = "cone", cool = "jacket", feed = "belt", mount = "fixed", drive = "elec", belt = "AP,API,INC";     // belt: the order of the rounds; trace: every so manieth round glows, 0 = none
 
         static string N(float f) { return f.ToString("0.###", CultureInfo.InvariantCulture); }
         public override string ToString()
         {
-            return "era:" + era + " cal:" + N(cal) + " bar:" + N(bar) + " muz:" + muz + " cool:" + cool + " feed:" + feed + " belt:" + belt + " drum:" + drum + " nx:" + nx + " ny:" + ny + " gx:" + N(gx) + " gy:" + N(gy)
+            return "era:" + era + " cal:" + N(cal) + " bar:" + N(bar) + " muz:" + muz + " cool:" + cool + " feed:" + feed + " belt:" + belt + " drum:" + drum + " trace:" + trace + " nx:" + nx + " ny:" + ny + " gx:" + N(gx) + " gy:" + N(gy)
                 + " mount:" + mount + " ring:" + N(ring) + " drive:" + drive + " crew:" + (inside ? "in" : "out") + " tilt:" + N(tilt);
         }
 
@@ -54,7 +54,7 @@ namespace KerbachEngineering.Design
                     case "muz": d.muz = v; break; case "cool": d.cool = v; break; case "feed": d.feed = v; break; case "belt": d.belt = v; break; case "mount": d.mount = v; break; case "drive": d.drive = v; break; case "crew": d.inside = v != "out"; break;
                     default:
                         if (!number) break;
-                        switch (k) { case "era": d.era = (int)f; break; case "cal": d.cal = f; break; case "bar": d.bar = f; break; case "drum": d.drum = (int)f; break; case "nx": d.nx = (int)f; break; case "ny": d.ny = (int)f; break;
+                        switch (k) { case "era": d.era = (int)f; break; case "cal": d.cal = f; break; case "bar": d.bar = f; break; case "drum": d.drum = (int)f; break; case "trace": d.trace = (int)f; break; case "nx": d.nx = (int)f; break; case "ny": d.ny = (int)f; break;
                             case "gx": d.gx = f; break; case "gy": d.gy = f; break; case "ring": d.ring = f; break; case "tilt": d.tilt = f; break; }
                         break;
                 }
@@ -76,7 +76,7 @@ namespace KerbachEngineering.Design
             muz = One(Muzzles, muz, "plain"); cool = One(Coolings, cool, "bare"); feed = One(Feeds, feed, "belt"); mount = One(Mounts, mount, "fixed"); drive = One(Drives, drive, "elec");
             // explosive rounds need a caliber of 12.5 mm, thin-walled mine shells 20
             var order = belt.Split(',').Where(Rounds.Contains).Select(b => b == "MINE" && cal < 20 ? "HE" : b).Select(b => b == "HE" && cal < 12.5f ? "INC" : b).Take(10).ToArray(); belt = order.Length > 0 ? string.Join(",", order) : "Ball";
-            drum = Mathf.Clamp(drum, 10, DrumMost); gx = Mathf.Clamp(gx, Gap, Gap + .6f); gy = Mathf.Clamp(gy, Rise, Rise + .6f);
+            drum = Mathf.Clamp(drum, 10, DrumMost); trace = trace <= 0 ? 0 : Mathf.Clamp(trace, 1, 10); gx = Mathf.Clamp(gx, Gap, Gap + .6f); gy = Mathf.Clamp(gy, Rise, Rise + .6f);
             if (Closed && !inside && drive == "hand") drive = "elec";
             if (Ringed) ring = Mathf.Clamp(ring, Mathf.Min(Need(mount), LargestRing), LargestRing);
             tilt = Mathf.Clamp(tilt, 10, Steepest);
