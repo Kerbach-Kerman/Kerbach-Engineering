@@ -48,6 +48,8 @@ namespace KerbachQA
                 case "designer runs": return DesignerTests.Works(node, result, report, alive);
                 case "camouflage": return CamouflageTests.Run(node, result, report, alive);
                 case "units": return UnitTests.Run(node, result, report, alive);
+                case "fairings": return FairingTests.Run(node, result, report, alive);
+                case "guided": return GuidedTests.Run(node, result, report, alive);
                 case "dials": return DialTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }
