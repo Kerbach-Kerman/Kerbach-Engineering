@@ -23,10 +23,15 @@ namespace KerbachQA
             Type pre = Crowd.Named("PhysicsRangeExtender.PreSettings"), extender = Crowd.Named("PhysicsRangeExtender.PhysicsRangeExtender");
             object oldRange = Reach.Static(pre, "GlobalRange");
             int oldSync = QualitySettings.vSyncCount, oldRate = Application.targetFrameRate;
+            // detail = bytes: times every method of BDArmory at least that long instead of BDArmory as a whole
+            int detail = (int)FlightTests.Number(node, "detail", 0);
             Meter meter = null;
+            profile = null;
             Tests.Afterwards = () =>
             {
                 if (meter != null) meter.Stop();
+                if (profile != null) profile.Stop();
+                profile = null;
                 QualitySettings.vSyncCount = oldSync;
                 Application.targetFrameRate = oldRate;
                 Crowd.Put(pre, "GlobalRange", oldRange);
@@ -37,7 +42,8 @@ namespace KerbachQA
             // the measurement must not wait for the screen
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            meter = Meter.Start();
+            meter = Meter.Start(detail == 0);
+            if (detail > 0) { profile = Profile.Start("BDArmory", detail, alive); result.Notes.Add(profile.Counted); }
             result.Notes.Add(string.Format("{0}, {1} threads; physics range {2} km; methods timed: {3}", SystemInfo.processorType, SystemInfo.processorCount, oldRange, meter.Counted));
             Vessel anchor = FlightGlobals.ActiveVessel;
             anchor.ActionGroups.SetGroup(KSPActionGroup.Brakes, true);
@@ -55,6 +61,8 @@ namespace KerbachQA
             }
             Tests.LogProblems(report, errors, result);
         }
+
+        static Profile profile;
 
         static IEnumerator Standing(Vessel anchor, List<string> crafts, int[] counts, float seconds, Meter meter, Report.Result result, Report report, Action alive)
         {
@@ -173,6 +181,7 @@ namespace KerbachQA
             var frames = new List<double>();
             yield return null;
             meter.Clear();
+            if (profile != null) Profile.Clear();
             float began = Time.realtimeSinceStartup, game = Time.time;
             while (Time.realtimeSinceStartup - began < seconds)
             {
@@ -188,7 +197,8 @@ namespace KerbachQA
             own.Notes.Add(string.Format("{0} craft of more than one part, {1} parts, {2} of {3} vessels in physics", crafts, parts, alivePhysics, loaded.Count));
             own.Notes.Add(string.Format("physics step: mean {0:0.00} ms, 95% under {1:0.00}, longest {2:0.0}; of the mean {3:0.00} are programs (KSP and mods) and {4:0.00} are Unity's joints and collisions",
                 step, High(meter.Steps), meter.Steps.Max(), scripts, step - scripts));
-            own.Notes.Add(string.Format("within a step: BDArmory {0:0.00} ms ({1:0}%), KSP's air and heat (FlightIntegrator) {2:0.00} ms ({3:0}%), our own plugins {4:0.00} ms ({5:0}%)",
+            if (profile != null) own.Notes.AddRange(profile.Told(steps, 25));
+            else own.Notes.Add(string.Format("within a step: BDArmory {0:0.00} ms ({1:0}%), KSP's air and heat (FlightIntegrator) {2:0.00} ms ({3:0}%), our own plugins {4:0.00} ms ({5:0}%)",
                 meter.InStep(0) / steps, 100 * meter.InStep(0) / steps / step, meter.InStep(2) / steps, 100 * meter.InStep(2) / steps / step, meter.InStep(1) / steps, 100 * meter.InStep(1) / steps / step));
             double frame = frames.Average();
             own.Notes.Add(string.Format("picture: mean {0:0.0} ms ({1:0} a second), 95% under {2:0.0}; {3:0.0} steps in each, {4:0.0} ms are not physics, of these BDArmory {5:0.0} and our own plugins {6:0.0}",
@@ -238,10 +248,11 @@ namespace KerbachQA
         public double InStep(int group) { return clocks[group].InStep * ms; }
         public double Outside(int group) { return (clocks[group].Ticks - clocks[group].InStep) * ms; }
 
-        public static Meter Start()
+        public static Meter Start(bool wrap)
         {
             var meter = new GameObject("KerbachQA meter").AddComponent<Meter>();
-            meter.Wrap();
+            if (wrap) meter.Wrap();
+            else meter.Counted = "none by the step clock";
             TimingManager.FixedUpdateAdd(TimingManager.TimingStage.ObscenelyEarly, meter.First);
             TimingManager.FixedUpdateAdd(TimingManager.TimingStage.BetterLateThanNever, meter.Last);
             meter.StartCoroutine(meter.AfterPhysics());
