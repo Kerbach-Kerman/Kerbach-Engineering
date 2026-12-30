@@ -1,6 +1,7 @@
 // Takes a craft from the runway up into the air, level and heading east over the sea, and holds it there as if on a string.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -17,8 +18,11 @@ namespace KerbachQA
             const int steps = 150;
             int parts = vessel.parts.Count;
             // a jump of 100 m looks like a crash to KSP when the ground lies in between, and like great speed to its heat
-            bool bypass = CollisionEnhancer.bypass, heat = CheatOptions.IgnoreMaxTemperature;
-            CollisionEnhancer.bypass = CheatOptions.IgnoreMaxTemperature = true;
+            // (its own switch, bypass, did not help; KSPCommunityFixes has its own version of that code)
+            bool heat = CheatOptions.IgnoreMaxTemperature;
+            CheatOptions.IgnoreMaxTemperature = true;
+            List<CollisionEnhancer> guards = vessel.parts.SelectMany(p => p.GetComponents<CollisionEnhancer>()).Where(g => g.enabled).ToList();
+            foreach (CollisionEnhancer g in guards) g.enabled = false;
             try
             {
             for (int i = 1; i <= steps; i++)
@@ -37,8 +41,12 @@ namespace KerbachQA
             foreach (Part p in vessel.parts) if (p.rb != null && (free == null || !free(p))) p.rb.constraints = RigidbodyConstraints.FreezeAll;
             for (int i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
             }
-            finally { CollisionEnhancer.bypass = bypass; CheatOptions.IgnoreMaxTemperature = heat; }
-            if (vessel == null || vessel.parts.Count != parts) { result.Fail("test: parts were lost on the way up"); yield break; }
+            finally
+            {
+                CheatOptions.IgnoreMaxTemperature = heat;
+                foreach (CollisionEnhancer g in guards) if (g != null) { Reach.Set(g, "lastPos", g.transform.position); g.enabled = true; }
+            }
+            if (vessel == null || vessel.parts.Count != parts) { result.Fail("test: parts were lost on the way up; left: " + (vessel == null ? "none" : string.Join(", ", vessel.parts.Select(p => p.partInfo.name).ToArray()))); yield break; }
             result.Notes.Add(string.Format("held {0:0} m up", vessel.altitude));
         }
 

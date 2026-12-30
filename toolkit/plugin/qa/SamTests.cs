@@ -66,11 +66,16 @@ namespace KerbachQA
                 if (Mathf.Abs(nose - rise) > 2) result.Fail("the rail points " + nose.ToString("0.0") + " degrees above level instead of " + rise);
                 List<Renderer> shown = one.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r is MeshRenderer).ToList();
                 if (shown.Count == 0) { result.Fail("no missile is shown on the stand"); continue; }
-                Bounds box = shown[0].bounds;
-                foreach (Renderer r in shown) box.Encapsulate(r.bounds);
-                RaycastHit ground;
-                if (Physics.Raycast(box.center + up * 30, -up, out ground, 100, 1 << 15))
-                    result.Notes.Add(string.Format("the missile shown reaches from {0:0.00} to {1:0.00} m above the ground", Vector3.Dot(box.center - ground.point, up) - Reaches(box, up), Vector3.Dot(box.center - ground.point, up) + Reaches(box, up)));
+                // from the stand's own foot, by the corners of every mesh
+                float low = float.MaxValue, high = float.MinValue;
+                foreach (MeshFilter f in shown.Select(r => r.GetComponent<MeshFilter>()).Where(f => f != null && f.sharedMesh != null))
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Vector3 corner = f.sharedMesh.bounds.center + Vector3.Scale(f.sharedMesh.bounds.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
+                        float at = Vector3.Dot(f.transform.TransformPoint(corner) - stand.transform.position, stand.transform.up);
+                        low = Mathf.Min(low, at); high = Mathf.Max(high, at);
+                    }
+                result.Notes.Add(string.Format("the missile shown reaches from {0:0.00} to {1:0.00} m above the stand's foot", low, high));
             }
             yield return new WaitForEndOfFrame();
             string name = "launch_" + missile.name;
@@ -190,9 +195,6 @@ namespace KerbachQA
             if (gone != null && gone.State != PartStates.DEAD) result.Fail("the missile still flew after 150 s");
             if (nearest > 60) result.Fail("the missile passed the aircraft at " + nearest.ToString("0") + " m");
         }
-
-        // half the box's length along a direction
-        static float Reaches(Bounds box, Vector3 way) { return Mathf.Abs(way.x) * box.extents.x + Mathf.Abs(way.y) * box.extents.y + Mathf.Abs(way.z) * box.extents.z; }
 
         static AvailablePart Named(string name)
         {
