@@ -68,7 +68,7 @@ namespace KerbachQA
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.None;
             vessel.IgnoreGForces(20);
             Still(vessel);
-            vessel.SetWorldVelocity(vessel.ReferenceTransform.up * speed);
+            Go(vessel, vessel.ReferenceTransform.up * speed);
         }
 
         // back to level flight, nose to the east
@@ -79,6 +79,10 @@ namespace KerbachQA
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero;
         }
 
+        // A true speed over the ground. Above 750 m/s KSP moves the world past the craft instead (Krakensbane) and SetWorldVelocity sets only the rest:
+        // one jerk of a joint on the way up was enough, and the craft that seemed to stand still flew on at that speed until it burnt or broke.
+        public static void Go(Vessel vessel, Vector3d speed) { vessel.SetWorldVelocity(speed - Krakensbane.GetFrameVelocity()); }
+
         // the jumps look like a flight at 1000 m/s, which leaves the skin glowing when they end
         public static void Cool(Vessel vessel)
         {
@@ -87,7 +91,7 @@ namespace KerbachQA
 
         static void Still(Vessel vessel)
         {
-            vessel.SetWorldVelocity(Vector3d.zero);
+            Go(vessel, Vector3d.zero);
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero;
         }
 
