@@ -481,13 +481,29 @@ namespace KerbachQA
             if (g.Hot > 0 && (g.Ready < 0 || Mathf.Abs(g.Ready - g.Hot - ready) > .15f * ready)) result.Fail(g.Name + "cools in " + (g.Ready < 0 ? "?" : (g.Ready - g.Hot).ToString("0.0")) + " s, the window says " + ready.ToString("0.0"));
             if (g.Held) result.Fail(g.Name + "did not overheat, the window says after " + hot.ToString("0.0") + " s");
             // All barrels fire the same round at the same moment, and a shell may be credited to the barrel beside its own: so the belt is judged volley by volley.
+            // Only shells first seen at a muzzle count: a shell already far away can look new too. BDArmory moves the belt on without a shot
+            // when a gun comes due less than 0.0001 s before a step, so a round may now and then be left out; the shares of the rounds must stay right.
             string[] order = Rounds(g.Design);
-            List<List<Shot>> volleys = g.Shots.GroupBy(s => s.At).OrderBy(v => v.Key).Select(v => v.ToList()).ToList();
-            int mixed = volleys.Count(v => v.Any(s => s.Round != v[0].Round)), wrong = volleys.Where((v, i) => v[0].Round != order[i % order.Length]).Count();
-            result.Notes.Add(g.Name + "belt " + string.Join(" ", volleys.Take(8).Select(v => v[0].Round + (v.Any(s => s.Tracer) ? "*" : "") + " x" + v.Count).ToArray()) + " (* = tracer); " + wrong + " of " + volleys.Count + " volleys out of order, " + mixed + " mixed");
-            if (wrong + mixed > 0) result.Fail(g.Name + wrong + " of " + volleys.Count + " volleys are not in the belt's order, " + mixed + " are mixed");
-            int trace = (int)Reach.Get(g.Design, "trace"), lit = g.Shots.Count(s => s.Tracer), should = trace == 0 ? 0 : g.Shots.Count / trace;
-            result.Notes.Add(g.Name + lit + " tracers among " + g.Shots.Count + " rounds, one in " + trace + " wanted");
+            List<Shot> shots = g.Shots.Where(s => s.Barrel >= 0).ToList();
+            List<List<Shot>> volleys = shots.GroupBy(s => s.At).OrderBy(v => v.Key).Select(v => v.ToList()).ToList();
+            int mixed = volleys.Count(v => v.Any(s => s.Round != v[0].Round)), at = 0, skipped = 0;
+            foreach (List<Shot> v in volleys)
+            {
+                int ahead = 0;
+                while (ahead < order.Length && order[(at + ahead) % order.Length] != v[0].Round) ahead++;
+                if (ahead > 0) skipped++;
+                at = (at + ahead + 1) % order.Length;
+            }
+            result.Notes.Add(g.Name + "belt " + string.Join(" ", volleys.Take(8).Select(v => v[0].Round + (v.Any(s => s.Tracer) ? "*" : "") + " x" + v.Count).ToArray()) + " (* = tracer); a round left out before " + skipped + " of " + volleys.Count + " volleys, " + mixed + " mixed, " + (g.Shots.Count - shots.Count) + " shells first seen away from the muzzles");
+            if (mixed > 0) result.Fail(g.Name + mixed + " of " + volleys.Count + " volleys are mixed");
+            if (skipped > volleys.Count / 3) result.Fail(g.Name + "a round of the belt is left out before " + skipped + " of " + volleys.Count + " volleys");
+            foreach (string kind in order.Distinct())
+            {
+                float want = order.Count(o => o == kind) / (float)order.Length, got = volleys.Count(v => v[0].Round == kind) / (float)Mathf.Max(1, volleys.Count);
+                if (volleys.Count >= 12 && Mathf.Abs(got - want) > .1f) result.Fail(g.Name + string.Format("{0} is {1:0} % of the rounds instead of {2:0} %", kind, 100 * got, 100 * want));
+            }
+            int trace = (int)Reach.Get(g.Design, "trace"), lit = shots.Count(s => s.Tracer), should = trace == 0 ? 0 : shots.Count / trace;
+            result.Notes.Add(g.Name + lit + " tracers among " + shots.Count + " rounds, one in " + trace + " wanted");
             if (Mathf.Abs(lit - should) > g.Barrels.Length) result.Fail(g.Name + lit + " tracers instead of " + should);
             bool explosive = ((string[])Reach.Get(g.Design, "Order")).Any(k => k == "HE" || k == "MINE");
             int bangs = exploded.Where(e => Mathf.Abs(e.Key - cal) < .3f).Sum(e => e.Value);

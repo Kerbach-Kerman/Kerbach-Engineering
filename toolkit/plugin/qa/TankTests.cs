@@ -49,6 +49,7 @@ namespace KerbachQA
             if (box == null || gun == null) { result.Fail("test: box or gun is missing"); yield break; }
             PartModule armor = Reach.Module(box, "KerbachTestFaceArmor"), tracker = Reach.Module(box, "HitpointTracker");
             if (armor == null || tracker == null) { result.Fail("the box has no " + (armor == null ? "KerbachTestFaceArmor" : "HitpointTracker")); yield break; }
+            if ((bool)Reach.Get(tracker, "ArmorPanel")) { result.Fail("BDArmory takes the box for a plain armor panel (its name holds \"armor\"), so hits cost it no hit points"); yield break; }
             box.decouple(0);
             yield return new WaitForSeconds(2);
             if (box.vessel == own) { result.Fail("test: the box did not part from the hull"); yield break; }
