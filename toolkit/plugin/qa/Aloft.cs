@@ -15,20 +15,30 @@ namespace KerbachQA
             CelestialBody body = vessel.mainBody;
             double latitude = vessel.latitude, longitude = vessel.longitude, from = vessel.altitude, east = along / (body.Radius * Math.PI / 180);
             const int steps = 150;
+            int parts = vessel.parts.Count;
+            // a jump of 100 m looks like a crash to KSP when the ground lies in between, and like great speed to its heat
+            bool bypass = CollisionEnhancer.bypass, heat = CheatOptions.IgnoreMaxTemperature;
+            CollisionEnhancer.bypass = CheatOptions.IgnoreMaxTemperature = true;
+            try
+            {
             for (int i = 1; i <= steps; i++)
             {
                 alive();
                 if (vessel == null || vessel.state == Vessel.State.DEAD) { result.Fail("test: the craft broke up on its way up"); yield break; }
-                double t = i / (double)steps;
+                // first up, clear of the hills, then along
+                double t = i / (double)steps, high = Math.Min(1, t * 2), far = Math.Max(0, t * 2 - 1);
                 vessel.IgnoreGForces(10);
                 vessel.SetRotation(Level(vessel, pitch, bank));
-                vessel.SetPosition(body.GetWorldSurfacePosition(latitude, longitude + t * east, from + t * height));
+                vessel.SetPosition(body.GetWorldSurfacePosition(latitude, longitude + far * east, from + high * height));
                 Still(vessel);
                 yield return new WaitForFixedUpdate();
             }
             vessel.Landed = false;
             foreach (Part p in vessel.parts) if (p.rb != null && (free == null || !free(p))) p.rb.constraints = RigidbodyConstraints.FreezeAll;
             for (int i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
+            }
+            finally { CollisionEnhancer.bypass = bypass; CheatOptions.IgnoreMaxTemperature = heat; }
+            if (vessel == null || vessel.parts.Count != parts) { result.Fail("test: parts were lost on the way up"); yield break; }
             result.Notes.Add(string.Format("held {0:0} m up", vessel.altitude));
         }
 

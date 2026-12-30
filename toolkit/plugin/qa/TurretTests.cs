@@ -107,7 +107,8 @@ namespace KerbachQA
             {
                 Transform who = heads[p];
                 if (who == null) continue;
-                float turned = Vector3.Angle(before[p], p.transform.InverseTransformDirection(who.forward));
+                // round the turret's own axis: under a belly the gunner looks up to 45 degrees down, so the plain angle between the two looks is smaller
+                float turned = Mathf.Abs(Vector3.SignedAngle(Vector3.ProjectOnPlane(before[p], Vector3.up), Vector3.ProjectOnPlane(p.transform.InverseTransformDirection(who.forward), Vector3.up), Vector3.up));
                 results[p].Notes.Add("turned by 90 degrees, the gunner turned by " + turned.ToString("0"));
                 if (Mathf.Abs(turned - 90) > 6) results[p].Fail("the gunner turned by " + turned.ToString("0") + " degrees when the turret turned by 90");
             }
