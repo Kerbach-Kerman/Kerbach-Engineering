@@ -498,8 +498,8 @@ namespace KerbachQA
             foreach (AttachNode own in engine.attachNodes.Where(n => n.attachedPart != null))
             {
                 float way = own.id == "top" ? 1 : -1;
-                float[] theirs = MountTests.Outline(own.attachedPart.FindModelComponents<MeshFilter>(), engine.transform.worldToLocalMatrix, own.position, own.position.y + way * .004f);
-                float[] ours = MountTests.Outline(engine.FindModelComponents<MeshFilter>(), engine.transform.worldToLocalMatrix, own.position, own.position.y - way * .004f);
+                Func<Part, float, float[]> at = (p, away) => MountTests.Outline(p.FindModelComponents<MeshFilter>(), engine.transform.worldToLocalMatrix, own.position, own.position.y + way * away);
+                float[] theirs = at(own.attachedPart, .004f), ours = at(engine, -.004f), theirs2 = at(own.attachedPart, .008f), ours2 = at(engine, -.008f);
                 int none = ours.Where((r, i) => r <= 0 || theirs[i] <= 0).Count();
                 float[] off = ours.Select((r, i) => r - theirs[i]).ToArray();
                 result.Notes.Add(string.Format("{0}, joint {1}: skin against the neighbour's, mean {2:0.0} mm, most {3:0.0} mm outside and {4:0.0} mm inside{5}", when, own.id,
@@ -508,7 +508,9 @@ namespace KerbachQA
                 if (Get(design, "cover") == "2" || own.id == "bottom" && Get(design, "at") == "mid")
                 {
                     // one pipe that crosses the joint is no fault, a step along the edge is
-                    int bad = off.Count(o => Mathf.Abs(o) > .005f);
+                    // a cone as steep as the plain tail's is off by its slope 4 mm away: there, carry both lines on to the joint
+                    int bad = off.Where((o, i) => Mathf.Abs(o) > .005f && Mathf.Abs(2 * ours[i] - ours2[i] - 2 * theirs[i] + theirs2[i]) > .005f).Count();
+                    result.Notes.Add(string.Format("carried on to the joint {0}: mean {1:0.0} mm", own.id, ours.Select((r, i) => Mathf.Abs(2 * r - ours2[i] - 2 * theirs[i] + theirs2[i])).Average() * 1000));
                     if (bad > off.Length / 8) result.Fail(string.Format("joint {0}: more than 5 mm off in {1} of {2} directions", own.id, bad, off.Length));
                 }
                 // without a cowling only the feet of the mount reach out

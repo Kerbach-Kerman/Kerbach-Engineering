@@ -171,6 +171,12 @@ namespace KerbachQA
             if (check != null) check();
             Photo.Screen(Path.Combine(report.Folder, name + ".jpg"));
             result.Pictures.Add(name + ".jpg");
+            // and down at the panel
+            Reach.Set(InternalCamera.Instance, "currentPitch", 35f);
+            yield return null; yield return null;
+            yield return new WaitForEndOfFrame();
+            Photo.Screen(Path.Combine(report.Folder, name + "_panel.jpg"));
+            result.Pictures.Add(name + "_panel.jpg");
             GameEvents.onShowUI.Fire();
         }
 

@@ -15,7 +15,8 @@ namespace KerbachQA
         // A new fitting through the plugin's own AddFitting; kind 0 window, 1 bubble, 2 turret spot. Gives its number.
         public static int Add(PartModule shape, int kind, float place, float at, bool both, bool gun)
         {
-            object fitting = Reach.CallStatic(WindowTests.Find("Fitting"), "New", kind);
+            // the engines' plugin has a class of that name too: take the one that belongs to this shape
+            object fitting = Reach.CallStatic(shape.GetType().Assembly.GetTypes().First(t => t.Name == "Fitting"), "New", kind);
             Reach.Set(fitting, "place", place);
             Reach.Set(fitting, "at", at);
             Reach.Set(fitting, "both", both);

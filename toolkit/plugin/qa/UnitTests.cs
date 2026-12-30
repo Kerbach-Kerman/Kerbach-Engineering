@@ -50,7 +50,8 @@ namespace KerbachQA
             yield return Still(drums, high);
             yield return WindowTests.Shoot(report, high, "units_feet", report.ErrorCount);
             Choose(Heights, "Metres");
-            yield return null;
+            // the drums show the new unit one frame later
+            yield return null; yield return null; yield return null;
             yield return Height(drums, vessel, "metres on the runway", false, high);
             if (altimeter.tumbler != drums) high.Fail("KSP did not get its drums back with metres");
             yield return WindowTests.Shoot(report, high, "units_metres", report.ErrorCount);
@@ -72,7 +73,7 @@ namespace KerbachQA
                 altimeter.SetModeTumbler(AltimeterDisplayState.ASL);
                 if (i == heights.Length - 1) yield return WindowTests.Shoot(report, high, "units_high", report.ErrorCount);
                 Choose(Heights, "Metres");
-                yield return null;
+                yield return null; yield return null; yield return null;
                 yield return Height(drums, vessel, "metres at " + heights[i] + " m", false, high);
                 if (i == 0) yield return Speed(vessel, report, fast, alive);
             }

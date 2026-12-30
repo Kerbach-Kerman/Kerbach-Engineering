@@ -28,7 +28,8 @@ namespace KerbachQA
                 if (result.Problems.Count > 0) continue;
                 Part part = EditorLogic.fetch.ship.parts[0];
                 var paint = new Paint(part);
-                var sheet = new Photo.Sheet(sets.Length + 1, 1);
+                float first = 0;
+                var sheet = new Photo.Sheet(sets.Length + 2, 1);
                 for (int i = 0; i <= sets.Length; i++)
                 {
                     bool recolored = i == sets.Length;
@@ -42,7 +43,7 @@ namespace KerbachQA
                         alive();
                         yield return null;
                         longest = Mathf.Max(longest, Time.unscaledDeltaTime);
-                        if (worn < 0 && Skin(part).sharedMaterial.name.StartsWith(Own)) worn = Time.realtimeSinceStartup - from;
+                        if (worn < 0 && Dressed(part)) worn = Time.realtimeSinceStartup - from;
                     }
                     string name = recolored ? set + " in red" : set;
                     if (i == 0) { if (worn >= 0) result.Fail(name + " wears the camouflage"); }
@@ -51,6 +52,7 @@ namespace KerbachQA
                     if (longest > .25f) result.Fail(string.Format("{0}: one frame took {1:0} ms", name, longest * 1000));
                     yield return new WaitForEndOfFrame();
                     Photo.Look seen = sheet.Take(part, i, 0);
+                    if (i == 0) first = seen.Brightness;
                     foreach (string p in seen.Problems) result.Fail(name + ": " + p);
                     result.Notes.Add(string.Format("{0}: brightness {1:0.00}", name, seen.Brightness));
                     if (i > 0 && (seen.Brightness > .75f || seen.Brightness < .04f)) result.Fail(name + ": much too bright or black");
@@ -58,11 +60,15 @@ namespace KerbachQA
                 // and back
                 paint.Set(paint.Names.IndexOf(sets[0]));
                 yield return new WaitForSecondsRealtime(1);
-                if (Skin(part).sharedMaterial.name.StartsWith(Own)) result.Fail("back in " + sets[0] + " it still wears the camouflage");
+                if (Dressed(part)) result.Fail("back in " + sets[0] + " it still wears the camouflage");
+                yield return new WaitForEndOfFrame();
+                float again = sheet.Take(part, sets.Length + 1, 0).Brightness;
+                result.Notes.Add("back in " + sets[0] + ": brightness " + again.ToString("0.00") + ", at first " + first.ToString("0.00") + "; picture " + (Skin(part).sharedMaterial.mainTexture == null ? "none" : Skin(part).sharedMaterial.mainTexture.name));
+                if (Mathf.Abs(again - first) > .03f) result.Fail("back in " + sets[0] + " it does not look as before");
                 string file = "camo_" + info.name + ".jpg";
                 sheet.Save(Path.Combine(report.Folder, file));
                 result.Pictures.Add(file);
-                result.Notes.Add("from the left: " + string.Join(", ", sets) + ", the last _Paint set in red");
+                result.Notes.Add("from the left: " + string.Join(", ", sets) + ", the last _Paint set in red, back to the first");
                 Tests.LogProblems(report, errors, result);
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
@@ -84,7 +90,7 @@ namespace KerbachQA
             List<Part> parts = Shapes(EditorLogic.fetch.ship.parts);
             foreach (Part p in parts) { var paint = new Paint(p); if (paint.Names.Contains(set)) paint.Set(paint.Names.IndexOf(set)); }
             float from = Time.realtimeSinceStartup, longest = 0;
-            while (Time.realtimeSinceStartup - from < 8 && parts.Any(p => !Skin(p).sharedMaterial.name.StartsWith(Own))) { alive(); yield return null; longest = Mathf.Max(longest, Time.unscaledDeltaTime); }
+            while (Time.realtimeSinceStartup - from < 8 && parts.Any(p => !Dressed(p))) { alive(); yield return null; longest = Mathf.Max(longest, Time.unscaledDeltaTime); }
             result.Notes.Add(string.Format("{0} parts painted after {1:0.0} s, longest frame {2:0} ms, {3} of them in mirrored pairs", parts.Count, Time.realtimeSinceStartup - from, longest * 1000, parts.Count(p => p.symmetryCounterparts.Count > 0)));
             yield return new WaitForSecondsRealtime(1);
             foreach (Part p in parts) Worn(p, "hangar, " + p.partInfo.name, result, false);
@@ -113,6 +119,8 @@ namespace KerbachQA
 
         static PartModule Shape(Part part) { return part.Modules.Cast<PartModule>().FirstOrDefault(m => m.Fields["paintPlace"] != null); }
         static List<Part> Shapes(IEnumerable<Part> parts) { return parts.Where(p => p != null && Shape(p) != null && Skin(p) != null).ToList(); }
+        // Textures Unlimited goes on with a copy of the material before, name and all, so only the picture tells
+        static bool Dressed(Part part) { Texture t = Skin(part).sharedMaterial.mainTexture; return t != null && t.name == Own; }
         static Renderer Skin(Part part) { Transform t = part.FindModelTransform("Skin"); return t == null ? null : t.GetComponent<Renderer>(); }
 
         // a craft may hold two parts with one number only if it is broken, so the number names the part
