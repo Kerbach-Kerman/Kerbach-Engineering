@@ -21,6 +21,9 @@ namespace KerbachQA
             Directory.CreateDirectory(folder);
             File.WriteAllText(marker, "Made by KerbachQA, overwritten by every test run.");
 
+            // KSP takes craft that stand in the flight it leaves into the next save, where their crews don't exist: that broke every one of them
+            if (HighLogic.LoadedSceneIsFlight) { Remove(v => v != FlightGlobals.ActiveVessel); yield return null; }
+
             Game game = GamePersistence.CreateNewGame(Save, Game.Modes.SANDBOX,
                 GameParameters.GetDefaultParameters(Game.Modes.SANDBOX, GameParameters.Preset.Normal),
                 "Squad/Flags/default", GameScenes.SPACECENTER, EditorFacility.SPH);
@@ -35,7 +38,18 @@ namespace KerbachQA
             game.Start();
             while (HighLogic.LoadedScene != GameScenes.SPACECENTER || HighLogic.LoadedSceneIsFlight) yield return null;
             yield return new WaitForSecondsRealtime(3);
+            Remove(v => true);
+            yield return null;
+            HighLogic.CurrentGame.flightState.protoVessels.RemoveAll(p => p.vesselType != VesselType.SpaceObject);
+            GamePersistence.SaveGame("persistent", Save, SaveMode.OVERWRITE);
             ClearPopups();
+        }
+
+        static void Remove(Func<Vessel, bool> which)
+        {
+            if (FlightGlobals.fetch == null) return;
+            foreach (Vessel v in FlightGlobals.Vessels.ToList())
+                if (v != null && v.vesselType != VesselType.SpaceObject && which(v)) v.Die();
         }
 
         // Toolbar Controller's welcome window would stand in the pictures too.
@@ -74,8 +88,15 @@ namespace KerbachQA
                         if (free != null) part.AddCrewToSeat(free, i);
                     }
             FlightDriver.StartWithNewLaunch(craft, "Squad/Flags/default", "Runway", crew);
+            float began = Time.realtimeSinceStartup;
             while (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null
-                   || FlightGlobals.ActiveVessel.packed) yield return null;
+                   || FlightGlobals.ActiveVessel.packed)
+            {
+                if (Time.realtimeSinceStartup - began > 180) throw new Exception("test: the craft on the runway did not come to life in 180 s");
+                yield return null;
+            }
+            int others = FlightGlobals.Vessels.Count(v => v != null && v != FlightGlobals.ActiveVessel && v.vesselType != VesselType.SpaceObject);
+            if (others > 0) Debug.LogWarning("[KerbachQA] " + others + " vessels besides the craft on the runway");
         }
     }
 }

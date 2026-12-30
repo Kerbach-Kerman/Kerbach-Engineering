@@ -17,7 +17,9 @@ namespace KerbachQA
             public Vessel Craft;
             public List<string> Parts;
             public Vector3 Roof;                 // the craft's own direction that points up while it hangs level
-            public bool Placed, Touched;
+            public bool Placed, Touched, Gone;
+            public float Lean;
+            public List<string> Lost = new List<string>();
             public float Took;
             public double TouchedAt, Hop;        // height at the first touch, and how far it rose above that later
             public float Fastest, After;         // fastest part from the first touch on, and once BDArmory had let go
@@ -95,6 +97,7 @@ namespace KerbachQA
                         Crowd.Lean(fresh);        // as BDArmory's spawner does: level with the ground below
                         yield return Crowd.Hold(fresh, 1, alive);
                         yield return Place(sets, alive);
+                        foreach (Set s in sets) End(s);        // now, for the next five replace these
                         if (done == 0) yield return FlightTests.Screen(report, own, "setdown_" + place + "_" + speed + "_" + Path.GetFileNameWithoutExtension(craft));
                         all.AddRange(sets);
                     }
@@ -139,6 +142,15 @@ namespace KerbachQA
             }
         }
 
+        static void End(Set s)
+        {
+            s.Gone = s.Craft == null || s.Craft.state == Vessel.State.DEAD;
+            if (s.Gone) return;
+            s.Lost = s.Parts.ToList();
+            foreach (Part p in s.Craft.parts) s.Lost.Remove(p.partInfo.name);
+            s.Lean = Vector3.Angle(s.Craft.transform.rotation * s.Roof, Crowd.Normal(s.Craft));
+        }
+
         static void Judge(List<Set> sets, Report.Result own)
         {
             if (sets.Count == 0) { own.Fail("test: nothing was set down"); return; }
@@ -147,13 +159,10 @@ namespace KerbachQA
             var leans = new List<float>();
             foreach (Set s in sets)
             {
-                if (s.Craft == null || s.Craft.state == Vessel.State.DEAD) { gone++; continue; }
-                List<string> left = s.Parts.ToList();
-                foreach (Part p in s.Craft.parts) left.Remove(p.partInfo.name);
-                if (left.Count > 0) { broken++; lost.AddRange(left); }
-                float lean = Vector3.Angle(s.Craft.transform.rotation * s.Roof, Crowd.Normal(s.Craft));
-                leans.Add(lean);
-                if (lean > 45) over++;
+                if (s.Gone) { gone++; continue; }
+                if (s.Lost.Count > 0) { broken++; lost.AddRange(s.Lost); }
+                leans.Add(s.Lean);
+                if (s.Lean > 45) over++;
                 if (!s.Placed || s.Took > 30) late++;
             }
             float[] fast = sets.Select(s => s.Fastest).OrderBy(x => x).ToArray(), after = sets.Select(s => s.After).OrderBy(x => x).ToArray(), took = sets.Where(s => s.Placed).Select(s => s.Took).OrderBy(x => x).ToArray();
