@@ -11,11 +11,11 @@ namespace KerbachQA
     {
         // along: metres to the east on the way up, negative to the west, where land is
         // free: parts that may move on their joints and fall, such as bombs
-        public static IEnumerator Lift(Vessel vessel, float height, float pitch, Func<Part, bool> free, Report.Result result, Action alive, float bank = 0, float along = 3000)
+        // steps: how many jumps; exact: every part goes to its own place on the craft at every jump. Without it KSP left a guided bomb a jump behind and its joint broke.
+        public static IEnumerator Lift(Vessel vessel, float height, float pitch, Func<Part, bool> free, Report.Result result, Action alive, float bank = 0, float along = 3000, int steps = 150, bool exact = false)
         {
             CelestialBody body = vessel.mainBody;
             double latitude = vessel.latitude, longitude = vessel.longitude, from = vessel.altitude, east = along / (body.Radius * Math.PI / 180);
-            const int steps = 150;
             int parts = vessel.parts.Count;
             // a jump of 100 m looks like a crash to KSP when the ground lies in between, and like great speed to its heat
             // (its own switch, bypass, did not help; KSPCommunityFixes has its own version of that code)
@@ -23,6 +23,10 @@ namespace KerbachQA
             CheatOptions.IgnoreMaxTemperature = true;
             List<CollisionEnhancer> guards = vessel.parts.SelectMany(p => p.GetComponents<CollisionEnhancer>()).Where(g => g.enabled).ToList();
             foreach (CollisionEnhancer g in guards) g.enabled = false;
+            List<PartJoint> joints = exact ? vessel.parts.Select(p => p.attachJoint).Where(j => j != null).ToList() : new List<PartJoint>();
+            foreach (PartJoint j in joints) j.SetUnbreakable(true, false);
+            float worst = 0;
+            string off = "";
             try
             {
             for (int i = 1; i <= steps; i++)
@@ -33,9 +37,15 @@ namespace KerbachQA
                 double t = i / (double)steps, high = Math.Min(1, t * 2), far = Math.Max(0, t * 2 - 1);
                 vessel.IgnoreGForces(10);
                 vessel.SetRotation(Level(vessel, pitch, bank));
-                vessel.SetPosition(body.GetWorldSurfacePosition(latitude, longitude + far * east, from + high * height));
+                Vector3d place = body.GetWorldSurfacePosition(latitude, longitude + far * east, from + high * height);
+                if (exact) vessel.SetPosition(place, true); else vessel.SetPosition(place);
                 Still(vessel);
                 yield return new WaitForFixedUpdate();
+                if (exact && vessel != null) foreach (Part p in vessel.parts)
+                {
+                    float strays = (p.transform.position - (vessel.vesselTransform.position + vessel.vesselTransform.rotation * p.orgPos)).magnitude;
+                    if (strays > worst) { worst = strays; off = string.Format("{0} strayed {1:0.00} m at jump {2} (significance {3}, moves with {4})", p.partInfo.name, strays, i, p.physicalSignificance, p.transform.parent == null ? "nothing" : p.transform.parent.name); }
+                }
             }
             vessel.Landed = false;
             foreach (Part p in vessel.parts) if (p.rb != null && (free == null || !free(p))) p.rb.constraints = RigidbodyConstraints.FreezeAll;
@@ -44,6 +54,8 @@ namespace KerbachQA
             finally
             {
                 CheatOptions.IgnoreMaxTemperature = heat;
+                foreach (PartJoint j in joints) if (j != null) j.SetUnbreakable(false, false);
+                if (worst > .05f) result.Notes.Add("test: on the way up " + off);
                 foreach (CollisionEnhancer g in guards) if (g != null) { Reach.Set(g, "lastPos", g.transform.position); g.enabled = true; }
             }
             if (vessel == null || vessel.parts.Count != parts) { result.Fail("test: parts were lost on the way up; left: " + (vessel == null ? "none" : string.Join(", ", vessel.parts.Select(p => p.partInfo.name).ToArray()))); yield break; }

@@ -64,7 +64,7 @@ namespace KerbachQA
             PartModule camera = own == null ? null : Reach.Module(own, "ModuleTargetingCamera");
             if (load == null || manager == null || camera == null) { result.Fail("test: the craft has no " + (load == null ? "bomb" : manager == null ? "weapon manager" : "bomb sight")); yield break; }
             yield return new WaitForSeconds(3);
-            yield return Aloft.Lift(vessel, height, 0, null, result, alive, 0, -12000);
+            yield return Aloft.Lift(vessel, height, 0, null, result, alive, 0, -12000, 1200, true);
             if (vessel == null || result.Problems.Count > 0) yield break;
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.None;
             for (int i = 0; i < 100; i++) { Fly(vessel); yield return new WaitForFixedUpdate(); }

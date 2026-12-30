@@ -95,6 +95,7 @@ namespace KerbachQA
             if (enemy != null) Reach.Call(enemy, "SetTeamByName", "B");
             int whole = aircraft.parts.Count;
             float health = 0;
+            stale = staleUp = 0;
             float from = Time.time;
             double metre = 1 / (body.Radius * Math.PI / 180);
             Func<bool> carry = () => Carry(aircraft, body, latitude - 1500 * metre + (Time.time - from) * Speed * metre, longitude, height);
@@ -205,6 +206,7 @@ namespace KerbachQA
             result.Notes.Add(string.Format("flew {0:0.0} s, fastest {1:0} m/s, highest {2:0} m, passed the aircraft at {3:0} m; the aircraft has {4} of {5} parts left", flown, fastest, highest, nearest, aircraft == null || aircraft.state == Vessel.State.DEAD ? 0 : aircraft.parts.Count, whole));
             float left = Health(aircraft);
             result.Notes.Add(string.Format("nearest to a part of the aircraft (its collider's box): {0:0.0} m; there it was {1}; the aircraft flew north, the stand is west of it", skin, passing));
+            result.Notes.Add(string.Format("KSP reported up to {0:0.0} m/s2 of acceleration for the carried aircraft ({1:0.0} upward); the test sets it to nothing, because BDArmory aims with it", stale, staleUp));
             result.Notes.Add(string.Format("BDArmory's hit points of the aircraft: {0:0} before, {1:0} after", health, left));
             if (aircraft != null && aircraft.state != Vessel.State.DEAD && aircraft.parts.Count >= whole) result.Fail("the aircraft kept all its parts");
             if (booster != null || dropped) result.Notes.Add(dropped ? string.Format("the booster fell off after {0:0.0} s and was then {1:0.0} m behind at the last look, never nearer than {2:0.0} m", droppedAt, behind, close) : "the booster stayed on");
@@ -236,11 +238,16 @@ namespace KerbachQA
         }
 
         // Level to the north at one speed. False when the aircraft is gone.
+        static float stale, staleUp;
         static bool Carry(Vessel aircraft, CelestialBody body, double latitude, double longitude, double height)
         {
             if (aircraft == null || aircraft.state == Vessel.State.DEAD) return false;
             if (aircraft.packed) return true;
             aircraft.IgnoreGForces(5);
+            // while it ignores g-forces KSP keeps the last acceleration, that of the fall after it was made, and BDArmory would aim below the aircraft
+            float pull = (float)aircraft.acceleration.magnitude;
+            if (pull > stale) { stale = pull; staleUp = Vector3.Dot(aircraft.acceleration, aircraft.upAxis); }
+            aircraft.acceleration = aircraft.acceleration_immediate = Vector3d.zero;
             aircraft.SetPosition(body.GetWorldSurfacePosition(latitude, longitude, height));
             Vector3 up = aircraft.upAxis;
             aircraft.SetWorldVelocity(Vector3.ProjectOnPlane(body.transform.up, up).normalized * Speed);
