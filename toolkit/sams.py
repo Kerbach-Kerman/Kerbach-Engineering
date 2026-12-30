@@ -26,7 +26,7 @@ SAMS = dict(wasserfall=dict(title='Wasserfall Anti-Aircraft Missile', short='Was
         stand='Wasserfall Launch Stand', stand_kg=1400, stand_cost=300, stand_text='The light four-legged table on which a Wasserfall stands before it leaves, with a cone underneath that spreads the flame.', stand_balance=(.55, .05)),
     lark=dict(title='SAM-N-2 Lark Anti-Aircraft Missile', short='Lark', era='postwar', country='us', kg=920, tnt=45, cost=900, cg=1.9, seg=20, radar='SCR-584',
         # leaves on a solid booster, which drops off; then a small liquid rocket keeps it at speed. booster_kg is the empty case
-        thrust=70, burn=4.5, fuel=165, booster_kg=205, cruise=(2.76, 190, 260), homing='aamlead', final=4000, late_fuze=True, wait=2, lift='.0055, .003', drag='.007, .0036', steer=5, torque='110, 60', ramp=60, speed=250, aoa=20, near=3000, far=55000, rcs=.2, exhaust='small', boost_exhaust='large', nozzle=.02,
+        thrust=70, burn=4.5, fuel=165, booster_kg=205, cruise=(2.76, 190, 260), homing='aamlead', final=4000, late_fuze=True, glimit=10, wait=2, lift='.0055, .003', drag='.007, .0036', steer=5, torque='110, 60', ramp=60, speed=250, aoa=20, near=3000, far=55000, rcs=.2, exhaust='small', boost_exhaust='large', nozzle=.02,
         body=[(0, .165), (.35, .195), (.8, .225), (1.1, .23), (3.05, .23), (3.35, .222), (3.62, .2), (3.87, .163), (4.06, .115), (4.18, .063), (4.24, .015)],
         text='The US Navy ordered it in January 1945 against kamikaze attacks, and it became one of the first missiles to bring down a target aircraft by radar. A solid booster with a box of four fins throws it off its launcher and drops away. Then a small liquid rocket carries it on, slower than sound.',
         tags='lark sam-n-2 samn2 kaq kaq-1 ctv-n-9 fairchild convair skylark navy usn american usa',
@@ -172,6 +172,10 @@ def fuel(b):
 """
     return t
 
+def glimit(b):
+    """Without a gLimit BDArmory's pronav pulls too weakly near the target and passes below it; with one it sets the angle that gives the commanded pull."""
+    return f"\t\t// hardest turn in g; it also makes the last stretch of the steering exact\n\t\tgLimit = {b['glimit']}\n" if 'glimit' in b else ''
+
 def homing(b):
     """pronav alone sinks to the ground on a shallow climb, so a missile that starts slanted aims ahead of the target first and changes to pronav for the last stretch."""
     return f"\t\thomingType = {b.get('homing', 'pronav')}\n"+(f"\t\tterminalHoming = true\n\t\tterminalHomingType = pronav\n\t\tterminalHomingRange = {b['final']}\n" if 'final' in b else '')
@@ -253,7 +257,7 @@ PART:NEEDS[BDArmory]
 		torqueRampUp = {b['ramp']}
 		maxAoA = {b['aoa']}
 		maxTurnRateDPS = 30
-		optimumAirspeed = {b['speed']}
+{glimit(b)}		optimumAirspeed = {b['speed']}
 		// goes off beside the target: -1 = the distance follows from the warhead
 		DetonationDistance = -1
 		missileRadarCrossSection = {b['rcs']}

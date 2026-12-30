@@ -25,12 +25,15 @@ def fly(b, far, high, closing=150, dt=.02):
         elif gap > best+300 and t > 8: break
         if p[1] < 0: break
         ang = 0.
+        want = None
         if t > b['wait']:                                                   # proportional navigation, as an aim point ahead of the missile
             w = u-v; rate = (r[0]*w[1]-r[1]*w[0])/(r@r); perp = np.array([-n[1], n[0]]); acc = 4*max(-(r@w)/gap, 0)*rate; lead = min(max(gap/max(s, 1), 0), 8); aim = lead*v+.5*lead**2*acc*perp; 
             if gap > b.get('final', 1e9): c = max(s, b['speed'])*n; k = -(r@r)/((u-c)@r); aim = r+u*(min(k, 8) if k > 0 else 8)              # aamlead: straight at a point up to 8 s ahead of the target
             ang = math.atan2(n[0]*aim[1]-n[1]*aim[0], n@aim)
+            if b.get('glimit') and gap <= b.get('final', 1e9): g = min(abs(acc)/G, b['glimit']); want = math.copysign((g+min(.15*g, 2))*G, acc)      # with a gLimit BDArmory picks the angle that gives the commanded pull
         lim = b['aoa']                                                      # the torque has to hold the lift, which works 1 m behind the middle
         while lim > .5 and dyn*S*LIFT*CL[int(lim*10)]*math.cos(math.radians(lim))+dyn*D*DRAG*CD[int(lim*10)]*math.sin(math.radians(lim)) > .9*T: lim -= .5
+        if want is not None: ang = math.copysign(next((k/10 for k in range(int(lim*10)) if dyn*S*LIFT*CL[k]+F*math.sin(math.radians(k/10)) >= abs(want)*m), lim), want); ang = math.radians(ang)
         al = max(-lim, min(lim, math.degrees(ang))); k = int(abs(al)*10); side = np.array([-n[1], n[0]])*math.copysign(1, al); al_ = math.radians(al)
         nose = n*math.cos(al_)+np.array([-n[1], n[0]])*math.sin(al_); L = dyn*S*LIFT*CL[k]; f = F*nose+L*side-dyn*D*DRAG*CD[k]*n; pull = max(pull, L/m/G)
         v = v+dt*(f/m+np.array([0, -G])); p = p+dt*v; q = q+dt*u; t += dt; top = max(top, s)
