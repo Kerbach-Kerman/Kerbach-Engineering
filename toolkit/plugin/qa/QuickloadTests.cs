@@ -67,6 +67,7 @@ namespace KerbachQA
             float from = Time.time;
             while (Time.time - from < 5) { alive(); SamTests.Carry(aircraft, body, latitude, longitude, height); yield return new WaitForFixedUpdate(); }
 
+            Guid flying = aircraft.id;
             var crashes = new List<string>();
             Application.LogCallback hear = (text, stack, type) => { if (text.IndexOf("crashed through terrain", StringComparison.OrdinalIgnoreCase) >= 0) crashes.Add(text); };
             Application.logMessageReceived += hear;
@@ -92,10 +93,21 @@ namespace KerbachQA
                         if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ready && now != null && now != old && !now.packed) break;
                         if (Time.realtimeSinceStartup - wait > 90) { result.Fail("test: " + when + " did not come back to flight in 90 s"); yield break; }
                     }
-                    aircraft = FlightGlobals.ActiveVessel;
-                    body = aircraft.mainBody;
-                    from = Time.time;
-                    while (Time.time - from < 15) { alive(); SamTests.Carry(aircraft, body, latitude, longitude, height); yield return new WaitForFixedUpdate(); }
+                    body = FlightGlobals.ActiveVessel.mainBody;
+                    aircraft = FlightGlobals.Vessels.FirstOrDefault(v => v != null && v.id == flying);
+                    if (aircraft == null) { result.Fail("test: " + when + ": the aircraft is gone"); yield break; }
+                    // Physics Range Extender lifts everything that stands, looks at one after the other and lowers them at 0.4 m/s, then gives the view back.
+                    float calm = 0, highest = 0, began = Time.time;
+                    while (calm < 10 && Time.time - began < 150)
+                    {
+                        alive();
+                        if (!aircraft.packed) SamTests.Carry(aircraft, body, latitude, longitude, height);
+                        foreach (Spot s in spots) { Vessel v = Find(s); if (v != null) highest = Mathf.Max(highest, (float)(v.altitude - s.Height)); }
+                        calm = Waiting() == 0 && FlightGlobals.ActiveVessel == aircraft ? calm + Time.fixedDeltaTime : 0;
+                        yield return new WaitForFixedUpdate();
+                    }
+                    result.Notes.Add(string.Format("{0}: Physics Range Extender was done after {1:0} s, it lifted them up to {2:0.0} m; {3} still waiting", when, Time.time - began - calm, highest, Waiting()));
+                    if (FlightGlobals.ActiveVessel != aircraft) result.Fail(when + ": the view did not come back to the aircraft but stays with " + FlightGlobals.ActiveVessel.vesselName);
                     Look(spots, body, when, result);
                 }
 
@@ -112,6 +124,14 @@ namespace KerbachQA
                 Application.logMessageReceived -= hear;
                 if (crashes.Count > 0) result.Notes.Add("KSP.log: " + string.Join("; ", crashes.Distinct().Take(12).ToArray()));
             }
+        }
+
+        // How many standing vessels Physics Range Extender still holds; 0 without it.
+        static int Waiting()
+        {
+            Type type = AssemblyLoader.loadedAssemblies.Select(a => a.assembly.GetType("PhysicsRangeExtender.TerrainExtender")).FirstOrDefault(t => t != null);
+            var list = type == null ? null : type.GetProperty("VesselsLandedToLoad").GetValue(null, null) as ICollection;
+            return list == null ? 0 : list.Count;
         }
 
         static Vessel Find(Spot spot) { return FlightGlobals.Vessels.FirstOrDefault(v => v != null && v.id == spot.Id && v.state != Vessel.State.DEAD); }
