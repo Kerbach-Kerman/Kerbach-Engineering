@@ -59,7 +59,7 @@ namespace KerbachEngineering
             KerbachDesignedEngine engine = On(target);
             if (engine == null) return null;
             last = design;
-            if (EngineDesign.Parse(design).era == engine.era) { engine.Take(design); return null; }
+            EngineDesign wanted = EngineDesign.Parse(design); if (wanted.era == engine.era && wanted.layout == engine.layout) { engine.Take(design); return null; }
             Part now; string problem = Put(target, design, out now);
             if (now != null) { target = now; craftId = now.craftID; }
             return problem;

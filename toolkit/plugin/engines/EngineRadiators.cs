@@ -39,7 +39,7 @@ namespace KerbachEngineering.Design
         public List<Duct> Ducts()
         {
             var all = new List<Duct>(); if (d.liquid == 0) return all;
-            if (d.cool == "chin" || d.cool == "pod") all.Add(Place(270)); else if (d.cool == "sides") { all.Add(Place(12)); all.Add(Place(168)); }
+            if (d.cool == "chin" || d.cool == "pod") all.Add(Place(270)); else if (d.cool == "sides") { float a = Vee ? SideAngle : 12; all.Add(Place(a)); all.Add(Place(180 - a)); }
             return all;
         }
 
@@ -204,7 +204,8 @@ namespace KerbachEngineering.Design
             foreach (Duct q in Ducts()) BuildDuct(q);
             if (d.cool == "ring") Ring(); else if (d.cool == "flat") Flat();
             float back = B(1.80f);
-            if (d.cool == "away") foreach (int o in new[] { -1, 1 }) core.Pipe("iron", .034f * k, 8, 2, S(back, R(.33f), 270 + o * 40), S(back + .02f * k, R(.44f), 270 + o * 36), S(back + .16f * k, R(.44f), 270 + o * 30), S(joint, R(.42f), 270 + o * 26));
+            if (d.cool == "away" && Vee) foreach (int o in new[] { -1, 1 }) { Vector2 pump = Low(o * .045f, -.21f), wall = new Vector2(o * .16f * k, jointUp - end * .45f); core.Pipe("iron", .030f * k, 8, 2, new List<Vector3> { To(BlockRear + .05f * k, pump), To(BlockRear + .16f * k, pump), To(joint - .10f * k, wall), To(joint, wall) }); }
+            else if (d.cool == "away") foreach (int o in new[] { -1, 1 }) core.Pipe("iron", .034f * k, 8, 2, S(back, R(.33f), 270 + o * 40), S(back + .02f * k, R(.44f), 270 + o * 36), S(back + .16f * k, R(.44f), 270 + o * 30), S(joint, R(.42f), 270 + o * 26));
         }
 
         float RingOuter { get { return bare ? head * .97f : Mouth - .040f * k; } }
@@ -219,8 +220,9 @@ namespace KerbachEngineering.Design
             {
                 var band = new List<float> { x, outer - .004f }; for (int i = 0; i <= 6; i++) { float w = Mathf.PI * i / 6; band.Add(front + roll * (1 - 1.2f * Mathf.Sin(w))); band.Add(outer + roll - roll * Mathf.Cos(w)); }
                 band.AddRange(new[] { x + depth * .6f, outer + 2.1f * roll, x + depth, outer + 1.6f * roll, x + depth + .001f, outer - .004f }); cowl.Lathe(d.lip == 0 ? "paint" : EngineDesign.Looks[d.lip], band.ToArray(), 56);
-                for (int i = 0; i < 6; i++) { float a = 30 + 60 * i; core.Pipe("iron", .014f * k, 6, 1, S(x + depth - .01f, (outer + inner) / 2, a), S(F(1.02f), R(.31f), a + 8)); }
-                foreach (int o in new[] { -1, 1 }) core.Pipe("copper", .030f * k, 8, 3, S(x + depth - .01f, outer * .93f, 270 + o * 12), S(x + depth + .08f * k, outer * .98f, 270 + o * 12), S(last + .16f * k, head + .04f * k, 270 + o * 12), S(B(1.80f), R(.46f), 270 + o * 20), S(B(1.84f), R(.34f), 270 + o * 22));
+                for (int i = 0; i < 6; i++) { float a = 30 + 60 * i; core.Pipe("iron", .014f * k, 6, 1, S(x + depth - .01f, (outer + inner) / 2, a), S(Vee ? BlockFront - .08f * k : F(1.02f), Vee ? .19f * k : R(.31f), a + 8)); }
+                if (Vee) foreach (int o in new[] { 1, -1 }) { Vector2 q = Bank(o, .02f, .50f); core.Pipe("copper", .026f * k, 8, 3, S(x + depth - .01f, outer * .9f, Angle(q)), S(x + depth + .05f * k, outer * .95f, Angle(q)), S(BlockFront + .02f * k, q.magnitude, Angle(q))); }
+                else foreach (int o in new[] { -1, 1 }) core.Pipe("copper", .030f * k, 8, 3, S(x + depth - .01f, outer * .93f, 270 + o * 12), S(x + depth + .08f * k, outer * .98f, 270 + o * 12), S(last + .16f * k, head + .04f * k, 270 + o * 12), S(B(1.80f), R(.46f), 270 + o * 20), S(B(1.84f), R(.34f), 270 + o * 22));
             }
             float start = bare ? front + .01f * k : front + .02f * k; var lip = new List<float> { start + .07f * k, inner - 2.2f * roll }; for (int i = 0; i <= 6; i++) { float w = Mathf.PI * i / 6; lip.Add(start + roll * (1 - 1.2f * Mathf.Sin(w))); lip.Add(inner - roll - roll * Mathf.Cos(w)); }
             lip.Add(x + .01f); lip.Add(inner - .002f); to.Lathe(d.lip == 0 ? "paint" : EngineDesign.Looks[d.lip], lip.ToArray(), 48);
@@ -233,17 +235,18 @@ namespace KerbachEngineering.Design
         }
 
         // a car's radiator in front of the engine: water tank on top with its cap, a frame round the core, the cowling led over from its outline into the round
-        Vector2 FlatHalf { get { float b = (bare ? head * .74f : Mathf.Min(Mouth * 1.14f, RC * .95f)) * Mathf.Pow(d.radsize, .35f), w = Mathf.Pow(d.radwide, .25f); return new Vector2(b * w, b / w); } }
+        float FlatUp { get { return Vee ? (Body(90) - Body(270)) / 2 * (bare ? 1 : .9f) : 0; } }       // middle of the radiator above the shaft
+        Vector2 FlatHalf { get { if (Vee) { float z = Mathf.Pow(d.radsize, .35f) * (bare ? .92f : Mathf.Clamp(d.mouth + .06f, .5f, 1.02f)), c = Mathf.Pow(d.radwide, .25f), s = 0; for (int i = 0; i < Around; i++) s = Mathf.Max(s, body[i] * Mathf.Cos(2 * Mathf.PI * i / Around)); return new Vector2(s * z * c, (Body(90) + Body(270)) / 2 * z / c); } float b = (bare ? head * .74f : Mathf.Min(Mouth * 1.14f, RC * .95f)) * Mathf.Pow(d.radsize, .35f), w = Mathf.Pow(d.radwide, .25f); return new Vector2(b * w, b / w); } }
 
         void Flat()
         {
-            Vector2 H = FlatHalf; float n = Mathf.Max(2, d.radround), x0 = bare ? -.44f * k : Lip - FlatNose, depth = .13f * k * (bare ? d.radlong : 1), roll = .018f * k, tank = .30f; const int M = 60; string edge = d.lip == 0 ? "brass" : EngineDesign.Looks[d.lip];
+            Vector2 H = FlatHalf; float n = Mathf.Max(2, d.radround), x0 = bare ? -.44f * k : Lip - FlatNose, depth = .13f * k * (bare ? d.radlong : 1), roll = .018f * k, tank = .30f; const int M = 60; MeshKit shell = Vee ? new MeshKit() : cowl; string edge = d.lip == 0 ? "brass" : EngineDesign.Looks[d.lip];
             Func<float, float, float, Vector3[]> outline = (x, inset, unused) => { var p = new Vector3[M]; for (int j = 0; j < M; j++) { float w = 2 * Mathf.PI * j / M; p[j] = new Vector3((H.x - inset) * Oval(Mathf.Cos(w), n), (H.y - inset) * Oval(Mathf.Sin(w), n), -x); } return p; };
             var rows = new List<Vector3[]>(); for (int i = 0; i <= 6; i++) { float w = Mathf.PI * i / 6; rows.Add(outline(x0 - roll * 1.2f * Mathf.Sin(w), roll * (1 - Mathf.Cos(w)), 0)); }
-            for (int i = 0; i < 6; i++) for (int j = 0; j < M; j++) { int l = (j + 1) % M; Vector3 a = rows[i][j], b = rows[i + 1][j], e = rows[i + 1][l], f = rows[i][l]; Quad(cowl, edge, (a + b + e + f) / 4 - (rows[0][j] + rows[6][j] + rows[0][l] + rows[6][l]) / 4, a, b, e, f, (float)j / M, (j + 1f) / M, .1f + .01f * i, .11f + .01f * i); }
+            for (int i = 0; i < 6; i++) for (int j = 0; j < M; j++) { int l = (j + 1) % M; Vector3 a = rows[i][j], b = rows[i + 1][j], e = rows[i + 1][l], f = rows[i][l]; Quad(shell, edge, (a + b + e + f) / 4 - (rows[0][j] + rows[6][j] + rows[0][l] + rows[6][l]) / 4, a, b, e, f, (float)j / M, (j + 1f) / M, .1f + .01f * i, .11f + .01f * i); }
             float xc = x0 + .045f * k; Loops(inside, "alu", new List<Vector3[]> { rows[6], outline(xc, 2 * roll, 0) }, false, 0, .1f, .5f);
-            if (bare) { Loops(cowl, "paint", new List<Vector3[]> { rows[0], outline(x0 + depth * .5f, 0, 0), outline(x0 + depth, 0, 0) }, true, 0, .2f, .6f, 1); Vector3[] r0 = outline(x0 + depth, 0, 0), r1 = outline(x0 + depth, 2 * roll, 0); for (int j = 0; j < M; j++) { int l = (j + 1) % M; Quad(cowl, "iron", new Vector3(0, 0, -1), r0[j], r1[j], r1[l], r0[l], 0, 1, 0, 1); } }
-            else
+            if (bare) { Loops(shell, "paint", new List<Vector3[]> { rows[0], outline(x0 + depth * .5f, 0, 0), outline(x0 + depth, 0, 0) }, true, 0, .2f, .6f, 1); Vector3[] r0 = outline(x0 + depth, 0, 0), r1 = outline(x0 + depth, 2 * roll, 0); for (int j = 0; j < M; j++) { int l = (j + 1) % M; Quad(shell, "iron", new Vector3(0, 0, -1), r0[j], r1[j], r1[l], r0[l], 0, 1, 0, 1); } }
+            else if (!Vee)
             {
                 // from the frame's outline to the round cowling, always outside of it
                 float x1 = Mathf.Min(FlapStart - .02f, Mathf.Max(skin[18] + .10f * k, x0 + .45f * k)); var body = new List<Vector3[]>();
@@ -266,10 +269,24 @@ namespace KerbachEngineering.Design
                 if (side == 0) for (int i = -2; i <= 2; i++) { float s = i * hx / 3; if (i == 0) continue; float h = half(s); inside.Box("brass", new Frame { at = new Vector3(s, (Mathf.Min(top, h) - h) / 2, -x + .004f), across = Vector3.right, away = Vector3.up, ahead = Vector3.forward }, .013f * k, Mathf.Min(top, h) + h, .016f, .002f); }
             }
             if (d.radcore == 3) Slats(-hx, hx, s => (half(s) + Mathf.Min(top, half(s))) / 2, s => new Frame { at = new Vector3(s, (Mathf.Min(top, half(s)) - half(s)) / 2, -xc + .028f * k), across = Vector3.right, away = Vector3.up, ahead = Vector3.forward });
+            // on a V the radiator stands higher or lower than the shaft, in front of the engine's own cross-section
+            float shift = FlatUp; if (Vee) { Func<Vector3, Vector3> lift = p => new Vector3(p.x, p.y + shift, p.z); shell.Change(lift); inside.Change(lift); comb.Change(lift); extra.Add(shell); }
+            if (Vee && !bare)
+            {
+                float x1 = Mathf.Min(FlapStart - .02f, Mathf.Max(Lip + noseLong + .08f * k, x0 + .42f * k)); var body = new List<Vector3[]>();
+                for (int i = 0; i <= 12; i++)
+                {
+                    float t = i / 12f, x = Mathf.Lerp(x0, x1, t), g = Mathf.SmoothStep(0, 1, t); Vector3[] p = outline(x, 0, 0);
+                    for (int j = 0; j < M; j++) { p[j].y += shift; float r = new Vector2(p[j].x, p[j].y).magnitude, a = Mathf.Atan2(p[j].y, p[j].x) * Mathf.Rad2Deg, want = Mathf.Lerp(r, VSkin(x1, a) + .002f, g); if (x > Lip - .02f) want = Mathf.Max(want, VSkin(x, a) + .005f * (1 - t) + .002f); p[j].x *= want / r; p[j].y *= want / r; }
+                    body.Add(p);
+                }
+                Loops(shell, "paint", body, true, 0, .14f, .55f, 1);
+            }
             // collar round the shaft, cap on the tank
             inside.Lathe("brass", new[] { xc - .040f * k, hole, xc - .040f * k, hole + .03f * k, xc - .02f * k, hole + .045f * k, xc + .01f, hole + .045f * k }, 32);
-            Frame cap = MeshKit.On(x0 + .055f * k, H.y + .012f * k, 90).Standing(); cowl.Bar("brass", cap, .040f * k, .05f * k, 16, .006f); cap.at += Vector3.up * .03f * k; cowl.Bar("brass", cap, .052f * k, .018f * k, 16, .004f);
-            if (bare)
+            Frame cap = MeshKit.On(x0 + .055f * k, H.y + .012f * k, 90).Standing(); cap.at += Vector3.up * shift; shell.Bar("brass", cap, .040f * k, .05f * k, 16, .006f); cap.at += Vector3.up * .03f * k; shell.Bar("brass", cap, .052f * k, .018f * k, 16, .004f);
+            if (bare && Vee) foreach (int o in new[] { 1, -1 }) { Vector2 q = Bank(o, .02f, .50f); core.Pipe("copper", .026f * k, 8, 3, new List<Vector3> { To(x0 + depth - .02f, new Vector2(o * H.x * .4f, shift + H.y * .8f)), To(x0 + depth + .06f * k, new Vector2(o * H.x * .4f, shift + H.y * .8f)), To(BlockFront + .02f * k, q) }); core.Pipe("iron", .016f * k, 6, 1, new List<Vector3> { To(x0 + depth - .01f, new Vector2(o * H.x * .5f, shift - H.y * .7f)), To(BlockFront, Low(o * .13f, 0)) }); }
+            else if (bare)
             {
                 foreach (int o in new[] { -1, 1 }) { core.Pipe("iron", .016f * k, 6, 1, S(x0 + depth - .01f, H.y * .80f, 270 + o * 38), S(F(1.02f), R(.31f), 270 + o * 30)); core.Pipe("iron", .016f * k, 6, 1, S(x0 + depth - .01f, H.y * .78f, 90 + o * 42), S(F(1.02f), R(.31f), 90 + o * 34)); }
                 core.Pipe("copper", .032f * k, 8, 3, S(x0 + depth - .02f, H.y * .84f, 90), S(x0 + depth + .06f * k, H.y * .90f, 90), S(0, head + .05f * k, 90 + 180f / d.per), S(last + .16f * k, head + .03f * k, 90 + 180f / d.per), S(B(1.80f), R(.40f), 100)); core.Pipe("copper", .032f * k, 8, 3, S(x0 + depth - .02f, H.y * .84f, 270), S(x0 + depth + .06f * k, H.y * .90f, 270), S(0, head + .05f * k, 270), S(last + .16f * k, head + .03f * k, 270), S(B(1.80f), R(.40f), 262));
@@ -289,7 +306,7 @@ namespace KerbachEngineering.Design
             if (Liquid("flat"))
             {
                 var kit = new MeshKit(); Vector2 H = FlatHalf; float x0 = bare ? -.44f * k : Lip - FlatNose, x1 = x0 + .13f * k; var rows = new List<Vector3[]>(); const int M = 12;
-                foreach (float x in new[] { x0, x1 }) { var p = new Vector3[M]; for (int j = 0; j < M; j++) { float w = 2 * Mathf.PI * (j + .5f) / M; p[j] = new Vector3(H.x * Oval(Mathf.Cos(w), 3), H.y * Oval(Mathf.Sin(w), 3), -x); } rows.Add(p); }
+                foreach (float x in new[] { x0, x1 }) { var p = new Vector3[M]; for (int j = 0; j < M; j++) { float w = 2 * Mathf.PI * (j + .5f) / M; p[j] = new Vector3(H.x * Oval(Mathf.Cos(w), 3), H.y * Oval(Mathf.Sin(w), 3) + FlatUp, -x); } rows.Add(p); }
                 Loops(kit, "steel", rows, true, 0, 0, 1); kit.Face(rows[0], new Vector2[M]); Array.Reverse(rows[1]); kit.Face(rows[1], new Vector2[M]); kit.Change(Deep); yield return kit.Ready(joint, turned, 1);
             }
         }

@@ -33,6 +33,8 @@ namespace KerbachEngineering.Design
         // weight. The engine alone, tonnes; then shares of that; then the propeller, kg
         public const float PerLitre = .0135f, PerHorsepower = .00016f, Mount = .025f, MiddleMount = .05f;        // both mounts are guesses
         public static readonly float[] EraWeight = { .75f, 1, 1, 1, 1 }, BankWeight = { 0, 1, 1.1f, 1.1f, 1.1f }, SuperchargerWeight = { .96f, 1, 1.11f, 1.02f }, TurboWeight = { 0, .18f, .28f };
+        public const float PerLitreV = .009f, PerHorsepowerV = .00028f;                         // V engines, both banks included: fitted to eleven real dry weights and our finished engines
+        public static readonly float[] EraWeightV = { 1.15f, 1, 1, 1, 1 };
         public const float ShaftWeight = .033f, ShaftMetreWeight = .0115f, ContraWeight = .04f;
         public static readonly Dictionary<string, float> CoolingWeight = new Dictionary<string, float> { { "open", 0 }, { "flaps", 0 }, { "fan", .03f }, { "chin", .22f }, { "ring", .3f }, { "sides", .22f }, { "flat", .22f }, { "pod", .22f }, { "away", .24f } };
         public const float BladeKg = 1.4f, ContraBlades = 1.45f;                                // * blades * root of the horsepower * (diameter / 3.5) ^ .7
@@ -47,6 +49,7 @@ namespace KerbachEngineering.Design
         public const float Engine = 3.75f, EnginePower = .6f;                                  // Engine * horsepower ^ EnginePower: fitted to the finished engines. With Stretch 2 Engine must be 4.2, with 1 it must be 5.2
         public static readonly float[] EraCost = { 0, 0, 0, 0, .1f };                           // small numbers after the war (guess)
         public static readonly float[] BankCost = { 0, 0, .1f, .12f, .15f }, SuperchargerCost = { -.1f, 0, .1f, .03f }, TurboCost = { 0, .2f, .35f };
+        public const float CostV = 0;                                                           // what a V costs more than one round row; liquid cooling already counts
         // liquid: .13 for the engine, the rest for its radiator (guess)
         public static readonly Dictionary<string, float> CoolingCost = new Dictionary<string, float> { { "open", 0 }, { "flaps", .01f }, { "fan", .04f }, { "chin", .18f }, { "ring", .21f }, { "sides", .19f }, { "flat", .16f }, { "pod", .17f }, { "away", .22f } };
         public static readonly Dictionary<string, float> PlaceCost = new Dictionary<string, float> { { "front", 0 }, { "rear", .03f }, { "mid", .2f } };      // guesses
@@ -61,7 +64,9 @@ namespace KerbachEngineering.Design
 
     public class EngineDesign
     {
-        public const string Radial = "Radial";
+        public const string Radial = "Radial", V = "V", InvertedV = "InvV";
+        public static readonly string[] Layouts = { Radial, V, InvertedV };             // built so far
+        public bool Vee { get { return layout == V || layout == InvertedV; } }
         public static readonly string[] Eras = { "WWI", "Interwar", "Early WWII", "Late WWII", "Postwar" };
 
         // the choices. Names and values are saved in craft files and in presets: never rename one
@@ -74,6 +79,10 @@ namespace KerbachEngineering.Design
         public float wide = 1, rear = 1.035f, tail, deep;                       // roominess; width at the joint against that; metres longer than the engine needs; how much deeper below than above
         public int scoop, bumps, stacks, lip;                                   // see the tables below
         public float scoopsize = 1;
+        // V engines: degrees between the banks; how far the reduction gear moves the propeller from the crankshaft towards the cylinders, in shares of the engine's size; the cowling's
+        // cross-section, 2 = oval to 6 = boxy; color of the covers over the valves
+        public float vee = 60, gearup = .2f, square = 2.5f;
+        public int tint = 2;
         // the radiator of a liquid-cooled engine: size, width against height, length, 2 = oval to 5 = boxy, flaps shut to open, front to rear, picture of the core
         public float radsize = 1, radwide = 1, radlong = 1, radround = 2.8f, radflap = .4f, radplace;
         public int radcore;
@@ -88,12 +97,12 @@ namespace KerbachEngineering.Design
         public float spinwide = 1, spinlong = .66f, spinround = 1.4f;
         public int spincolor;
 
-        public static readonly string[] Scoops = { "None", "On top", "Below", "Top and below", "Both sides" }, Stacks = { "Below", "Rows on the sides", "One each", "Two long pipes" };
+        public static readonly string[] Scoops = { "None", "On top", "Below", "Top and below", "Both sides" }, Stacks = { "Below", "Rows on the sides", "One each", "Two long pipes" }, VStacks = { "One each", "In pairs", "Long pipes", "Fishtails" };
         public static readonly string[] Colors = { "Like the cowling", "Bare metal", "Black", "Red", "Orange", "Blue", "Bronze", "Dark metal" }, Looks = { "paint", "alu", "black", "red", "orange", "blue", "copper", "iron" };
 
         // what every shape sets, so that nothing is left over from the one before
         const string Usual = "cover:2 mouth:.74 reach:.43 curve:.55 round:2 wide:1 rear:1.035 tail:0 deep:0 scoop:0 scoopsize:1 bumps:0 stacks:0 lip:0 ";
-        public static readonly Shape[] Shapes = {
+        static readonly Shape[] RadialShapes = {
             new Shape { name = "Gulper", about = "round, big mouth", set = "mouth:.8 round:2.2" },
             new Shape { name = "Snacker", about = "tight, small mouth", set = "mouth:.52 reach:.62 curve:.85 round:1.9 stacks:1" },
             new Shape { name = "Sleeper", about = "long and smooth", set = "mouth:.6 reach:.75 curve:1.05 round:1.7 tail:.5 rear:.9 stacks:1" },
@@ -106,14 +115,40 @@ namespace KerbachEngineering.Design
             new Shape { name = "Pelican", about = "deep belly", set = "mouth:.8 reach:.5 curve:.5 round:2.2 deep:.4 tail:.4" },
             new Shape { name = "Bullet", about = "long, tiny mouth", set = "mouth:.36 reach:1.1 curve:1.4 round:1.6 stacks:2 tail:.2" },
         };
+        // the spinner is the tip of a V engine's nose, so here it belongs to the shape
+        const string UsualV = "cover:2 mouth:.6 reach:.5 curve:1.8 round:1.8 wide:1 rear:1 tail:0 deep:0 scoop:0 scoopsize:1 bumps:0 stacks:0 lip:0 square:2.5 spinwide:1 spinlong:.7 spinround:1.5 ";
+        static readonly Shape[] VShapes = {
+            new Shape { name = "Dagger", about = "slim and pointed", set = "mouth:.55 reach:.9 round:1.6 square:2.2 tail:.2 spinlong:1 spinround:1.4" },
+            new Shape { name = "Shark", about = "deep jaw", set = "mouth:.66 reach:.55 deep:.6 square:2.3 tail:.15 stacks:1 spinlong:.56 spinround:1.8" },
+            new Shape { name = "Toaster", about = "cylinders in the open", set = "cover:1 mouth:.6 reach:.42 square:2.8 stacks:2 spinlong:.5" },
+            new Shape { name = "Breadbox", about = "flat front, sharp edges", set = "mouth:.5 reach:.32 curve:.1 round:4 square:6 rear:1.1 spinlong:.34 spinround:2.2" },
+            new Shape { name = "Pickle", about = "fat, thin at the end", set = "mouth:.8 reach:.6 round:2.2 wide:1.35 square:2 tail:.6 rear:.6 stacks:3 spinlong:.5 spinround:2" },
+            new Shape { name = "Camel", about = "a hump over each bank", set = "mouth:.62 reach:.5 round:2 bumps:1 square:2.6 spinlong:.76" },
+            new Shape { name = "Doorstop", about = "a cone that keeps growing", set = "mouth:.42 reach:.8 round:1 square:3.2 rear:1.5 tail:.4 stacks:1 spinlong:.8 spinround:1" },
+            new Shape { name = "Snorkel", about = "huge scoop on top", set = "mouth:.7 reach:.5 scoop:1 scoopsize:2.3 square:2.6 stacks:3 spinlong:.6 spinround:1.7" },
+            new Shape { name = "Needle", about = "very long nose", set = "mouth:.4 reach:1.6 round:1.5 square:2.2 tail:.4 rear:.8 spinlong:1.5 spinround:1.3" },
+            new Shape { name = "Anvil", about = "big, blunt and boxy", set = "mouth:.82 reach:.36 curve:.2 round:3.6 square:4.5 wide:1.1 deep:.3 stacks:2 spinlong:.3 spinround:2.4" },
+        };
+        /// <summary>The cowlings to begin with for this layout.</summary>
+        public Shape[] Shapes { get { return Vee ? VShapes : RadialShapes; } }
+
         // the cowlings and spinners of the first version, which had numbers only
         static readonly string[] Old = { "cover:0", "", "mouth:.57 reach:.52 curve:.72 round:1.9", "mouth:.67 reach:.56 curve:.95 round:1.8 stacks:1", "cover:1 mouth:.87 reach:.34 curve:.4", "mouth:.76 reach:.36 curve:.42 round:2.3 bumps:1", "mouth:.79 reach:.45 curve:.26 round:2.6",
             "mouth:.68 reach:.38 curve:.62 rear:.88", "mouth:.72 reach:.44 scoop:1", "mouth:.62 reach:.52 curve:.78 round:1.9 rear:1.16" };
 
-        /// <summary>Another cowling to begin with. The spinner and all else stay.</summary>
-        public void Begin(int shape) { Read(Usual + Shapes[Mathf.Clamp(shape, 0, Shapes.Length - 1)].set); Tidy(); }
+        /// <summary>Another cowling to begin with. All else stays, on a radial the spinner too.</summary>
+        public void Begin(int shape) { Read((Vee ? UsualV : Usual) + Shapes[Mathf.Clamp(shape, 0, Shapes.Length - 1)].set); Tidy(); }
         /// <summary>The shape that this cowling is, unchanged; or -1.</summary>
         public int Begun { get { string now = ToString(); for (int i = 0; i < Shapes.Length; i++) { EngineDesign d = Clone(); d.Begin(i); if (d.ToString() == now) return i; } return -1; } }
+
+        /// <summary>Another layout. What the two have in common stays; between a round engine and a long one the cowling, cooling and spinner begin anew.</summary>
+        public void Lay(string to)
+        {
+            if (Array.IndexOf(Layouts, to) < 0 || to == layout) return;
+            bool was = Vee; layout = to; if (was == Vee) return;
+            Read(Vee ? "per:6 banks:2 liquid:1 cool:chin radplace:0 spin:1 spinwide:1.3 spinlong:.9 spinround:1.5 " + (era == 0 ? "gearup:0 " : "gearup:.2 ") : "per:9 banks:" + (era < 2 ? 1 : 2) + " liquid:0 cool:flaps spin:0 spinwide:1 spinlong:.66 spinround:1.4 ");
+            bool wasBare = cover == 0; Begin(0); if (wasBare) cover = 0; Tidy();
+        }
 
         /// <summary>The kind of supercharger, as the lists in Numbers count: none, one stage, two stages, one stage with two speeds.</summary>
         public int Blower { get { return sup == 1 && speeds == 2 ? 3 : sup; } }
@@ -122,7 +157,7 @@ namespace KerbachEngineering.Design
         /// <summary>Size of a cylinder against the 2.55 litres of an R-2800.</summary>
         public float Size { get { return Mathf.Pow(lit / 2.55f, 1f / 3); } }
 
-        public string Name { get { return Cylinders + "-cylinder " + (banks > 1 ? banks + "-bank " : "") + layout.ToLowerInvariant(); } }
+        public string Name { get { return Vee ? Cylinders + "-cylinder " + (layout == V ? "V" : "upside-down V") : Cylinders + "-cylinder " + (banks > 1 ? banks + "-bank " : "") + layout.ToLowerInvariant(); } }
 
         public EngineDesign Clone() { return (EngineDesign)MemberwiseClone(); }
 
@@ -170,8 +205,8 @@ namespace KerbachEngineering.Design
         /// <summary>Everything within bounds, and no choices that shut each other out.</summary>
         public void Tidy()
         {
-            if (layout != Radial) layout = Radial;                      // the others are still to be built
-            era = Mathf.Clamp(era, 0, 4); per = Mathf.Clamp(per, 1, 9); banks = per == 1 ? 1 : Mathf.Clamp(banks, 1, 4);
+            if (Array.IndexOf(Layouts, layout) < 0) layout = Radial;    // the others are still to be built
+            era = Mathf.Clamp(era, 0, 4); per = Mathf.Clamp(per, 1, 9); banks = Vee ? 2 : per == 1 ? 1 : Mathf.Clamp(banks, 1, 4); vee = Within(vee, 40, 90, 5); gearup = Within(gearup, 0, .3f, .01f); square = Within(square, 2, 6, .1f); tint = Mathf.Clamp(tint, 0, Colors.Length - 1);
             sup = Mathf.Clamp(sup, 0, 2); speeds = sup == 1 ? Mathf.Clamp(speeds, 1, 2) : 1; turbo = Mathf.Clamp(turbo, 0, 2); liquid = Mathf.Clamp(liquid, 0, 1); blades = Mathf.Clamp(blades, 1, 6);
             contra = Mathf.Clamp(contra, 0, 1); spin = Mathf.Clamp(spin, 0, 1); cover = Mathf.Clamp(cover, 0, 2);
             lit = Mathf.Clamp(Mathf.Round(lit * 10) / 10, .5f, 4); shaft = Mathf.Clamp(Mathf.Round(shaft * 10) / 10, 0, 4); dia = Mathf.Clamp(Mathf.Round(dia * 10) / 10, 1.5f, 6);
@@ -197,6 +232,10 @@ namespace KerbachEngineering.Design
         public static float Thin(float km) { return km < 11 ? Mathf.Pow(1 - .02256f * km, 4.256f) : .297f * Mathf.Exp((11 - km) / 6.34f); }
         public static float Height(float density) { return density >= 1 ? 0 : density > .297f ? (1 - Mathf.Pow(density, 1 / 4.256f)) / .02256f : 11 - 6.34f * Mathf.Log(density / .297f); }
 
+        /// <summary>A V engine's width and height, and what a cowling round either layout measures: its middle radius and length in metres. Rough: the builder needs these figures first.</summary>
+        float CowlRadius { get { float w = vee / 2 * Mathf.Deg2Rad; return (Vee ? (.60f * Mathf.Sin(w) + .10f * Mathf.Cos(w) + .02f + (.60f * Mathf.Cos(w) + .32f) / 2) / 2 : .72f) * Size * wide * (1 + (Vee ? .35f : .5f) * deep); } }
+        float CowlLong { get { return (reach + (Vee ? .16f * (per - 1) + .50f : .24f * (banks - 1) + .55f) + .2f * sup) * Size + tail; } }
+
         public EngineFigures Figures()
         {
             var f = new EngineFigures(); float two = contra == 1 ? Numbers.ContraMost : 1;
@@ -208,17 +247,17 @@ namespace KerbachEngineering.Design
             // a small supercharger leaks more and drives less air: below 300 horsepower it helps less and less. A turbo that is too small for the engine helps less too
             f.full = Numbers.FullHeight[0] + (Numbers.FullHeight[Blower] - Numbers.FullHeight[0] + (turbo > 0 ? Numbers.TurboHeight[Blower] * Mathf.Min(1, turbo * Numbers.TurboHorsepower / f.horsepower) : 0)) * Mathf.Min(1, Mathf.Pow(f.horsepower / 300, .4f));
             f.thrust = .0645f * Mathf.Pow(f.used * dia, 2f / 3) * Numbers.BladeThrust[blades] * (1 - .06f * Mathf.Abs(chord - 1)) * (contra == 1 ? Numbers.ContraThrust : 1) * Mathf.Min(1, f.horsepower / f.least);
-            float cowlKg = cover == 0 ? 0 : cover == 1 ? 4 + 18 * Size * Size : Numbers.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * (1 + .5f * deep) * ((reach + .24f * (banks - 1) + .55f + .2f * sup) * Size + tail) * (1 + .08f * bumps) + (scoop == 0 ? 0 : (scoop > 2 ? 2 : 1) * 5 * scoopsize * Size);
-            if (HasNacelle) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * rear * EngineBuilder.NacelleLong * naclong * Size * .75f;
-            if (HasFuselage) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * .72f * Size * wide * midring * (midlong * (1 + midrear) / 2 + shaft * .97f + .4f);
+            float cowlKg = cover == 0 ? 0 : cover == 1 && !Vee ? 4 + 18 * Size * Size : Numbers.CowlSquareMetre * 2 * Mathf.PI * CowlRadius * CowlLong * (cover == 1 ? .5f : 1) * (1 + .08f * bumps) + (scoop == 0 ? 0 : (scoop > 2 ? 2 : 1) * 5 * scoopsize * Size);
+            if (HasNacelle) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * CowlRadius / (1 + (Vee ? .35f : .5f) * deep) * rear * EngineBuilder.NacelleLong * naclong * Size * .75f;
+            if (HasFuselage) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * CowlRadius / (1 + (Vee ? .35f : .5f) * deep) * midring * (midlong * (1 + midrear) / 2 + shaft * .97f + .4f);
             // the engine alone, what hangs on it, and the propeller, which must be strong enough for its size even behind a small engine
-            float engine = (Numbers.PerLitre * Litres + Numbers.PerHorsepower * f.horsepower) * Numbers.EraWeight[era] * Numbers.BankWeight[banks] * Numbers.SuperchargerWeight[Blower], grip = Mathf.Max(f.used, f.least);
+            float engine = (Vee ? (Numbers.PerLitreV * Litres + Numbers.PerHorsepowerV * f.horsepower) * Numbers.EraWeightV[era] : (Numbers.PerLitre * Litres + Numbers.PerHorsepower * f.horsepower) * Numbers.EraWeight[era] * Numbers.BankWeight[banks]) * Numbers.SuperchargerWeight[Blower], grip = Mathf.Max(f.used, f.least);
             float extras = Numbers.TurboWeight[turbo] + Numbers.CoolingWeight[cool] * (liquid == 1 && cool != "away" ? .6f + .4f * radsize : 1) + (shaft > 0 ? Numbers.ShaftWeight + Numbers.ShaftMetreWeight * shaft : 0) + contra * Numbers.ContraWeight;
             float propeller = Numbers.BladeKg * blades * Mathf.Sqrt(grip) * Mathf.Pow(dia / 3.5f, .7f) * (.5f + .5f * chord) * Numbers.BladeEra[era] * (contra == 1 ? Numbers.ContraBlades : 1);
             f.bare = engine * (1 + extras) + propeller / 1000 + Numbers.Mount + (at == "mid" ? Numbers.MiddleMount : 0);
             f.tonnes = f.bare + cowlKg / 1000;
             f.hitPoints = 1000 * f.bare * (liquid == 1 ? Numbers.ToughLiquid : Numbers.ToughAir) * (1 - Numbers.TurboFrail * turbo) * (1 - Numbers.ShaftFrail * shaft) / Mathf.Sqrt(boost) + Numbers.ToughCowl * cowlKg;
-            f.cost = Numbers.Engine * Mathf.Pow(f.horsepower, Numbers.EnginePower) * (1 + Numbers.TuningCost * Mathf.Max(0, boost - 1)) * Numbers.Extra(Numbers.EraCost[era]) * Numbers.Extra(Numbers.BankCost[banks]) * Numbers.Extra(Numbers.SuperchargerCost[Blower])
+            f.cost = Numbers.Engine * Mathf.Pow(f.horsepower, Numbers.EnginePower) * (1 + Numbers.TuningCost * Mathf.Max(0, boost - 1)) * Numbers.Extra(Numbers.EraCost[era]) * Numbers.Extra(Vee ? Numbers.CostV : Numbers.BankCost[banks]) * Numbers.Extra(Numbers.SuperchargerCost[Blower])
                     * Numbers.Extra(Numbers.TurboCost[turbo]) * Numbers.Extra(Numbers.CoolingCost[cool]) * Numbers.Extra(Numbers.PlaceCost[at] + (shaft > 0 ? Numbers.ShaftCost + Numbers.ShaftMetreCost * shaft : 0) + contra * Numbers.ContraGear)
                 + Numbers.Propeller * Mathf.Sqrt(grip / 1200) * dia / 3.4f * Numbers.BladeEraCost[era] * Numbers.Extra(Numbers.BladeCost[blades]) * (contra == 1 ? Numbers.Extra(Numbers.ContraCost) : 1)
                 + (spin > 0 ? Numbers.Spinner : 0) + (cover > 0 ? Numbers.CowlCost + Numbers.CowlKg * cowlKg : 0);
