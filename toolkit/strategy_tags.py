@@ -70,7 +70,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
     torpedo='''
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
     missile='''
-        kerbachMissile_fritzx ww2late de; kerbachSight_lotfe7 ww2early de''',
+        kerbachMissile_fritzx ww2late de; kerbachMissile_azon ww2late us; kerbachSight_lotfe7 ww2early de''',
     ammo='''
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar
         kerbachAmmo_23x152 ww2early ussr; kerbachAmmo_37x145 ww2early us; kerbachAmmo_30x90 ww2late
