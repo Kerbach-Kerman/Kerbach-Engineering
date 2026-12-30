@@ -292,11 +292,11 @@ namespace KerbachQA
         }
 
         // The first kind of bomb in BDArmory's own list, as the player chooses it.
-        internal static bool Choose(PartModule manager)
+        internal static bool Choose(PartModule manager, string kind = "Bomb")
         {
             var weapons = (IList)Reach.Get(manager, "weaponArray");
             for (int i = 1; i < weapons.Count; i++)
-                if (weapons[i] != null && Reach.Call(weapons[i], "GetWeaponClass").ToString() == "Bomb")
+                if (weapons[i] != null && Reach.Call(weapons[i], "GetWeaponClass").ToString() == kind)
                 {
                     if ((int)Reach.Get(manager, "weaponIndex") != i) Reach.Call(manager, "CycleWeapon", i);
                     return true;
