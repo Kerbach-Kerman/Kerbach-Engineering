@@ -80,7 +80,7 @@ PART:NEEDS[BDArmory]
 	bulkheadProfiles = srf
 	title = {b['title']}
 	manufacturer = Kerbach Engineering
-	description = An armor-piercing bomb with stub wings and a radio in its tail, the first of its kind to sink a battleship. Its aimer steered it by eye from the bomber, watching a flare on the tail. In the game BDArmory's targeting camera is the aimer's sight: put a camera on the aircraft, lock it on the target, drop from 3 km or higher and keep the crosshair where the bomb should land. Without a camera it falls like any other bomb. The fuze arms a set time after release.
+	description = An armor-piercing bomb with stub wings and a radio in its tail, the first of its kind to sink a battleship. Its aimer steered it by eye from the bomber, watching a flare on the tail. In the game it follows a bomb sight: put the Lotfe 7 or any BDArmory targeting camera on the aircraft, lock it on the target, drop from 3 km or higher and keep the crosshair where the bomb should land. Without a sight it falls like any other bomb. The fuze arms a set time after release.
 	tags = fritz x fritzx pc1400x sd1400 pc 1400 x guided steered radio bomb german germany luftwaffe do217 anti ship armor piercing ww2 kerbach
 	mass = {b['kg']/1000}
 	dragModelType = default

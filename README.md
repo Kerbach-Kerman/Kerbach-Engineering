@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**245 parts** so far. Click a heading to open its list.
+**246 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -348,10 +348,11 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Guided weapons</b> (1)</summary>
+<summary><b>Guided weapons</b> (2)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
+| Lotfe 7 Bomb Sight | Germany | WWII, to 1942 | The Luftwaffe's gyroscopic bomb sight. |
 | Fritz X Guided Bomb | Germany | WWII, from 1943 | An armor-piercing bomb with stub wings and a radio in its tail, the first of its kind to sink a battleship. |
 
 </details>

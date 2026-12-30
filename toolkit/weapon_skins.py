@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 from scipy.sparse import coo_matrix, csgraph
-KINDS = 'kerbachBomb_', 'kerbachRocket_', 'kerbachTorpedo_', 'kerbachAmmo_', 'kerbachMissile_', 'kerbachRadar_'; KEEP = ('Prop1', 'Prop2', 'Dish'); NORM = .75; BARE = (132, 134, 134), (128, 104, 74)      # steel, wood
+KINDS = 'kerbachBomb_', 'kerbachRocket_', 'kerbachTorpedo_', 'kerbachAmmo_', 'kerbachMissile_', 'kerbachRadar_', 'kerbachSight_'; KEEP = ('Prop1', 'Prop2', 'Dish'); NORM = .75; BARE = (132, 134, 134), (128, 104, 74)      # steel, wood
 # set, title, color preset; never rename a set, saved craft store it. TAN is the only preset defined here
 SKINS = [('Olive', 'Olive drab', 'olive'), ('Green', 'Dark green', 'dark_green'), ('Grey', 'Light blue-grey', 'rlm76'), ('Tan', 'Desert tan', 'desert_tan'), ('White', 'White', 'offwhite'), ('Bare', 'Bare aluminum', 'aluminum')]
 TAN = (164, 142, 104)
