@@ -22,12 +22,13 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
 | ReadyShapes.cs, ReadyWindow.cs | SHARED by the fuselage's and wing's windows: the "Ready-made" list of whole wings, tails and fuselage sections. ReadyShapes is one shape (reading, search, picture; testable without KSP), ReadyWindow the list with search and the parts tab's filters (../catalog/Catalog.cs, Choices.cs). See "Ready-made shapes" |
+| Camouflage.cs, SkinPaint.cs | SHARED by fuselage, bays, wing and control surface: camouflage that doesn't repeat. Camouflage is the mathematics (testable without KSP), SkinPaint puts it on the part. See "How the camouflage works" |
 | ../ui/Resize.cs | SHARED: the three lines in every window's lower right corner; sizes are kept in PluginData/windows.cfg |
 | ../ui/PartsList.cs | SHARED: windows open beside the editor's part list unless the player has dragged them |
 | ../ui/Scaled.cs | SHARED: windows and handles grow with the screen; GUI, Event and Screen in this mod are the classes in it |
 | ../undo/UndoStep.cs | SHARED with the gun mount plugin: Ctrl+Z, see "Undo" |
 | ../ui/WindowStyle.cs | SHARED with the gun mount and parts filter plugins: the look of every window (colors, buttons, lamps, sliders, fonts) |
-| tests/ | ShapeTests (fuselage and cowls), FittingTests, BayTests, WingTests, GearTests, ReadyTests; window/ draws the fuselage's and (WING=1) the wing's window without KSP, and KeyTests.cs there works them with mouse and keys |
+| tests/ | ShapeTests (fuselage and cowls), CamouflageTests, FittingTests, BayTests, WingTests, GearTests, ReadyTests; window/ draws the fuselage's and (WING=1) the wing's window without KSP, and KeyTests.cs there works them with mouse and keys |
 
 The wing, gear and cowls also use `Outline`, `MeshData` and `Body` from ShapeBuilder.cs and the drawing helpers `Button`, `Number`, `Line`, `Distance` of ProfileEditor.cs: changing those changes their parts too, and `build.sh` tests all of them.
 
@@ -67,6 +68,16 @@ Part: `GameData/KerbachEngineering/Shapes/fuselage.cfg`. Its model and skins com
 - A hollow part weighs what its outer skin does. The tank uses the real fuel's kg per litre, not KSP's 5 litres per unit. `GetModuleCost` includes the price of a full tank, because KSP subtracts it.
 - Match reads the neighbour's skin 1 cm beyond the joint and follows those edges back to it (a plain cut was 1 cm too high on the Mk1 Inline Cockpit), or 3 cm in if there is a narrow rim. Two procedural fuselages hand over the outline exactly.
 - An input lock holds the click back from the craft while the pointer is on a handle. Saved shapes are in PluginData/profiles.cfg.
+
+## How the camouflage works
+
+- The skins' pictures repeat every 4 m. That is fine for panels, but showed in the patches of `disruptive` and `mottle` (User, 2026-12-29). Textures Unlimited's shader reads all its pictures at the same place, so a larger mask over the same panels is impossible; instead `Camouflage.Cut` cuts the skin along the pictures' edges into tiles, one submesh and one material each, all with the same pictures but each with its own 512 px mask, made in the game. The mod's download doesn't grow.
+- A patch depends only on the place on the craft (`Blots`: 64 waves with random directions and lengths), so it runs on over joints, round the part and onto the wings, and keeps its real size on thin parts. The mottles' grain repeats after about 200 m along the part, and where they crowd follows the place too.
+- The place is saved as `paintPlace` (metres and turn from the root part). It follows the part in the editor once it lies still. Flight only reads it, so staging and docking move nothing. A craft without it takes its place from KSP.
+- `SkinPaint.Tend` runs every frame and notices by the skin's first material that Textures Unlimited put on another set or other colors. The plain sets, which have their colors in the picture, are drawn like the recolorable ones with fixed colors; their names and the .cfg are unchanged, and the 4 m pictures stay in use for the end plates, the landing gear and as a fallback.
+- Cost: about 20 ms a mask outside KSP (28 for mottle), one part a frame, only after a change has come to rest; 0.2 MB and one draw call each. A 6 m fuselage has about 4, a 6 m wing 14.
+- Left as they are: lozenge (the real cloth was printed in a repeat), all plain finishes, the end plates, landing gear.
+- Another camouflage: a kind in Camouflage.cs (`Mask`), its picture's name in `KindOf` and its colors in `Template` in SkinPaint.cs. Tests: tests/CamouflageTests.cs; with a folder name it writes samples that `toolkit/camouflage_preview.py` draws before and after.
 
 ## How a bay works
 

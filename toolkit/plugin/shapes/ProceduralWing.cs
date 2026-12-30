@@ -39,6 +39,11 @@ namespace KerbachEngineering
         [KSPField] public float tankCost = 60;                              // funds per m3
 
         List<WingStation> stations;
+        // where on the craft the part is, for a camouflage that runs on from part to part (SkinPaint.cs)
+        [KSPField(isPersistant = true)] public string paintPlace = "";
+        SkinPaint camouflage;
+        SkinPaint Camouflage { get { return camouflage ?? (camouflage = new SkinPaint(part, true)); } }
+
         Mesh skinMesh, endsMesh;
         readonly List<MeshCollider> colliders = new List<MeshCollider>();   // one for each stretch
         readonly List<Mesh> hullMeshes = new List<Mesh>();
@@ -129,6 +134,7 @@ namespace KerbachEngineering
         void OnDestroy()
         {
             WingEditor.Lost(this);
+            if (camouflage != null) camouflage.Destroy();
             Destroy(skinMesh); Destroy(endsMesh);
             foreach (Mesh mesh in hullMeshes) Destroy(mesh);
         }
@@ -272,6 +278,8 @@ namespace KerbachEngineering
             if (!settling) StartCoroutine(Settle());
         }
 
+        void LateUpdate() { if (body != null) Camouflage.Tend(!settling, asked => asked, ref paintPlace); }
+
         void Update()
         {
             if (!HighLogic.LoadedSceneIsEditor) return;
@@ -316,6 +324,7 @@ namespace KerbachEngineering
             skinArea = body.skinArea;
             Show("Skin", body.skin, ref skinMesh);
             Show("Ends", body.ends, ref endsMesh);
+            Camouflage.Begin(); Camouflage.AddSkin(skinMesh, body.skin); Camouflage.Done();
             Collide();
 
             room = built.Tank(tankReach, out roomCentre);
