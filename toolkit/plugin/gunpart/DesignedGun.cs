@@ -135,6 +135,14 @@ namespace KerbachEngineering
             List<Transform> barrels = Copies("Barrel", model.muzzles.Count), ejects = Copies("shellEject", model.ejects.Count);
             for (int i = 0; i < barrels.Count; i++) barrels[i].localPosition = model.muzzles[i];
             for (int i = 0; i < ejects.Count; i++) ejects[i].localPosition = model.ejects[i];
+            // KSP gives a flash or puff its material only on its second frame. If the pointer lies on the gun before that, the highlighter of
+            // KSPCommunityFixes stumbles over the missing one (NullReferenceException, once for each new part)
+            foreach (KSPParticleEmitter puff in part.FindModelComponents<KSPParticleEmitter>())
+            {
+                Renderer look = puff.GetComponent<Renderer>();
+                if (look != null && look.sharedMaterial == null) look.sharedMaterial = puff.material;
+            }
+            part.ResetModelRenderersCache();
         }
 
         void Hulls()
