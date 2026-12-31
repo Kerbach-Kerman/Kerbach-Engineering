@@ -79,7 +79,7 @@ namespace KerbachQA
 
             float off = 0, on = 0;
             yield return FrameTime(t => off = t, alive);
-            Reach.Call(wings[0], "Conform", true);
+            Reach.Call(wings[0], "Conform");
             float since = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - since < 5 && wings.Any(w => Fit(w) == "")) yield return null;
             float needed = Time.realtimeSinceStartup - since;
@@ -88,7 +88,7 @@ namespace KerbachQA
             if (needed > 1) result.Fail("the fit took longer than 1 s");
             yield return Settle(alive);
             yield return FrameTime(t => on = t, alive);
-            result.Notes.Add(string.Format("time per frame {0:0.0} ms with the switch off, {1:0.0} ms with it on", off * 1000, on * 1000));
+            result.Notes.Add(string.Format("time per frame {0:0.0} ms before the fit, {1:0.0} ms after it", off * 1000, on * 1000));
             yield return Look(report, result, name + "_fitted", views);
             string[] fit = wings.Select(Fit).ToArray();
 
@@ -97,13 +97,12 @@ namespace KerbachQA
                 PartModule body = Reach.Module(EditorLogic.fetch.ship.parts[0], FuselageModule);
                 Wider(body, 0.5f);
                 yield return new WaitForSecondsRealtime(1.5f);
-                for (int i = 0; i < 2; i++) if (Fit(wings[i]) == fit[i]) result.Fail("wing " + (i + 1) + " did not follow the wider fuselage");
+                for (int i = 0; i < 2; i++) if (Fit(wings[i]) != fit[i]) result.Fail("wing " + (i + 1) + " changed without the button");
+                Reach.Call(wings[0], "Conform");
+                yield return Settle(alive);
+                for (int i = 0; i < 2; i++) if (Fit(wings[i]) == fit[i]) result.Fail("wing " + (i + 1) + " was not fitted to the wider fuselage");
                 yield return Look(report, result, name + "_wider", views);
                 fit = wings.Select(Fit).ToArray();
-                Reach.Call(wings[0], "Conform", false);
-                Wider(body, -0.5f);
-                yield return new WaitForSecondsRealtime(1.5f);
-                for (int i = 0; i < 2; i++) if (Fit(wings[i]) != fit[i]) result.Fail("wing " + (i + 1) + " changed although the switch was off");
             }
 
             ConfigNode saved = EditorLogic.fetch.ship.SaveShip();
@@ -112,7 +111,7 @@ namespace KerbachQA
             Same(Wings(), fit, "after save and reload", result);
             Reach.Call(Wings()[0], "FlatRoot");
             yield return Settle(alive);
-            if (Wings().Any(w => Fit(w) != "" || (bool)Reach.Get(w, "conform"))) result.Fail("Flat root left a fit, or the switch on");
+            if (Wings().Any(w => Fit(w) != "")) result.Fail("Flat root left a fit");
 
             alive();
             string file = Path.Combine(report.Folder, name + ".craft");
