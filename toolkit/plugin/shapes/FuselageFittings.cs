@@ -32,6 +32,7 @@ namespace KerbachEngineering
             if (Fitted.Count >= Fitting.Most) return -1;
             fitting = fitting.Clone(); fitting.Tidy();
             Fitted.Add(fitting);
+            if (fitting.end > 0) { StoreFittings(); return Fitted.Count - 1; }
             float wanted = fitting.at; int added = Fitted.Count - 1;
             // a little further forward, a little further back, and so on
             foreach (float by in new[] { 0, .12f, -.12f, .24f, -.24f, .36f, -.36f })
@@ -130,14 +131,34 @@ namespace KerbachEngineering
         // on the other side of the craft, left and right change places
         static string Mirrored(List<Fitting> all)
         {
-            return Fitting.Join(all.ConvertAll(f => { f = f.Clone(); f.place = Mathf.Repeat(1 - f.place, 1); return f; }));
+            return Fitting.Join(all.ConvertAll(f => { f = f.Clone(); f.place = f.end > 0 ? 1 - f.place : Mathf.Repeat(1 - f.place, 1); return f; }));
         }
 
-        /// <summary>The place on the skin that a line of sight meets, in the part's own coordinates: shares round and along.</summary>
-        public bool AimAt(Vector3 eye, Vector3 way, out float place, out float at)
+        /// <summary>The place on the part that a line of sight meets, in the part's own coordinates: shares as in Fitting, and the end, 0 for the skin. held: see Aim.</summary>
+        public bool AimAt(Vector3 eye, Vector3 way, int held, out float place, out float at, out int end)
         {
-            place = at = 0;
-            return plain != null && ShapeBuilder.Aim(plain, eye, way, out place, out at);
+            place = at = 0; end = 0;
+            return plain != null && ShapeBuilder.Aim(plain, eye, way, held, out place, out at, out end);
+        }
+
+        /// <summary>Width and height of an end's outline, 1 the rear and 2 the front.</summary>
+        public Vector2 EndSize(int end) { return plain == null ? Vector2.one : plain.ends[end - 1].box.size; }
+
+        /// <summary>Makes an end ready for a window or turret spot: puts its cap on. False if another part is attached there.</summary>
+        public bool CloseEnd(int end)
+        {
+            if (end == 1 ? rearJoined : frontJoined) return false;
+            if (hollow && IsOpen(end == 2)) OpenEnd(end == 2, false);
+            return true;
+        }
+
+        // A gun's or turret's point on an end stands close to the end's own node. What was meant for the first would snap to the second, and as an attached
+        // part it would take the cap off, gun and all. So the end's node hides as long as there is such a point and nothing on the node.
+        void HideEndNode(AttachNode node, int end)
+        {
+            if (node == null) return;
+            bool hides = node.attachedPart == null && spots.Exists(s => s.mount > 0 && Fitted[s.fitting].end == end);
+            node.nodeType = hides ? AttachNode.NodeType.Dock : AttachNode.NodeType.Stack; node.radius = hides ? .001f : .4f;
         }
 
         void ShowFittings(Body body)
@@ -146,6 +167,7 @@ namespace KerbachEngineering
             ShowIfAny("Glass", body.glass, ref glassMesh);
             ShowIfAny("Inside", body.inner, ref insideMesh);
             for (int i = 1; i <= Fitting.Mounts; i++) SetMount(part.FindAttachNode("mount" + i), spots.Find(s => s.mount == i));
+            HideEndNode(part.FindAttachNode("bottom"), 1); HideEndNode(part.FindAttachNode("top"), 2);
         }
 
         // the model of a part without fittings has nothing to show them with

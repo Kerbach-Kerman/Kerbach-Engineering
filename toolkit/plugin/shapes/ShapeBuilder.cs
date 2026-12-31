@@ -505,6 +505,7 @@ namespace KerbachEngineering.Shapes
         public MeshData glass = new MeshData(), inner = new MeshData();         // Fittings.cs: panes, and what is behind them
         public List<Spot> spots = new List<Spot>();             // every window, blister and turret spot, also those that found no room
         internal ShapeBuilder.Grid plain;                       // the skin without them, to find places on it
+        internal List<ShapeBuilder.Cap> caps = new List<ShapeBuilder.Cap>();    // the plates in ends
         public Vector3 skinCentre;                              // centre of the skin's area: the centre of mass of an empty shell
     }
 
@@ -638,8 +639,8 @@ namespace KerbachEngineering.Shapes
                 for (int k = 0; k < stations - 1; k++) Hulls(body.hulls, stretches[k], stretchesY[k], hollow);
                 if (body.hulls.Count <= Mathf.Max(MostHulls, stations - 1)) break;
             }
-            End(body.ends, profiles[0], ys[0], rake == null ? 0 : rake[0], -1);
-            End(body.ends, profiles[stations - 1], ys[stations - 1], rake == null ? 0 : rake[stations - 1], 1);
+            End(body, profiles[0], ys[0], rake == null ? 0 : rake[0], -1);
+            End(body, profiles[stations - 1], ys[stations - 1], rake == null ? 0 : rake[stations - 1], 1);
             Measure(body);
             return body;
         }
@@ -832,8 +833,8 @@ namespace KerbachEngineering.Shapes
                 if (side < 0 ? openRear : openFront) Rim(body.ends, outside, outsideY, within, withinY, rake, side);
                 else
                 {
-                    End(body.ends, new Profile(outside, null), outsideY, rake, side);
-                    End(body.ends, new Profile(within, null), Shorten(inner.skin, outside, within, withinY, side), rake, -side);
+                    End(body, new Profile(outside, null), outsideY, rake, side);
+                    End(body, new Profile(within, null), Shorten(inner.skin, outside, within, withinY, side), rake, -side, true);
                 }
             }
             Measure(body);                                      // weight goes by the outer skin alone: frames and all are in it, hollow or not
@@ -1059,8 +1060,10 @@ namespace KerbachEngineering.Shapes
         }
 
         // a flat plate; the picture lies flat on it at its real size, a panel line half a metre either side of the middle
-        static void End(MeshData mesh, Profile profile, float[] y, float rake, int side)
+        // side: the way it looks, 1 forward; lining: it is the inside of a hollow part's end
+        static void End(Body body, Profile profile, float[] y, float rake, int side, bool lining = false)
         {
+            MeshData mesh = body.ends;
             List<int> once = Once(profile.points);
             int first = mesh.vertices.Count;
             Vector3 normal = new Vector3(0, side, side * rake).normalized;
@@ -1071,9 +1074,14 @@ namespace KerbachEngineering.Shapes
                 outline.Add(p);
                 mesh.Vertex(new Vector3(p.x, y[i], p.y), normal, Vector3.right, new Vector3(0, -rake, 1).normalized, (p + new Vector2(.5f, .5f)) / PanelSize);
             }
+            int from = mesh.triangles.Count;
             foreach (int[] t in Plate(outline))
                 if (side > 0) mesh.Triangle(first + t[0], first + t[1], first + t[2]); else mesh.Triangle(first + t[0], first + t[2], first + t[1]);
+            body.caps.Add(new Cap { side = side, lining = lining, outline = outline, first = first, from = from, count = mesh.triangles.Count - from });
         }
+
+        /// <summary>A plate at an end, and where it is in the mesh, so that fittings can cut holes into it.</summary>
+        internal class Cap { public int side; public bool lining; public List<Vector2> outline; public int first, from, count; }
 
         public static float Twice(Vector2 a, Vector2 b, Vector2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }      // twice the area of a triangle, with its sign
 
@@ -1207,6 +1215,7 @@ namespace KerbachEngineering.Shapes
         public bool smooth;                                     // a curve through the outlines instead of straight from one to the next
         public float wall;                                      // metres; 0 = not hollow
         public bool openRear, openFront;                        // a hollow part's ends: open, or closed by a plate
+        public bool joinedRear, joinedFront;                    // another part is attached there: no windows or turret spots on that end
         public Bay bay;                                         // the opening with doors in a hollow part, or null
         public List<Fitting> fittings;                          // windows, blisters and turret spots, or null. Not on a bay
         public List<Station> stations;                          // from the rear end (at 0) to the front end (at 1), any cuts between
@@ -1233,7 +1242,7 @@ namespace KerbachEngineering.Shapes
                 offset[i] = stations[i].Offset; isOffset |= offset[i] != Vector2.zero;
             }
             Profile[] profiles = Outline.Matched(outlines, widths, heights);
-            if (wall <= 0) return ShapeBuilder.Furnished(ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse), null, fittings, length);
+            if (wall <= 0) return ShapeBuilder.Furnished(ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse), null, fittings, length, null, joinedRear, joinedFront);
             Body outer = ShapeBuilder.Section(length, at, profiles, smooth, rake, isOffset ? offset : null, coarse, true);
             Body inner = ShapeBuilder.Section(length, at, ShapeBuilder.Inset(profiles, wall), smooth, rake, isOffset ? offset : null, coarse, true);
             if (bay != null && bay.atEnd)
@@ -1245,7 +1254,7 @@ namespace KerbachEngineering.Shapes
             if (bay != null) ShapeBuilder.Open(outer, inner, bay, length);
             if (bay != null) return ShapeBuilder.Hollow(outer, inner, openRear, openFront, rake[0], rake[n - 1], coarse);
             bool rearOpen = openRear, frontOpen = openFront;    // a struct's fields can't go into the function below
-            return ShapeBuilder.Furnished(outer, inner, fittings, length, () => ShapeBuilder.Hollow(outer, inner, rearOpen, frontOpen, rake[0], rake[n - 1], coarse));
+            return ShapeBuilder.Furnished(outer, inner, fittings, length, () => ShapeBuilder.Hollow(outer, inner, rearOpen, frontOpen, rake[0], rake[n - 1], coarse), joinedRear, joinedFront);
         }
 
         public const float MaxRake = 75, Apart = .02f;

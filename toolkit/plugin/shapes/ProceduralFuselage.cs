@@ -142,6 +142,7 @@ namespace KerbachEngineering
                 foreach (Station s in Stations) copy.Add(s.Clone());
                 var size = new SectionSize { length = length, smooth = smooth, stations = copy, wall = isOpen ? Mathf.Clamp(wall, .005f, 2) : 0, openRear = IsOpen(false), openFront = IsOpen(true) };
                 if (Bay != null) size.bay = Bay.Wanted(size.wall); else if (Fitted.Count > 0) size.fittings = Fitted.ConvertAll(f => f.Clone());
+                size.joinedRear = rearJoined; size.joinedFront = frontJoined;
                 size.LimitRake();                           // only in the copy: a part made short for a moment gets its rake back
                 return size;
             }

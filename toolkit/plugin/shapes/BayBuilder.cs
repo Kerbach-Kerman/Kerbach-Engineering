@@ -89,6 +89,8 @@ namespace KerbachEngineering.Shapes
         internal class Grid
         {
             public MeshData mesh; public int columns; public float[] u, v; public bool[] seam;      // seam: nothing between this row and the next: they are the same place
+            public Grid[] ends;                                 // of the skin: its rear and front end (EndGrid in Fittings.cs)
+            public Vector2[] loop; public Rect box; public bool open; public float wide, tall;      // of an end: its outline (x, z), closed, and what that measures; it has no plate; metres the grid covers
         }
 
         struct Line { public int first; public float share, at; }        // a column or row: between number first and the one after it

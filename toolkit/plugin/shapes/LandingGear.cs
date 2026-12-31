@@ -362,7 +362,7 @@ namespace KerbachEngineering
             foreach (GearShape.Place place in shape.Pose(now, squeeze, steer, roll))
             {
                 Transform piece;
-                if (pieces.TryGetValue(place.name, out piece)) Put(piece, place);
+                if (pieces.TryGetValue(place.name, out piece)) { Put(piece, place); if (place.name == "Tucked") piece.gameObject.SetActive(GearShape.Tucks(now) && piece.GetComponent<MeshFilter>().sharedMesh.vertexCount > 3); }
                 if (place.name == "Leg" && legHull != null) Put(legHull, place);
                 if (place.name == "Ground") Mark(place.at, now > .5f);
             }

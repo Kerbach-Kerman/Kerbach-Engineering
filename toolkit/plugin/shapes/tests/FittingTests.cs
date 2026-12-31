@@ -85,13 +85,13 @@ static class FittingTests
         int gaps = Gaps(body.skin, body.ends, body.inner);
         Check(gaps == 0, name + ": " + gaps + " gaps" + (Environment.GetEnvironmentVariable("SHAPE_DEBUG") == null || gaps == 0 ? "" : " " + where));
         int number = 0;
-        foreach (MeshData m in new[] { body.skin, body.glass, body.inner })
+        foreach (MeshData m in new[] { body.skin, body.glass, body.inner, body.ends })
         {
             Check(m.vertices.All(v => !float.IsNaN(v.x + v.y + v.z)) && m.normals.All(v => Mathf.Abs(v.magnitude - 1) < 1e-3f), name + ": a broken point or normal");
             Check(m.uv.All(v => !float.IsNaN(v.x + v.y)), name + ": a broken place on the picture");
             // faces of more than a square centimetre that look the other way than their shading. A wild shape has some of its own, without any fitting
             float far; int against = Against(m, body, out far), usual = 0; number++;
-            if (against > 0 && number == 1) { SectionSize bare = s; bare.fittings = null; float unused; usual = Against(bare.Build().skin, body, out unused); }
+            if (against > 0 && number % 3 == 1) { SectionSize bare = s; bare.fittings = null; float unused; Body b = bare.Build(); usual = Against(number == 1 ? b.skin : b.ends, body, out unused); }
             if (name.Contains("waist") || name.Contains("random")) usual += 10;      // round sharp edges and in deep hollows a few faces fold over
             Check(against <= usual, name + ": " + against + " faces look the wrong way in mesh " + number + ", " + usual + " without fittings, " + far + " m from a fitting");
         }
@@ -121,7 +121,7 @@ static class FittingTests
         }
         // text and back
         Fitting odd = new Fitting { kind = 1, place = .31f, at = .27f, length = .9f, height = .6f, round = .8f, rise = .3f, count = 3, gap = .2f, both = true, bars = 3, rails = 2, glass = false, slim = true, gun = true, tilt = -7, mount = 2, mirrorMount = 5 };
-        Check(Fitting.Parse(odd.ToString()).ToString() == odd.ToString() && Fitting.Parse(odd + ",9,9").ToString() == odd.ToString(), "a fitting as text");
+        Check(Fitting.Parse(odd.ToString()).ToString() == odd.ToString() && Fitting.Parse(odd + ",0,9").ToString() == odd.ToString(), "a fitting as text");
         Check(Fitting.ParseAll("").Count == 0 && Fitting.ParseAll(null).Count == 0 && Fitting.ParseAll("rubbish|1,2,3").Count == 0 && Fitting.ParseAll(odd + "|" + odd).Count == 2, "a list of fittings as text");
         // attachment points keep their numbers when another goes
         var some = new List<Fitting> { Fitting.New(2), Fitting.New(1), Fitting.New(2) }; some[1].gun = some[1].both = true;
@@ -207,18 +207,21 @@ static class FittingTests
         List<Fitting> kept = big.fittings; big.fittings = null; watch.Restart(); for (int i = 0; i < 5; i++) big.Build(true); float bare = watch.ElapsedMilliseconds / 5f; big.fittings = kept;
         Check(ms < 400, "too slow: " + ms + " ms");
         // where a line of sight meets the skin
-        float at1, at2; SectionSize plain = Part(null, 4, 1.5f, 1.5f, 1.5f, 1.5f, 0);
-        Check(ShapeBuilder.Aim(plain.Build().plain, new Vector3(5, 1, 0), Vector3.left, out at1, out at2) && Mathf.Abs(at1 - .25f) < .003f && Mathf.Abs(at2 - .75f) < .003f, "aim at the side: " + at1 + ", " + at2);
+        float at1, at2; int e1; SectionSize plain = Part(null, 4, 1.5f, 1.5f, 1.5f, 1.5f, 0);
+        Check(ShapeBuilder.Aim(plain.Build().plain, new Vector3(5, 1, 0), Vector3.left, 0, out at1, out at2, out e1) && e1 == 0 && Mathf.Abs(at1 - .25f) < .003f && Mathf.Abs(at2 - .75f) < .003f, "aim at the side: " + at1 + ", " + at2);
+        Ends(only);
         // random parts: whatever does fit is sound
         var random = new System.Random(5); Func<float, float, float> any = (a, b) => a + (b - a) * (float)random.NextDouble();
         for (int i = 0; i < 150; i++)
         {
             var f = new List<Fitting>();
             for (int k = random.Next(1, 5); k > 0; k--) f.Add(new Fitting { kind = random.Next(3), place = any(0, 1), at = any(.05f, .95f), length = any(.1f, 1.3f), height = any(.1f, 1), round = any(0, 1), rise = any(.02f, .4f), count = random.Next(1, 4), gap = any(.06f, .4f), both = random.Next(2) == 0, bars = random.Next(4), rails = random.Next(3), glass = random.Next(3) > 0, slim = random.Next(2) == 0, gun = random.Next(3) == 0, tilt = any(-15, 15) });
+            if (i % 2 == 1) f.ForEach(x => x.end = random.Next(3));
             f.ForEach(x => x.Tidy());
             SectionSize s = Part(new[] { null, box, waist }[random.Next(3)], any(2, 8), any(.6f, 2.5f), any(.6f, 2.5f), any(.6f, 2.5f), any(.6f, 2.5f), random.Next(2) == 0 ? 0 : .04f, f.ToArray());
             s.smooth = random.Next(2) == 0;
             if (random.Next(2) == 0) s.stations.Insert(1, new Station { at = any(.3f, .7f), width = any(.6f, 2.5f), height = any(.6f, 2.5f), rake = any(-15, 15), up = any(-.2f, .2f), outline = Outline.Box(any(0, 1)) });
+            if (i % 2 == 1) { s.openRear = s.openFront = false; s.stations[0].rake = any(-25, 25); s.stations[s.stations.Count - 1].rake = any(-25, 25); }
             s.LimitRake(); if (only < 0 || i % 4 == only) Sound(s, "random " + i + " " + Fitting.Join(f));
         }
         if (args.Length > 0) Samples(args[0]);
@@ -226,8 +229,63 @@ static class FittingTests
         return failed == 0 ? 0 : 1;
     }
 
+    // windows, blisters and turret spots on the ends
+    static void Ends(int only)
+    {
+        const string box = "0,-1,0 1,-1,0.3 1,1,0.3 0,1,0", waist = "0,-1,0 1,-0.55,1 0.35,0,1 1,0.55,1 0,1,0"; int turn = 0;
+        Fitting text = new Fitting { end = 2, place = .3f, at = .8f }; Check(Fitting.Parse(text.ToString()).ToString() == text.ToString() && Fitting.Parse(text.ToString()).end == 2, "a fitting on an end as text");
+        foreach (float wall in new[] { 0, .05f })
+            foreach (string outline in new[] { null, box, waist })
+                foreach (float rake in new[] { 0f, 20, -12 })
+                {
+                    if (only >= 0 && turn++ % 4 != only) continue;
+                    foreach (int end in new[] { 1, 2 })
+                        for (int kind = 0; kind < 6; kind++)
+                        {
+                            string name = (outline == null ? "round" : outline == box ? "box" : "waist") + (wall > 0 ? ", hollow" : "") + ", rake " + rake + ", end " + end + ", kind " + kind;
+                            Fitting f = Fitting.New(kind % 3); f.end = end; f.place = f.at = .5f; f.mount = 1; f.length = Mathf.Min(f.length, .7f); f.height = Mathf.Min(f.height, f.length);
+                            if (kind == 1) f.gun = true; if (kind == 3) { f.both = true; f.place = .3f; f.at = .6f; f.length = f.height = .3f; } if (kind == 4) { f.at = .7f; f.glass = false; f.gun = true; } if (kind == 5) f.tilt = 15;
+                            SectionSize s = Part(outline, 3, 1.4f, 1.5f, 1.1f, 1.3f, wall, f); s.openRear = s.openFront = false; s.stations[0].rake = rake; s.stations[1].rake = rake;
+                            int many = kind == 3 ? 2 : 1;
+                            Body b = Sound(s, name, outline == waist ? -1 : many);
+                            if (!b.spots[0].fits) continue;
+                            float side = end == 1 ? -1 : 1; Spot p = b.spots[0];
+                            Check(p.normal.y * side > .8f && Mathf.Abs(p.middle.y - side * 1.5f) < .7f, name + ": not on its end");
+                            if (kind == 1 || kind % 3 == 2) Check(p.mount == 1 && p.mountWay.y * side > .8f && (p.mountAt.y - p.middle.y) * side > 0, name + ": its attachment point");
+                            if (kind == 3) Check(Mathf.Abs(b.spots[0].middle.x + b.spots[1].middle.x) < 1e-4f && Mathf.Abs(b.spots[0].middle.x) > .1f, name + ": the two sides");
+                            // left out where the end is open or something is attached
+                            if (wall > 0) { s.openRear = s.openFront = true; Check(Sound(s, name + ", open").spots.All(q => !q.fits), name + ": on an open end"); s.openRear = s.openFront = false; }
+                            s.joinedRear = end == 1; s.joinedFront = end == 2; Check(s.Build().spots.All(q => !q.fits), name + ": under an attached part");
+                        }
+                }
+        // a full tail: windows round a gun bubble, more on the side near the end
+        SectionSize full = Part(null, 3, 1.6f, 1.6f, 1.8f, 1.8f, .04f, new Fitting { kind = 1, end = 1, at = .5f, place = .5f, length = .6f, height = .6f, round = 1, rise = .2f, gun = true, mount = 1 },
+            new Fitting { end = 1, place = .5f, at = .86f, length = .16f, height = .14f, count = 3, gap = .08f }, new Fitting { end = 1, place = .14f, at = .5f, length = .14f, height = .3f, both = true }, new Fitting { at = .15f, both = true }, new Fitting { end = 2, place = .5f, at = .5f });
+        full.openRear = full.openFront = false; Sound(full, "a full tail", 9);
+        // a turret wider than its end stands on it all the same, its ring as wide as set; a room behind the glass stays inside a part that tapers quickly
+        Fitting wide = Fitting.New(2); wide.end = 1; wide.place = wide.at = .5f; wide.mount = 1; Body tail = Sound(Part(null, 3, .8f, .8f, 1.6f, 1.6f, 0, wide), "a turret wider than its end", 1);
+        Check(Mathf.Abs(Floor(tail, tail.spots[0]) - .55f) < .002f || Mathf.Abs(tail.ends.vertices.Where(v => Mathf.Abs(v.y - tail.spots[0].mountAt.y) < 1e-4f).Max(v => new Vector2(v.x, v.z).magnitude) - .55f) < .002f, "the ring on an end is not as wide as set");
+        Body cone = Sound(Part(null, .4f, 1.2f, 1.2f, .2f, .2f, 0, new Fitting { end = 1, place = .5f, at = .5f, length = .95f, height = .95f, round = 1 }), "a window on the wide end of a cone", 1);
+        Check(cone.inner.vertices.All(v => new Vector2(v.x, v.z).magnitude < Mathf.Lerp(.6f, .1f, (v.y + .2f) / .4f)), "the room behind an end's window comes through the skin");
+        // where a line of sight meets an end, and what holds while one drags
+        float x, y; int on; SectionSize plain = Part(null, 4, 1.5f, 1.5f, 1.5f, 1.5f, 0); ShapeBuilder.Grid g = plain.Build().plain;
+        Check(ShapeBuilder.Aim(g, new Vector3(.375f, -9, -.375f), Vector3.up, 0, out x, out y, out on) && on == 1 && Mathf.Abs(x - .75f) < .003f && Mathf.Abs(y - .75f) < .003f, "aim at the rear end: " + on + " " + x + " " + y);
+        Check(ShapeBuilder.Aim(g, new Vector3(.375f, 9, -.375f), Vector3.down, 0, out x, out y, out on) && on == 2 && Mathf.Abs(x - .75f) < .003f && Mathf.Abs(y - .75f) < .003f, "aim at the front end");
+        Check(ShapeBuilder.Aim(g, new Vector3(2, -9, 0), Vector3.up, 1, out x, out y, out on) && on == 1 && x == 1, "beside the end it stays on it");
+        Check(ShapeBuilder.Aim(g, new Vector3(2, -9, 0), Vector3.up, 0, out x, out y, out on) && on == 0, "beside the end, coming from the skin");
+        plain.wall = .05f; plain.openRear = true; ShapeBuilder.Aim(plain.Build().plain, new Vector3(.375f, -9, -.375f), Vector3.up, 0, out x, out y, out on); Check(on == 0, "aim at an open end");
+    }
+
     static void Samples(string folder)
     {
+        // on the ends: a tail gunner's bubble, a turret, windows; the front end with a glazed bubble
+        Fitting nest = Fitting.New(1); nest.end = 1; nest.place = .5f; nest.at = .55f; nest.length = .85f; nest.height = .8f; nest.rise = .4f; nest.gun = true; nest.bars = 2; nest.rails = 2; nest.mount = 1;
+        Fitting ring = Fitting.New(2); ring.end = 1; ring.place = ring.at = .5f; ring.length = ShapeBuilder.SpotFor(.47f); ring.mount = 1;
+        Fitting look = Fitting.New(1); look.end = 1; look.place = look.at = .5f; look.length = .95f; look.height = .95f; look.rise = .5f; look.bars = 3; look.rails = 3;
+        SectionSize tailed = Part(null, 4, 1.2f, 1.25f, 1.6f, 1.8f, .05f, nest); tailed.openRear = tailed.openFront = false; tailed.stations[0].rake = 8; Write(folder + "/end0.json", tailed.Build());
+        tailed.stations[0].rake = 0; tailed.fittings = new List<Fitting> { ring }; Write(folder + "/end1.json", tailed.Build());
+        tailed.fittings = new List<Fitting> { look }; Write(folder + "/end2.json", tailed.Build());
+        tailed.wall = 0; tailed.fittings = new List<Fitting> { new Fitting { end = 1, place = .5f, at = .72f, length = .24f, height = .28f, count = 3, gap = .06f, round = .3f }, new Fitting { end = 1, place = .5f, at = .3f, length = .5f, height = .2f, round = 1, bars = 2 } }; Write(folder + "/end3.json", tailed.Build());
         Fitting turret = Fitting.New(2); turret.at = .74f; turret.length = 1.08f; turret.mount = 1;
         Fitting beam = Fitting.New(1); beam.at = .36f; beam.both = true; beam.place = .27f; beam.length = .95f; beam.height = .6f; beam.gun = true; beam.mount = 2; beam.mirrorMount = 3;
         Write(folder + "/a.json", Part("0,-1,0 1,-1,0.9 1,1,0.7 0,1,0", 6, 1.35f, 1.6f, 1.6f, 2, 0, turret, beam, new Fitting { count = 4, at = .74f, length = .32f, height = .32f, round = 1, gap = .3f, both = true, place = .29f }).Build());

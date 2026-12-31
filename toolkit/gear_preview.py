@@ -30,7 +30,7 @@ for n, d in enumerate(data):
     for k, (pose, dx) in enumerate(zip((d['poses'][0], d['poses'][-1]), (0, cell*.95))):
         tip = Matrix() if k == 0 else Matrix.Rotation(np.radians(-62), 4, 'X')
         before = set(sc.collection.objects)
-        for name, m in d['pieces'].items(): add(name, m, pose[name], (0, 0, 0))
+        for name, m in d['pieces'].items(): name == 'Tucked' and k == 0 or add(name, m, pose[name], (0, 0, 0))
         w = bpy.data.meshes.new('wing'); s = cell*.36*max(d['height'], .9)/1.35; w.from_pydata([(-s, -s, 0), (s, -s, 0), (s, s, 0), (-s, s, 0)], [], [(0, 3, 2, 1)]); w.materials.append(plain); o = bpy.data.objects.new('wing', w); sc.collection.objects.link(o)
         for o in set(sc.collection.objects)-before: o.matrix_world = Matrix.Translation((cx+dx, 0, cz-(cell*.35 if k else 0)))@tip@Matrix.Scale(1.35/max(d['height'], .9), 4)@o.matrix_world
 rows = (len(data)-1)//cols+1; W, H = cols*cell*2, rows*cell+cell*.45

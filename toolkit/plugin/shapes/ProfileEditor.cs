@@ -58,7 +58,7 @@ namespace KerbachEngineering
         static bool doors;                                  // or a bay's doors
         static bool HasBay { get { return target != null && target.Bay != null; } }
         static float Below { get { return HasBay && doors ? BayHigh : Fits ? FitsHigh : inside ? InsideHigh : 0; } }
-        static float Extra { get { return HasBay && shelf == 3 ? 52 : Fits ? 106 : 0; } }          // the doors need a taller window
+        static float Extra { get { return HasBay && shelf == 3 ? 52 : Fits ? 132 : 0; } }          // the doors need a taller window
         static bool small;                                  // the window with the numbers only
         static bool autoMatch = true;                       // an end that was never shaped by hand takes the shape of what it is attached to
         static float sideScale;                             // pixels per metre in the side view, held still while something is dragged there

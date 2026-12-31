@@ -32,9 +32,9 @@ namespace KerbachEngineering
             AttachNode rear = part.FindAttachNode("bottom"), front = part.FindAttachNode("top");
             bool rearNow = rear != null && rear.attachedPart != null, frontNow = front != null && front.attachedPart != null;
             if (rearNow == rearJoined && frontNow == frontJoined) return;
-            bool wasRear = IsOpen(false), wasFront = IsOpen(true);
+            bool wasRear = IsOpen(false), wasFront = IsOpen(true), fits = Fitted.Exists(f => f.end == 1 && rearNow != rearJoined || f.end == 2 && frontNow != frontJoined);
             rearJoined = rearNow; frontJoined = frontNow;
-            if ((hollow || Bay != null) && (wasRear != IsOpen(false) || wasFront != IsOpen(true)) && isActiveAndEnabled) Changed(false);
+            if ((fits || (hollow || Bay != null) && (wasRear != IsOpen(false) || wasFront != IsOpen(true))) && isActiveAndEnabled) Changed(false);
         }
         [KSPField(isPersistant = true)] public bool tank;
         [KSPField(isPersistant = true)] public string fuels = "LiquidFuel:1";          // the share of the tank that each fuel gets

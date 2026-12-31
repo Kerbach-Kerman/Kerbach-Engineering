@@ -5,7 +5,7 @@ Usage: python gear_part.py DIR_WITH_JSON GameData/KerbachEngineering      (gear_
 import sys, json, os, re
 import yj93_mufile as mu
 src, mod = sys.argv[1:3]
-empty = dict(verts=[[0, 0, 0], [0, .001, 0], [0, 0, .001]], normals=[[1, 0, 0]]*3, tangents=[[0, 0, 1, 1]]*3, uv=[[.5, .3]]*3, tris=[[0, 1, 2]])       # a piece this gear doesn't have
+empty = dict(verts=[[0, 0, 0], [0, .001, 0], [0, 0, .001]], normals=[[1, 0, 0]]*3, tangents=[[0, 0, 1, 1]]*3, uv=[[.5, .3]]*3, tris=[[0, 1, 2]])       # a piece this gear doesn't have, or shows only when folded
 
 def quat(x, y, z):
     """Unity's rotation from where the three axes go."""
@@ -22,7 +22,7 @@ def part(name, folds):
     at = lambda piece: dict(pos=pose[piece][0], rot=quat(*pose[piece][1:])) if piece in pose else {}
     # the leg first, because BDArmory takes a part's size from its first mesh
     names = ['Leg', 'LegSkin', 'Base', 'Lower', 'LowerSkin', 'Bogie', 'LinkA', 'LinkB', 'BraceA', 'BraceB', 'Tucked'] + [f'Wheel{i}' for i in range(6)]
-    kids = [dict(name=n, mesh=d['pieces'][n] if d['pieces'].get(n, {}).get('verts') else empty, materials=[1 if n.endswith('Skin') else 0], **at(n)) for n in names]
+    kids = [dict(name=n, mesh=d['pieces'][n] if d['pieces'].get(n, {}).get('verts') and n != 'Tucked' else empty, materials=[1 if n.endswith('Skin') else 0], **at(n)) for n in names]
     hull = lambda h: dict(verts=d[h]['verts'], tris=d[h]['tris'])
     kids += [dict(name='BaseHull', collider=hull('baseHull')), dict(name='LegHull', layer=26, collider=hull('legHull'), **at('Leg')),
              dict(name='WheelCollider', layer=27, **at('Ground')), dict(name='deployTgt', **at('Ground')),

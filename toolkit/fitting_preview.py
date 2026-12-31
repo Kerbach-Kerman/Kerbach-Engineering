@@ -58,8 +58,8 @@ for n, f in enumerate(files):
     for name, m in (('Skin', paint), ('Ends', paint), ('Inner', mat(S+'kerbach_inside.png')), ('Glass', mat(S+'kerbach_glass.png', True))): add(d[name], base, m)
     for m in d.get('extra', []): add(m, base, mat(f"{game}/{m['image']}"))      # fairings of turrets (RingTests.cs)
     for g, m in zip(filter(None, guns.split(',')), d['mounts']):
-        at, way = V(m[:3]), V(m[3:]); fore = V((0, 1, 0)); fore = (fore-way*fore.dot(way)).normalized(); side = way.cross(fore)
-        # the gun's up is the attachment point's way, its front the part's
+        at, way = V(m[:3]), V(m[3:]); fore = V((0, 0, -1) if abs(way.y) > .9 else (0, 1, 0)); fore = (fore-way*fore.dot(way)).normalized(); side = way.cross(fore)
+        # the gun's up is the attachment point's way, its front the part's, or on an end the part's top
         gun(g, base, Matrix.Translation(at)@Matrix((side, way, fore)).transposed().to_4x4())
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam
 high = 3.3*len(files)+.5 if scale > 4 else .75*scale; cam.data.type = 'ORTHO'; cam.data.ortho_scale = max(scale, high); mid = -(len(files)-1)*1.65+.25; ax, az = map(float, os.environ.get('AT', '0,0').split(',')); cam.location = (ax, -30, mid+az); cam.rotation_euler = (math.radians(90), 0, 0)

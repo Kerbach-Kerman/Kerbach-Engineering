@@ -23,10 +23,12 @@ namespace KerbachEngineering.Shapes
         public int bars, rails;                                 // bars across the glass, and along it
         public bool glass = true, slim, gun;                    // blister: glass or metal, drawn out to the rear; gun: an attachment point in the middle
         public float tilt;                                      // turret spot: degrees its top leans forward
+        public int end;                                         // 0 on the skin, 1 on the rear end, 2 on the front end. On an end, place runs from one side to the
+                                                                // other and at from the belly to the top, both shares of the end's outline; length is its size across and height its size upwards
         public int mount, mirrorMount;                          // numbers of its attachment points here and on the other side, 0 = none
 
         public bool HasMount { get { return kind == Turret || gun; } }
-        public bool IsMiddle { get { float p = Mathf.Repeat(place, .5f); return p < .002f || p > .498f; } }        // on the belly or the top: there is no other side
+        public bool IsMiddle { get { float p = Mathf.Repeat(place, .5f); return end > 0 ? Mathf.Abs(place - .5f) < .002f : p < .002f || p > .498f; } }        // on the belly or the top, or in the middle of an end: there is no other side
         public bool OnBoth { get { return both && !IsMiddle; } }
         public int Count { get { return HasMount ? 1 : Mathf.Clamp(count, 1, 20); } }
 
@@ -42,7 +44,8 @@ namespace KerbachEngineering.Shapes
         public void Tidy()
         {
             kind = Mathf.Clamp(kind, 0, 2);
-            place = Mathf.Repeat(place, 1); at = Mathf.Clamp01(at);
+            end = Mathf.Clamp(end, 0, 2);
+            place = end > 0 ? Mathf.Clamp01(place) : Mathf.Repeat(place, 1); at = Mathf.Clamp01(at);
             length = Mathf.Clamp(length, .08f, 6); height = kind == Turret ? length : Mathf.Clamp(height, .08f, 6);
             round = Mathf.Clamp01(round); rise = Mathf.Clamp(rise, kind == Blister ? .02f : 0, 1.5f);
             count = Mathf.Clamp(count, 1, 20); gap = Mathf.Clamp(gap, .06f, 5);
@@ -74,6 +77,7 @@ namespace KerbachEngineering.Shapes
             int flags = (both ? 1 : 0) + (glass ? 2 : 0) + (slim ? 4 : 0) + (gun ? 8 : 0);
             var text = new List<string>();
             foreach (float f in new[] { kind, place, at, length, height, round, rise, count, gap, flags, bars, rails, tilt, mount, mirrorMount }) text.Add(f.ToString("0.#####", CultureInfo.InvariantCulture));
+            if (end > 0) text.Add(end.ToString(CultureInfo.InvariantCulture));
             return string.Join(",", text.ToArray());
         }
 
@@ -91,6 +95,7 @@ namespace KerbachEngineering.Shapes
                 both = (flags & 1) != 0, glass = (flags & 2) != 0, slim = (flags & 4) != 0, gun = (flags & 8) != 0,
                 bars = Mathf.RoundToInt(n[10]), rails = Mathf.RoundToInt(n[11]), tilt = n[12], mount = Mathf.RoundToInt(n[13]), mirrorMount = Mathf.RoundToInt(n[14])
             };
+            if (parts.Length > 15) int.TryParse(parts[15], NumberStyles.Integer, CultureInfo.InvariantCulture, out f.end);
             f.Tidy();
             return f;
         }
@@ -110,7 +115,7 @@ namespace KerbachEngineering.Shapes
     {
         public int fitting; public bool other;                  // its number in the list; on the other side
         public bool fits;                                       // false: no room for it, so it was left out
-        public Vector3 middle, normal;                          // on the skin
+        public Vector3 middle, normal, along;                   // on the skin; the way its length runs
         public int mount; public Vector3 mountAt, mountWay;     // its attachment point, 0 = none
     }
 
@@ -145,7 +150,7 @@ namespace KerbachEngineering.Shapes
         // the plane a fitting is laid out on: a forward, b round the part, n outwards
         class Flat2
         {
-            public Grid g; public Vector3 c, a, b, n; public Vector2 uv; public float u0, v0, low, high, steep;
+            public Grid g; public Vector3 c, a, b, n; public Vector2 uv; public float u0, v0, low, high, steep; public int end;       // end: as in Fitting
 
             public Vector2 Of(Vector3 p) { return new Vector2(Vector3.Dot(p - c, a), Vector3.Dot(p - c, b)); }
 
@@ -276,14 +281,17 @@ namespace KerbachEngineering.Shapes
             public bool Opens { get { return f.kind == Fitting.Window || f.kind == Fitting.Blister && f.glass; } }
             public bool Meets(Fitted o)
             {
+                if (on.end != o.on.end) return false;
                 if (v1 >= o.v2 || o.v1 >= v2) return false;
                 for (int turn = -1; turn <= 1; turn++) if (u1 < o.u2 + turn && o.u1 + turn < u2) return true;
                 return false;
             }
         }
 
-        static Fitted Fit(Grid g, Fitting f, float place, float at, float length, float around)
+        // the plane it is laid out on
+        static Flat2 Lay(Grid g, Fitting f, float place, float at, float length)
         {
+            if (f.end > 0) return LayOnEnd(g.ends[f.end - 1], f, place, at);
             float rim = Mathf.Min(.2f, .02f / length);
             Place c = On(g, place, at);
             Vector3 n = c.n;
@@ -293,25 +301,200 @@ namespace KerbachEngineering.Shapes
                 n = n * Mathf.Cos(f.tilt * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(f.tilt * Mathf.Deg2Rad);
             }
             Vector3 a = (Vector3.up - n * n.y).normalized;
-            var on = new Flat2 { g = g, c = c.p, n = n, a = a, b = Vector3.Cross(a, n), uv = c.uv, u0 = place, v0 = at, low = rim, high = 1 - rim, steep = f.kind == Fitting.Turret ? .15f : .05f };
-            var fit = new Fitted { f = f, on = on, spot = new Spot { middle = c.p, normal = n } };
+            return new Flat2 { g = g, c = c.p, n = n, a = a, b = Vector3.Cross(a, n), uv = c.uv, u0 = place, v0 = at, low = rim, high = 1 - rim, steep = f.kind == Fitting.Turret ? .15f : .05f };
+        }
+
+        static Fitted Fit(Flat2 on, Fitting f, float length, float around, Vector2[] within)
+        {
+            float rim = Mathf.Min(.2f, .02f / length);
+            var fit = new Fitted { f = f, on = on };
             float x = f.length / 2, y = f.height / 2;
             fit.frame = Mathf.Clamp(.09f * Mathf.Min(x, y) * 2, .012f, .035f);
             if (f.kind == Fitting.Turret) { fit.frame = 0; x = y = f.length / 2 + SpotRim; }
             // where the skin bends away before the fitting's edge, it gets narrower, or a turret spot's foot does
-            for (int tries = 0; tries < 16; tries++, y *= .9f)
+            for (int tries = 0; tries < 16; tries++, y *= .9f, x *= on.end > 0 ? .9f : 1)        // near the edge of an end it gets smaller all round
             {
-                if (y < .04f) return null;
+                if (y < .04f || x < .04f) return null;
                 fit.edge = new Edge(x, y, f.kind == Fitting.Turret ? 1 : f.round);
                 fit.foot = Trace(on, fit.edge.Wider(fit.frame).Points());
                 fit.hole = fit.foot == null || fit.frame == 0 ? fit.foot : Trace(on, fit.edge.Points());
+                if (fit.hole != null && on.end > 0 && !OnEnd(fit, within)) fit.hole = null;
                 if (fit.hole != null) break;
             }
             if (fit.hole == null) return null;
             fit.u1 = fit.v1 = float.MaxValue; fit.u2 = fit.v2 = float.MinValue;
             foreach (Vector2 q in fit.foot) { fit.u1 = Mathf.Min(fit.u1, q.x); fit.u2 = Mathf.Max(fit.u2, q.x); fit.v1 = Mathf.Min(fit.v1, q.y); fit.v2 = Mathf.Max(fit.v2, q.y); }
+            if (on.end > 0) { fit.u1 -= .012f / on.g.wide; fit.u2 += .012f / on.g.wide; fit.v1 -= .012f / on.g.tall; fit.v2 += .012f / on.g.tall; return fit; }
             fit.u1 -= .012f / around; fit.u2 += .012f / around; fit.v1 = Mathf.Max(rim / 2, fit.v1 - .012f / length); fit.v2 = Mathf.Min(1 - rim / 2, fit.v2 + .012f / length);
             return fit.u2 - fit.u1 > .8f ? null : fit;
+        }
+
+        // ---- on an end. It is flat, so its grid has only four points; they lie far outside it, because a search for a place may overshoot
+
+        const float Beyond = 4;
+
+        // side: -1 the rear end, 1 the front end
+        static Grid EndGrid(Body body, int side)
+        {
+            int k = side < 0 ? 0 : body.stretches.Count - 1, ring = side < 0 ? 0 : body.stretches[k].Count - 1;
+            Vector2[] loop = body.stretches[k][ring]; float[] y = body.stretchesY[k][ring];
+            int low = 0, high = 0; float left = float.MaxValue, right = float.MinValue;
+            for (int i = 0; i < loop.Length; i++)
+            {
+                if (loop[i].y > loop[low].y) low = i; if (loop[i].y < loop[high].y) high = i;
+                left = Mathf.Min(left, loop[i].x); right = Mathf.Max(right, loop[i].x);
+            }
+            float rake = (y[high] - y[low]) / (loop[low].y - loop[high].y);
+            var box = Rect.MinMaxRect(left, loop[high].y, right, loop[low].y);
+            var g = new Grid { mesh = new MeshData(), columns = 2, u = new[] { 0f, 1 }, v = new[] { 0f, 1 }, seam = new bool[2], loop = loop, box = box, wide = box.width * Beyond, tall = box.height * Beyond };
+            g.open = !body.caps.Exists(c => c.side == side && !c.lining);
+            foreach (int v in new[] { 1, -1 })                  // the belly first
+                foreach (int u in new[] { -1, 1 })
+                {
+                    var p = new Vector2(box.center.x + u * g.wide / 2, box.center.y + v * g.tall / 2);
+                    g.mesh.Vertex(new Vector3(p.x, y[low] + rake * (loop[low].y - p.y), p.y), new Vector3(0, side, side * rake).normalized, Vector3.right, new Vector3(0, -rake, 1).normalized, (p + new Vector2(.5f, .5f)) / PanelSize);
+                }
+            return g;
+        }
+
+        static Flat2 LayOnEnd(Grid g, Fitting f, float place, float at)
+        {
+            float u = .5f + (place - .5f) / Beyond, v = .5f + (at - .5f) / Beyond;
+            Place c = On(g, u, v);
+            Vector3 n = c.n;
+            int side = f.end == 1 ? -1 : 1;
+            if (f.kind == Fitting.Turret) n = new Vector3(0, side * Mathf.Cos(f.tilt * Mathf.Deg2Rad), -Mathf.Sin(f.tilt * Mathf.Deg2Rad));       // straight along the part, not square to an end that leans
+            Vector3 a = Vector3.left * side;
+            return new Flat2 { g = g, c = c.p, n = n, a = a, b = Vector3.Cross(a, n), uv = c.uv, u0 = u, v0 = v, low = 0, high = 1, steep = .15f, end = f.end };
+        }
+
+        // the inner outline of a hollow part's closed end, or null
+        static Vector2[] Lining(Body body, int end)
+        {
+            Cap cap = body.caps.Find(c => c.lining && c.side == (end == 1 ? 1 : -1));
+            if (cap == null) return null;
+            var loop = new List<Vector2>(cap.outline); loop.Add(loop[0]);
+            return loop.ToArray();
+        }
+
+        // is there room for it between the end's edges?
+        static bool OnEnd(Fitted fit, Vector2[] within)
+        {
+            System.Func<Vector2[], Vector2[], float, bool> clear = (edge, loop, far) =>
+            {
+                var flat = new Vector2[edge.Length + 1];
+                for (int i = 0; i <= edge.Length; i++) { Vector3 p = On(fit.on.g, edge[i % edge.Length].x, edge[i % edge.Length].y).p; flat[i] = new Vector2(p.x, p.z); if (!Within(loop, flat[i], far)) return false; }
+                foreach (Vector2 p in loop) if (Within(flat, p, 0)) return false;       // a waist between two of its points
+                return true;
+            };
+            return clear(fit.foot, fit.on.g.loop, .015f) && (within == null || !fit.Opens || clear(fit.hole, within, .004f));
+        }
+
+        // how deep a room behind an end's glass may be without coming through the skin
+        static float Room(Body body, int end, Vector3[] sill, Vector3 n, float deep)
+        {
+            var rings = new List<Vector2[]>(); var y = new List<float[]>();
+            for (int k = 0; k < body.stretches.Count; k++) { rings.AddRange(body.stretches[k]); y.AddRange(body.stretchesY[k]); }
+            if (end == 2) { rings.Reverse(); y.Reverse(); }
+            for (; deep > .012f; deep *= .7f)
+            {
+                float by = deep / Mathf.Abs(n.y);
+                var loop = new Vector2[rings[0].Length];
+                for (int i = 0; i < loop.Length; i++)
+                {
+                    int r = 1; while (r < rings.Count - 1 && Mathf.Abs(y[r][i] - y[0][i]) < by) r++;
+                    float from = Mathf.Abs(y[r - 1][i] - y[0][i]), to = Mathf.Abs(y[r][i] - y[0][i]);
+                    loop[i] = Vector2.Lerp(rings[r - 1][i], rings[r][i], to - from < 1e-6f ? 0 : (by - from) / (to - from));
+                }
+                if (System.Array.TrueForAll(sill, p => Within(loop, new Vector2(p.x - n.x * deep, p.z - n.z * deep), .004f))) break;
+            }
+            return deep;
+        }
+
+        // cuts the holes into the plates, and builds what is in them. Frames and all go into the ends' mesh, whose paint they wear
+        static void FurnishEnds(Body body, List<Fitted> all)
+        {
+            if (all.Count == 0) return;
+            MeshData mesh = body.ends;
+            var linings = new Grid[2];
+            for (int k = body.caps.Count - 1; k >= 0; k--)      // from the last, so that the places of those before stay as they are
+            {
+                Cap cap = body.caps[k];
+                int end = (cap.lining ? -cap.side : cap.side) < 0 ? 1 : 2;
+                List<Fitted> here = all.FindAll(f => f.on.end == end && (!cap.lining || f.Opens));
+                if (here.Count == 0) continue;
+                Grid g = here[0].on.g;
+                if (cap.lining)                                 // the same grid, moved into the plane of the inside
+                {
+                    Vector3 p = mesh.vertices[cap.first], q = g.mesh.vertices[0], n = g.mesh.normals[0];
+                    g = new Grid { mesh = g.mesh.Copy(), columns = 2, u = g.u, v = g.v, seam = g.seam };
+                    for (int i = 0; i < 4; i++) g.mesh.vertices[i] += Vector3.up * (Vector3.Dot(p - q, n) / n.y);
+                    linings[end - 1] = g;
+                }
+                var flat = new List<Vector2>(cap.outline); var number = new List<int>(); var holes = new List<List<int>>();
+                for (int i = 0; i < flat.Count; i++) number.Add(cap.first + i);
+                foreach (Fitted f in here)
+                {
+                    var hole = new List<int>();
+                    foreach (Vector2 s in cap.lining ? f.hole : f.foot)
+                    {
+                        Place p = On(g, s.x, s.y);
+                        hole.Add(flat.Count); number.Add(mesh.vertices.Count); flat.Add(new Vector2(p.p.x, p.p.z));
+                        mesh.Vertex(p.p, mesh.normals[cap.first], Vector3.right, Vector3.back, p.uv);
+                    }
+                    holes.Add(hole);
+                }
+                List<int> round = Bridged(flat, cap.outline.Count, holes);
+                mesh.triangles.RemoveRange(cap.from, cap.count);
+                var faces = new List<int>();
+                foreach (int[] t in Plate(round.ConvertAll(i => flat[i])))
+                    foreach (int i in cap.side > 0 ? new[] { 0, 1, 2 } : new[] { 0, 2, 1 }) faces.Add(number[round[t[i]]]);
+                mesh.triangles.InsertRange(cap.from, faces);
+            }
+            foreach (Fitted fit in all) body.skinArea += Mathf.Max(0, Build(body, mesh, linings[fit.on.end - 1], fit));
+        }
+
+        // one line round an outline (the first points) and its holes: from the outline to each hole and back over the shortest way that crosses nothing
+        static List<int> Bridged(List<Vector2> p, int outline, List<List<int>> holes)
+        {
+            var round = new List<int>();
+            for (int i = 0; i < outline; i++) round.Add(i);
+            System.Func<List<int>, float> turns = l => { float a = 0; for (int i = 0; i < l.Count; i++) a += Twice(p[l[0]], p[l[i]], p[l[(i + 1) % l.Count]]); return a; };
+            float way = turns(round);
+            var left = new List<List<int>>(holes);
+            foreach (List<int> h in left) if (turns(h) * way > 0) h.Reverse();
+            while (left.Count > 0)
+            {
+                var ways = new List<Vector4>();                 // length squared, place in the line, hole, place in the hole
+                var twice = new HashSet<int>(); var once = new HashSet<int>();      // a point where a way ends already is there twice, and only one of the two would do
+                foreach (int i in round) if (!once.Add(i)) twice.Add(i);
+                for (int h = 0; h < left.Count; h++) for (int i = 0; i < round.Count; i++) if (!twice.Contains(round[i])) for (int j = 0; j < left[h].Count; j += 2) ways.Add(new Vector4((p[round[i]] - p[left[h][j]]).sqrMagnitude, i, h, j));
+                ways.Sort((a, b) => a.x.CompareTo(b.x));
+                Vector4 best = ways[0];
+                foreach (Vector4 w in ways)
+                {
+                    Vector2 a = p[round[(int)w.y]], b = p[left[(int)w.z][(int)w.w]];
+                    System.Func<List<int>, bool> crosses = l =>
+                    {
+                        for (int i = 0; i < l.Count; i++)
+                        {
+                            Vector2 c = p[l[i]], d = p[l[(i + 1) % l.Count]];
+                            if (c == a || d == a || c == b || d == b) continue;
+                            if (Twice(a, b, c) * Twice(a, b, d) <= 0 && Twice(c, d, a) * Twice(c, d, b) <= 0) return true;
+                        }
+                        return false;
+                    };
+                    if (crosses(round) || left.Exists(l => crosses(l))) continue;
+                    best = w; break;
+                }
+                List<int> hole = left[(int)best.z]; int at = (int)best.y, from = (int)best.w;
+                var more = new List<int>();
+                for (int i = 0; i <= hole.Count; i++) more.Add(hole[(from + i) % hole.Count]);
+                more.Add(round[at]);
+                round.InsertRange(at + 1, more);
+                left.Remove(hole);
+            }
+            return round;
         }
 
         static Vector2[] Trace(Flat2 on, Vector2[] points)
@@ -325,7 +508,7 @@ namespace KerbachEngineering.Shapes
         }
 
         /// <summary>Puts the fittings on a finished part. skin and lining: the grids of its skin and, if hollow, of its inside, taken before Hollow.</summary>
-        static void Furnish(Body body, Grid skin, Grid lining, List<Fitting> fittings, float length)
+        static void Furnish(Body body, Grid skin, Grid lining, List<Fitting> fittings, float length, bool joinedRear, bool joinedFront)
         {
             var all = new List<Fitted>();
             float around = Mathf.Max(.05f, body.around);
@@ -335,16 +518,23 @@ namespace KerbachEngineering.Shapes
                 for (int i = 0; i < f.Count; i++)
                     foreach (bool other in f.OnBoth ? new[] { false, true } : new[] { false })
                     {
-                        float at = f.at + (i - (f.Count - 1) / 2f) * (f.length + f.gap) / length, place = other ? 1 - f.place : f.place;
-                        Fitted fit = at <= 0 || at >= 1 || all.Count >= Fitting.MostPlaces ? null : Fit(skin, f, place, at, length, around);
+                        // a row runs along the part, or across an end
+                        float by = (i - (f.Count - 1) / 2f) * (f.length + f.gap), at = f.at, place = f.place;
+                        if (f.end > 0) place += by / skin.ends[f.end - 1].box.width; else at += by / length;
+                        if (other) place = 1 - place;
+                        bool isOut = f.end > 0 ? skin.ends[f.end - 1].open || (f.end == 1 ? joinedRear : joinedFront) || place < 0 || place > 1 : at <= 0 || at >= 1;
+                        Flat2 on = Lay(skin, f, place, Mathf.Clamp01(at), length);
+                        Fitted fit = isOut || all.Count >= Fitting.MostPlaces ? null : Fit(on, f, length, around, f.end > 0 ? Lining(body, f.end) : null);
                         bool fits = fit != null && !all.Exists(o => o.Meets(fit));
-                        Spot spot = fit != null ? fit.spot : null;
-                        if (spot == null) { Place c = On(skin, place, Mathf.Clamp01(at)); spot = new Spot { middle = c.p, normal = c.n }; }
+                        var spot = new Spot { middle = on.c, normal = on.n, along = on.a };
+                        if (fit != null) fit.spot = spot;
                         spot.fitting = k; spot.other = other; spot.fits = fits; spot.mount = !fits || !f.HasMount ? 0 : other ? f.mirrorMount : f.mount;
                         body.spots.Add(spot);
                         if (fits) all.Add(fit);
                     }
             }
+            FurnishEnds(body, all.FindAll(f => f.on.end > 0));
+            all.RemoveAll(f => f.on.end > 0);
             if (all.Count == 0) return;
 
             var us = new List<float>(); var vs = new List<float>();
@@ -394,13 +584,13 @@ namespace KerbachEngineering.Shapes
         }
 
         /// <summary>A part with its fittings. inner: its inside, if hollow, which finish then joins to it.</summary>
-        internal static Body Furnished(Body body, Body inner, List<Fitting> fittings, float length, System.Action finish = null)
+        internal static Body Furnished(Body body, Body inner, List<Fitting> fittings, float length, System.Action finish = null, bool joinedRear = false, bool joinedFront = false)
         {
             Grid skin = GridOf(body, null), lining = inner == null ? null : GridOf(inner, skin.u);
             if (inner != null) skin.mesh = body.skin.Copy();    // the inside is added to it
             if (finish != null) finish();
-            body.plain = skin;
-            if (fittings != null && fittings.Count > 0) Furnish(body, skin, lining, fittings, length);
+            body.plain = skin; skin.ends = new[] { EndGrid(body, -1), EndGrid(body, 1) };
+            if (fittings != null && fittings.Count > 0) Furnish(body, skin, lining, fittings, length, joinedRear, joinedFront);
             return body;
         }
 
@@ -499,9 +689,9 @@ namespace KerbachEngineering.Shapes
                     Sheet(body.inner, on, sill, Each(hole, i => On(lining, fit.hole[i].x, fit.hole[i].y).p));
                 else                                            // a solid part: a shallow room behind the glass
                 {
-                    Vector3 core = Core(on);
+                    Vector3 core = on.end > 0 ? on.c - n : Core(on);
                     float deep = Mathf.Min(.14f, .4f * Vector3.Dot(on.c - core, n), .5f * Mathf.Min(fit.edge.x, fit.edge.y));
-                    float low = float.MaxValue; foreach (Vector3 p in sill) low = Mathf.Min(low, Vector3.Dot(p - on.c, n));
+                    if (on.end > 0) deep = Room(body, on.end, sill, n, deep);
                     Vector3[] floor = Each(sill, i => { Vector3 p = sill[i] - n * deep; return p + (core - p) * .04f; });
                     Sheet(body.inner, on, sill, floor); Sheet(body.inner, on, new List<Vector3[]> { floor }, true);
                 }
@@ -715,10 +905,32 @@ namespace KerbachEngineering.Shapes
             return hull;
         }
 
-        /// <summary>Where a line of sight (its way of length 1) first meets the skin from outside, or else passes nearest to it, as shares round and along.</summary>
-        internal static bool Aim(Grid g, Vector3 eye, Vector3 way, out float place, out float at)
+        /// <summary>Where a line of sight (its way of length 1) first meets the part from outside, or else passes nearest to it: shares as a Fitting has them.
+        /// end: 0 the skin, 1 the rear end, 2 the front end; an open end is not there. held: the end that something is being dragged on. Beside the part it stays on that.</summary>
+        internal static bool Aim(Grid g, Vector3 eye, Vector3 way, int held, out float place, out float at, out int end)
         {
-            place = at = 0; float nearest = float.MaxValue;
+            float skin; bool any = Aim(g, eye, way, out place, out at, out skin), meets = skin < float.MaxValue;
+            end = 0;
+            float nearest = skin;
+            for (int e = 1; e <= 2 && g.ends != null; e++)
+            {
+                Grid on = g.ends[e - 1]; Vector3 n = on.mesh.normals[0];
+                float toward = Vector3.Dot(way, n);
+                if (on.open || toward > -1e-4f) continue;
+                float far = Vector3.Dot(on.mesh.vertices[0] - eye, n) / toward;
+                if (far <= 0 || far >= nearest) continue;
+                Vector3 p = eye + way * far;
+                if (!Within(on.loop, new Vector2(p.x, p.z), 0) && (held != e || meets)) continue;
+                nearest = far; end = e; any = true;
+                place = Mathf.Clamp01((p.x - on.box.xMin) / on.box.width); at = Mathf.Clamp01((on.box.yMax - p.z) / on.box.height);
+            }
+            return any;
+        }
+
+        // on the skin alone. hit: how far away it is met, or the largest number there is
+        static bool Aim(Grid g, Vector3 eye, Vector3 way, out float place, out float at, out float hit)
+        {
+            place = at = 0; float nearest = float.MaxValue; hit = nearest;
             List<Vector3> v = g.mesh.vertices;
             for (int r = 0; r + 1 < g.v.Length; r++)
             {
@@ -737,7 +949,7 @@ namespace KerbachEngineering.Shapes
                         place = Mathf.Lerp(g.u[c], g.u[c + 1], half == 0 ? x + y : x); at = Mathf.Lerp(g.v[r], g.v[r + 1], half == 0 ? y : x + y);
                     }
             }
-            if (nearest < float.MaxValue) return true;
+            if (nearest < float.MaxValue) { hit = nearest; return true; }
             // it passes beside the part: the place on the skin that it comes nearest to
             for (int r = 0; r < g.v.Length; r++)
                 for (int c = 0; c + 1 < g.columns; c++)

@@ -264,7 +264,7 @@ namespace KerbachEngineering.Shapes
             Turn turn = Folded(folded);
             Vector3 push = size.style == GearSize.Struts ? up * squeeze : -way * (squeeze * slide / travel);
             places.Add(new Place { name = "Base", at = Vector3.zero, turn = Turn.None });
-            if (size.folds) places.Add(new Place { name = "Tucked", at = folded > .97f ? Vector3.zero : Vector3.up * .02f, turn = Turn.None });       // else out of sight inside the well's plate
+            if (size.folds) places.Add(new Place { name = "Tucked", at = Vector3.zero, turn = Turn.None });       // LandingGear.cs shows it only when Tucks says so
             places.Add(new Place { name = "Leg", at = pivot, turn = turn });
             places.Add(new Place { name = "LegSkin", at = pivot, turn = turn });
             // the lower part slides along the leg and steers round it
@@ -367,7 +367,7 @@ namespace KerbachEngineering.Shapes
         // ---- meshes. The picture kerbach_gear.png has the faces of two wheels in its upper half and bands of material below; the skin pieces use the
         // fuselage's skins, 1 m to a picture
 
-        const float Chrome = .465f, Steel = .40f, Dark = .335f, Rubber = .27f, Well = .205f, Band = .02f;       // the middle of each band, and half of what is used
+        const float Chrome = .465f, Steel = .40f, Dark = .335f, Rubber = .27f, Band = .02f;       // the middle of each band, and half of what is used
 
         MeshData Add(string name) { var m = new MeshData(); pieces.Add(new Piece { name = name, mesh = m }); return m; }
 
@@ -432,8 +432,7 @@ namespace KerbachEngineering.Shapes
 
                 if (size.folds)
                 {
-                    Panel(root, 0, -.003f, .025f, .015f, true);
-                    Tucked(Add("Tucked"));
+                    Tucked(Add("Tucked"));                      // no dark plate for a well: on a round belly it stood off the skin as a black disk (User 2026-12-30)
                     if (size.cover > 0) Door(door, arm);
                 }
                 else
@@ -456,56 +455,43 @@ namespace KerbachEngineering.Shapes
             Box(legHull, new Vector3(-1.3f * k, -Mathf.Max(.3f * leg, leg - slide), -1.3f * k), new Vector3(1.3f * k, 0, 1.3f * k), stand);
         }
 
-        // the outline of what lies in the surface when folded, or the part of it that a door covers: for places along the folded leg, the edges to either side
-        void Outline(List<float> at, List<Vector2> edges, float margin, bool all)
+        // the outline of what a door covers when folded: for places along the folded leg, the edges to either side
+        void Outline(List<float> at, List<Vector2> edges)
         {
             Turn turn = Folded(1);
             Vector3 pin = turn.On(Cant(1).On(side));
             float r = size.tire / 2 * 1.03f, strip = size.cover == 0 ? Mathf.Max(.035f, 1.7f * radius) : Mathf.Max(.05f, 2.3f * radius, .17f * size.tire);
-            float first = float.MaxValue, last = 0;
+            float first = float.MaxValue;
             var spots = new List<Vector2>();
             foreach (Vector3 c in wheels)
             {
                 Vector3 p = turn.On(Rocked(c, 1) - pivot);
                 spots.Add(new Vector2(Vector3.Dot(p, along), Vector3.Dot(p, across)));
-                first = Mathf.Min(first, spots[spots.Count - 1].x - r); last = Mathf.Max(last, spots[spots.Count - 1].x + r);
+                first = Mathf.Min(first, spots[spots.Count - 1].x - r);
             }
             bool flat = Mathf.Abs(pin.y) > .7f;
             // a door hangs on the leg while the wheel moves up beside it: it must stay off the ground with the spring pressed together
-            float from = -1.6f * radius - margin, axleAt = leg * Mathf.Cos(tilt * Mathf.Deg2Rad);
-            float to = all ? last + margin : size.cover == 1 ? Mathf.Max(first - .01f, .3f * leg) : axleAt + Mathf.Max(-.4f * r, size.tire / 2 - slide - .07f);
+            float from = -1.6f * radius, axleAt = leg * Mathf.Cos(tilt * Mathf.Deg2Rad);
+            float to = size.cover == 1 ? Mathf.Max(first - .01f, .3f * leg) : axleAt + Mathf.Max(-.4f * r, size.tire / 2 - slide - .07f);
             const int steps = 40;
             for (int i = 0; i <= steps; i++)
             {
                 float s = Mathf.Lerp(from, to, i / (float)steps), lo = -strip, hi = strip;
-                if (all && s > axleAt + 2 * radius) { lo = float.MaxValue; hi = -float.MaxValue; }
                 foreach (Vector2 c in spots)
                 {
                     float x = Mathf.Abs(s - c.x);
-                    if (size.cover == 1 && !all || x > r + margin) continue;
-                    float half = flat ? Mathf.Sqrt(Mathf.Max(0, (r + margin) * (r + margin) - x * x)) : size.width / 2 + .012f;
+                    if (size.cover == 1 || x > r) continue;
+                    float half = flat ? Mathf.Sqrt(Mathf.Max(0, r * r - x * x)) : size.width / 2 + .012f;
                     lo = Mathf.Min(lo, c.y - half); hi = Mathf.Max(hi, c.y + half);
-                }
-                if (lo > hi) { lo = edges.Count > 0 ? edges[edges.Count - 1].x : -strip; hi = edges.Count > 0 ? edges[edges.Count - 1].y : strip; }
-                if (all && size.cover > 0)                                      // rounded where the door's end is
-                {
-                    float corner = Mathf.Min(.42f * (hi - lo), Mathf.Max(.03f, .1f * size.tire)), left = Mathf.Max(0, corner - (s - from)), cut = corner - Mathf.Sqrt(corner * corner - left * left);
-                    lo += cut; hi -= cut;
                 }
                 at.Add(s); edges.Add(new Vector2(lo, hi));
             }
         }
 
-        // a flat sheet with that outline, from one height to another, in the part's axes
-        void Panel(MeshData m, float shift, float low, float high, float margin, bool all)
-        {
-            var at = new List<float>(); var edges = new List<Vector2>();
-            Outline(at, edges, margin, all);
-            Vector2 dark = new Vector2(.5f, Well);
-            Sheet(m, at, edges, low, high, p => dark, v => v, v => v);
-        }
+        /// <summary>The wheel's face on the surface is there only once the gear is in.</summary>
+        public static bool Tucks(float folded) { return folded > .97f; }
 
-        // the face of each wheel that lies flat in the well, drawn on the well: the surface the gear hangs on has no hole in it, and hides the wheel itself
+        // the face of each wheel that lies flat when folded, drawn on the surface: that has no hole in it, and hides the wheel itself
         void Tucked(MeshData m)
         {
             Turn turn = Folded(1);
@@ -534,7 +520,7 @@ namespace KerbachEngineering.Shapes
         void Door(MeshData m, MeshData arm)
         {
             var at = new List<float>(); var edges = new List<Vector2>();
-            Outline(at, edges, 0, false);
+            Outline(at, edges);
             Turn turn = Folded(1);
             System.Func<Vector3, Vector3> place = v => turn.Back(v - pivot), back = v => turn.Back(v);
             // one wide stretch for all wheels, not a notch between each two; and where it widens it does so in a slope, not in a step
