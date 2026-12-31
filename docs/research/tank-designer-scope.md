@@ -143,7 +143,16 @@ Up to 10 cm too small: slower loading. More: the gun is refused, with the missin
 Rings: [theshermantank.com](https://www.theshermantank.com/sherman/turrets-the-are-the-combat-power-of-the-tank/), converted from inches.
 
 ## Figures against real tanks
-Weight of the twenty presets is within about 13 % of the real tanks, except the Renault FT (17 % too heavy) and the PT-76 (16 %). Speeds are geared to the real ones. Real figures are from memory.
+All twenty presets were checked against Wikipedia on 31 December 2026 (`check_presets.js` prints them beside the real figures; run it after every change to the rules). None shows a fault, all have the real crew and a top speed within about 1 km/h (Sherman DD: no land speed to compare). Weight is within 8 %, except T-28 (16 % light), Renault FT (15 % heavy), PT-76 (17 % heavy) and IS-3 (11 % heavy).
+
+What the designer can't show yet, so these presets differ from the real tank:
+- Schneider CA1: engine beside the driver in front (not allowed with hull guns), barrel shorter than L/15 (really L/9.5), traverse 30 degrees to each side (20 here, more would push the gun away from the corner), side machine guns.
+- Char B1 bis: 16 road wheels a side (the slider ends at 10), cast turret on a riveted hull.
+- M3 Lee, IS-3 and T-54: cast turret on a riveted or welded hull. The preset takes the hull's construction, the turret keeps its rounded shape.
+- Ka-Mi and PT-76: six-cylinder inline diesels, here the V diesel.
+- Turret and hull heights are without the commander's cupola, so most tanks look 10 to 25 cm low. Bow and coaxial machine guns are not drawn.
+
+Guns up to 20 mm carry up to 4,000 rounds, larger ones 300 of each shell.
 
 ## Placeholders, not to become research locks before a check
 Armor and horsepower caps by decade; the decade of each option; usual gun sizes by era; prices; reload times; penetration (KSP must use BDArmory's own formula).

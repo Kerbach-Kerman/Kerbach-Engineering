@@ -24,11 +24,10 @@ namespace KerbachEngineering.Design
 
         static readonly float[] NacelleRows = { 0, .04f, .10f, .19f, .29f, .40f, .51f, .62f, .72f, .80f, .87f, .925f, .965f, .99f, 1 };
 
-        void NacelleTail()
+        void NacelleTail(int around)
         {
             float to = NacelleEnd; var path = new List<float>(); foreach (float t in NacelleRows) { float x = Mathf.Lerp(joint, to, t); path.Add(x); path.Add(NacelleAt(x).x); }
-            var tail = new MeshKit(); int cut = 2 * 9;
-            tail.Lathe("paint", path.Take(cut).ToArray(), 56, null, 0, 1, .3f); tail.Lathe("paint", path.Skip(cut - 2).ToArray(), 56, null, .72f, .97f, .3f);
+            var tail = new MeshKit(); tail.Lathe("paint", path.ToArray(), around, like: end > .8f * RC ? girth : null);      // much slimmer than the cowling: at its own size
             tail.Change(p => { p.y += NacelleAt(-p.z).y; return p; }); extra.Add(tail);
         }
 
@@ -80,7 +79,7 @@ namespace KerbachEngineering.Design
             Propellers(m);
             float r = RingRadius, spindle = .10f * hubSize, front = plane2 + RingHalf + .012f, tail = TailEnd;
             var tube = new MeshKit(); tube.Lathe("steel", new[] { TailFrom - .02f, spindle, front + .02f, spindle }, 20); m.meshes["Core"] = tube.Ready(joint, turned);
-            Sleeve(m, front, joint, fit); Sleeve(m, TailFrom, tail, fitTail);
+            Sleeve(m, front, joint, fit); Sleeve(m, TailFrom, tail, fitTail); Painted(m);
             m.hasTop = m.hasBottom = true; m.top = Part(joint, 0, 0); m.bottom = Part(tail, 0, 0); m.topWide = 2 * (fit == null ? r : Mean(fit)); m.bottomWide = 2 * (fitTail == null ? r : Mean(fitTail));
             m.radius = r; m.length = joint - tail; m.mount = Part((front + joint) / 2, r, 90); m.exhaust = Part(tail, r, 270);
             // the weight lies where the engine is, inside the part next to the ring

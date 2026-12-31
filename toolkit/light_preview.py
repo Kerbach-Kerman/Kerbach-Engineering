@@ -20,6 +20,15 @@ def albedo(tex, legacy):                # what the recolor part of either shader
     Image.fromarray((np.clip(np.dstack([rgb, a[..., 3]]), 0, 1)*255+.5).astype('u1')).save(out, compress_level=1); return out
 
 
+def cloth(skin):                       # the same for the painted objects of designed engines, which wear the procedural parts' pictures
+    n = kit.SHAPES+'/kerbach_skin_'
+    if skin == 'Default': return n+'worn.png'
+    out = f'{kit.TMP}/cloth_{skin}.png'; base = 'linen' if skin == 'Lozenge' else 'bare' if skin == 'Bare' else 'worn'
+    a = np.asarray(Image.open(n+base+'.png').convert('RGBA'), 'f4')/255; M = np.asarray(Image.open(f'{n}{skin.lower()}_MASK.png').convert('RGB').resize(a.shape[1::-1], Image.BILINEAR), 'f4')/255
+    lum = a[..., :3]@np.array((.22, .707, .071), 'f4'); cols = [c[2] for c in part_skins.SKINS[skin][1]]; rgb = np.clip(M@np.array(cols, 'f4')/255*(1+lum-lum.mean())[..., None], 0, 1)
+    Image.fromarray((np.dstack([rgb, a[..., 3]])*255+.5).astype('u1')).save(out, compress_level=1); return out
+
+
 def lit(name, color, normal, metallic=False, scale=1, clear=False):
     m = bpy.data.materials.new(name); m.use_nodes = True; T = m.node_tree; N, L = T.nodes, T.links; c = kit.image(T, color, True); d = N.new('ShaderNodeBsdfDiffuse'); last = d; pics = [c]
     k = N.new('ShaderNodeVectorMath'); k.operation = 'SCALE'; k.inputs['Scale'].default_value = .779 if metallic else 1; L.new(c.outputs[0], k.inputs[0]); L.new(k.outputs[0], d.inputs[0])
@@ -33,7 +42,7 @@ def lit(name, color, normal, metallic=False, scale=1, clear=False):
 
 
 def setup():
-    kit.start(W, H, 32); S = kit.S; S.view_settings.view_transform = 'Raw'; S.render.film_transparent = False; S.cycles.max_bounces = 1; S.cycles.diffuse_bounces = 0
+    kit.start(W, H, int(os.environ.get('SAMPLES', 32))); S = kit.S; S.view_settings.view_transform = 'Raw'; S.render.film_transparent = False; S.cycles.max_bounces = 1; S.cycles.diffuse_bounces = 0
     bg = S.world.node_tree.nodes['Background']; [S.world.node_tree.links.remove(l) for l in list(bg.inputs[0].links)]; bg.inputs[0].default_value = (.55, .56, .58, 1); bg.inputs[1].default_value = .85
     kit.sun((-.5, -.6, .9), 2.0); kit.sun((.4, .5, .6), .4)
 def shoot(out): kit.S.render.filepath = os.path.abspath(out); bpy.ops.render.render(write_still=True)
@@ -57,12 +66,16 @@ if what == 'cockpit':
     f = kit.SHAPES+'/kerbach_skin_'; tube = kit.mesh('Tube', v, nn, uv, t, lit('tube', f+skin.lower()+'.png', f+'bare_NRM.png', scale=.25)); tube.data.flip_normals() if (tube.data.polygons[0].normal@V(nn[0])) < 0 else 0
     kit.camera(None, (-.75, -1, .38), 70); shoot(dest)
 else:
-    pics = []
-    for e in json.load(open(item)):
-        setup(); objs = []
-        M = {'skin': lit('skin', albedo('kerbach', True), P+'/kerbach_NRM.png'), 'radial': lit('radial', P+'/kerbach_radial.png', None)}
-        for n, m in e['meshes'].items():
-            if not m['v'] or n.startswith('Blur'): continue
-            objs.append(kit.mesh(n, [kit.ksp(a) for a in m['v']], [kit.ksp(a) for a in m['n']], m['uv'], [(a, c, b) for a, b, c in m['t']], M['radial' if n in ('Cylinders', 'Blades', 'Blades2') else 'skin']))
-        kit.camera(None, (-1, -.95, .38), 70, [o for o in objs if not o.name.startswith('Bl')]); f = f'{kit.TMP}/{len(pics)}.png'; shoot(f); pics.append(Image.open(f).convert('RGB'))
+    # TOGETHER=1: all engines in one picture, at one scale and side by side; else a picture for each
+    D = json.load(open(item)); pics = []; jobs = [D] if 'TOGETHER' in os.environ else [[e] for e in D]; W = int(os.environ.get('WIDTH', W)); H = int(os.environ.get('HEIGHT', H))
+    way = dict(front=(-1, -.95, .38), rear=(1, -.95, .38), side=(-.15, -1, .15))[os.environ.get('VIEW', 'front')]
+    for job in jobs:
+        setup(); objs = []; at = 0; last = 0
+        M = {'skin': lit('skin', P+'/kerbach.png' if skin == 'Default' else albedo('kerbach', True), P+'/kerbach_NRM.png'), 'cloth': lit('cloth', cloth(skin), kit.SHAPES+'/kerbach_skin_bare_NRM.png', skin == 'Bare', .25), 'radial': lit('radial', P+'/kerbach_radial.png', None)}
+        for k, e in enumerate(job):
+            q = np.concatenate([[kit.ksp(a) for a in m['v']] for n, m in e['meshes'].items() if m['v'] and not n.startswith('Bl')]); long_ = np.ptp(q[:, 0]); at += (last+long_)/2+.35 if k else 0; last = long_; mid = (q[:, 0].max()+q[:, 0].min())/2
+            for n, m in e['meshes'].items():
+                if not m['v'] or n.startswith('Blur') or n.startswith('Bl') and 'TOGETHER' in os.environ: continue
+                o = kit.mesh(n, [kit.ksp(a) for a in m['v']], [kit.ksp(a) for a in m['n']], m['uv'], [(a, c, b) for a, b, c in m['t']], M['cloth' if 'Skin' in n else 'radial' if n in ('Cylinders', 'Blades', 'Blades2') else 'skin']); o.location = (at-mid, 0, 0); objs.append(o)
+        kit.camera(None, way, 70, [o for o in objs if not o.name.startswith('Bl')]); f = f'{kit.TMP}/{len(pics)}.png'; shoot(f); pics.append(Image.open(f).convert('RGB'))
     w, h = pics[0].size; s = Image.new('RGB', (w*len(pics), h)); [s.paste(p, (w*i, 0)) for i, p in enumerate(pics)]; s.save(dest)

@@ -317,8 +317,8 @@ namespace KerbachEngineering.Design
             if (cut > 0) cowl.Lathe(edge, nose.ToArray(), around);
             // the part ahead of the cylinders goes all the way round, whatever the rest does
             var front = new List<float>(); if (cut == 0) { front.AddRange(nose); front.AddRange(skin.Skip(2).Take(18)); } else front.AddRange(skin.Skip(2 * cut).Take(20 - 2 * cut));
-            cowl.Lathe("paint", front.ToArray(), around, null, 0, .30f);
-            float from = Mathf.Max(full, BlockFront - .03f * k), stop = FlapStart; if (from > full + .02f) cowl.Lathe("paint", new[] { full, RC, from, RC }, around, null, .30f, .36f);
+            cowl.Lathe("paint", front.ToArray(), around, like: girth);
+            float from = Mathf.Max(full, BlockFront - .03f * k), stop = FlapStart; if (from > full + .02f) cowl.Lathe("paint", new[] { full, RC, from, RC }, around, like: girth);
             if (!Snug) { float mid = (full + lip) / 2; cowl.Lathe("dark", new[] { from, RC - .008f, mid + .02f, under(mid) - .016f, lip + .058f * k, mouth - roll * 1.05f }, around); }
             if (half)
             {
@@ -330,11 +330,11 @@ namespace KerbachEngineering.Design
             }
             else
             {
-                cowl.Lathe("paint", new[] { from, RC, (from + stop) / 2, RC, stop, RC }, around, null, .36f, .68f);
+                cowl.Lathe("paint", new[] { from, RC, (from + stop) / 2, RC, stop, RC }, around, like: girth);
                 var rest = new List<float>(); const int rings = 10; for (int i = 0; i <= rings; i++) { float x = Mathf.Lerp(stop, back, (float)i / rings); rest.Add(x); rest.Add(i == rings ? end : under(x)); }
-                cowl.Lathe("paint", rest.ToArray(), around, null, .68f, 1, .3f);
+                cowl.Lathe("paint", rest.ToArray(), around, like: girth);
                 if (Fuse) cowl.Lathe("dark", new[] { lip + .02f, .10f * hubSize, lip + .019f, mouth - roll }, around);
-                if (Nacelle) NacelleTail(); else cowl.Lathe("steel", new[] { joint, end, joint + .001f, 0 }, around);
+                if (Nacelle) NacelleTail(around); else cowl.Lathe("steel", new[] { joint, end, joint + .001f, 0 }, around);
                 if (Gills) { if (d.cool == "ring" && Lip < -.44f * k && !turned) VGills(-.36f * k, -.16f * k); else VGills(stop + .02f * k, Mathf.Min(stop + .20f * k, joint - .03f)); }
                 if (d.cool == "flat" || d.liquid == 0 && d.cool != "flaps") foreach (int s in new[] { 1, -1 }) Louvers(s, 7 + d.per);
                 // the slot that the exhausts come out of
@@ -344,7 +344,7 @@ namespace KerbachEngineering.Design
                         cowl.Strip("black", row.ToArray(), a - w, a + w, 4); foreach (int o in new[] { -1, 1 }) cowl.Pipe("iron", .007f * k, 5, 1, S(x0, RC + .002f, a + o * w), S(x1, RC + .002f, a + o * w)); foreach (float x in new[] { x0, x1 }) cowl.Pipe("iron", .007f * k, 5, 1, S(x, RC + .002f, a - w), S(x, RC + .002f, a), S(x, RC + .002f, a + w));
                         Exhausts(s);
                     }
-                if (d.bumps == 1) foreach (int s in new[] { 1, -1 }) Bump(BlockFront - .16f * k, Mathf.Min(BlockRear + .28f * k, joint - .05f), Mathf.LerpAngle(CoverAngle(s), PortAngle(s), -.10f), .085f * k, .075f * k, under, .31f, .045f);
+                if (d.bumps == 1) foreach (int s in new[] { 1, -1 }) Bump(BlockFront - .16f * k, Mathf.Min(BlockRear + .28f * k, joint - .05f), Mathf.LerpAngle(CoverAngle(s), PortAngle(s), -.10f), .085f * k, .075f * k, under);
             }
             if (d.scoop > 0)
             {
@@ -374,8 +374,8 @@ namespace KerbachEngineering.Design
             {
                 float x = x0 + i * step, b = x + wide; if (turned) { float t = x; x = b; b = t; }
                 Vector3 p0 = MeshKit.At(x, RC, a - half), p1 = MeshKit.At(x, RC, a + half), q0 = MeshKit.At(b, RC + high, a - half * .92f), q1 = MeshKit.At(b, RC + high, a + half * .92f), r0 = MeshKit.At(b, RC, a - half), r1 = MeshKit.At(b, RC, a + half); Vector3 away = MeshKit.On(0, 1, a).away;
-                Quad(cowl, "paint", away, p0, q0, q1, p1, .1f, .12f, .4f, .45f); Quad(cowl, "black", new Vector3(0, 0, -g), q0, r0, r1, q1, 0, 1, 0, 1);
-                foreach (int o in new[] { 0, 1 }) { Vector3 e0 = o == 0 ? p0 : p1, e1 = o == 0 ? q0 : q1, e2 = o == 0 ? r0 : r1; var tri = new[] { e0, e1, e2 }; Vector3 outside = e1 - (o == 0 ? q1 : q0); if (Vector3.Dot(Vector3.Cross(tri[1] - tri[0], tri[2] - tri[0]), outside) < 0) Array.Reverse(tri); cowl.Face(tri, tri.Select(q => new Vector2(.1f, MeshKit.V("paint", .42f))).ToArray()); }
+                Skin(cowl, away, 1, 0, 0, p0, q0, q1, p1); Quad(cowl, "black", new Vector3(0, 0, -g), q0, r0, r1, q1, 0, 1, 0, 1);
+                foreach (int o in new[] { 0, 1 }) { Vector3 e0 = o == 0 ? p0 : p1, e1 = o == 0 ? q0 : q1, e2 = o == 0 ? r0 : r1; var tri = new[] { e0, e1, e2 }; Vector3 outside = e1 - (o == 0 ? q1 : q0); if (Vector3.Dot(Vector3.Cross(tri[1] - tri[0], tri[2] - tri[0]), outside) < 0) Array.Reverse(tri); cowl.Paint(1, tri); }
             }
         }
 

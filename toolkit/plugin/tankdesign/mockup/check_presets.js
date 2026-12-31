@@ -1,0 +1,5 @@
+/* every preset: loads through the window without changing itself, has no fault, and its figures stand beside the real ones.
+   node check_presets.js test.html   (test.html = build_tank.py's page with "Win(K);" replaced by "window.K=K;window.Win=Win;Win(K);"; check_tank.js needs the same page) */
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:700,height:1200}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+require('path').resolve(process.argv[2]));
+console.log(await p.evaluate(()=>K.presets.map((P,i)=>{const s={...P.set};K.fix(s,'');const chg=Object.keys(s).filter(k=>s[k]!==P.set[k]),r=K.run(s),bad=K.bad(s,r).map(x=>x[1]);document.querySelector('[data-mode]:not([data-mode=own])').click();document.querySelector(`[data-pre="${i}"]`).click();const ui=document.querySelector('.dials').innerText.replace(/\s+/g,' ');
+return`${P.n}: ${r.t.toFixed(1)} t, ${r.top.toFixed(0)} km/h, ${r.water.toFixed(1)} in water, crew ${K.crew(s)} | ${P.d} | ${bad.length?'FAULT '+bad:'no fault'}${chg.length?' CHANGES '+chg:''} | ${ui}`}).join('\n')));await b.close()})()

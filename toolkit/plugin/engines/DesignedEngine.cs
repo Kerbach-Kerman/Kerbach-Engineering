@@ -87,7 +87,7 @@ namespace KerbachEngineering
             figures = d.Figures(); horsepower = Mathf.Round(figures.horsepower); options = string.Join(" ", EngineFamily.One.Used(design).ToArray());
             shown = d.Name + ", " + figures.horsepower.ToString("#,0", CultureInfo.InvariantCulture) + " horsepower";
             model = EngineBuilder.Build(d, Radii.Parse(fit), d.at == "mid" ? Radii.Parse(fitTail) : null);
-            foreach (string name in new[] { "Core", "Cylinders", "Bare", "Cowl", "Hub", "Blades", "Blur", "Hub2", "Blades2", "Blur2" })
+            foreach (string name in new[] { "Core", "Cylinders", "Bare", "Cowl", "Skin", "Hub", "SpinSkin", "Blades", "Blur", "Hub2", "SpinSkin2", "Blades2", "Blur2" })
             {
                 PartMesh data; model.meshes.TryGetValue(name, out data);
                 Show(name, data);
@@ -125,6 +125,20 @@ namespace KerbachEngineering
                 mesh.RecalculateTangents(); mesh.RecalculateBounds();
             }
             filter.sharedMesh = mesh;
+            if (name.Contains("Skin")) Dress(t.GetComponent<Renderer>());
+        }
+
+        // The painted objects wear a picture of the procedural parts, 4 m wide. The model can't name it, because a model finds pictures only in its own folder.
+        // Textures Unlimited's sets do; this is for players without it, and until it comes to its turn
+        static void Dress(Renderer renderer)
+        {
+            Material old = renderer == null ? null : renderer.sharedMaterial;
+            if (old == null || old.mainTexture == null || !old.mainTexture.name.EndsWith("Parts/kerbach")) return;
+            const string pictures = "KerbachEngineering/Shapes/kerbach_skin_"; Texture2D color = GameDatabase.Instance.GetTexture(pictures + "worn", false), bumps = GameDatabase.Instance.GetTexture(pictures + "bare_NRM", true);
+            if (color == null) return;
+            var skin = new Material(old) { mainTexture = color, mainTextureScale = Vector2.one * .25f };
+            if (bumps != null && skin.HasProperty("_BumpMap")) { skin.SetTexture("_BumpMap", bumps); skin.SetTextureScale("_BumpMap", Vector2.one * .25f); }
+            renderer.sharedMaterial = skin;
         }
 
         void Hulls()

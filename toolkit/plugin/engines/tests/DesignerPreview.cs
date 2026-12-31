@@ -15,8 +15,18 @@ static class DesignerPreview{
   var to=new KerbachEngineering.Shapes.Radii[2];for(int n=0;n<2;n++){to[n]=new KerbachEngineering.Shapes.Radii();double w=.3+rnd.NextDouble(),h=.3+rnd.NextDouble();for(int i=0;i<96;i++){double a=Math.PI*i/48;to[n].r[i]=(float)(w*h/Math.Sqrt(Math.Pow(h*Math.Cos(a),2)+Math.Pow(w*Math.Sin(a),2)));}}
   var m=EngineBuilder.Build(d,to[0],to[1]);foreach(var x in m.meshes)foreach(var p in x.Value.vertices.Concat(x.Value.normals))if(float.IsNaN(p.x+p.y+p.z)||p.magnitude>50){Check(false,"fitted "+x.Key+" of "+d);break;}
   Action<PartMesh,float,KerbachEngineering.Shapes.Radii,string>ends=(mesh,y,want,name)=>{int hits=0;foreach(var p in mesh.vertices)if(Mathf.Abs(p.y-y)<2e-4f&&Mathf.Abs(new Vector2(p.x,p.z).magnitude-want.At(Mathf.Atan2(p.z,p.x)))<1e-3f)hits++;Check(hits>=40,name+" fits, "+hits+" points: "+d);};
-  if(d.HasRing){ends(m.meshes["Cowl"],0,to[0],"ring ahead");ends(m.meshes["Cowl"],m.bottom.y,to[1],"ring behind");return;}
-  if(d.cover==2&&EngineBuilder.Fits(d))ends(m.meshes["Cowl"],0,to[0],"cowling");if(d.at=="mid")ends(m.meshes["Core"],m.bottom.y,to[1],"tail");}
+  if(d.HasRing){ends(m.meshes["Skin"],0,to[0],"ring ahead");ends(m.meshes["Skin"],m.bottom.y,to[1],"ring behind");return;}
+  if(d.cover==2&&EngineBuilder.Fits(d))ends(m.meshes["Skin"],0,to[0],"cowling");if(d.at=="mid")ends(m.meshes["Skin"],m.bottom.y,to[1],"tail");}
+ // the paint lies on the skin in metres, whatever the design: area of skin on which the picture is stretched by more than a third or squeezed to less than half, as a share of all
+ static float worst;
+ static void RealSize(EngineModel m,string of){
+  foreach(var x in m.meshes)Check(x.Value.paint==null,"painted faces left in "+x.Key+" of "+of);
+  PartMesh k=m.meshes["Skin"];float all=0,far=0;Check(k.uv.All(q=>!float.IsNaN(q.x+q.y)&&q.magnitude<40),"paint of "+of);
+  for(int i=0;i<k.triangles.Count;i+=3){int a=k.triangles[i],b=k.triangles[i+1],c=k.triangles[i+2];Vector3 p=k.vertices[b]-k.vertices[a],q=k.vertices[c]-k.vertices[a],n=Vector3.Cross(p,q);float area=n.magnitude/2;if(area<1e-7f)continue;all+=area;
+   // the picture's metres for each metre of skin, at least and at most
+   Vector3 e=p/p.magnitude,f=Vector3.Cross(n/n.magnitude,e);float px=p.magnitude,qx=Vector3.Dot(q,e),qy=Vector3.Dot(q,f);Vector2 u=k.uv[b]-k.uv[a],w=k.uv[c]-k.uv[a],g=u/px,h=(w-g*qx)/qy;
+   float E=(g.sqrMagnitude+h.sqrMagnitude)/2,D=Mathf.Abs(g.x*h.y-g.y*h.x),r=Mathf.Sqrt(Mathf.Max(0,E*E-D*D)),most=Mathf.Sqrt(E+r),least=D/Mathf.Max(1e-6f,most);if(least<.75f||most>2)far+=area;}
+  float share=all>0?far/all:0;worst=Mathf.Max(worst,share);Check(share<.25f,"paint stretched on "+(100*share).ToString("0")+" % of "+of);}
  static int Main(string[] a){Console.OutputEncoding=new System.Text.UTF8Encoding(false);design=EngineDesign.Parse(a[1]).ToString();W.Open();if(a[0]!="")W.tab=a[0];
   foreach(string p in (Environment.GetEnvironmentVariable("SHUT")??"").Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries))shut.Add(p);
   if(a[0]!="test"){foreach(string b in a.Skip(2))Press(b);W.Draw();WindowStyle.Skin.Write();return failed;}
@@ -38,6 +48,7 @@ static class DesignerPreview{
   Press("Save as my preset");Press("Save");Check(saved.Count==1&&saved.Values.First()==design,"preset");
   Check(EngineDesign.Parse("cowl:4 spin:2").cover==1&&EngineDesign.Parse("cowl:4 spin:2").spinround==2,"a design of the first version");
   foreach(var p in EnginePreset.All)Check(EngineFamily.One.Name(p.design)==p.name&&File.Exists(Environment.GetEnvironmentVariable("MODROOT")+"GameData/KerbachEngineering/Parts/"+p.part.Substring(8)+".cfg"),"preset "+p.name);
+  foreach(var p in EnginePreset.All){RealSize(EngineBuilder.Build(EngineDesign.Parse(p.design)),p.name);}Console.Error.WriteLine("paint off its size on at most "+(100*worst).ToString("0.0")+" % of a real engine's skin");
   // every design can be drawn, survives being saved, and stays within its bounds
   int n=0;var rnd=new System.Random(5);string[][] v={new[]{"open","flaps","fan","ring","chin","away","sides","flat","pod"},new[]{"front","rear","mid"}};
   for(int i=0;i<1500;i++){string t="layout:"+EngineDesign.Layouts[i%3]+" cool:"+v[0][rnd.Next(9)]+" at:"+v[1][rnd.Next(3)];foreach(var k in new[]{"era 5","per 11","banks 6","sup 3","turbo 3","liquid 2","blades 8","contra 2","spin 2","cover 3","scoop 5","stacks 4","bumps 2","tint 8","lip 7","spincolor 7","nacelle 3","midlook 3","radcore 4"}){var q=k.Split(' ');t+=" "+q[0]+":"+rnd.Next(int.Parse(q[1]));}
@@ -47,7 +58,7 @@ static class DesignerPreview{
    foreach(var view in new[]{sk.side,sk.front})foreach(var p in view.pieces)foreach(var l in p.outlines)foreach(var x in l)if(float.IsNaN(x.x)||float.IsNaN(x.y)||x.magnitude>2000){Check(false,"drawing, "+p.tab+" "+x.x+" "+x.y+" of "+s);break;}
    foreach(var l in sk.labels)Check(l.at.x>=sk.side.frame.xMin-5&&l.at.x<=sk.side.frame.xMax+5,"label "+l.text+" off the drawing: "+s);
    // every fifth one: the model itself, its collision shapes (KSP takes 255 faces at most) and the curves for KSP's engine module
-   if(i%5==0){if(i%10==0)Fitted(d,rnd);var m=EngineBuilder.Build(d);Check(m.hulls.Count>0&&m.hasTop|m.hasBottom&&m.length>.2f,"model of "+s);
+   if(i%5==0){if(i%10==0)Fitted(d,rnd);var m=EngineBuilder.Build(d);RealSize(m,s);Check(m.hulls.Count>0&&m.hasTop|m.hasBottom&&m.length>.2f,"model of "+s);
     foreach(var h in m.hulls){Check(h.triangles.Count<=255*3&&h.triangles.Count>0,"collision shape with "+h.triangles.Count/3+" faces: "+s);Check(Volume(h)>0,"collision shape inside out: "+s);}
     foreach(var h in m.meshes.Values.Concat(m.hulls))Check(h.triangles.All(q=>q>=0&&q<h.vertices.Count)&&h.vertices.All(q=>q.magnitude<20),"a mesh of "+s);
     var g=d.Figures();foreach(var c in new[]{EnginePower.Air(g),EnginePower.Speed(g)}){Check(c.Length>1,"curve");for(int j=0;j<c.Length;j++)Check(!c[j].Any(q=>float.IsNaN(q)||float.IsInfinity(q))&&c[j][1]>=0&&(j==0||c[j][0]>c[j-1][0]),"curve of "+s);}

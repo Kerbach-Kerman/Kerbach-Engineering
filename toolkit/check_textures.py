@@ -125,6 +125,7 @@ for name, n, d in parts:
                         for m in get(q, 'mesh') if q[0] == 'MATERIAL' else []:
                             if m in meshes and m not in first: bad[name].add(f'{s} paints {m}, {now[0]} does not put it back')
             for m, q in first.items():                                               # the original look must be the model's own picture
+                if name.startswith('kerbachDesign') and 'Skin' in m: continue                    # painted by the plugin and designer_skins.py with a picture from Shapes/
                 if m in meshes and paths:
                     want = {os.path.splitext(mu.textures[mu.materials[i].textureProperties['_MainTex'].index].name)[0] for i in meshes[m] if '_MainTex' in mu.materials[i].textureProperties} if len(paths) == 1 else set()
                     got = {t.split(',')[1].strip().split('/')[-1] for t in get(q, 'texture') if t.startswith('_MainTex')}

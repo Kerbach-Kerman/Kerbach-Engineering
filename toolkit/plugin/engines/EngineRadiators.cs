@@ -49,24 +49,33 @@ namespace KerbachEngineering.Design
         // a face turned so that it looks along "to"
         static void Quad(MeshKit m, string look, Vector3 to, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float u0, float u1, float v0, float v1)
         {
+            if (look == "paint") { Skin(m, to, 1, 0, 0, p0, p1, p2, p3); return; }
             var p = new[] { p0, p1, p2, p3 }; bool plain = Array.IndexOf(Bands, look) < 0;
             var t = plain ? new[] { MeshKit.Color(look, .3f, .3f), MeshKit.Color(look, .3f, .7f), MeshKit.Color(look, .7f, .7f), MeshKit.Color(look, .7f, .3f) }
                 : new[] { new Vector2(u0, MeshKit.V(look, v0)), new Vector2(u0, MeshKit.V(look, v1)), new Vector2(u1, MeshKit.V(look, v1)), new Vector2(u1, MeshKit.V(look, v0)) };
             if (Vector3.Dot(Vector3.Cross(p2 - p0, p3 - p1), to) < 0) { Array.Reverse(p); Array.Reverse(t); }
             m.Face(p, t);
         }
+        /// <summary>A painted face, its corners in rows (0, 1, 1, 0) and columns (0, 0, 1, 1) from i and j of a sheet of MeshKit.</summary>
+        static void Skin(MeshKit m, Vector3 to, int sheet, int i, int j, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+        {
+            var p = new[] { p0, p1, p2, p3 }; var t = new[] { new Vector2(i, j), new Vector2(i + 1, j), new Vector2(i + 1, j + 1), new Vector2(i, j + 1) };
+            if (Vector3.Dot(Vector3.Cross(p2 - p0, p3 - p1), to) < 0) { Array.Reverse(p); Array.Reverse(t); }
+            m.Paint(sheet, p, t);
+        }
         static readonly string[] Bands = { "paint", "steel", "heat", "cast", "alu", "blade", "dark" };
 
         /// <summary>Rows of points that go round something, joined to a skin. outward: seen from outside, else from inside.</summary>
         static void Loops(MeshKit m, string look, List<Vector3[]> rows, bool outward, float u0, float v0, float v1, float round = .12f)
         {
-            int n = rows[0].Length;
+            int n = rows[0].Length, sheet = look == "paint" ? m.Sheet() : 0;
             for (int i = 0; i < rows.Count - 1; i++)
             {
                 Vector3 c = Vector3.zero; foreach (Vector3 p in rows[i]) c += p / (2 * n); foreach (Vector3 p in rows[i + 1]) c += p / (2 * n);
                 for (int j = 0; j < n; j++)
                 {
                     int l = (j + 1) % n; Vector3 a = rows[i][j], b = rows[i + 1][j], e = rows[i + 1][l], f = rows[i][l], to = (a + b + e + f) / 4 - c; to.z = 0;
+                    if (sheet > 0) { Skin(m, outward ? to : -to, sheet, i, j, a, b, e, f); continue; }
                     Quad(m, look, outward ? to : -to, a, b, e, f, u0 + round * j / n, u0 + round * (j + 1) / n, v0 + (v1 - v0) * i / (rows.Count - 1), v0 + (v1 - v0) * (i + 1) / (rows.Count - 1));
                 }
             }
@@ -137,7 +146,7 @@ namespace KerbachEngineering.Design
                         for (int j = 0; j < 6; j++) { float w = j / 5f, a = (1 - w) * (1 - w), b = 2 * w * (1 - w), c = w * w; row[j] = put(x, skinAt + a * up + b * .002f + c * .001f, side * (a * s + b * Mathf.Max(s, s0) + c * (Mathf.Max(s, s0) + reach))); }
                         foot.Add(row);
                     }
-                    for (int i = 0; i < 9; i++) for (int j = 0; j < 5; j++) { Vector3 a = foot[i][j], b = foot[i + 1][j], e = foot[i + 1][j + 1], f = foot[i][j + 1], away = MeshKit.On(0, 1, q.a).away + MeshKit.On(0, 1, q.a).across * -side; Quad(cowl, "paint", away, a, b, e, f, shift + .02f * j / 5, shift + .02f * (j + 1) / 5, .2f + .06f * i, .26f + .06f * i); }
+                    int sheet = cowl.Sheet(); for (int i = 0; i < 9; i++) for (int j = 0; j < 5; j++) { Vector3 a = foot[i][j], b = foot[i + 1][j], e = foot[i + 1][j + 1], f = foot[i][j + 1], away = MeshKit.On(0, 1, q.a).away + MeshKit.On(0, 1, q.a).across * -side; Skin(cowl, away, sheet, i, j, a, b, e, f); }
                 }
             // the throat, the core set back in it, and the way out
             float at = .27f, behind = at + .11f * k / (q.x1 - q.x0) * 1.2f;
@@ -166,9 +175,9 @@ namespace KerbachEngineering.Design
                         return put(x + g * far * q.flap * Mathf.Cos(angle), mid + dir * (e - under + far * q.flap * Mathf.Sin(angle)), s * wx);
                     };
                     Vector3 up = MeshKit.On(0, 1, q.a).away * dir, back = new Vector3(0, 0, -g);
-                    for (int j = 0; j < m; j++)
+                    int sheet = cowl.Sheet(); for (int j = 0; j < m; j++)
                     {
-                        Quad(cowl, "paint", up, on(j, 0, 0), on(j, 1, 0), on(j + 1, 1, 0), on(j + 1, 0, 0), shift + .02f * j / m, shift + .02f * (j + 1) / m, .72f, .98f); Quad(cowl, "dark", -up, on(j, 0, .007f), on(j, 1, .007f), on(j + 1, 1, .007f), on(j + 1, 0, .007f), shift, shift + .02f, .2f, .8f);
+                        Skin(cowl, up, sheet, 0, j, on(j, 0, 0), on(j, 1, 0), on(j + 1, 1, 0), on(j + 1, 0, 0)); Quad(cowl, "dark", -up, on(j, 0, .007f), on(j, 1, .007f), on(j + 1, 1, .007f), on(j + 1, 0, .007f), shift, shift + .02f, .2f, .8f);
                         Quad(cowl, "iron", back, on(j, 1, 0), on(j, 1, .007f), on(j + 1, 1, .007f), on(j + 1, 1, 0), 0, 1, 0, 1);
                     }
                     foreach (int j in new[] { 0, m }) Quad(cowl, "iron", MeshKit.On(0, 1, q.a).across * (j == 0 ? 1 : -1), on(j, 0, 0), on(j, 1, 0), on(j, 1, .007f), on(j, 0, .007f), 0, 1, 0, 1);
@@ -180,7 +189,7 @@ namespace KerbachEngineering.Design
             {
                 float top = span(.45f, true).x + .03f * k, from = Base(mx) - .03f, chord = .42f * k, thick = .055f * k; var fin = new List<Vector3[]>(); const int c = 14;
                 foreach (float r in new[] { from, (from + top) / 2, top }) { var p = new Vector3[c]; for (int j = 0; j < c; j++) { float w = 2 * Mathf.PI * j / c, z = Mathf.Cos(w); p[j] = put(mx + z * chord / 2 * (r == from ? 1.15f : 1), r, thick * Mathf.Sin(w) * (z > 0 ? 1 - .75f * z : 1)); } fin.Add(p); }
-                for (int i = 0; i < 2; i++) for (int j = 0; j < c; j++) { int l = (j + 1) % c; Vector3 mid = MeshKit.At(mx, (from + top) / 2, q.a), a = fin[i][j], b = fin[i + 1][j], e = fin[i + 1][l], f = fin[i][l], to = (a + b + e + f) / 4 - mid; to.y = 0; Quad(cowl, "paint", to, a, b, e, f, shift + .05f * j / c, shift + .05f * (j + 1) / c, .3f + .2f * i, .5f + .2f * i); }
+                int sheet = cowl.Sheet(); for (int i = 0; i < 2; i++) for (int j = 0; j < c; j++) { int l = (j + 1) % c; Vector3 mid = MeshKit.At(mx, (from + top) / 2, q.a), a = fin[i][j], b = fin[i + 1][j], e = fin[i + 1][l], f = fin[i][l], to = (a + b + e + f) / 4 - mid; to.y = 0; Skin(cowl, to, sheet, i, j, a, b, e, f); }
                 if (d.cover < 2) foreach (int o in new[] { -1, 1 }) inside.Pipe("copper", .022f * k, 8, 2, S(mx + .12f * k, from - .02f, q.a + o * 16), S(mx + .10f * k, (from + top) / 2, q.a + o * 14), S(mx - .02f * k, top + .02f * k, q.a + o * 8));
             }
             else if (!q.sunk) foreach (float x in new[] { Mathf.Lerp(q.x0, q.x1, .28f), Mathf.Lerp(q.x0, q.x1, .72f) }) foreach (int o in new[] { -1, 1 }) inside.Pipe("iron", .012f * k, 6, 1, S(x, Base(x) - .05f * k, q.a + o * 4), S(x, Base(x) + q.gap + .03f * k, q.a + o * q.half * .6f * turn));
