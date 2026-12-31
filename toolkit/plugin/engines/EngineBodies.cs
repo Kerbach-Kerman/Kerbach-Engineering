@@ -35,27 +35,24 @@ namespace KerbachEngineering.Design
         // ---- the fuselage look
 
         bool Fuse { get { return d.HasFuselage; } }
-        bool InRing { get { return Fuse && d.at == "mid"; } }
-        bool InNose { get { return Fuse && d.at == "front"; } }              // the propeller is in the aircraft's nose, the cockpit between it and the engine
-        float RingRadius { get { if (ringRadius <= 0) ringRadius = FollowedRing(); return ringRadius; } }
+        bool OnlyRing { get { return d.HasRing; } }
         float ringRadius;
-        // a propeller round the fuselage that follows its neighbours is as wide as the line between them, so the fuselage has no waist there
-        float FollowedRing()
+        float RingRadius { get { if (ringRadius <= 0) ringRadius = OnlyRing ? Between() : Mathf.Max(RC * d.midring, .22f * hubSize); return ringRadius; } }
+
+        // as wide as the parts on either side are on average, or as the engine without any; the blades must still reach out of it
+        float Between()
         {
-            float own = Mathf.Max(RC * d.midring, .22f * hubSize); if (!InRing || d.follow == 0 || fit == null && fitTail == null) return own;
-            float front = fit == null ? own : Mean(fit), rear = fitTail == null ? own : Mean(fitTail), t = (joint - plane) / Mathf.Max(.1f, joint - TailEnd);
-            return Mathf.Clamp(Mathf.Lerp(front, rear, t), .22f * hubSize, Mathf.Max(own, .30f * d.dia));      // the blades must still be long enough outside
+            float wide = fit == null && fitTail == null ? RC : fit == null ? Mean(fitTail) : fitTail == null ? Mean(fit) : (Mean(fit) + Mean(fitTail)) / 2;
+            return Mathf.Clamp(wide * d.midring, .22f * hubSize, .42f * d.dia);
         }
         static float Mean(Radii r) { float sum = 0; for (int i = 0; i < 24; i++) sum += r.At(i * Mathf.PI / 12); return sum / 24; }
         float RingHalf { get { return (d.contra == 1 ? .145f : .16f) * hubSize; } }
-        float FuseLip { get { return InNose ? FrontJoint : InRing ? plane2 + RingHalf + .012f : plane2 + .15f * hubSize + .012f; } }
-        /// <summary>Where the part in front is bolted on, if the propeller is ahead of it.</summary>
-        float FrontJoint { get { return gear - .03f; } }
+        float FuseLip { get { return plane2 + RingHalf + .012f; } }
 
         /// <summary>The fixed piece behind the propeller, for every propeller in the middle: from where to where, width at the tail's joint.</summary>
-        float TailFrom { get { return plane - (d.contra == 1 && !Fuse ? .15f * hubSize : RingHalf) - (Fuse ? .012f : .015f); } }
-        float TailEnd { get { return TailFrom - (Fuse ? d.midlong : .42f + .1f * k); } }
-        float TailWide { get { return Fuse ? RingRadius * d.midrear : Mathf.Max(.3125f, .55f * (d.cover < 2 ? Foot * 1.1f : end)); } }
+        float TailFrom { get { return plane - (d.contra == 1 && !Fuse && !OnlyRing ? .15f * hubSize : RingHalf) - (Fuse || OnlyRing ? .012f : .015f); } }
+        float TailEnd { get { return TailFrom - (Fuse || OnlyRing ? d.midlong : .42f + .1f * k); } }
+        float TailWide { get { return OnlyRing ? RingRadius : Fuse ? RingRadius * d.midrear : Mathf.Max(.3125f, .55f * (d.cover < 2 ? Foot * 1.1f : end)); } }
 
         PartMesh Tail()
         {
@@ -73,6 +70,38 @@ namespace KerbachEngineering.Design
                 t.Lathe("dark", new[] { x, q, x + .001f, q - .02f, x - .03f, q - .024f, x - .031f, r }, 56);
             }
             t.Lathe("steel", new[] { tail, 0, tail - .001f, w }, 56); return t.Ready(joint, turned);
+        }
+
+        // ---- the ring between two parts of the aircraft: all that is built of an engine that sits inside one of them
+
+        EngineModel MakeRing()
+        {
+            var m = new EngineModel(); foreach (string name in new[] { "Core", "Cylinders", "Bare", "Cowl" }) m.meshes[name] = new PartMesh();
+            Propellers(m);
+            float r = RingRadius, spindle = .10f * hubSize, front = plane2 + RingHalf + .012f, tail = TailEnd;
+            var tube = new MeshKit(); tube.Lathe("steel", new[] { TailFrom - .02f, spindle, front + .02f, spindle }, 20); m.meshes["Core"] = tube.Ready(joint, turned);
+            Sleeve(m, front, joint, fit); Sleeve(m, TailFrom, tail, fitTail);
+            m.hasTop = m.hasBottom = true; m.top = Part(joint, 0, 0); m.bottom = Part(tail, 0, 0); m.topWide = 2 * (fit == null ? r : Mean(fit)); m.bottomWide = 2 * (fitTail == null ? r : Mean(fitTail));
+            m.radius = r; m.length = joint - tail; m.mount = Part((front + joint) / 2, r, 90); m.exhaust = Part(tail, r, 270);
+            // the weight lies where the engine is, inside the part next to the ring
+            float engine = Mathf.Lerp(0, back, .30f) - plane2; m.middle = Part(d.inside == 1 ? plane2 + engine : plane - engine, 0, 0);
+            return m;
+        }
+
+        // the fixed skin on one side: round at the ring, with the outline of the part next to it at the joint, and flat ends
+        void Sleeve(EngineModel m, float ring, float end, Radii to)
+        {
+            float r = RingRadius, way = Mathf.Sign(end - ring), long_ = Mathf.Abs(end - ring); const int rows = 10; Func<int, float> at = i => Mathf.Lerp(ring, end, (float)i / rows);
+            var skin = new List<float>(); for (int i = 0; i <= rows; i++) { int j = way > 0 ? i : rows - i; skin.Add(at(j)); skin.Add(r); }
+            var kit = new MeshKit(); kit.Lathe("paint", skin.ToArray(), 64, null, .02f, .98f, .3f);
+            if (way > 0) { kit.Lathe("steel", new[] { end, r, end + .001f, 0 }, 64); kit.Lathe("dark", new[] { ring + .031f, .10f * hubSize, ring + .03f, r - .024f, ring - .001f, r - .02f, ring, r }, 64); }
+            else { kit.Lathe("steel", new[] { end - .001f, 0, end, r }, 64); kit.Lathe("dark", new[] { ring, r, ring + .001f, r - .02f, ring - .03f, r - .024f, ring - .031f, .10f * hubSize }, 64); }
+            PartMesh mesh = kit.Ready(joint, turned), hull = Hull(way > 0 ? new[] { ring - RingHalf, r, Mathf.Lerp(ring, end, .5f), r, end, r } : new[] { end, r, Mathf.Lerp(ring, end, .5f), r, ring + RingHalf, r });
+            if (to != null)
+            {
+                float y = Part(end, 0, 0).y; var bend = new EndBend { at = y, way = Mathf.Sign(Part(ring, 0, 0).y - y), reach = long_, target = to, own = (x, a) => r }; bend.Bend(mesh); bend.Bend(hull);
+            }
+            Add(m.meshes["Cowl"], mesh); m.hulls.Add(hull);
         }
 
         // skin panels that turn with the propeller; a round plate where each blade comes through

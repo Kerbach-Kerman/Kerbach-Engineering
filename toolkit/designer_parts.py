@@ -16,7 +16,7 @@ LAYOUTS = dict(radial=('Radial', 'Radial', 'cylinders in a circle', {}),
 # name, title, era, in the tech node of
 OPTIONS = [('supercharger1', 'Supercharger, One Stage', 'ww2early'), ('supercharger2', 'Supercharger, Two Stages', 'ww2late'), ('turbo1', 'Turbocharger', 'ww2late'), ('turbo2', 'Two Turbochargers', 'postwar'),
     ('coolingFlaps', 'Cooling Flaps', 'ww2early'), ('coolingFan', 'Cooling Fan', 'ww2late'), ('radiatorChin', 'Radiator Under the Chin', 'interwar'), ('radiatorRing', 'Ring Radiator', 'ww2late'), ('radiatorAway', 'Radiator Elsewhere', 'interwar'),
-    ('propellerMiddle', 'Propeller in the Middle', 'postwar'), ('engineInside', 'Engine Inside the Fuselage', 'ww2early'), ('contra', 'Contra-Rotating Propellers', 'postwar'), ('blades1', 'One-Blade Propeller', 'ww2early'), ('blades3', 'Three-Blade Propeller', 'interwar'),
+    ('propellerMiddle', 'Propeller in the Middle', 'postwar'), ('contra', 'Contra-Rotating Propellers', 'postwar'), ('blades1', 'One-Blade Propeller', 'ww2early'), ('blades3', 'Three-Blade Propeller', 'interwar'),
     ('blades4', 'Four-Blade Propeller', 'ww2early'), ('blades5', 'Five-Blade Propeller', 'ww2late'), ('blades6', 'Six-Blade Propeller', 'postwar')]
 
 

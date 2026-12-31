@@ -15,7 +15,8 @@ static class DesignerPreview{
   var to=new KerbachEngineering.Shapes.Radii[2];for(int n=0;n<2;n++){to[n]=new KerbachEngineering.Shapes.Radii();double w=.3+rnd.NextDouble(),h=.3+rnd.NextDouble();for(int i=0;i<96;i++){double a=Math.PI*i/48;to[n].r[i]=(float)(w*h/Math.Sqrt(Math.Pow(h*Math.Cos(a),2)+Math.Pow(w*Math.Sin(a),2)));}}
   var m=EngineBuilder.Build(d,to[0],to[1]);foreach(var x in m.meshes)foreach(var p in x.Value.vertices.Concat(x.Value.normals))if(float.IsNaN(p.x+p.y+p.z)||p.magnitude>50){Check(false,"fitted "+x.Key+" of "+d);break;}
   Action<PartMesh,float,KerbachEngineering.Shapes.Radii,string>ends=(mesh,y,want,name)=>{int hits=0;foreach(var p in mesh.vertices)if(Mathf.Abs(p.y-y)<2e-4f&&Mathf.Abs(new Vector2(p.x,p.z).magnitude-want.At(Mathf.Atan2(p.z,p.x)))<1e-3f)hits++;Check(hits>=40,name+" fits, "+hits+" points: "+d);};
-  if(d.cover==2&&EngineBuilder.Fits(d))ends(m.meshes["Cowl"],0,to[0],"cowling");if(d.Setup=="nose")ends(m.meshes["Cowl"],m.top.y,to[1],"front");if(d.at=="mid")ends(m.meshes["Core"],m.bottom.y,to[1],"tail");}
+  if(d.HasRing){ends(m.meshes["Cowl"],0,to[0],"ring ahead");ends(m.meshes["Cowl"],m.bottom.y,to[1],"ring behind");return;}
+  if(d.cover==2&&EngineBuilder.Fits(d))ends(m.meshes["Cowl"],0,to[0],"cowling");if(d.at=="mid")ends(m.meshes["Core"],m.bottom.y,to[1],"tail");}
  static int Main(string[] a){Console.OutputEncoding=new System.Text.UTF8Encoding(false);design=EngineDesign.Parse(a[1]).ToString();W.Open();if(a[0]!="")W.tab=a[0];
   foreach(string p in (Environment.GetEnvironmentVariable("SHUT")??"").Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries))shut.Add(p);
   if(a[0]!="test"){foreach(string b in a.Skip(2))Press(b);W.Draw();WindowStyle.Skin.Write();return failed;}
@@ -24,14 +25,8 @@ static class DesignerPreview{
   Press("Cooling");Press("Liquid");Check(G("liquid")=="1"&&G("cool")=="ring","liquid takes a radiator");Press("Under the chin");Check(G("cool")=="chin","chin");Press("Air");Check(G("cool")=="open","air");
   Press("Propeller");Press("Two, contra-rotating");Press("6");Check(G("blades")=="6"&&G("contra")=="1","propeller");
   Press("Cowling");Press("Bullet");Check(G("shape")!="-1"&&G("mouth")=="0.36","start shape");Press("Red");Check(G("lip")=="3"&&G("shape")=="-1","front color");Press("Spinner");
-  Press("Drivetrain");Press("In the middle");Check(G("at")=="mid","middle");
-  // the engine inside the fuselage: three setups from one tab, and back; an engine saved before these existed stays as it was
-  foreach(string lay in new[]{"layout:Radial","layout:V liquid:1 cool:flat","layout:InvV liquid:1"}){W.tab="cyl";design=EngineDesign.Parse(lay).ToString();Press("Fuselage, nacelle");Press("In the nose");Check(G("setup")=="nose"&&G("at")=="front"&&G("cool")!="flat","nose: "+design);Press("At the tail");Check(G("setup")=="tail"&&G("at")=="rear","tail");
-   Press("Round the fuselage");Check(G("setup")=="ring"&&G("at")=="mid","ring");Press("In the nose");Press("Set by hand");Check(G("follow")=="0","by hand");Press("Drivetrain");Press("Behind");Check(G("setup")=="tail","tail by the drivetrain");Press("Fuselage, nacelle");Press("Usual");Check(G("setup")=="none"&&G("shaft")=="0","ordinary again");}
-  Check(EngineDesign.Parse("at:front midlook:1 cover:2").Setup=="none"&&EngineDesign.Parse("at:mid midlook:1 cover:2").Setup=="ring","older designs");
-  // a nose that follows the parts in front: a cone 2 m long with its tip 10 cm below the middle. The spinner's back must close it
-  {var tri=new List<Vector3>();var nd=EngineDesign.Parse("cover:2 midlook:2 at:front spin:1 shaft:1");float y0=EngineBuilder.Build(nd).top.y,sh,up;Vector3 tip=new Vector3(0,y0+2,.1f);for(int i=0;i<24;i++){Func<int,Vector3>rim=j=>new Vector3(Mathf.Cos(j*Mathf.PI/12)*.5f,y0,Mathf.Sin(j*Mathf.PI/12)*.5f+.1f);tri.Add(tip);tri.Add(rim(i));tri.Add(rim(i+1));}
-   Check(EngineBuilder.Reach(nd,tri,out sh,out up)&&Mathf.Abs(up+.1f)<.015f,"height of the nose "+up);var q=EngineBuilder.Measure(nd);float r=q.spinner.Last(),want=2-r/.25f+.15f*q.hubSize;Check(Mathf.Abs(sh-want)<.04f,"shaft "+sh+", wanted "+want);Check(!EngineBuilder.Reach(nd,new List<Vector3>(),out sh,out up)&&sh==1,"nothing in front");}
+  Press("Drivetrain");Press("In the middle");Check(G("at")=="mid"&&G("midlook")=="2","middle");Press("Spinner ring");Press("Ahead of the ring");Check(G("inside")=="1","engine ahead");Press("Spinner");Press("Its own color");Press("Orange");Check(G("spincolor")=="4","ring color");Press("Drivetrain");Press("In front");Check(G("at")=="front","in front again");
+  design=EngineDesign.Parse("at:mid midlook:1 cover:2").ToString();Press("Spinner ring");Check(G("midlook")=="1","an older look stays");
   // V engines: a radial becomes one and back, with its own cowlings and choices
   design=EngineDesign.Parse("cover:2").ToString();Press("Layout");Press("V");Check(G("layout")=="V"&&G("liquid")=="1"&&G("banks")=="2"&&G("shape")=="0","V: "+design);Press("Upside-down V");Check(G("layout")=="InvV"&&G("shape")=="0","upside down");
   Press("Cowling");Press("Shark");Check(G("shape")=="1"&&G("deep")=="0.6","V shape");Press("Cylinders");Press("Orange");Check(G("tint")=="4","covers");Press("Exhausts, scoops");Press("Fishtails");Check(G("stacks")=="3","V exhausts");
@@ -52,7 +47,7 @@ static class DesignerPreview{
    foreach(var view in new[]{sk.side,sk.front})foreach(var p in view.pieces)foreach(var l in p.outlines)foreach(var x in l)if(float.IsNaN(x.x)||float.IsNaN(x.y)||x.magnitude>2000){Check(false,"drawing, "+p.tab+" "+x.x+" "+x.y+" of "+s);break;}
    foreach(var l in sk.labels)Check(l.at.x>=sk.side.frame.xMin-5&&l.at.x<=sk.side.frame.xMax+5,"label "+l.text+" off the drawing: "+s);
    // every fifth one: the model itself, its collision shapes (KSP takes 255 faces at most) and the curves for KSP's engine module
-   if(i%5==0){if(i%10==0)Fitted(d,rnd);var m=EngineBuilder.Build(d);Check(m.hulls.Count>0&&m.hasTop==d.HasTop&&m.hasBottom==d.HasBottom&&m.length>.2f,"model of "+s);
+   if(i%5==0){if(i%10==0)Fitted(d,rnd);var m=EngineBuilder.Build(d);Check(m.hulls.Count>0&&m.hasTop|m.hasBottom&&m.length>.2f,"model of "+s);
     foreach(var h in m.hulls){Check(h.triangles.Count<=255*3&&h.triangles.Count>0,"collision shape with "+h.triangles.Count/3+" faces: "+s);Check(Volume(h)>0,"collision shape inside out: "+s);}
     foreach(var h in m.meshes.Values.Concat(m.hulls))Check(h.triangles.All(q=>q>=0&&q<h.vertices.Count)&&h.vertices.All(q=>q.magnitude<20),"a mesh of "+s);
     var g=d.Figures();foreach(var c in new[]{EnginePower.Air(g),EnginePower.Speed(g)}){Check(c.Length>1,"curve");for(int j=0;j<c.Length;j++)Check(!c[j].Any(q=>float.IsNaN(q)||float.IsInfinity(q))&&c[j][1]>=0&&(j==0||c[j][0]>c[j-1][0]),"curve of "+s);}

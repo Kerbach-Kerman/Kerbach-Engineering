@@ -22,12 +22,12 @@ namespace KerbachEngineering.Design
 
     /// <summary>In metres along the engine from the middle of the front bank, backwards: last bank, joint, nose of the crankcase, propellers, front (tip of the hub),
     /// tail (the second joint of a propeller in the middle). The others are radii; size is that of a cylinder against the R-2800's.</summary>
-    public struct EngineMeasures { public float size, crankcase, head, pitch, last, joint, cowl, end, nose, hub, hub2, hubSize, front, tail, mouth, turbo, turboSize; public List<float> skin, spinner; public List<Duct> ducts; public float flat, ringInner; public Vector2 flatHalf; public List<Vector3> nacelle; /* a V engine: crankshaft, middle of the joint, its cross-section (distance for each angle), points of the left bank: foot, head, top, exhaust */ public float crank, jointUp, round, flatUp; public float[] section; public Vector2[] port; public float ring, ringHalf, tailWide, tailFrom; public Func<float, float> deeper; }
+    public struct EngineMeasures { public float size, crankcase, head, pitch, last, joint, cowl, end, nose, seam, hub, hub2, hubSize, front, tail, mouth, turbo, turboSize; public List<float> skin, spinner; public List<Duct> ducts; public float flat, ringInner; public Vector2 flatHalf; public List<Vector3> nacelle; /* a V engine: crankshaft, middle of the joint, its cross-section (distance for each angle), points of the left bank: foot, head, top, exhaust */ public float crank, jointUp, round, flatUp; public float[] section; public Vector2[] port; public float ring, ringHalf, tailWide, tailFrom; public Func<float, float> deeper; }
 
     public partial class EngineBuilder
     {
         readonly EngineDesign d;
-        readonly float k, r0, head, gap, last, joint, RC, end, gear, hubSize, plane, plane2, turbo, turboSize, spinRadius, spinTip;
+        readonly float back, k, r0, head, gap, last, joint, RC, end, gear, hubSize, plane, plane2, turbo, turboSize, spinRadius, spinTip;
         readonly bool turned, bare;
         readonly List<float> skin;                                          // the cowling's outside, see Skin()
         readonly MeshKit core = new MeshKit(), cylinders = new MeshKit(), mount = new MeshKit(), cowl = new MeshKit();
@@ -38,7 +38,7 @@ namespace KerbachEngineering.Design
 
         EngineBuilder(EngineDesign design, Radii fit = null, Radii fitTail = null)
         {
-            this.fit = fit; this.fitTail = fitTail; d = design; bare = d.cover == 0; turned = d.at != "front";
+            this.fit = fit; this.fitTail = fitTail; d = design; bare = d.cover == 0 || d.HasRing; turned = d.at != "front";
             k = d.Size;
             // the crankcase: as on the R-2800 for nine to a bank, slimmer for fewer, but the cylinders' feet must have room side by side
             r0 = Mathf.Max(.30f * k * (.5f + .5f * d.per / 9), d.per > 2 ? .088f * k / Mathf.Sin(Mathf.PI / d.per) : 0);
@@ -55,15 +55,15 @@ namespace KerbachEngineering.Design
                 joint = last + new[] { .62f, .80f, 1.04f }[d.sup] * k;
             }
             if (d.turbo > 0) { turboSize = TurboSize; turbo = B(1.68f) + turboSize + .02f; joint = Mathf.Max(joint, turbo + turboSize + .05f); }      // beside the superchargers, close behind the cylinders
-            if (d.cover == 2) joint += d.tail;
-            if (InNose) jointUp = 0;                                        // cockpit, engine and tail in one line with the propeller
+            if (d.cover == 2 && !d.HasRing) joint += d.tail;
             gear = bare || d.HasFuselage ? -.49f * k : Snug ? Lip - .02f * k : Mathf.Min(-.49f * k, Lip - FlatNose - .02f * k); // front of the nose case; a long cowling needs a longer one, or the propeller would cut into it
             hubSize = Mathf.Clamp(.45f * k + .55f * d.dia / 4.06f, .4f, 1.35f);
             float apart = .30f * hubSize;                                   // between two propellers
-            float reach = d.at == "mid" ? .20f * hubSize + .06f : .15f * hubSize;
-            plane2 = InNose ? FrontJoint - Mathf.Max(d.shaft, .17f * hubSize) : gear - d.shaft - reach; plane = d.contra == 1 ? plane2 - apart : plane2;
+            float reach = d.HasRing ? RingHalf + d.midlong + .06f : d.at == "mid" ? .20f * hubSize + .06f : .15f * hubSize;
+            plane2 = gear - d.shaft - reach; plane = d.contra == 1 ? plane2 - apart : plane2;
             skin = Skin(); spinRadius = .27f * hubSize * d.spinwide; if (Snug && !Fuse) spinRadius = (Mouth - .004f) * Mathf.Clamp(d.spinwide, .8f, 1); else if (!bare) spinRadius = Mathf.Min(spinRadius, Mathf.Max(.27f * hubSize, Mouth - .035f * k));
             spinTip = d.spin == 0 ? .44f * hubSize : Mathf.Max(.12f * hubSize, d.spinlong * hubSize * Mathf.Sqrt(d.spinwide));
+            back = joint; if (d.HasRing) joint = plane2 + RingHalf + .012f + d.midlong;      // the ring is all there is to see; the engine is somewhere in the parts beside it
         }
 
         /// <summary>fit, fitTail: outlines of the parts at the joints, or null; see EngineFit.cs.</summary>
@@ -73,14 +73,14 @@ namespace KerbachEngineering.Design
         public static EngineMeasures Measure(EngineDesign design)
         {
             var b = new EngineBuilder(design);
-            var m = new EngineMeasures { size = b.k, crankcase = b.r0, head = b.head, pitch = b.gap, last = b.last, joint = b.joint, cowl = b.RC, end = b.end, nose = b.gear, hub = b.plane, hub2 = b.plane2, hubSize = b.hubSize, tail = b.joint,
+            var m = new EngineMeasures { size = b.k, crankcase = b.r0, head = b.head, pitch = b.gap, last = b.last, joint = b.back, seam = b.joint, cowl = b.RC, end = b.end, nose = b.gear, hub = b.plane, hub2 = b.plane2, hubSize = b.hubSize, tail = b.joint,
                 skin = b.skin, mouth = b.bare ? 0 : b.Mouth, turbo = b.turbo, turboSize = b.turboSize, spinner = b.Spinner(), deeper = b.Deeper, ducts = b.Ducts(), flat = b.FlatNose, ringInner = b.RingInner, flatHalf = b.bare || design.cool == "flat" ? b.FlatHalf : Vector2.zero };
             m.front = b.plane - (design.at == "mid" ? .16f * b.hubSize : b.spinTip);
             if (design.at == "mid") m.tail = b.TailEnd;
             if (b.Vee && !b.bare) { m.skin = new List<float>(); for (int i = 0; i < b.skin.Count; i += 2) { m.skin.Add(b.skin[i]); m.skin.Add(b.VSkin(b.skin[i], 90)); } m.cowl = b.Body(90); }
             if (b.Vee) { m.deeper = x => b.VSkin(x, 270) / b.VSkin(x, 90); m.crank = b.crank; m.jointUp = b.jointUp; m.flatUp = b.FlatUp; m.round = b.bare ? b.head : b.RC; m.section = b.body; m.port = new[] { b.Bank(1, 0, Deck), b.Bank(1, 0, HeadLow), b.Bank(1, 0, CoverTop), b.Bank(1, HeadWide, Port) }; }
             m.nacelle = new List<Vector3>(); if (b.Nacelle) foreach (float t in NacelleRows) { float x = Mathf.Lerp(b.joint, b.NacelleEnd, t); Vector2 q = b.NacelleAt(x); m.nacelle.Add(new Vector3(x, q.x, q.y)); }
-            if (b.Fuse) { m.ring = b.RingRadius; m.ringHalf = b.RingHalf; } m.tailWide = b.TailWide; m.tailFrom = b.TailFrom;
+            if (b.Fuse || b.OnlyRing) { m.ring = b.RingRadius; m.ringHalf = b.RingHalf; } m.tailWide = b.TailWide; m.tailFrom = b.TailFrom;
             return m;
         }
 
@@ -99,6 +99,7 @@ namespace KerbachEngineering.Design
 
         EngineModel Make()
         {
+            if (OnlyRing) return MakeRing();
             if (!Vee) for (int b = 0; b < d.banks; b++) for (int i = 0; i < d.per; i++) places.Add(new[] { b * gap, 90 + 360f / d.per * (i + (float)(d.banks - 1 - b) / d.banks), b });
             if (Vee) { if (!Snug || d.cover < 2) VEngine(); else VNose(Case); for (int i = 0; i < d.turbo; i++) TurboAt(VTurbo(i)); if (d.cover < 2) VMount(); }      // nobody sees into a snug cowling
             else { Cylinders(); Crankcase(); Back(); if (d.cover < 2) Mount(); }              // a closed cowling hides the frame
@@ -301,10 +302,9 @@ namespace KerbachEngineering.Design
 
         void Shaft()
         {
-            float front = InNose ? plane2 : gear - d.shaft, s = hubSize;
+            float front = gear - d.shaft, s = hubSize;
             core.Lathe("steel", new[] { front, .050f * s, gear + .02f, .050f * s }, 16);
             for (float x = front + .55f; x < gear - .25f; x += .70f) { core.Lathe("cast", new[] { x, .050f * s, x, .095f * s, x + .10f, .095f * s, x + .10f, .050f * s }, 16); core.Bolts("iron", x, .078f * s, 6, .009f); }
-            if (Fuse) return;                                    // inside a slim nose or tail there is no room for the big gearbox, and nobody sees it
             float g = .20f * s + .10f * k;                       // gearbox behind the propeller
             core.Lathe(Case, new[] { front - .02f, .058f * s, front - .02f, .11f * s, front + .02f, g * .62f, front + .07f, g * .95f, front + .11f, g, front + .20f, g, front + .24f, g * .80f, front + .34f, .10f * s, front + .36f, .050f * s }, 28);
             core.Bolts("brass", front + .045f, g * .80f, 14, .010f);
@@ -386,10 +386,7 @@ namespace KerbachEngineering.Design
                 float flapStart = FlapStart, flapEnd = flapStart + .22f * k;
                 if (flapStart > full + .06f) body.AddRange(new[] { Mathf.Lerp(full, flapStart, .5f), RC }); body.Add(flapStart); body.Add(RC);
                 cowl.Lathe("paint", body.ToArray(), around);
-                var lining = new List<float> { flapStart, RC - .008f };
-                if (Fuse) for (int i = 11; i >= 0; i--) { float x = Mathf.Lerp(lip, flapStart, i / 12f); lining.Add(x); lining.Add(under(x) - .010f); }      // short pieces: the skin is bent afterwards, a long one would cut through it
-                else lining.AddRange(new[] { middle + .02f, under(middle) - .016f, lip + .058f * k, mouth - roll * 1.05f });
-                cowl.Lathe("dark", lining.ToArray(), around);
+                cowl.Lathe("dark", new[] { flapStart, RC - .008f, middle + .02f, under(middle) - .016f, lip + .058f * k, mouth - roll * 1.05f }, around);
 
                 // behind the flaps: down to the flat end that bolts to the aircraft
                 float start = flaps ? flapEnd - .02f * k : flapStart; var rest = new List<float>();
@@ -516,7 +513,7 @@ namespace KerbachEngineering.Design
                 // the hub turns round with the engine, its blades and the disc don't
                 m.meshes["Hub" + t] = h.Ready(0, pusher); m.meshes["Blades" + t] = p.Ready(0, false); m.meshes["Blur" + t] = q.Ready(0, false);
             }
-            float up = InNose ? d.propup : 0; m.hub = Part(plane, up, 90); m.hub2 = Part(plane2, up, 90);
+            m.hub = Part(plane, 0, 0); m.hub2 = Part(plane2, 0, 0);
         }
 
         // the spinner's curve from its tip to its full width, measured from the propeller's middle: x, r
@@ -533,7 +530,7 @@ namespace KerbachEngineering.Design
         void Hub(MeshKit h, bool outer, float room, float a0)
         {
             float s = hubSize;
-            if (InRing) { PanelRing(h, a0); return; }
+            if (Fuse || OnlyRing) { PanelRing(h, a0); return; }
             if (d.at == "mid")                                  // a drum round the fixed tube that carries the tail
             {
                 float r = .30f * s, w = outer && d.contra == 1 ? room / 2 - .005f : .16f * s;
@@ -581,7 +578,7 @@ namespace KerbachEngineering.Design
             {
                 // the fixed tube through the propeller, and the cone the tail is bolted to
                 Add(m.meshes["Core"], FitTail(Tail())); tail = TailEnd; float w = TailWide, x = TailFrom, near = Fuse ? RingRadius : .3f * hubSize;
-                m.hulls.Add(Hull(new[] { tail, w, Mathf.Lerp(tail, x, .4f), Fuse ? Mathf.Lerp(w, near, .59f) : w, x, near })); tailHull = m.hulls[m.hulls.Count - 1]; FitTail(tailHull); front = tail; m.bottom = Part(tail, 0, 0); m.hasBottom = true; m.bottomWide = 2 * w;
+                m.hulls.Add(Hull(new[] { tail, w, Mathf.Lerp(tail, x, .4f), Fuse ? Mathf.Lerp(w, near, .59f) : w, x, near })); FitTail(m.hulls[m.hulls.Count - 1]); front = tail; m.bottom = Part(tail, 0, 0); m.hasBottom = true; m.bottomWide = 2 * w;
             }
             if (turned) { m.hasTop = true; m.top = Part(joint, jointUp, 90); m.topWide = 2 * wide; } else { m.hasBottom = true; m.bottom = Part(joint, jointUp, 90); m.bottomWide = 2 * wide; }
             if (Nacelle) { float q = NacelleEnd; Vector3 tip = Part(q, NacelleAt(q).y, 90); if (turned) { m.top = tip; m.topWide = 0; } else { m.bottom = tip; m.bottomWide = 0; } }
@@ -594,8 +591,7 @@ namespace KerbachEngineering.Design
             else { m.hulls.Add(Hull(new[] { skin[0], skin[1], skin[6], skin[7], skin[12], skin[13], skin[18], RC, rear + .001f, RC }, true)); m.hulls.Add(Hull(new[] { rear, RC, Mathf.Lerp(rear, joint, .5f), (RC + end) / 2, joint, end }, true)); }
             m.hulls.AddRange(RadiatorHulls()); m.hulls.AddRange(BodyHulls());
             m.hulls.Add(Hull(Vee ? new[] { gear, .10f * k, gear + .10f * k, .16f * k, BlockFront, .20f * k } : new[] { gear, R(.12f), F(.785f), R(.24f), F(.985f), R(.318f) }));
-            if (InNose) { m.hasTop = true; m.top = Part(FrontJoint, 0, 0); m.topWide = 2 * RingRadius; }
-            if (d.shaft > 0 && !Fuse) m.hulls.Add(Hull(new[] { gear - d.shaft, .16f * hubSize, gear - d.shaft + .2f, .20f * hubSize, gear, .06f }));
+            if (d.shaft > 0) m.hulls.Add(Hull(new[] { gear - d.shaft, .16f * hubSize, gear - d.shaft + .2f, .20f * hubSize, gear, .06f }));
         }
 
         static void Add(PartMesh to, PartMesh more)

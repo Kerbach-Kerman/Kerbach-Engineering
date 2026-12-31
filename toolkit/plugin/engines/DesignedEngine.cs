@@ -86,7 +86,7 @@ namespace KerbachEngineering
             design = d.ToString();
             figures = d.Figures(); horsepower = Mathf.Round(figures.horsepower); options = string.Join(" ", EngineFamily.One.Used(design).ToArray());
             shown = d.Name + ", " + figures.horsepower.ToString("#,0", CultureInfo.InvariantCulture) + " horsepower";
-            model = EngineBuilder.Build(d, Radii.Parse(fit), d.at == "mid" || d.HasFuselage ? Radii.Parse(fitTail) : null);
+            model = EngineBuilder.Build(d, Radii.Parse(fit), d.at == "mid" ? Radii.Parse(fitTail) : null);
             foreach (string name in new[] { "Core", "Cylinders", "Bare", "Cowl", "Hub", "Blades", "Blur", "Hub2", "Blades2", "Blur2" })
             {
                 PartMesh data; model.meshes.TryGetValue(name, out data);
@@ -162,18 +162,14 @@ namespace KerbachEngineering
             node.size = Mathf.Clamp(Mathf.RoundToInt(wide / 1.25f), 0, 4);
         }
 
-        readonly Dictionary<string, string> stuck = new Dictionary<string, string>(); string stuckFor;
-
-        /// <summary>Why this can't be chosen now, or null: the joint would go away, and something is attached there.</summary>
-        public string Stuck(string key, string value)
+        /// <summary>Why the propeller can't go to that place now, or null: its joint is at the other end, and something is attached there.</summary>
+        public string Stuck(string at)
         {
             AttachNode top = part.FindAttachNode("top"), bottom = part.FindAttachNode("bottom");
-            if (made == null || top == null || bottom == null || top.attachedPart == null && bottom.attachedPart == null) return null;
-            if (stuckFor != design || stuck.Count > 200) { stuck.Clear(); stuckFor = design; }
-            string id = key + ":" + value, why; if (stuck.TryGetValue(id, out why)) return why;
-            EngineDesign to = EngineDesign.Parse(EngineFamily.One.Set(design, key, value));
-            why = top.attachedPart != null && !to.HasTop ? "Detach the part in front first" : bottom.attachedPart != null && !to.HasBottom ? "Detach the part behind first" : null;
-            stuck[id] = why; return why;
+            bool isTop = top != null && top.attachedPart != null, isBottom = bottom != null && bottom.attachedPart != null, tail = made != null && made.at == "mid";
+            if (at == (made == null ? "front" : made.at)) return null;
+            if (at == "front" ? isTop || isBottom : isBottom) return tail && at == "rear" ? "Take off the tail first" : "Detach the engine first";
+            return null;
         }
 
         void MoveAttached(EngineModel old, EngineDesign was)
@@ -221,7 +217,7 @@ namespace KerbachEngineering
 
         void Buttons()
         {
-            bool follows = made.HasFuselage && made.follow == 1; Events["Match"].guiActiveEditor = Fits(made) && !follows; Events["Unmatch"].guiActiveEditor = !follows && (fit != "" || fitTail != "");
+            Events["Match"].guiActiveEditor = Fits(made) && !made.HasRing; Events["Unmatch"].guiActiveEditor = !made.HasRing && (fit != "" || fitTail != "");
         }
 
         static bool Fits(EngineDesign d) { return d.at == "mid" || EngineBuilder.Fits(d); }
@@ -237,11 +233,10 @@ namespace KerbachEngineering
         /// <summary>Reads the outlines of the parts at the joints and builds the engine again to run into them. Returns why it can't be done, or null.</summary>
         public string MatchEnds()
         {
-            if (made.HasFuselage && made.follow == 1) { Follow(); return null; }
+            if (made.HasRing) { Follow(); return null; }
             bool front = made.at == "front", any = false; string main = fit, tail = fitTail, problem = null;
             if (EngineBuilder.Fits(made)) any |= Read(front ? "bottom" : "top", 0, front ? -1 : 1, ref main, ref problem);
             if (made.at == "mid") any |= Read("bottom", model.bottom.y, -1, ref tail, ref problem);
-            if (made.Setup == "nose") any |= Read("top", model.top.y, 1, ref tail, ref problem);
             if (!any) return problem ?? (made.at == "mid" ? "Attach a part in front or behind first" : front ? "Attach a part behind the engine first" : "Attach the engine to a part first");
             Shape(main, tail); return problem;
         }
@@ -263,34 +258,26 @@ namespace KerbachEngineering
 
         void Reshape(string main, string tail) { fit = main; fitTail = tail; Rebuild(); settleTime = .1f; if (!settling) StartCoroutine(Settle()); }
 
-        // ---- an engine inside the fuselage follows the parts at its joints: the skin runs from one to the other, a propeller in the nose stands at the tip of the parts in front.
-        // Not an undo step of its own: it comes after every change of the craft, an undo too
+        // ---- a ring between two parts follows their outlines without a button. Not an undo step of its own: it comes after every change of the craft, an undo too
 
         float due = -1;
-        void Changed(ShipConstruct ship) { if (made != null && made.HasFuselage && made.follow == 1) due = Time.realtimeSinceStartup + .25f; }
+        void Changed(ShipConstruct ship) { if (made != null && made.HasRing) due = Time.realtimeSinceStartup + .25f; }
 
         void Update()
         {
-            if (due < 0 || Time.realtimeSinceStartup < due || settling || Input.GetMouseButton(0) || !HighLogic.LoadedSceneIsEditor) return;
+            if (due < 0 || Time.realtimeSinceStartup < due || settling || !HighLogic.LoadedSceneIsEditor || Input.GetMouseButton(0)) return;
             due = -1; Follow();
         }
 
         void Follow()
         {
-            if (made == null || !made.HasFuselage || EditorLogic.fetch == null || EditorLogic.fetch.ship == null || !EditorLogic.fetch.ship.parts.Contains(part)) return;
+            if (made == null || !made.HasRing || EditorLogic.fetch == null || EditorLogic.fetch.ship == null || !EditorLogic.fetch.ship.parts.Contains(part)) return;
             foreach (Part twin in part.symmetryCounterparts) if (twin.craftID < part.craftID) return;       // one of them measures for all
-            string main = "", other = "", problem = null, wanted = design; bool nose = made.Setup == "nose";
-            Read(made.at == "front" ? "bottom" : "top", 0, made.at == "front" ? -1 : 1, ref main, ref problem);
-            if (made.at == "mid") Read("bottom", model.bottom.y, -1, ref other, ref problem); else if (nose) Read("top", model.top.y, 1, ref other, ref problem);
-            if (nose)
-            {
-                var ahead = new List<Vector3>(); AttachNode node = part.FindAttachNode("top"); if (node != null && node.attachedPart != null) Ahead(node.attachedPart, part, ahead, 0);
-                EngineDesign d = Wanted; float shaft, up;
-                if (EngineBuilder.Reach(d, ahead, out shaft, out up) && Mathf.Abs(shaft - d.shaft) + Mathf.Abs(up - d.propup) > .015f) { d.shaft = shaft; d.propup = up; d.Tidy(); wanted = d.ToString(); }
-            }
-            if (wanted == design && Same(main, fit) && Same(other, fitTail)) return;
-            foreach (Part twin in part.symmetryCounterparts) { var module = twin.Modules.GetModule<KerbachDesignedEngine>(); if (module != null) { module.design = wanted; module.Reshape(main, other); } }
-            design = wanted; Reshape(main, other);
+            string ahead = "", behind = "", problem = null;
+            Read("top", 0, 1, ref ahead, ref problem); Read("bottom", model.bottom.y, -1, ref behind, ref problem);
+            if (Same(ahead, fit) && Same(behind, fitTail)) return;
+            foreach (Part twin in part.symmetryCounterparts) { var module = twin.Modules.GetModule<KerbachDesignedEngine>(); if (module != null) module.Reshape(ahead, behind); }
+            Reshape(ahead, behind);
         }
 
         // the same shape to 2 mm: otherwise two parts that follow each other would never come to rest
@@ -299,17 +286,6 @@ namespace KerbachEngineering
             Radii p = Radii.Parse(a), q = Radii.Parse(b); if (p == null || q == null) return p == null && q == null;
             for (int i = 0; i < p.r.Length; i++) if (Mathf.Abs(p.r[i] - q.r[i]) > .002f) return false;
             return true;
-        }
-
-        // the parts bolted to one another in front of the engine, not what sits on their skin
-        void Ahead(Part one, Part from, List<Vector3> triangles, int deep)
-        {
-            triangles.AddRange(Neighbour.Triangles(part, one, part.transform.worldToLocalMatrix)); if (deep > 12) return;
-            foreach (AttachNode node in one.attachNodes)
-            {
-                Part next = node.attachedPart; if (next == null || next == from || next == part || node.nodeType == AttachNode.NodeType.Surface) continue;
-                if (part.transform.InverseTransformPoint(next.transform.position).y > part.transform.InverseTransformPoint(one.transform.position).y) Ahead(next, one, triangles, deep + 1);
-            }
         }
 
         // ---- power
