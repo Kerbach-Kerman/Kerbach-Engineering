@@ -2,7 +2,7 @@
 recolor files for Textures Unlimited: kerbach_MASK.png (red = paint, green = bare metal, blue = casings),
 kerbach_MET.png (red = metal, green = no shadow, alpha = shine) and ../KerbachEngineering_Recolor.cfg.
 Every band wraps around horizontally. Usage: python paint_sheet.py OUTDIR"""
-import sys, numpy as np
+import sys, numpy as np, designer_skins
 from PIL import Image, ImageDraw, ImageFilter
 from bands import SIZE as S, BANDS, SWATCH
 rng = np.random.default_rng(4)
@@ -160,3 +160,4 @@ for i, (n, t) in enumerate((('offwhite', 'Kerbach White'), ('steel', 'Kerbach St
     c = ','.join(str(round(mean(rgb[..., k], i)*255)) for k in range(3))
     cfg += f"KSP_COLOR_PRESET{N}\n{{\n\tname = kerbach_{n}\n\ttitle = {t}\n\tcolor = {c}\n\tspecular = {mean(shine, i)*255:.0f}\n\tmetallic = {mean(metal, i)*255:.0f}\n}}\n"
 open(out+'../KerbachEngineering_Recolor.cfg', 'w').write(cfg)
+designer_skins.file(out+'..', 'KerbachEngineering_Recolor.cfg')

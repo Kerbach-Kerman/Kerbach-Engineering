@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paint_shader
+import paint_shader, designer_skins
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'; SKIP = ('Guns', 'Gear', 'Shapes', 'Tank'); NORM = .78        # mean brightness of the paint in _WORN
 c = lambda *v: np.array(v, 'f4')/255
 
@@ -152,7 +152,7 @@ def blocks(t, word):                    # every WORD { ... } of a .cfg, with its
 
 
 def main():
-    cfg = ''.join(open(f).read()+'\n' for f in sorted(glob.glob(OUT+'/KerbachEngineering_Recolor*.cfg')) if not any(s in f for s in SKIP)); root = OUT+'/../'
+    cfg = ''.join(designer_skins.strip(open(f).read())+'\n' for f in sorted(glob.glob(OUT+'/KerbachEngineering_Recolor*.cfg')) if not any(s in f for s in SKIP)); root = OUT+'/../'
     for file, old, new, who, keep in TURRETS:                                       # their sets are the guns' own; here they become a set of their own in which the guns stay as they are
         b = {k: q for q in blocks(open(f'{OUT}/KerbachEngineering_Recolor_{file}.cfg').read(), 'KSP_TEXTURE_SET') for k in ('Default', 'Paint') if f'name = {old}_{k}\n' in q}; q = b['Paint'].replace(old+'_Paint', new+'_Paint')
         pic = lambda m: re.search(r'_MainTex,(\S+)', m)[1].split('/')[-1]; plain = {pic(m): m for m in blocks(b['Default'], 'MATERIAL')}
@@ -190,7 +190,7 @@ def main():
     for n, title, rgb, shine, metal in {x[0]: x for _, cols in SKINS.values() for x in cols}.values():
         if re.search(rf'KSP_COLOR_PRESET[^{{]*\{{\s*name = kerbach_{n}\s', given): continue
         t += f'KSP_COLOR_PRESET{N}\n{{\n\tname = kerbach_{n}\n\ttitle = {title}\n\tcolor = {rgb[0]},{rgb[1]},{rgb[2]}\n\tspecular = {shine}\n\tmetallic = {metal}\n}}\n'
-    open(OUT+'/KerbachEngineering_Skins.cfg', 'w').write(t)
+    open(OUT+'/KerbachEngineering_Skins.cfg', 'w').write(designer_skins.add(t, open(OUT+'/KerbachEngineering_Recolor_Shapes.cfg').read()))
 
 
 if __name__ == '__main__': main()
