@@ -102,6 +102,8 @@ Loss = share x propellant / (propellant + 4 kg for each ton of tank), propellant
 Drive: one or two propellers, water jets (postwar), or the tracks alone. It floats when the outer volume (hull, wheels, screen or pontoons) carries the weight plus a tenth; the drawing shows the waterline. Speed in water grows with the root of the length and a little with power per ton: PT-76 10.3 km/h (real 10.2), Ka-Mi 9.7 (10), Sherman DD 7.1 (7). Real figures: Wikipedia, 30 December 2026.
 For KSP: buoyancy of the part, thrust from our track module when the hull is in water, screen and pontoons as switched meshes, dropping them as an action. BDArmory's ground pilot has a surface type "Amphibious" (land and water). None of this tried yet.
 
+Models and animation (User, 30 December 2026): the amphibious versions need animations for the screens coming up and going down. So build the canvas screen from the start as a model that folds: a frame that rises, canvas that follows it, a lowered state lying around the hull's edge, and an action to raise and lower it. Rule (approved by the User): the tank floats only with the screen fully up and fires only with it down.
+
 ## Ammo
 Types: AP, APHE, APCBC, APCR, APDS, HEAT, HE. A click sets sensible length, propellant and filler; sliders change them. Loadouts fill the whole table.
 Muzzle velocity = 1340 x (1 - e^(-barrel/57)) x sqrt(propellant x 3.5 / shell weight in calibers), within about 9 % of ten real guns from L/21 to L/70, small high-velocity guns such as the 37 mm M6 come out up to 15 % too slow (real figures from memory). In KSP penetration and slowing down must come from BDArmory's own formula, not from the mock-up's.
@@ -154,7 +156,7 @@ Done: armor by side and own tracks work in KSP.
 1. First playable version: hull (all sliders, eleven plates, seats, engine as figures), tracks with one suspension look, one turret or casemate with the gun, ammo as designed, this window, five presets (T-26, T-34, Sherman, Panther, StuG III). Mass, cost, crew, speed and fuel from the rules in tank-family.js.
 2. The other suspensions, rivets, welds and mold lines, open platform.
 3. Several turrets, hull guns, several barrels, drum and autoloader.
-4. Amphibious tanks, after a small trial of floating and driving in water.
+4. Amphibious tanks, after a small trial of floating and driving in water. With the animation of the screens going up and down.
 5. The other presets, prices, research markers.
 
 Traps already known: no part name may contain "armor"; the hull and each mount must stay convex bodies for the plate rule; the turret is a second part on the hull's node, so its position slider moves that node.
