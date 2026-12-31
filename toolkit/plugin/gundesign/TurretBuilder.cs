@@ -30,11 +30,11 @@ namespace KerbachEngineering.Design
     /// <summary>The measures of a mount, m. The drawing in the window and the model both use them.</summary>
     public class TurretShape
     {
-        public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek, wall, seat, port; public float look; public Vector3 eyes, hung, mate; public bool glazed;       // seat: how far the gunner sits to the right of the middle; port: radius of a ball's round window, before his face; eyes: the gunner's, from the middle of the ring; hung: the same under a belly, where his head points towards the aircraft; mate: the loader's
+        public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek, wall, seat, port; public float fit = 1, look; public Vector3 eyes, hung, mate; public bool glazed, bulky; public float bore;       // fit: how much shorter than real the receivers are drawn, so that they stay inside a tight ball or dome (User, 2026-12-31: no big gun mounts on the skin); seat: how far the gunner sits to the right of the middle; port: radius of a ball's round window, before his face; eyes: the gunner's, from the middle of the ring; hung: the same under a belly, where his head points towards the aircraft; mate: the loader's
         public TurretShape(GunDesign d) : this(d, RingOn.Top) { }        // the test plugin makes one with the design alone
         public TurretShape(GunDesign d, RingOn on)
         {
-            float k = d.Scale, top = d.Body.top * k + (d.feed == "drum" ? d.DrumHigh * .92f : d.Atop), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Reach;
+            float k = d.Scale, top0 = d.Body.top * k, top = top0 + (d.feed == "drum" ? d.DrumHigh * .92f : d.Atop), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Reach;
             stack = (d.ny - 1) * d.gy / 2; above = stack + top; low = stack + under; bool between = d.Astride; glazed = d.Closed && d.inside;
             R = d.mount == "sock" ? d.Need("sock") / 2 : d.ring / 2; float way = d.Sits == "right" ? -1 : 1; left = d.Closed && d.inside && !between && !d.Loader ? way * GunDesign.Person / 2 : 0; seat = d.Closed && d.inside && !between ? way * (GunDesign.Person + d.Wide) / 2 - left : 0;
             float barrel = d.JacketRadius;
@@ -50,30 +50,42 @@ namespace KerbachEngineering.Design
             // the loader: across the guns from the gunner, or behind him
             if (d.Loader) mate = between ? new Vector3(0, 0, -Mathf.Min(.56f, R - .27f)) : new Vector3(-seat, 0, 0);
             float far = Mathf.Abs(left) + half, reach = d.mount == "ball" ? .90f : .86f;
-            back = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(.0004f, reach * reach * R * R - far * far - (d.mount == "ball" ? Mathf.Pow(Mathf.Max(above, low), 2) : 0))), .02f, body * .5f); P = d.Length - back;
-            // short guns in a wide turret stand further forward, so that they never fire inside it
-            if (P < R + .10f) { P = R + .10f; back = d.Length - P; }
-            float front = body - back;                          // the receiver's front end, ahead of the pivot
+            float thin = d.Big ? 0 : (d.Body.neck - d.Body.front) * k, across = far * far + (d.mount == "ball" ? Mathf.Pow(Mathf.Max(above, low), 2) : 0), deep = Mathf.Sqrt(Mathf.Max(.0004f, reach * reach * R * R - across)), whole = body, front = 0;
+            // the receivers' wide part must end below the skin, "most" ahead of the pivot; what is too long for that is drawn shorter
+            Action<float> place = most =>
+            {
+                fit = Mathf.Clamp((deep + most) / (whole - thin), Shortest, 1); body = whole * fit;
+                back = Mathf.Clamp(Mathf.Max(body * .5f, body - thin * fit - most), .02f, Mathf.Max(.02f, deep)); P = d.Front + body - back;
+                // short guns in a wide turret stand further forward, so that they never fire inside it
+                if (P < R + .10f) { P = R + .10f; back = d.Front + body - P; }
+                front = body - back - thin * fit;               // the front end of that wide part, ahead of the pivot
+            };
+            // a drum stands further back than that front end, so only the receiver itself counts there
+            float edge = Mathf.Abs(left) + d.Place(d.nx - 1) + wide, under0 = Mathf.Sqrt(Mathf.Max(.0004f, Mathf.Pow(R - .025f, 2) - edge * edge - (d.mount == "ball" ? Mathf.Pow(stack + Mathf.Max(top0, under), 2) : 0))); place(under0);
             if (d.mount == "dome")
             {
                 float corner = Mathf.Sqrt(back * back + far * far) / R; H = .06f + R * .09f + stack + Mathf.Max(barrel + .015f, front > Mathf.Sqrt(Mathf.Max(0, R * R - far * far)) - .03f ? under + .01f : 0);
                 roof = Mathf.Max(H + above + .05f, (H + above + back * .1f + .03f) / Bow(Mathf.Min(corner, .96f)), d.inside ? Mathf.Max(H + .30f, Mathf.Min(.75f, .37f / (Mathf.Max(.5f, Bow(Mathf.Min(.95f, (Mathf.Abs(seat) + .10f) / R))) - Sill))) : 0);        // the gunner looks out over the sill (User, 2026-12-31: he needs to be able to aim)
-                bool thick = new Vector2(front, above - stack).magnitude > Mathf.Min(roof - H - stack, Mathf.Sqrt(Mathf.Max(0, R * R - far * far))) - .02f;
+                // aimed up they pass under the roof
+                float inside = Mathf.Min(roof - H - stack, Mathf.Sqrt(Mathf.Max(0, R * R - far * far))) - .02f, upright = Mathf.Sqrt(Mathf.Max(0, inside * inside - Mathf.Pow(above - stack, 2))); if (front > upright) place(upright);
+                bool thick = front > upright + .001f; if (front + thin * fit > inside) barrel = Mathf.Max(barrel, d.Big ? 0 : d.Body.slim * k);
                 slot = (thick ? d.feed == "drum" ? Mathf.Max(wide, d.DrumWide / 2) : wide : barrel) + .012f;
             }
             else
             {
-                float surface = Mathf.Sqrt(Mathf.Max(.01f, R * R - far * far)); cheek = front > surface - .03f ? new Vector2(wide, Mathf.Max(top, under)).magnitude + .008f : barrel * 1.25f + .012f;
+                float surface = Mathf.Sqrt(Mathf.Max(.01f, R * R - far * far)); if (front + thin * fit > surface - .03f) barrel = Mathf.Max(barrel, d.Big ? 0 : d.Body.slim * k); bulky = front > under0 + .001f; cheek = bulky ? new Vector2(wide, Mathf.Max(top0, under)).magnitude + .008f : barrel + .014f; bore = barrel;
                 this.half = Mathf.Clamp(Mathf.Max(far + .015f, .733f * R, d.Loader && !between ? half + GunDesign.Person * .9f : 0), .3f * R, .96f * R); H = Mathf.Max(.215f * R, stack + cheek + .05f); ahead = Mathf.Max(surface, front) + .035f;
                 // with a gunner it stands so high that all of him is above the aircraft's skin
                 if (d.inside) { H = Mathf.Max(H, .36f); eyes = new Vector3(seat, H + Mathf.Clamp(Sits - H, 0, .97f * R - .25f), -.05f); hung = new Vector3(seat, H - Mathf.Clamp(H - .25f, .03f, .15f), -.05f); mate.y = eyes.y; mate.z -= .05f;
                     // the window stands before his eyes, as large as the guns beside it leave room for
                     float up = on == RingOn.Belly ? hung.y - H : eyes.y - H, near = 9; for (int i = 0; i < d.nx; i++) for (int j = 0; j < d.ny; j++) near = Mathf.Min(near, new Vector2(-left + d.Place(i) - seat, -stack + j * d.gy - up).magnitude);
-                    port = Mathf.Max(.10f, Mathf.Min(Mathf.Min(.36f * R, .94f * R - new Vector2(seat, up).magnitude), Mathf.Min((this.half - Mathf.Abs(seat)) / .9f - .02f, near - cheek - .036f))); look = up; }
+                    port = Mathf.Max(.10f, Mathf.Min(Mathf.Min(.36f * R, .94f * R - new Vector2(seat, up).magnitude), Mathf.Min((this.half - Mathf.Abs(seat)) / .9f - .02f, near - cheek - .050f))); look = up; }
             }
         }
         /// <summary>How high above the pivot the eyes of a kerbal in a dome are, at a place beside or behind the guns: as high as the roof lets him, at most 10 cm or 7 cm over the windows' sill.</summary>
         public float Under(float x, float z) { return Mathf.Max(.03f, Mathf.Min(Mathf.Max(H + .10f, Sill * roof + .07f), roof * Bow(Mathf.Min(.95f, (new Vector2(x, z).magnitude + .10f) / R)) - .30f)); }
+        /// <summary>No receiver is drawn shorter than this share of its real length.</summary>
+        public const float Shortest = .6f;
         /// <summary>From a seated kerbal's feet to his eyes, and a finger's width.</summary>
         public const float Sits = .58f;
         /// <summary>Lower edge of a dome's windows, as a share of its height.</summary>
@@ -310,6 +322,8 @@ namespace KerbachEngineering.Design
             // windows, two by two, as in the Sperry but larger, so that the gunner shows (User, 2026-12-31): from and to in degrees round the ball (0 = ahead, 90 = away from the aircraft), and sideways as shares of the way to the flat side
             float over = Mathf.Asin(Mathf.Clamp((look + r + .03f) / Mathf.Sqrt(R * R - eye * eye), -1, 1)) * Mathf.Rad2Deg + 2, row = Mathf.Clamp(over, 30, 56);        // the lowest row starts above the round window
             var panes = new[] { new[] { row > 50 ? 200 : row, row > 50 ? 201 : 56, .08f, .57f }, new[] { Mathf.Max(62, over), 100, .08f, .57f }, new[] { 106, 142, .08f, .57f }, new[] { row > 50 ? 200 : row, row > 50 ? 201 : 56, .63f, .90f }, new[] { Mathf.Max(62, over), 100, .63f, .90f }, new[] { 106, 142, .63f, .90f }, new[] { -32, 14, .63f, .90f } };
+            // no window that a gun would cut in two
+            panes = panes.Where(q => q[0] >= 0 || !Rows().Any(x => Enumerable.Range(0, d.ny).Any(j => { float u = Mathf.Abs(x), w = -s.stack + j * d.gy, z = Mathf.Sqrt(Mathf.Max(0, R * R - u * u - w * w)), a = Mathf.Asin(Mathf.Clamp(u / R, 0, 1)) / lat, e = Mathf.Atan2(w, z) * Mathf.Rad2Deg, m = (s.cheek + .03f) / R; return a + m / lat > q[2] && a - m / lat < q[3] && e + m * Mathf.Rad2Deg / Mathf.Max(.3f, Mathf.Cos(a * lat)) > q[0] && e - m * Mathf.Rad2Deg / Mathf.Max(.3f, Mathf.Cos(a * lat)) < q[1]; }))).ToArray();
             var turns = new SortedList<float, bool>(); foreach (float[] q in panes.Where(q => q[0] < 180)) { turns[q[0]] = true; turns[q[1]] = true; } turns[-180] = true; turns[180] = true;
             List<float> T = Fine(turns.Keys.ToList(), 9), A = Fine(new List<float> { -1, -.9f, -.63f, -.57f, -.08f, .08f, .57f, .63f, .9f, 1 }, 9 / (lat * Mathf.Rad2Deg));
             Func<Vector3, Stuff> kind = p =>
@@ -338,11 +352,16 @@ namespace KerbachEngineering.Design
                     for (int j = 0; j < 3; j++) { Vector3 c = f(i, k0[j], 0) - new Vector3(eye, look, 0); c.z = 0; Plain(shell, "metal", j == 0 ? c : j == 1 ? Vector3.forward : -c, f(i, k0[j], u0[j]), f(i, k0[j + 1], u0[j + 1]), f(i + 1, k0[j + 1], u0[j + 1]), f(i + 1, k0[j], u0[j])); }
                 }
             }
-            float bore = d.JacketRadius;
+            float bore = s.bore, c0 = s.cheek;
             foreach (float x in Rows()) for (int j = 0; j < d.ny; j++)
                 {
-                    float y = -s.stack + j * d.gy, from = Mathf.Sqrt(Mathf.Max(.0001f, R * R - Mathf.Pow(Mathf.Abs(x) + s.cheek, 2) - Mathf.Pow(Mathf.Abs(y) + s.cheek, 2))) - .02f, end = s.ahead;
-                    Lathe(shell, "plain", new Vector3(x, y, 0), true, 16, false, from, s.cheek + .010f, Mathf.Lerp(from, end, .55f), s.cheek + .006f, end - .012f, s.cheek, end, s.cheek - .012f); Lathe(shell, "metal", new Vector3(x, y, 0), true, 16, false, end, s.cheek - .012f, end - .006f, bore + .003f); Lathe(shell, "dark", new Vector3(x, y, 0), true, 16, false, end - .006f, bore + .003f, end - .007f, bore * .5f);
+                    // a low boss that grows out of the skin round the barrel, only so long that it stands clear of the ball there
+                    float y = -s.stack + j * d.gy, foot = c0 + Mathf.Min(.022f, c0 * .3f); Func<float, float, float> depth = (u, w) => Mathf.Sqrt(Mathf.Max(.0001f, R * R - u * u - w * w));
+                    float skin = depth(Mathf.Max(0, Mathf.Abs(x) - c0), Mathf.Max(0, Mathf.Abs(y) - c0)), end = s.bulky ? Mathf.Max(s.ahead, skin + .02f) : skin + .02f, bend = Mathf.Min(.012f, c0 * .15f); const int n = 20;
+                    // its foot follows the ball, just under the skin, so that nothing of it shows inside behind the windows
+                    Func<int, float, Vector3> at0 = (i, f) => { float a = 2 * Mathf.PI * i / n, q = f == 0 ? foot : f == 1 ? c0 + (foot - c0) * .3f : c0, u = Mathf.Clamp(x + q * Mathf.Sin(a), -half, half), w = y + q * Mathf.Cos(a), z = depth(u, w) - .008f; return new Vector3(u, w, f == 0 ? z : f == 1 ? Mathf.Lerp(z, end - bend, .35f) : end - bend); };
+                    for (int i = 0; i < n; i++) { float a = 2 * Mathf.PI * (i + .5f) / n; var o = new Vector3(Mathf.Sin(a), Mathf.Cos(a), .3f); for (int f = 0; f < 2; f++) Plain(shell, "plain", o, at0(i, f), at0(i, f + 1), at0(i + 1, f + 1), at0(i + 1, f)); }
+                    Lathe(shell, "plain", new Vector3(x, y, 0), true, n, false, end - bend, c0, end, c0 - bend); Lathe(shell, "metal", new Vector3(x, y, 0), true, 20, false, end, c0 - bend, end - .004f, bore + .002f); Lathe(shell, "dark", new Vector3(x, y, 0), true, 20, false, end - .004f, bore + .002f, end - .005f, bore * .5f);
                 }
             m.hulls.Add(new KeyValuePair<int, Vector3[]>(1, (from t in Enumerable.Range(0, 12) from a in new[] { -1, -.45f, .45f, 1 } select at(t * 30, a)).ToArray()));
             Skirt(R, half); m.shellTilts = true;
@@ -461,9 +480,9 @@ namespace KerbachEngineering.Design
         /// <summary>on and topAt are for an open ring with a gunner: where it sits, and on a side the direction of the aircraft's top, degrees from ahead towards the right.</summary>
         public static TurretModel Build(GunDesign d, RingOn on = RingOn.Top, float topAt = 0)
         {
-            var b = new TurretBuilder(d, on, topAt); TurretShape s = b.s; TurretModel m = b.m; float middle = d.Length - (d.Body.rear - (d.Body.feedFrom + d.Body.feedTo) / 2) * d.Scale, z = s.P - middle;
+            var b = new TurretBuilder(d, on, topAt); TurretShape s = b.s; TurretModel m = b.m; float middle = d.Front + ((d.Body.feedFrom + d.Body.feedTo) / 2 - d.Body.front) * d.Scale * s.fit, z = s.P - middle;
             float room = !d.Closed ? 1 : Mathf.Sqrt(Mathf.Max(0, Mathf.Pow(.93f * s.R, 2) - z * z)) - Mathf.Abs(s.left) - d.Wide / 2 - .02f; if (d.mount == "ball") room = Mathf.Min(room, s.half - Mathf.Abs(s.left) - d.Wide / 2 - .02f);
-            GunModel guns = GunBuilder.Loose(d, s.P, s.left, room, true); m.guns = guns.mesh; m.slides = guns.slides; m.slid = guns.slid; m.muzzles = guns.muzzles; m.ejects = guns.ejects; m.pivot = d.mount == "sock" ? Vector3.zero : new Vector3(0, s.H, d.mount == "ring" ? s.ahead : 0);
+            GunModel guns = GunBuilder.Loose(d, s.P, s.left, room, true, s.fit); m.guns = guns.mesh; m.slides = guns.slides; m.slid = guns.slid; m.muzzles = guns.muzzles; m.ejects = guns.ejects; m.pivot = d.mount == "sock" ? Vector3.zero : new Vector3(0, s.H, d.mount == "ring" ? s.ahead : 0);
             if (d.mount == "dome") b.Dome(); else if (d.mount == "ball") b.Ball(); else if (d.mount == "ring") b.Open(); else b.Sock();
             if (d.mount != "sock") b.Cradle(m.guns);
             m.ring = Ready(b.ring); m.shell = Ready(b.shell); m.glass = Ready(b.glass);

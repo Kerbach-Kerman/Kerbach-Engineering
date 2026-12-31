@@ -93,6 +93,17 @@ static class RingTests
             Fits("slanting " + ring, wide, Sit(wide, 0, (top + Vector3.right * .6f).normalized, top), ring); Fits("raised " + ring, wide, Sit(wide, 0, top, null, .3f), ring); Fits("sunk " + ring, wide, Sit(wide, 0, top, null, -.08f), ring);
             Fits("narrow " + ring, narrow, Sit(narrow, 0, top, null), ring); Fits("over the end " + ring, wide, Sit(wide, 3 - .3f, top, null), ring);
         }
+        // the B-17's nose (User, 2026-12-31): half the ring under the hull, which ends in a step, half under glass with an open seam exactly in the middle. It made two spikes and a notch
+        {
+            var nose = new RootSkin(); Action<float, float, Func<float, float, float>, float, float> sheet = (x0, x1, y, z0, z1) =>
+            {
+                const int n = 12; Func<int, int, Vector3> at = (i, j) => { float x = Mathf.Lerp(x0, x1, i / (float)n), z = Mathf.Lerp(z0, z1, j / (float)n); return new Vector3(x, y(x, z), z); };
+                for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { nose.Add(at(i, j), at(i, j + 1), at(i + 1, j + 1)); nose.Add(at(i, j), at(i + 1, j + 1), at(i + 1, j)); }
+            };
+            Func<float, float, float> glass = (x, z) => -.24f - .8f * Mathf.Max(0, z - .46f) - .3f * x * x; sheet(-1, 1, (x, z) => -.4f * x * x, -1.5f, .46f); sheet(-1, -.002f, glass, .46f, 1); sheet(.002f, 1, glass, .46f, 1);
+            RingFit fit = RingFit.To(nose, .62f); Check(fit != null && fit.reach[0] > .61f, "a seam in the glass draws the fairing in"); if (fit != null) for (int i = 0; i < RingFit.Round; i++)
+                { float bend = fit.foot[i] - (fit.foot[(i + 1) % RingFit.Round] + fit.foot[(i + RingFit.Round - 1) % RingFit.Round]) / 2; Check(bend < .013f && fit.foot[i] > -.48f, "a notch or spike in the fairing under a nose of glass, place " + i + ": " + fit.foot[i]); }
+        }
         Fits("far above", wide, Sit(wide, 0, top, null, 1.6f), .53f, false);
         // on top and well above, nothing is narrower than need be: a fuselage wider than the ring gets straight sides
         RingFit straight = Fits("straight", wide, Sit(wide, 0, top, null), .47f); Check(straight.reach.Min() > .462f, "the fairing draws in on a wide fuselage: " + straight.reach.Min());

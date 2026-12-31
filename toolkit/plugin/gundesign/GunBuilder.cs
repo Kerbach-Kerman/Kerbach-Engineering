@@ -20,6 +20,7 @@ namespace KerbachEngineering.Design
         const float Foot = .034f;                               // from the frame's underside to the lowest gun
         readonly GunDesign d; readonly GunBody b; readonly float k, front, attach; MeshKit kit = new MeshKit(); readonly MeshKit moving = new MeshKit();        // moving: what runs back at a shot
         float s0, y0; bool lastInRow;                                           // the gun being built: its bore
+        float fit = 1;                                                          // in a tight turret the receiver is drawn shorter: TurretShape.fit
         float gear = 9;                                                          // how far the recoil cylinders may stand out ahead of the receiver: in a turret they stay inside
         float room = 1, hang = float.NaN;                                       // in a turret: how far a belt may stand out beside the outermost gun, and how low it may hang
 
@@ -77,7 +78,7 @@ namespace KerbachEngineering.Design
         }
 
         // ---- the receiver of a finished gun, scaled
-        float X(float x) { return front + (x - b.front) * k; }
+        float X(float x) { return front + (x - b.front) * k * fit; }
 
         void Receiver()
         {
@@ -122,7 +123,7 @@ namespace KerbachEngineering.Design
 
         void Cannon()
         {
-            float r = Thin, c = d.cal / 1000, f = front, end = front + .55f * (b.rear - b.front) * k, fit = d.HalfWidth * .98f;
+            float r = Thin, c = d.cal / 1000, f = front, end = front + .55f * (b.rear - b.front) * k * this.fit, fit = d.HalfWidth * .98f;
             Slide(() =>
             {
                 float start = 0;
@@ -166,7 +167,7 @@ namespace KerbachEngineering.Design
 
         void Breech()
         {
-            float r = Thin, L = (b.rear - b.front) * k, lo = b.under * k, hi = b.top * k, w = d.HalfWidth, under = d.cool == "water" ? 2.5f : 2.0f; Func<float, float> at = q => front + q * L;
+            float r = Thin, L = (b.rear - b.front) * k * fit, lo = b.under * k, hi = b.top * k, w = d.HalfWidth, under = d.cool == "water" ? 2.5f : 2.0f; Func<float, float> at = q => front + q * L;
             // the cradle: a trough under the barrel, its cheeks, two straps over the barrel, trunnions
             Box("cast", front, at(.57f), s0 - w * .80f, s0 + w * .80f, y0 + lo, y0 - r * .9f); foreach (int q in new[] { -1, 1 }) { Box("iron", at(.02f), at(.56f), s0 + (q < 0 ? -w * .96f : w * .72f), s0 + (q < 0 ? -w * .72f : w * .96f), y0 + lo * .55f, y0 + r * .15f); }
             float strap = Mathf.Min(w * .97f, r * 1.98f); foreach (float x in new[] { .04f, .20f }) Ring("t_steel", at(x), .035f * L, r * 1.5f, strap);
@@ -269,7 +270,7 @@ namespace KerbachEngineering.Design
             }
             if (d.feed == "auto")                               // rounds waiting one above the other in an open frame on the gun
             {
-                float r = .72f * c, l = Mathf.Min(5.4f * c, (b.rear - b.front) * k * .6f), high = d.Atop, w = Mathf.Min(d.HalfWidth, 2.2f * r); int row = w > 2 * r + .004f ? 2 : 1;
+                float r = .72f * c, l = Mathf.Min(5.4f * c, (b.rear - b.front) * k * fit * .6f), high = d.Atop, w = Mathf.Min(d.HalfWidth, 2.2f * r); int row = w > 2 * r + .004f ? 2 : 1;
                 Box("cast", middle - l * .55f, middle + l * .55f, s0 - w, s0 + w, top - .02f * k, top + .10f * high);
                 foreach (float x in new[] { -.42f, .42f }) foreach (int q in new[] { -1, 1 }) Box("iron", middle + x * l - .06f * l, middle + x * l + .06f * l, s0 + q * w - .005f, s0 + q * w + .005f, top + .05f * high, top + high * .98f);
                 foreach (float x in new[] { -.42f, .42f }) Box("iron", middle + x * l - .06f * l, middle + x * l + .06f * l, s0 - w, s0 + w, top + high * .94f, top + high);
@@ -286,7 +287,7 @@ namespace KerbachEngineering.Design
         void Belt(float middle, bool free)
         {
             float c = d.cal / 1000, r = .72f * c, pitch = 1.98f * r, room = free ? this.room : d.gx - 2 * d.HalfWidth, side = (b.feedSide + .0005f) * k; if (room < 2.4f * r) return;
-            float length = Mathf.Min(c * Mathf.Max(6, 10 * Mathf.Min(1, Mathf.Pow(13 / d.cal, .75f))), 1.2f * (b.feedTo - b.feedFrom) * k), off = Mathf.Min(r * 4.2f, room - 1.2f * r), y = y0 + b.feedUp * k, down = Mathf.Max(float.IsNaN(hang) ? Foot * .3f + r : hang, d.ny > 1 ? y0 - d.gy * .4f : 0);
+            float length = Mathf.Min(c * Mathf.Max(6, 10 * Mathf.Min(1, Mathf.Pow(13 / d.cal, .75f))), 1.2f * (b.feedTo - b.feedFrom) * k * fit), off = Mathf.Min(r * 4.2f, room - 1.2f * r), y = y0 + b.feedUp * k, down = Mathf.Max(float.IsNaN(hang) ? Foot * .3f + r : hang, d.ny > 1 ? y0 - d.gy * .4f : 0);
             float bend = Mathf.Min(off * .85f, Mathf.Max(r, y - down)); var line = new List<Vector2> { new Vector2(s0 + side - r * .4f, y), new Vector2(s0 + side + off - bend, y) };
             for (int i = 1; i <= 6; i++) { float a = Mathf.PI / 2 * i / 6; line.Add(new Vector2(s0 + side + off - bend + bend * Mathf.Sin(a), y - bend + bend * Mathf.Cos(a))); }
             line.Add(new Vector2(s0 + side + off, Mathf.Min(down, y - bend))); string[] order = d.belt.Split(','); float next = 0, run = 0; int n = 0;
@@ -348,9 +349,9 @@ namespace KerbachEngineering.Design
 
         /// <summary>The guns of a turret, without the frame, as they lie about their pivot: X = right, Y = up, Z = where they shoot. pivot: metres from the muzzles back to it; left: how far
         /// the middle of the guns stands to the left; room: for the belt of the outermost gun; whole: false = only the barrels, for a ball mount.</summary>
-        internal static GunModel Loose(GunDesign d, float pivot, float left, float room, bool whole)
+        internal static GunModel Loose(GunDesign d, float pivot, float left, float room, bool whole, float fit = 1)
         {
-            var g = new GunBuilder(d) { room = room, gear = d.Closed ? Mathf.Max(0, d.ring * .42f - (pivot - d.Front)) : d.mount == "sock" ? 0 : 9 }; var m = new GunModel(); float H = (d.ny - 1) * d.gy / 2;
+            var g = new GunBuilder(d) { fit = fit, room = room, gear = d.Closed ? Mathf.Max(0, d.ring * .42f - (pivot - d.Front)) : d.mount == "sock" ? 0 : 9 }; var m = new GunModel(); float H = (d.ny - 1) * d.gy / 2;
             g.hang = -H + g.b.under * g.k - .16f;
             for (int j = 0; j < d.ny; j++) for (int i = 0; i < d.nx; i++)
                 {
