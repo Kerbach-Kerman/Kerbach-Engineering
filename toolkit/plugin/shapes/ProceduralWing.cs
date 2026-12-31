@@ -189,10 +189,10 @@ namespace KerbachEngineering
         /// <summary>A whole new row of ribs, as from a ready-made outline.</summary>
         public void SetStations(List<WingStation> all) { stations = all; Edited(); }
 
-        /// <summary>The whole shape of a ready-made one. Tank, strength and control surfaces stay, and so does "Conform to fuselage".</summary>
+        /// <summary>The whole shape of a ready-made one. Tank, strength and control surfaces stay, the root is plain again.</summary>
         public void Take(ReadyShape shape)
         {
-            if (!conform && HasFit) FlatRoot();                             // that fit belonged to the old root
+            if (HasFit) FlatRoot();                                         // that fit belonged to the old root
             span = shape.size; smooth = shape.smooth; roundTip = shape.roundTip;
             oneFoil = shape.ribs.TrueForAll(rib => rib.foil.ToString() == shape.ribs[0].foil.ToString());
             SetStations(shape.ribs.ConvertAll(rib => rib.Clone()));
@@ -240,7 +240,7 @@ namespace KerbachEngineering
                 var module = twin.Modules.GetModule<KerbachProceduralWing>();
                 if (module == null) continue;
                 module.span = span; module.ribs = ribs; module.smooth = smooth; module.roundTip = roundTip; module.oneFoil = oneFoil; module.strength = strength;
-                module.tank = tank; module.tankReach = tankReach; module.fuels = fuels; module.conform = conform;
+                module.tank = tank; module.tankReach = tankReach; module.fuels = fuels;
                 module.stations = null;
                 module.Edited(false, shift);
             }
@@ -284,7 +284,6 @@ namespace KerbachEngineering
         {
             if (!HighLogic.LoadedSceneIsEditor) return;
             MakeRoom();
-            WatchRoot();
             Balance();                                                      // the player may move the fuel slider in the right-click menu
         }
 

@@ -230,6 +230,15 @@ namespace KerbachEngineering
             }
         }
 
+        /// <summary>Where a door's mesh stands when the doors are shut. False if this is none of the doors.</summary>
+        internal bool ShutPlace(Transform panel, out Matrix4x4 place)
+        {
+            int i = panels.IndexOf(panel);
+            bool known = i >= 0 && i < doors.Count;
+            place = known ? panel.parent.localToWorldMatrix * Matrix4x4.Translate(doors[i].pivot) : Matrix4x4.identity;
+            return known;
+        }
+
         // the doors wear what the skin wears, also after a change of paint
         void Paint()
         {

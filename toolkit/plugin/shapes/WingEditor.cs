@@ -475,10 +475,8 @@ namespace KerbachEngineering
 
         static void DrawRoot(float x, float y, float width)
         {
-            bool on = GUI.Toggle(new Rect(x, y, 160, 25), target.conform, new GUIContent("Conform to fuselage", target.conform ? "Press again to stop: the root keeps the shape it has now" : "Fits the root to the part the wing is on, without a gap, and again after every change"), GUI.skin.button);
-            if (on != target.conform) target.Conform(on);
-            if (!target.conform && target.HasFit) { if (Button(x + 166, y, 90, "Flat root", "Back to the plain, flat root")) target.FlatRoot(); }
-            else if (target.conform) GUI.Label(new Rect(x + 168, y, width - 168, 25), target.HasFit ? "Root is fitted" : target.part.parent == null ? "Not attached yet" : "Nothing to fit to here");
+            if (Button(x, y, 160, "Conform to fuselage", "Fits the root to the part the wing is on, without a gap. Press again after changing the wing or that part")) target.Conform();
+            if (target.HasFit && Button(x + 166, y, 90, "Flat root", "Back to the plain, flat root")) target.FlatRoot();
         }
 
         static void Help(float y, string usual)
