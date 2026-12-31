@@ -401,6 +401,13 @@ namespace KerbachQA
                 result.Notes.Add(string.Format("shot at the {0}: {1:0} of {2:0} hit points lost{3}; {4}", side, lost[side], before, gone ? ", destroyed" : "", gone ? "" : (string)Reach.Get(plates, "struck") + ", all plates " + Reach.Get(plates, "Plates")));
                 if (!gone && (string)Reach.Get(plates, "struck") == "") result.Fail(side + ": our plugin saw no hit");
                 if (gone) break;
+                string marks = MarksTests.On(box);
+                result.Notes.Add("marks after the shot at the " + side + ": " + marks);
+                if (marks == "none") result.Fail(side + ": the hit left no mark");
+                else if (side == "right" && lost[side] > 0 && !marks.Contains("Hole") && !marks.Contains("Torn")) result.Fail("pierced side without a hole: " + marks);
+                else if (side == "front" && marks.Contains("Hole")) result.Fail("a hole although the front held: " + marks);
+                Photo.Views(new List<Part> { box }, Path.Combine(report.Folder, "tank_marks_" + side + ".jpg"), new List<Photo.View> { new Photo.View { From = side == "front" ? new Vector3(.2f, 1, -.4f) : new Vector3(1, .2f, -.3f) } });
+                result.Pictures.Add("tank_marks_" + side + ".jpg");
                 if (side == "front") yield return FlightTests.Screen(report, result, "tank_plates");
             }
             if (lost.Count < 2) result.Fail("only one side was hit"); else if (lost["front"] > .5f * lost["right"]) result.Fail("the thick front does not protect: " + lost["front"].ToString("0") + " hit points lost there, " + lost["right"].ToString("0") + " on the side");

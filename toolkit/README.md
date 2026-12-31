@@ -12,6 +12,7 @@ This file holds what every part needs. Then read ONLY the page for the kind of p
 | Tank designer | [guide/tanks.md](guide/tanks.md) |
 | Bomb, rocket, torpedo, guided weapon, radar, explosion | [guide/stores.md](guide/stores.md) |
 | Procedural part | [guide/procedural.md](guide/procedural.md), then [plugin/shapes/README.md](plugin/shapes/README.md) |
+| Marks of hits on parts | [guide/marks.md](guide/marks.md) |
 | Engine sound | [guide/sounds.md](guide/sounds.md) |
 | Paint choices, skins | [guide/skins.md](guide/skins.md) |
 
