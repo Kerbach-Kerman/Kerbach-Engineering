@@ -211,8 +211,10 @@ namespace KerbachQA
 
             string part = Info(w[0]).name;
             var locked = (Func<string, string>)Reach.Get(Window, "locked");
+            // the test save is a sandbox: there every option can be had, whatever our own filters hide from the parts list
+            if (HighLogic.CurrentGame.Mode == Game.Modes.SANDBOX) foreach (AvailablePart p in hidden) if (locked(p.name) != null) result.Fail("locked in sandbox: " + p.name);
             if (locked(part) != null) result.Fail(part + " is blocked already");
-            var rule2 = new EditorPartListFilter<AvailablePart>("KerbachQA", p => p.name != part, "");
+            var rule2 = new EditorPartListFilter<AvailablePart>("KerbalsOfIron.QA", p => p.name != part, "")   /* in sandbox only a campaign's rules lock */;
             EditorPartList.Instance.ExcludeFilters.AddFilter(rule2);
             string old = Now;
             yield return Take(Set(old, w[2].Split(':')[0], w[2].Split(':')[1]), result, alive);

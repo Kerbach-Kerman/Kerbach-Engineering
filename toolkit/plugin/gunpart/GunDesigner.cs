@@ -91,15 +91,8 @@ namespace KerbachEngineering
         const string FilterName = "KerbachGunDesigner";
         static EditorPartListFilter<AvailablePart> filter;
 
-        /// <summary>Why a part can't be had yet, or null. Asks the parts list itself, so research and any other mod's rules count. Two kinds don't: our own filters, which only tidy the list, and KSP's rootPartsOnly, which in an empty hangar greys out every part that can't come first.</summary>
-        public static string Blocked(string name)
-        {
-            AvailablePart part = PartLoader.getPartInfoByName(name.Replace('_', '.'));
-            if (part == null || EditorPartList.Instance == null) return null;
-            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.ExcludeFilters) if (!rule.ID.StartsWith("Kerbach") && !rule.FilterCriteria(part)) return "Not available yet";
-            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.GreyoutFilters) if (rule.ID != "rootPartsOnly" && !rule.FilterCriteria(part)) return string.IsNullOrEmpty(rule.criteriaFailMessage) ? "Not available yet" : rule.criteriaFailMessage;
-            return null;
-        }
+        /// <summary>Why a part can't be had yet, or null: ../designer/Research.cs.</summary>
+        public static string Blocked(string name) { return Research.Blocked(name); }
 
         /// <summary>Of the five eras' parts the list shows one, Late WWII or the nearest that can be had: a gun, and a turret with a gunner. The mounts without one come from the window.</summary>
         public static void Tidy()

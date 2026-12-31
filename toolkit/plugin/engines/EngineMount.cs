@@ -79,24 +79,9 @@ namespace KerbachEngineering
             return engines;
         }
 
-        /// <summary>The same by name, as in a .cfg. A part that isn't installed blocks nothing.</summary>
-        public static string Blocked(string name)
-        {
-            AvailablePart part = PartLoader.getPartInfoByName(name.Replace('_', '.'));
-            return part == null ? null : Blocked(part);
-        }
-
-        // Asks the parts list itself, so that research, money and any other mod's rules count for an engine as for every part.
-        // KSP's rootPartsOnly doesn't: in an empty hangar it greys out every part that can't come first.
-        static string Blocked(AvailablePart part)
-        {
-            if (EditorPartList.Instance == null) return null;
-            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.ExcludeFilters)
-                if (rule.ID != FilterName && !rule.FilterCriteria(part)) return "Not available yet";
-            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.GreyoutFilters)
-                if (rule.ID != "rootPartsOnly" && !rule.FilterCriteria(part)) return string.IsNullOrEmpty(rule.criteriaFailMessage) ? "Not available yet" : rule.criteriaFailMessage;
-            return null;
-        }
+        /// <summary>Why a part can't be had yet, or null: ../designer/Research.cs.</summary>
+        public static string Blocked(string name) { return Research.Blocked(name); }
+        static string Blocked(AvailablePart part) { return Research.Blocked(part); }
 
         // ---- the parts list
 

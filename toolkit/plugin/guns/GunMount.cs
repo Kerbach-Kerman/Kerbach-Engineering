@@ -83,17 +83,8 @@ namespace KerbachEngineering
             return guns.OrderBy(g => g.caliber).ThenBy(g => g.tonnes).ToList();
         }
 
-        // Asks the parts list itself, so that research, money and any other mod's rules count for a gun as for every part.
-        // KSP's rootPartsOnly doesn't: in an empty hangar it greys out every part that can't come first.
-        static string Blocked(AvailablePart part)
-        {
-            if (EditorPartList.Instance == null) return null;
-            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.ExcludeFilters)
-                if (rule.ID != FilterName && !rule.FilterCriteria(part)) return "Not available yet";
-            foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.GreyoutFilters)
-                if (rule.ID != "rootPartsOnly" && !rule.FilterCriteria(part)) return string.IsNullOrEmpty(rule.criteriaFailMessage) ? "Not available yet" : rule.criteriaFailMessage;
-            return null;
-        }
+        // research, and a strategy mod's rules: ../designer/Research.cs
+        static string Blocked(AvailablePart part) { return Research.Blocked(part); }
 
         /// <summary>Takes the single guns out of the parts list. A gun stays there if its mount can't be had, so none is ever out of reach.</summary>
         public static void Tidy()
