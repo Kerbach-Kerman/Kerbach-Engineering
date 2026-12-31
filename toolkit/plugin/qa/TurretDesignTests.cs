@@ -209,7 +209,7 @@ namespace KerbachQA
                 o.Result = report.Add((wing ? "on a wing: " : "on a fuselage: ") + o.Name);
                 all.Add(o);
                 GunDesignTests.Matches(parts[i], "hangar", designs[i], o.Result);
-                Fairing(parts[i], d, "in the hangar", o.Result);
+                if (!wing) Fairing(parts[i], d, "in the hangar", o.Result);         // a wing ends under most of a ring, so there it has none
             }
             List<string> states = parts.Select(State).ToList();
             yield return ShapeTests.Again(EditorLogic.fetch.ship.SaveShip(), report, summary);
@@ -219,7 +219,7 @@ namespace KerbachQA
             for (int i = 0; i < parts.Count; i++)
             {
                 GunDesignTests.Matches(parts[i], "after reload", designs[i], all[i].Result);
-                Fairing(parts[i], all[i].Design, "after reload", all[i].Result);
+                if (!wing) Fairing(parts[i], all[i].Design, "after reload", all[i].Result);
                 if (State(parts[i]) != states[i]) all[i].Result.Fail("after save and reload: " + State(parts[i]) + " instead of " + states[i]);
             }
             string file = Path.Combine(report.Folder, "turret_designs.craft");
@@ -365,10 +365,11 @@ namespace KerbachQA
                 result.Notes.Add(string.Format("seat {0}: head up within {1:0} degrees, joints from {2:0.00} to {3:0.00} m outside the skin, head {4} from the turret's middle (right, up, ahead)", c.seatIdx + 1, tilt, low, high, at.ToString("0.00")));
                 if (tilt > (mount == "ball" ? 60 : 50)) result.Fail("seat " + (c.seatIdx + 1) + ": sits upside down or on the side, " + tilt.ToString("0") + " degrees");
                 if (mount != "dome" && low < -.03f) result.Fail("seat " + (c.seatIdx + 1) + ": " + (-low * 100).ToString("0") + " cm of the kerbal are inside the aircraft");
+                // in a ring he sits behind the grips and looks along the guns
                 foreach (Transform b in o.Barrels)
                 {
                     float beside = Mathf.Abs(o.Yaw.InverseTransformPoint(b.position).x - at.x);
-                    if (beside < half + .08f && at.z > -back - .1f) result.Fail(string.Format("seat {0}: the head is {1:0.00} m beside a gun's line, whose half width is {2:0.00}", c.seatIdx + 1, beside, half));
+                    if (mount != "ring" && beside < half + .08f && at.z > -back - .1f) result.Fail(string.Format("seat {0}: the head is {1:0.00} m beside a gun's line, whose half width is {2:0.00}", c.seatIdx + 1, beside, half));
                 }
             }
             if (!loader || places.Count < 2) return;

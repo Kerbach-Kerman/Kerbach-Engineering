@@ -184,7 +184,9 @@ namespace KerbachQA
             Near(name + "heatLoss", Number(weapon, "heatLoss"), (float)heat[1], result);
             Near(name + "heatPerShot", Number(weapon, "heatPerShot"), (float)heat[2], result);
             bool drum = (string)Reach.Get(d, "feed") == "drum";
-            float kg = (gun.mass + gun.Resources.Cast<PartResource>().Sum(r => (float)r.amount * r.info.density)) * 1000;
+            // KSP adds the kerbals aboard, about 94 kg each, to the part's own mass
+            float crew = new[] { "kerbalMass", "kerbalInventoryMass", "kerbalResourceMass" }.Sum(m => (float)Reach.Get(gun, m));
+            float kg = (gun.mass - crew + gun.Resources.Cast<PartResource>().Sum(r => (float)r.amount * r.info.density)) * 1000;
             // a dome or ball holds rounds of its own, which the window's weight leaves out
             int rounds = turns ? (int)Reach.Get(f, "rounds") : 0;
             float should = Number(f, "kg") + (rounds > 0 && gun.Resources.Contains(ammo) ? (float)gun.Resources[ammo].amount * gun.Resources[ammo].info.density * 1000 : 0);

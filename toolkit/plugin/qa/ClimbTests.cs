@@ -77,7 +77,7 @@ namespace KerbachQA
                     result.Pictures.Add(name + ".jpg");
                 }
             }
-            if (!own.ToUpperInvariant().Contains("VERT")) result.Fail("KSP's own lettering reads \"" + own + "\"");
+            if (!KSP.Localization.Localizer.Format(own).ToUpperInvariant().Contains("VERT")) result.Fail("KSP's own lettering reads \"" + own + "\"");
             Tests.LogProblems(report, errors, result);
         }
 
