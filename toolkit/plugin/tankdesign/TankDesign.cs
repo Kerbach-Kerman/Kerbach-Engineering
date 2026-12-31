@@ -38,6 +38,8 @@ namespace KerbachEngineering.Design
         public string rack = "sides"; public int cC = 1, cG = 1, cL = 1, cD = 1, cR = 1, cM = 0, cE = 0;
         public string et = "vee"; public double hp = 300; public string eng = "rear", box = "synchro", drive = "front"; public double gear = 38, lit = 400;
         public string sus = "torsion"; public int wheels = 6, lap = 0; public double tw = 40; public int roll = 0; public double ride = 40;
+        // looks of the turret that the mock-up doesn't have; no rule counts them. plan: its outline from above; tlo: how far the lower part leans in under the sides, degrees; cup: the commander's hatch; mant: the gun's shield; bin: a box at the rear; like: the real turret it was taken from
+        public string plan = "hex"; public double tlo = 0; public string cup = "auto", mant = "auto"; public int bin = 0; public string like = "";
 
         static readonly FieldInfo[] Fields = typeof(TankDesign).GetFields(BindingFlags.Instance | BindingFlags.Public).Where(f => f.FieldType == typeof(string) || f.FieldType == typeof(double) || f.FieldType == typeof(int)).ToArray();
         static readonly Dictionary<string, FieldInfo> Named = Fields.ToDictionary(f => f.Name);
@@ -76,7 +78,55 @@ namespace KerbachEngineering.Design
         public static readonly Kind[] Engines = { new Kind("line", "Inline petrol", "cheap, long", .0095, .0040, .125, .9, .8), new Kind("vee", "V petrol", "fast, thirsty", .0062, .0022, .135, 1.1, 1), new Kind("radial", "Radial petrol", "light, needs a tall hull", .0066, .0017, .15, 1.05, .9), new Kind("diesel", "V diesel", "long range, lower speed", .0072, .0027, .062, .92, 1.2), new Kind("twin", "Twin engines", "powerful, heavy, expensive", .0068, .0030, .15, 1, 1.3) };
         public static readonly Kind[] Boxes = { new Kind("crash", "Crash gearbox", "cheap, wastes power", .6, .9, 1), new Kind("synchro", "Synchromesh", "", .7, 1, 1.3), new Kind("regen", "Regenerative", "turns on the spot", .74, 1.05, 2), new Kind("auto", "Automatic", "fastest, expensive", .7, 1.18, 2.4) };
         // height, front slope, side slope, width of the front, bustle, rounding
-        public static readonly Kind[] Shapes = { new Kind("box", "Box", "", .6, 10, 10, 95, 10, 0), new Kind("hex", "Six-sided", "", .56, 20, 20, 62, 25, 0), new Kind("round", "Round", "", .66, 10, 5, 78, 0, 90), new Kind("wedge", "Narrow front", "", .74, 12, 25, 50, 65, 5), new Kind("cast", "Rounded bustle", "", .72, 20, 8, 72, 60, 55), new Kind("dome", "Dome", "", .66, 38, 42, 66, 10, 100) };
+        public static readonly Kind[] Shapes = { new Kind("box", "Box", "", .6, 10, 10, 95, 10, 0), new Kind("hex", "Six-sided", "", .56, 20, 20, 62, 25, 0), new Kind("round", "Round", "", .66, 10, 5, 78, 0, 90), new Kind("wedge", "Narrow front", "", .74, 12, 25, 50, 65, 5), new Kind("cast", "Rounded bustle", "", .72, 20, 8, 72, 60, 55), new Kind("dome", "Dome", "", .66, 38, 42, 66, 10, 100),
+            new Kind("shoe", "Horseshoe", "", .62, 5, 0, 92, 10, 0), new Kind("pan", "Flat dome", "", .56, 42, 48, 70, 15, 100), new Kind("diamond", "Diamond", "", .6, 30, 42, 48, 35, 0) };
+        /// <summary>The outline that goes with a shape, and how far its lower part leans in.</summary>
+        static string PlanOf(string shape, out double low) { low = shape == "diamond" ? 32 : shape == "pan" ? 12 : 0; return shape == "box" || shape == "shoe" ? shape : shape == "round" || shape == "dome" ? "round" : shape == "cast" || shape == "pan" ? "oval" : "hex"; }
+        public static readonly Kind[] Plans = { new Kind("hex", "Six-sided", ""), new Kind("box", "Box", ""), new Kind("shoe", "Horseshoe", ""), new Kind("round", "Round", ""), new Kind("oval", "Egg", "") };
+        public static readonly Kind[] Hatches = { new Kind("auto", "Usual", ""), new Kind("flat", "Flat hatch", ""), new Kind("split", "Two doors", ""), new Kind("big", "One wide hatch", ""), new Kind("drum", "Drum", ""), new Kind("dome", "Vision dome", "") };
+        public static readonly Kind[] Shields = { new Kind("auto", "Usual", ""), new Kind("drum", "Drum", ""), new Kind("shield", "Bowed", ""), new Kind("plate", "Wide plate", ""), new Kind("bell", "Bell", "") };
+
+        /// <summary>The shape of a real turret, in proportion to its ring, so that it fits any hull.</summary>
+        public class RealTurret { public string id, title, hint, country, joint, plan, cup, mant; public int era, bin; public double[] n; }
+        static RealTurret T(string id, string title, int era, string country, string joint, string hint, string plan, string cup, string mant, int bin, params double[] n) { return new RealTurret { id = id, title = title, era = era, country = country, joint = joint, hint = hint, plan = plan, cup = cup, mant = mant, bin = bin, n = n }; }
+        // height and bustle as shares of the ring, front slope, side slope, width of the front, rounding, lower lean. By eye from what is known of each, not measured on drawings
+        public static readonly RealTurret[] RealTurrets = {
+            T("ft", "Renault FT", 0, "France", "riveted", "Small riveted turret with a dome", "hex", "dome", "shield", 0, .72, .02, 8, 8, 60, 0, 0),
+            T("t26", "T-26", 1, "USSR", "riveted", "Riveted cylinder with a bustle", "round", "big", "shield", 0, .51, .34, 5, 0, 80, 0, 0),
+            T("s35", "Somua S35", 1, "France", "cast", "Small casting with a dome", "oval", "dome", "shield", 0, .62, .10, 18, 22, 72, 45, 0),
+            T("m13", "M13/40", 1, "Italy", "riveted", "Riveted horseshoe", "shoe", "big", "shield", 0, .52, .10, 12, 14, 80, 0, 0),
+            T("chiha", "Chi-Ha", 1, "Japan", "riveted", "Riveted cone with a bustle", "round", "drum", "shield", 0, .50, .28, 10, 12, 76, 0, 0),
+            T("matilda", "Matilda II", 2, "UK", "cast", "Thick round casting", "round", "drum", "shield", 0, .50, .06, 12, 14, 78, 35, 0),
+            T("crusader", "Crusader", 2, "UK", "welded", "Diamond, leans in below", "hex", "flat", "shield", 0, .46, .32, 30, 42, 46, 0, 32),
+            T("pz3", "Panzer III", 2, "Germany", "welded", "Six-sided, with a drum and a box", "hex", "drum", "plate", 1, .45, .06, 15, 25, 66, 0, 0),
+            T("pz4", "Panzer IV", 2, "Germany", "welded", "Six-sided, with a drum and a box", "hex", "drum", "drum", 1, .43, .10, 11, 25, 68, 0, 0),
+            T("t34", "T-34 (1941)", 2, "USSR", "welded", "Narrow, with one wide hatch", "hex", "big", "drum", 0, .42, .14, 28, 30, 56, 0, 0),
+            T("t34nut", "T-34 (1942)", 2, "USSR", "cast", "Cast hexagon with two hatches", "hex", "split", "drum", 0, .47, .08, 20, 20, 64, 10, 0),
+            T("kv1", "KV-1", 2, "USSR", "welded", "Tall sides, long bustle", "box", "flat", "shield", 0, .47, .32, 18, 15, 62, 8, 0),
+            T("kv2", "KV-2", 2, "USSR", "welded", "Huge box for a howitzer", "box", "flat", "shield", 0, .78, .25, 14, 10, 78, 0, 0),
+            T("stuart", "M5 Stuart", 2, "USA", "welded", "Upright, with a bustle", "box", "split", "plate", 0, .48, .30, 10, 0, 66, 0, 0),
+            T("cromwell", "Cromwell", 3, "UK", "riveted", "Bolted box", "box", "split", "shield", 0, .45, .18, 0, 0, 84, 0, 0),
+            T("churchill", "Churchill VII", 3, "UK", "cast", "Heavy box with a vision dome", "box", "dome", "shield", 0, .45, .28, 3, 3, 74, 12, 0),
+            T("tiger", "Tiger I", 3, "Germany", "welded", "Bent horseshoe, upright all round", "shoe", "drum", "plate", 1, .43, .06, 5, 0, 94, 0, 0),
+            T("tiger2", "Tiger II", 3, "Germany", "welded", "Narrow front, long bustle", "hex", "dome", "bell", 0, .42, .48, 9, 21, 46, 0, 0),
+            T("panther", "Panther", 3, "Germany", "welded", "Narrow front, rolled drum", "hex", "dome", "drum", 0, .46, .24, 12, 25, 54, 0, 0),
+            T("sherman", "Sherman, 75 mm", 3, "USA", "cast", "Round casting, short bustle", "oval", "split", "plate", 0, .42, .24, 25, 5, 76, 48, 8),
+            T("sherman76", "Sherman, 76 mm", 3, "USA", "cast", "Long casting, vision dome", "oval", "dome", "shield", 0, .45, .48, 25, 8, 66, 42, 12),
+            T("t3485", "T-34-85", 3, "USSR", "cast", "Long casting, drum", "oval", "drum", "shield", 0, .47, .30, 18, 20, 58, 40, 6),
+            T("is2", "IS-2", 3, "USSR", "cast", "Pear, drum on the left", "oval", "drum", "shield", 0, .44, .38, 22, 20, 60, 45, 0),
+            T("is3", "IS-3", 4, "USSR", "cast", "Flat dome, a frying pan", "oval", "flat", "shield", 0, .38, .12, 44, 50, 72, 100, 0),
+            T("t54", "T-54", 4, "USSR", "cast", "Half an egg", "oval", "drum", "bell", 0, .42, .08, 34, 36, 66, 100, 0),
+            T("pershing", "M26 Pershing", 3, "USA", "cast", "Long casting, vision dome", "oval", "dome", "plate", 0, .44, .52, 15, 8, 68, 38, 12),
+            T("centurion", "Centurion", 4, "UK", "cast", "Narrow front, long bustle", "hex", "dome", "plate", 1, .46, .42, 14, 10, 54, 14, 0),
+            T("m48", "M48 Patton", 4, "USA", "cast", "Long low egg", "oval", "dome", "bell", 1, .40, .42, 42, 38, 60, 90, 22)
+        };
+        void Take(RealTurret q)
+        {
+            plan = q.plan; cup = q.cup; mant = q.mant; bin = q.bin; armt = q.joint; tfs = q.n[2]; tss = q.n[3]; tfw = q.n[4]; rnd = q.n[5]; tlo = q.n[6]; tb = Math.Min(150, Round(q.n[1] * ring / 5) * 5);
+            // never too low for the gun's aim down
+            th = Math.Min(1.2, Math.Max(.3, Math.Max(Round(q.n[0] * ring / 2) / 50, Math.Ceiling(Deep(dep) * 50) / 50))); shape = "";
+        }
+
         public static readonly string[] ShapeKeys = { "th", "tfs", "tss", "tfw", "tb", "rnd" };
         public static readonly Kind[] Drives = { new Kind("hand", "Hand crank", "light, slow", 1, 0, .8), new Kind("electric", "Electric", "", 2.2, 1, 1.1), new Kind("hydraulic", "Hydraulic", "fast, burns when hit", 3, 2, 1.2) };
         public static readonly Kind[] Loading = { new Kind("hand", "By hand", ""), new Kind("ram", "Power rammer", "speeds up heavy shells"), new Kind("belt", "Belt or clips", "up to 57 mm") };
@@ -273,6 +323,8 @@ namespace KerbachEngineering.Design
             else if (ShellAny.IsMatch(key)) loads = "";
             Tidy(); if (key == "load" && cL == 0 && load != "belt") cL = 1;
             if (key == "shape" && Shapes.Any(q => q.id == shape)) { double[] v = Of(Shapes, shape); for (int i = 0; i < 6; i++) Put(ShapeKeys[i], v[i]); } else if (ShapeKeys.Contains(key)) shape = "";
+            if (key == "shape") { double low; plan = PlanOf(shape, out low); tlo = low; cup = mant = "auto"; bin = 0; like = ""; }
+            if (key == "like") { RealTurret real = RealTurrets.FirstOrDefault(q => q.id == like); if (real != null) Take(real); else like = ""; } else if (key == "plan" || key == "tlo" || key == "cup" || key == "mant" || key == "bin" || ShapeKeys.Contains(key)) { like = ""; if (key == "plan" || key == "tlo") shape = ""; }
             if (key == "wu") wu = Math.Max(wu, Least);
             if (!Turret && cform == "blend") { if (key == "eng" && eng != "rear" || key == "tx" && tx > 1) cform = "step"; else { eng = "rear"; tx = 0; } }
             if (!Turret && cform != "blend")

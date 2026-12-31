@@ -53,6 +53,9 @@ namespace KerbachEngineering
         internal override void Settled() { base.Settled(); Change(Weapon); Aim(); Offer(); }
         protected override void OnDestroy() { if (blast != null) blast.Gone(); base.OnDestroy(); }
 
+        // barrels are turned smooth, whatever the turret is made of
+        protected override bool Rough(Transform skin) { return made.armt == "cast" && skin.parent != slide; }
+
         protected override void Build()
         {
             model = TankBuilder.Turret(made); shells = made.Carried; loaded = Mathf.Clamp(loaded, 0, Mathf.Max(0, shells.Count - 1));

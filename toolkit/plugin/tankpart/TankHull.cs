@@ -82,6 +82,8 @@ namespace KerbachEngineering
             }
         }
 
+        protected override bool Rough(Transform skin) { return made.armk == "cast"; }
+
         /// <summary>From the window or the menu: another design or paint.</summary>
         public void Take(string wanted, string coat)
         {

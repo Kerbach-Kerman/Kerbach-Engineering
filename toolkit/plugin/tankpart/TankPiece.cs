@@ -69,7 +69,7 @@ namespace KerbachEngineering
 
         public override void OnSave(ConfigNode node) { if (Plates != null && Plates.Hurt) node.SetValue("plateLeft", Plates.ToString(), true); }
 
-        protected virtual void OnDestroy() { foreach (Mesh one in filled.Values) if (one != null) Destroy(one); if (coat != null) Destroy(coat); }
+        protected virtual void OnDestroy() { foreach (Mesh one in filled.Values) if (one != null) Destroy(one); foreach (Material one in coats) if (one != null) Destroy(one); }
 
         /// <summary>Another design, or the same one again.</summary>
         internal void Put(string wanted, string color) { design = wanted; paint = color; Rebuild(); }
@@ -126,15 +126,22 @@ namespace KerbachEngineering
         // ---- paint: one for the whole tank, chosen on the hull
         public static readonly string[] Paints = { "White", "Olive drab", "Dark green", "Sand", "Three colors" };
         static readonly string[] Pictures = { "", "_olive", "_green", "_sand", "_camo" };
-        Material coat;
+        readonly Material[] coats = new Material[2];                       // plates, castings
+        /// <summary>Whether this object is a casting, with a rougher skin.</summary>
+        protected virtual bool Rough(Transform skin) { return false; }
 
         void Dress()
         {
-            string tail = Pictures[Mathf.Max(0, Array.IndexOf(Paints, paint))]; Texture2D picture = tail == "" && coat == null ? null : GameDatabase.Instance.GetTexture("KerbachEngineering/Parts/kerbach_tank" + tail, false);
+            string tail = Pictures[Mathf.Max(0, Array.IndexOf(Paints, paint))]; Texture2D picture = GameDatabase.Instance.GetTexture("KerbachEngineering/Parts/kerbach_tank" + tail, false);
             foreach (Transform t in part.FindModelTransforms("Skin"))
             {
                 Renderer look = t.GetComponent<Renderer>(); if (look == null || picture == null) continue;
-                if (coat == null) coat = new Material(look.sharedMaterial) { name = "KerbachTankPaint" };
+                int i = Rough(t) ? 1 : 0; Material coat = coats[i];
+                if (coat == null)
+                {
+                    coats[i] = coat = new Material(look.sharedMaterial) { name = "KerbachTankPaint" + i };
+                    Texture2D relief = GameDatabase.Instance.GetTexture("KerbachEngineering/Parts/kerbach_tank" + (i == 1 ? "_cast" : "") + "_NRM", true); if (relief != null) coat.SetTexture("_BumpMap", relief);
+                }
                 coat.mainTexture = picture; look.sharedMaterial = coat;
             }
         }

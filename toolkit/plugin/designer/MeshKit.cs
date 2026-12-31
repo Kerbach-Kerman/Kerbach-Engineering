@@ -85,6 +85,9 @@ namespace KerbachEngineering.Design
         readonly Dictionary<int, Girth> likes = new Dictionary<int, Girth>(); readonly Dictionary<int, Vector2> placed = new Dictionary<int, Vector2>();
         /// <summary>One painted face. sheet 1: a face by itself; else corners holds the row (x) and column (y) of each corner.</summary>
         public void Paint(int sheet, Vector3[] p, Vector2[] corners = null) { starts.Add(points.Count); paints.Add(sheet); points.AddRange(p); spots.AddRange(corners ?? new Vector2[p.Length]); }
+        const int Laid = int.MaxValue;
+        /// <summary>One painted face whose corners say themselves where they lie on the picture, in metres.</summary>
+        public void Lay(Vector3[] p, Vector2[] places) { starts.Add(points.Count); paints.Add(Laid); points.AddRange(p); spots.AddRange(places); }
         void Face(string color, params Vector3[] p)
         {
             var t = new Vector2[p.Length];
@@ -386,7 +389,7 @@ namespace KerbachEngineering.Design
             for (int f = 0; f < starts.Count; f++)
             {
                 if (paints[f] == 1) Alone(f);
-                if (paints[f] < 2) continue;
+                if (paints[f] < 2 || paints[f] == Laid) continue;
                 List<int> of; if (!faces.TryGetValue(paints[f], out of)) faces[paints[f]] = of = new List<int>(); of.Add(f);
             }
             foreach (var s in faces) Spread(s.Value, s.Key, true);            // first find the widest of those that belong together
