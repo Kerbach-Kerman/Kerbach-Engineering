@@ -11,7 +11,7 @@ namespace KerbachEngineering.Shapes
     {
         public const int Round = 64;
         public const float Above = .25f, Deepest = 1.2f;        // how far over and under the ring to look for the skin
-        const float Inside = .004f, Sink = .01f, Steep = 2.2f;  // the fairing ends this far within the ring's edge; its foot goes this far under the skin; a skin steeper than this is a side, not a place to stand on
+        const float Inside = .004f, Sink = .01f, Steep = 2.2f, Notch = .012f, Seam = .004f;  // the fairing ends this far within the ring's edge; its foot goes this far under the skin; a skin steeper than this is a side, not a place to stand on; how far a place may stand up over the line between its neighbours; how far beside a place to look too, if a look falls between two panes or plates
         public readonly float[] reach = new float[Round], foot = new float[Round];
 
         static Vector3 Way(float step) { float a = step * 2 * Mathf.PI / Round; return new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)); }
@@ -86,8 +86,17 @@ namespace KerbachEngineering.Shapes
             {
                 int j = (i + 1) % Round; float y;
                 if (!Height(skin, (Way(i) * fit.reach[i] + Way(j) * fit.reach[j]) / 2, out y)) continue;
-                float lack = (high[i] + high[j]) / 2 - y;
-                if (lack > 0) { fit.foot[i] = Mathf.Min(fit.foot[i], high[i] - lack); fit.foot[j] = Mathf.Min(fit.foot[j], high[j] - lack); }
+                float lack = (high[i] + high[j]) / 2 - y, jump = Mathf.Abs(high[i] - high[j]); if (lack <= 0) continue;
+                // across the edge of a part the higher one comes down to the other; only what is still missing then lowers both. Lowering both by all of it made spikes on the B-17's nose
+                float one = Mathf.Min(2 * lack, jump), both = lack - one / 2;
+                fit.foot[i] = Mathf.Min(fit.foot[i], high[i] - both - (high[i] > high[j] ? one : 0)); fit.foot[j] = Mathf.Min(fit.foot[j], high[j] - both - (high[j] > high[i] ? one : 0));
+            }
+            // no notch: where the foot jumps up for a place or two, it stays down with its neighbours
+            for (int turn = 0; turn < Round; turn++)
+            {
+                bool still = true;
+                for (int i = 0; i < Round; i++) { float most = (fit.foot[(i + Round - 1) % Round] + fit.foot[(i + 1) % Round]) / 2 + Notch; if (fit.foot[i] > most + 1e-4f) { fit.foot[i] = most; still = false; } }
+                if (still) break;
             }
             for (int i = 0; i < Round; i++) fit.foot[i] = Mathf.Min(0, fit.foot[i] - Sink);
             return fit;
@@ -98,7 +107,10 @@ namespace KerbachEngineering.Shapes
         {
             float share; bool outside;
             y = 0;
-            if (!skin.Meets(at + Vector3.up * Above, at - Vector3.up * Deepest, out share, out outside)) return false;
+            bool met = skin.Meets(at + Vector3.up * Above, at - Vector3.up * Deepest, out share, out outside);
+            // the B-17's nose has a seam in its glass exactly in the middle, and a look through it found nothing
+            for (int i = 0; i < 4 && !met; i++) { Vector3 p = at + new Vector3(i == 0 ? Seam : i == 1 ? -Seam : 0, 0, i == 2 ? Seam : i == 3 ? -Seam : 0); met = skin.Meets(p + Vector3.up * Above, p - Vector3.up * Deepest, out share, out outside); }
+            if (!met) return false;
             y = outside ? Mathf.Lerp(Above, -Deepest, share) : Above;       // from inside: the ring is sunk into the part there
             return true;
         }

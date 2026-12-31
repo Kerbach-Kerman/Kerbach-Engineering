@@ -203,9 +203,9 @@ namespace KerbachEngineering.Design
         public override Sketch Draw(string design)
         {
             GunDesign d = GunDesign.Parse(design); var s = new Sketch { most = 4 }; SketchView v = s.side, w = s.front; const int Node = 0x7ed957;
-            float k = d.Scale * 100, c = d.cal / 10, hu = d.Body.top * k, hd = -d.Body.under * k, h = d.HalfWidth * 100, B = d.Front * 100, RL = (d.Body.rear - d.Body.front) * k, br = Mathf.Max(c * .85f, 1), drop = (d.ny - 1) * d.gy * 50, dw = d.DrumWide * 100, dh = d.DrumHigh * 100;
+            TurretShape u = d.Turns ? new TurretShape(d) : null; float k = d.Scale * 100, c = d.cal / 10, hu = d.Body.top * k, hd = -d.Body.under * k, h = d.HalfWidth * 100, B = d.Front * 100, RL = (d.Body.rear - d.Body.front) * k * (u == null ? 1 : u.fit), br = Mathf.Max(c * .85f, 1), drop = (d.ny - 1) * d.gy * 50, dw = d.DrumWide * 100, dh = d.DrumHigh * 100;
             float J = br * new[] { 1, 1.9f, 2.3f, 1.55f, 2.9f }[Array.IndexOf(GunDesign.Coolings, d.cool)], ball = Mathf.Max(2.1f, (B + RL) / 75), l = c * 5.5f; string[] order = d.Order; Color32 rim = SketchView.Rgb(0x8d9a84);
-            TurretShape u = d.Turns ? new TurretShape(d) : null; if (u != null) Behind(d, u, v, w);
+            if (u != null) Behind(d, u, v, w);
             if (d.ny > 1) v.Box("arr", 0x6f7b70, B + RL * .35f, -drop, RL * .12f, drop * 2 + hd + 2);
             for (int j = 0; j < d.ny; j++)
             {
