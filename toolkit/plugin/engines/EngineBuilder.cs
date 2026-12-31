@@ -114,8 +114,18 @@ namespace KerbachEngineering.Design
             foreach (MeshKit more in extra) Add(m.meshes["Cowl"], more.Ready(joint, turned));
             if (d.liquid == 1) { Add(m.meshes["Core"], inside.Ready(joint, turned)); Add(m.meshes["Cylinders"], comb.Ready(joint, turned)); }
             Propellers(m);
-            Places(m); FitEnds(m);
+            Places(m); FitEnds(m); Painted(m);
             return m;
+        }
+
+        /// <summary>Everything painted moves into objects of its own, which wear the skins of the procedural parts at their real size (see MeshKit.Paint).</summary>
+        static void Painted(EngineModel m)
+        {
+            foreach (string[] to in new[] { new[] { "Skin", "Core", "Cylinders", "Bare", "Cowl" }, new[] { "SpinSkin", "Hub" }, new[] { "SpinSkin2", "Hub2" } })
+            {
+                var skin = new PartMesh(); foreach (string name in to.Skip(1)) { PartMesh from; if (m.meshes.TryGetValue(name, out from) && from.paint != null) { skin.Add(from.paint); from.paint = null; } }
+                m.meshes[to[0]] = skin;
+            }
         }
 
         Vector3 Part(float x, float r, float a) { Vector3 p = MeshKit.At(x, r, a); p.z += joint; return MeshKit.Way(p, turned); }
@@ -361,6 +371,8 @@ namespace KerbachEngineering.Design
             return r / Mathf.Sqrt(c * c + s * s);
         }
 
+        readonly MeshKit.Girth girth = new MeshKit.Girth();                 // cowling and nacelle share the picture
+
         void Cowling()
         {
             float lip = Lip, mouth = Mouth, roll = (Fuse ? .010f : .036f) * k, full = skin[18]; const int around = 56;
@@ -385,16 +397,16 @@ namespace KerbachEngineering.Design
                 bool flaps = Gills;
                 float flapStart = FlapStart, flapEnd = flapStart + .22f * k;
                 if (flapStart > full + .06f) body.AddRange(new[] { Mathf.Lerp(full, flapStart, .5f), RC }); body.Add(flapStart); body.Add(RC);
-                cowl.Lathe("paint", body.ToArray(), around);
+                cowl.Lathe("paint", body.ToArray(), around, like: girth);
                 cowl.Lathe("dark", new[] { flapStart, RC - .008f, middle + .02f, under(middle) - .016f, lip + .058f * k, mouth - roll * 1.05f }, around);
 
                 // behind the flaps: down to the flat end that bolts to the aircraft
                 float start = flaps ? flapEnd - .02f * k : flapStart; var rest = new List<float>();
                 Func<float, float> low = x => under(x) - (flaps && !turned ? .042f * k * Mathf.Clamp01((joint - x) / (joint - start) * 1.6f) : 0);
                 const int rings = 8; for (int i = 0; i <= rings; i++) { float x = Mathf.Lerp(start, joint, (float)i / rings); rest.Add(x); rest.Add(i == rings ? end : low(x)); }
-                cowl.Lathe("paint", rest.ToArray(), around, null, 0, 1, .3f);
+                cowl.Lathe("paint", rest.ToArray(), around, like: girth);
                 if (Fuse) cowl.Lathe("dark", new[] { lip + .02f, .10f * hubSize, lip + .019f, mouth - roll }, around);
-                if (Nacelle) NacelleTail(); else cowl.Lathe("steel", new[] { joint, end, joint + .001f, 0 }, around);
+                if (Nacelle) NacelleTail(around); else cowl.Lathe("steel", new[] { joint, end, joint + .001f, 0 }, around);
                 if (!flaps && d.cool != "fan") cowl.Lathe("dark", new[] { flapStart + .06f * k, under(flapStart + .06f * k) + .0015f, flapStart + .075f * k, under(flapStart + .075f * k) + .0015f }, around);     // the gap where the air leaves
 
                 if (flaps)
@@ -442,18 +454,15 @@ namespace KerbachEngineering.Design
             
         }
 
-        void Bump(float x0, float x1, float a, float half, float high, Func<float, float> under, float v = .2f, float vs = .3f)
+        void Bump(float x0, float x1, float a, float half, float high, Func<float, float> under)
         {
             const int n = 8, m = 8; Func<int, int, Vector3> p = (i, j) =>
             {
                 float t = (float)i / n, s = 2f * j / m - 1, x = Mathf.Lerp(x0, x1, t), w = half * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(t, .72f)), .6f) + .001f, h = high * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Mathf.PI * Mathf.Pow(t, .72f))), .8f) * Mathf.Sqrt(Mathf.Max(0, 1 - s * s));
                 float r = under(x); return MeshKit.At(x, r - .002f + h, a + s * w / r * Mathf.Rad2Deg);
             };
-            for (int i = 0; i < n; i++) for (int j = 0; j < m; j++)
-                {
-                    float v0 = MeshKit.V("paint", v + vs * i / n), v1 = MeshKit.V("paint", v + vs * (i + 1) / n), u0 = a / 360 + .02f * j / m, u1 = a / 360 + .02f * (j + 1) / m;
-                    cowl.Face(new[] { p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1) }, new[] { new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0) });
-                }
+            int sheet = cowl.Sheet();
+            for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) cowl.Paint(sheet, new[] { p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1) }, new[] { new Vector2(i, j), new Vector2(i + 1, j), new Vector2(i + 1, j + 1), new Vector2(i, j + 1) });
         }
 
         /// <summary>An air intake that stands on the skin: open in front, fading into the skin behind.</summary>
@@ -468,15 +477,16 @@ namespace KerbachEngineering.Design
                 return MeshKit.At(x, r - .003f + h, a + s * (half - inside) / r * Mathf.Rad2Deg);
             };
             Func<float, int, string, Vector2> uv = (t, j, look) => new Vector2(a / 360 + .10f * j / m, MeshKit.V(look, .1f + .8f * t));
+            int sheet = cowl.Sheet(); Action<Vector3[], Vector2[]> skin = (q, t) => { if (turned) { Array.Reverse(q); Array.Reverse(t); } cowl.Paint(sheet, q, t); };
             for (int j = 0; j < m; j++)
             {
                 for (int i = 0; i < n; i++)
                 {
                     float t0 = (float)i / n, t1 = (float)(i + 1) / n;
-                    put(new[] { p(t0, j, 0), p(t1, j, 0), p(t1, j + 1, 0), p(t0, j + 1, 0) }, new[] { uv(t0, j, "paint"), uv(t1, j, "paint"), uv(t1, j + 1, "paint"), uv(t0, j + 1, "paint") });
+                    skin(new[] { p(t0, j, 0), p(t1, j, 0), p(t1, j + 1, 0), p(t0, j + 1, 0) }, new[] { new Vector2(i + 1, j), new Vector2(i + 2, j), new Vector2(i + 2, j + 1), new Vector2(i + 1, j + 1) });
                     if (i < 3) put(new[] { p(t0, j + 1, thick), p(t1, j + 1, thick), p(t1, j, thick), p(t0, j, thick) }, new[] { uv(t0, j + 1, "dark"), uv(t1, j + 1, "dark"), uv(t1, j, "dark"), uv(t0, j, "dark") });
                 }
-                put(new[] { p(0, j, thick), p(0, j, 0), p(0, j + 1, 0), p(0, j + 1, thick) }, new[] { uv(0, j, "paint"), uv(.05f, j, "paint"), uv(.05f, j + 1, "paint"), uv(0, j + 1, "paint") });
+                skin(new[] { p(0, j, thick), p(0, j, 0), p(0, j + 1, 0), p(0, j + 1, thick) }, new[] { new Vector2(0, j), new Vector2(1, j), new Vector2(1, j + 1), new Vector2(0, j + 1) });
             }
             for (int j = 0; j < m; j++)              // the dark end of the duct
                 { float r = under(Mathf.Lerp(x0, x1, .40f)); Vector3 q0 = p(.40f, j, thick), q1 = p(.40f, j + 1, thick), b0 = MeshKit.At(-q0.z, r - .02f, Mathf.Atan2(q0.y, q0.x) * Mathf.Rad2Deg), b1 = MeshKit.At(-q1.z, r - .02f, Mathf.Atan2(q1.y, q1.x) * Mathf.Rad2Deg); put(new[] { b0, q0, q1, b1 }, new[] { uv(0, j, "dark"), uv(1, j, "dark"), uv(1, j + 1, "dark"), uv(0, j + 1, "dark") }); }
@@ -553,7 +563,7 @@ namespace KerbachEngineering.Design
                 if (outer) skin.AddRange(Spinner());
                 else { skin.Add(from); skin.Add(r * .98f); skin.Add(from + .01f); skin.Add(r); }
                 skin.Add(tail - .012f); skin.Add(r * 1.03f); skin.Add(tail); skin.Add(r);
-                h.Lathe(look, skin.ToArray(), 36, null, .55f, .95f, .1f, .8f); h.Lathe("steel", new[] { tail, r, tail + .001f, .05f * s }, 32);
+                h.Lathe(look, skin.ToArray(), 36, null, .55f, .95f, .1f, .8f, null, null, new Vector2(1, turned ? -3.12f : 2.42f)); h.Lathe("steel", new[] { tail, r, tail + .001f, .05f * s }, 32);      // the painted spinner takes a place of the picture without hatches
                 return;
             }
             if (!outer) { h.Lathe("alu", new[] { -room + .13f * s, .06f * s, -room + .13f * s, .115f * s, -.09f * s, .13f * s, -.07f * s, .148f * s, .09f * s, .148f * s, .115f * s, .12f * s, .12f * s, .06f * s }, 24); return; }
@@ -596,8 +606,7 @@ namespace KerbachEngineering.Design
 
         static void Add(PartMesh to, PartMesh more)
         {
-            int n = to.vertices.Count; to.vertices.AddRange(more.vertices); to.normals.AddRange(more.normals); to.uv.AddRange(more.uv);
-            foreach (int i in more.triangles) to.triangles.Add(n + i);
+            to.Add(more);
         }
 
         // a turned shape closed at both ends; Unity allows 255 faces
