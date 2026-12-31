@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**279 parts** so far. Click a heading to open its list.
+**280 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -234,11 +234,12 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Procedural parts</b> (8)</summary>
+<summary><b>Procedural parts</b> (9)</summary>
 
 | Part | About |
 | --- | --- |
 | Procedural Control Surface | An aileron, elevator, rudder or flap that makes itself fit. |
+| Procedural Float | A float for a seaplane, as large as your craft needs. |
 | Procedural Fuselage | One length of fuselage, as long, wide and tall as you like. |
 | Procedural Landing Gear, fixed | Open its window to pick a ready-made gear, from a light trainer's to those of real aircraft, and change anything you like: struts and an axle as in the first war, a bare leg, or one with a fairing and spats, a fork for a nose or tail wheel; its height, lean, tires and the weight it is made to carry. |
 | Procedural Wing | One wing, tailplane or fin in the shape you draw. |
