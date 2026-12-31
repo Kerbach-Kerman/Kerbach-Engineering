@@ -19,6 +19,7 @@ namespace KerbachEngineering.Design
         const float Foot = .034f;                               // from the frame's underside to the lowest gun
         readonly GunDesign d; readonly GunBody b; readonly float k, front, attach; readonly MeshKit kit = new MeshKit();
         float s0, y0; bool lastInRow;                                           // the gun being built: its bore
+        float room = 1, hang = float.NaN;                                       // in a turret: how far a belt may stand out beside the outermost gun, and how low it may hang
 
         GunBuilder(GunDesign d) { this.d = d; b = d.Body; k = d.Scale; front = d.Front; attach = front + .45f * (b.rear - b.front) * k; }
 
@@ -196,8 +197,8 @@ namespace KerbachEngineering.Design
         /// <summary>Real rounds in steel links (User, 2026-12-30: "model the rounds in the belt better than those stickers"). The belt leaves the feed opening and hangs down beside the gun, as far as the next gun leaves room.</summary>
         void Belt(float middle, bool free)
         {
-            float c = d.cal / 1000, r = .72f * c, pitch = 1.98f * r, room = free ? 1 : d.gx - 2 * d.HalfWidth, side = (b.feedSide + .0005f) * k; if (room < 2.4f * r) return;
-            float length = Mathf.Min(c * Mathf.Max(6, 10 * Mathf.Min(1, Mathf.Pow(13 / d.cal, .75f))), 1.2f * (b.feedTo - b.feedFrom) * k), off = Mathf.Min(r * 4.2f, room - 1.2f * r), y = y0 + b.feedUp * k, down = Mathf.Max(Foot * .3f + r, d.ny > 1 ? y0 - d.gy * .4f : 0);
+            float c = d.cal / 1000, r = .72f * c, pitch = 1.98f * r, room = free ? this.room : d.gx - 2 * d.HalfWidth, side = (b.feedSide + .0005f) * k; if (room < 2.4f * r) return;
+            float length = Mathf.Min(c * Mathf.Max(6, 10 * Mathf.Min(1, Mathf.Pow(13 / d.cal, .75f))), 1.2f * (b.feedTo - b.feedFrom) * k), off = Mathf.Min(r * 4.2f, room - 1.2f * r), y = y0 + b.feedUp * k, down = Mathf.Max(float.IsNaN(hang) ? Foot * .3f + r : hang, d.ny > 1 ? y0 - d.gy * .4f : 0);
             float bend = Mathf.Min(off * .85f, Mathf.Max(r, y - down)); var line = new List<Vector2> { new Vector2(s0 + side - r * .4f, y), new Vector2(s0 + side + off - bend, y) };
             for (int i = 1; i <= 6; i++) { float a = Mathf.PI / 2 * i / 6; line.Add(new Vector2(s0 + side + off - bend + bend * Mathf.Sin(a), y - bend + bend * Mathf.Cos(a))); }
             line.Add(new Vector2(s0 + side + off, Mathf.Min(down, y - bend))); string[] order = d.belt.Split(','); float next = 0, run = 0; int n = 0;
@@ -248,6 +249,22 @@ namespace KerbachEngineering.Design
             }
             if (d.ny > 1 && d.nx == 1) foreach (float x in new[] { xa, xb }) Box("iron", x - t, x + t, -d.HalfWidth - .014f, d.HalfWidth + .014f, 0, .012f);
             if (d.nx > 1) foreach (int q in new[] { -1, 1 }) Box("iron", xa - t, xb + t, q * W * .5f - .016f, q * W * .5f + .016f, .0005f, .010f);       // ties the two crossbars
+        }
+
+        /// <summary>The guns of a turret, without the frame, as they lie about their pivot: X = right, Y = up, Z = where they shoot. pivot: metres from the muzzles back to it; left: how far
+        /// the middle of the guns stands to the left; room: for the belt of the outermost gun; whole: false = only the barrels, for a ball mount.</summary>
+        internal static GunModel Loose(GunDesign d, float pivot, float left, float room, bool whole)
+        {
+            var g = new GunBuilder(d) { room = room }; var m = new GunModel(); float W = (d.nx - 1) * d.gx / 2, H = (d.ny - 1) * d.gy / 2;
+            g.hang = -H + g.b.under * g.k - .16f;
+            for (int j = 0; j < d.ny; j++) for (int i = 0; i < d.nx; i++)
+                {
+                    g.s0 = left - W + i * d.gx; g.y0 = -H + j * d.gy; g.lastInRow = i == d.nx - 1; g.Barrel(); if (whole) { g.Receiver(); g.Feed(); }
+                    m.muzzles.Add(new Vector3(-g.s0, g.y0, pivot)); m.ejects.Add(new Vector3(-g.s0, g.y0 + g.b.under * g.k, pivot - g.X((g.b.feedFrom + g.b.feedTo) / 2)));
+                }
+            m.mesh = g.kit.Ready(0, false, 38);
+            for (int i = 0; i < m.mesh.vertices.Count; i++) { Vector3 v = m.mesh.vertices[i], n = m.mesh.normals[i]; m.mesh.vertices[i] = new Vector3(v.x, -v.z, pivot + v.y); m.mesh.normals[i] = new Vector3(n.x, -n.z, n.y); }
+            return m;
         }
 
         public static GunModel Build(GunDesign d)

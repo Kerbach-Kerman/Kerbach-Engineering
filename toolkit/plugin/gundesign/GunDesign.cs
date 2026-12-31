@@ -111,7 +111,11 @@ namespace KerbachEngineering.Design
         public bool Turns { get { return mount != "fixed"; } }
         public bool Closed { get { return mount == "dome" || mount == "ball"; } }
         public bool Ringed { get { return Closed || mount == "ring"; } }
-        const float Person = .44f;
+        public const float Person = .44f;
+        /// <summary>Is there room for the gunner between the guns?</summary>
+        public bool Astride { get { return nx % 2 == 0 && gx - 2 * HalfWidth >= Person; } }
+        /// <summary>The barrel with its cooling, as GunBuilder makes it.</summary>
+        public float JacketRadius { get { float r = .0090f * Mathf.Pow(cal / 7.7f, .78f); return r * (cool == "bare" ? 1.35f : cool == "heavy" ? 1.86f : cool == "jacket" ? 2.05f : cool == "fins" ? 2.2f : 2.95f); } }
         static float Up(float f) { return Mathf.Ceil(f * 100 - .001f) / 100; }
         /// <summary>The smallest ring or ball these guns fit in, m: their rear halves turn inside it, beside the gunner unless there is room between the guns. All nine finished turrets pass.</summary>
         public float Need(string on)
@@ -119,8 +123,8 @@ namespace KerbachEngineering.Design
             if (on == "fixed") return 0;
             if (on == "sock") return Up(Mathf.Max(Wide + .1f, (ny - 1) * gy + (Body.top - Body.under) * Scale + .1f));
             if (on == "ring") return Up(Mathf.Max(.7f, Wide + .16f));
-            bool between = nx % 2 == 0 && gx - 2 * HalfWidth >= Person; float w = Wide + (inside && !between ? Person : 0), deep = 1.1f * .4f * Mathf.Pow(cal / 7.7f, .6f);
-            return Up(Mathf.Max(inside ? .84f : .45f, Mathf.Sqrt(w * w + deep * deep) * (1 + .08f * (ny - 1))) * (on == "ball" ? 1.04f : 1));
+            float w = Wide + (inside && !Astride ? Person : 0), deep = 1.1f * .4f * Mathf.Pow(cal / 7.7f, .6f);
+            return Up(Mathf.Max(inside ? on == "ball" ? .96f : .84f : .45f, Mathf.Sqrt(w * w + deep * deep) * (1 + .08f * (ny - 1))) * (on == "ball" ? 1.04f : 1));
         }
         public float Room { get { return Ringed ? Mathf.Max(0, ring / Need(mount) - 1) : 0; } }
         /// <summary>How far the guns can leave the level, degrees: in a tight ring their rear ends meet it sooner.</summary>
