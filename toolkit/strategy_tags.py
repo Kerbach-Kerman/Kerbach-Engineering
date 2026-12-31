@@ -49,6 +49,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachTank_kwk36 ww2late de;   kerbachTank_zis53 ww2late ussr; kerbachTank_m3_90 ww2late us
         kerbachTank_qf20pdr postwar uk; kerbachTank_l1 postwar uk+us;  kerbachTank_d25ta postwar ussr''',
     turret='''
+        kerbachDesign_ww1_turret ww1; kerbachDesign_interwar_turret interwar; kerbachDesign_ww2early_turret ww2early; kerbachDesign_ww2late_turret ww2late; kerbachDesign_postwar_turret postwar
+        kerbachDesign_ww1_remote_turret ww1; kerbachDesign_interwar_remote_turret interwar; kerbachDesign_ww2early_remote_turret ww2early; kerbachDesign_ww2late_remote_turret ww2late; kerbachDesign_postwar_remote_turret postwar
         kerbach_mg15_turret interwar de; kerbach_shkas_turret interwar ussr; kerbach_edl131_turret ww2late de; kerbach_b36_turret postwar us
         kerbach_ww1_lewis_turret ww1 uk; kerbach_ww1_parabellum_turret ww1 de
         kerbach_anm2_ball interwar us; kerbach_browning303_ball interwar uk; kerbach_mg15_ball interwar de
@@ -110,6 +112,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachRadar_ai4_rx ww2early uk+us
         kerbachOption_supercharger1 ww2early; kerbachOption_supercharger2 ww2late; kerbachOption_turbo1 ww2late; kerbachOption_turbo2 postwar; kerbachOption_coolingFlaps ww2early; kerbachOption_coolingFan ww2late; kerbachOption_radiatorChin interwar; kerbachOption_radiatorRing ww2late; kerbachOption_radiatorAway interwar; kerbachOption_propellerMiddle postwar; kerbachOption_contra postwar; kerbachOption_blades1 ww2early; kerbachOption_blades3 interwar; kerbachOption_blades4 ww2early; kerbachOption_blades5 ww2late; kerbachOption_blades6 postwar
         kerbachOption_gunFlashCone interwar; kerbachOption_gunBrake ww2late; kerbachOption_gunHeavyBarrel ww2early; kerbachOption_gunRoundsAP interwar; kerbachOption_gunRoundsAPI interwar; kerbachOption_gunRoundsMine ww2late
+        kerbachOption_gunDome interwar; kerbachOption_gunBall ww2early; kerbachOption_gunElectric ww2early; kerbachOption_gunHydraulic interwar; kerbachOption_gunRemote ww2late
         kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',

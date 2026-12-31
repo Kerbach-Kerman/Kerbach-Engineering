@@ -1,0 +1,137 @@
+// The turret half of a designed gun: fills the frame Parts/turret_design.mu (gun_designer_parts.py) with the mount that TurretBuilder made, and gives BDArmory's own turret module
+// its limits and speed. A ball's shell hangs under the transform that tilts, a dome's under the one that only turns, and a ball mount's socket stands still.
+// KSP reads from the .cfg whether a part has a seat, so a turret with a gunner and a mount without one are two parts: kind.
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using BDArmory.WeaponMounts;
+using KerbachEngineering.Design;
+using UnityEngine;
+
+namespace KerbachEngineering
+{
+    public partial class KerbachDesignedGun
+    {
+        [KSPField] public int kind;                                         // GunFamily.Kind: 0 fixed guns, 1 a mount with nobody in it, 2 a turret with its gunner; the part's own
+        [KSPField(isPersistant = true)] public string limits = "";          // the aim that the design allowed when the player last set the turret's sliders
+        [KSPField] public string crew = "";                                 // where the gunner is seen from outside: read by KerbachCrew.dll
+        TurretModel turret;
+        readonly Dictionary<string, Mesh> filled = new Dictionary<string, Mesh>();
+
+        /// <summary>For the view from inside.</summary>
+        public TurretModel Turret { get { return turret; } }
+        public Mesh Filled(string name) { Mesh m; return filled.TryGetValue(name, out m) ? m : null; }
+
+        // the design must go with the part: a craft file edited by hand could ask for anything
+        void OfMyKind(GunDesign d)
+        {
+            if (kind == 0) d.mount = "fixed";
+            else if (kind == 2) { if (!d.Closed) d.mount = "dome"; d.inside = true; }
+            else if (!d.Turns) d.mount = "ring"; else if (d.Closed) d.inside = false;
+        }
+
+        Transform One(string name) { Transform t = part.FindModelTransform(name); if (t == null) Debug.LogError("[KerbachGunDesigner] " + part.name + " has nothing called " + name); return t; }
+
+        void Fill(string name, PartMesh data)
+        {
+            Transform t = One(name); MeshFilter filter = t == null ? null : t.GetComponent<MeshFilter>(); if (filter == null) return;
+            Mesh to; if (!filled.TryGetValue(name, out to) || to == null) filled[name] = to = new Mesh { name = "Kerbach" + name };
+            to.Clear(); to.indexFormat = data.vertices.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+            to.SetVertices(data.vertices); to.SetNormals(data.normals); to.SetUVs(0, data.uv); to.SetTriangles(data.triangles, 0); if (data.vertices.Count > 0) to.RecalculateTangents(); to.RecalculateBounds();
+            filter.sharedMesh = to; Renderer look = t.GetComponent<Renderer>(); if (look != null) look.enabled = data.triangles.Count > 0;
+        }
+
+        static void Hang(Transform one, Transform on) { if (one.parent != on) one.SetParent(on, false); one.localPosition = Vector3.zero; one.localRotation = Quaternion.identity; }
+
+        void ShowTurret(GunDesign d)
+        {
+            turret = TurretBuilder.Build(d); crew = turret.crew; var shape = new TurretShape(d);
+            Transform root = One("turretBase"), yaw = One("yawTransform"), pitch = One("pitchTransform"), ring = One("TurretRing"), shell = One("TurretDome"), seat = One("GunnerSeat"), spot = One("SpotRing");
+            if (root == null || yaw == null || pitch == null || ring == null || shell == null || seat == null || spot == null) return;
+            // a ball mount looks away from the skin it sits on, everything else along it
+            root.localPosition = turret.sideways ? new Vector3(0, shape.H, 0) : Vector3.zero; root.localRotation = turret.sideways ? Quaternion.LookRotation(Vector3.up, Vector3.back) : Quaternion.Euler(0, 180, 0);
+            Hang(ring, turret.sideways ? root : yaw); Hang(shell, turret.shellTilts ? pitch : yaw); pitch.localPosition = turret.pivot;
+            Fill("TurretRing", turret.ring); Fill("TurretDome", turret.shell); Fill("DomeGlass", turret.glass); Fill("Bare", turret.guns);
+            if (d.mount == "ball") seat.localPosition = new Vector3(turret.eyes.x, 0, 0);
+            spot.localPosition = new Vector3(0, 0, turret.spot);
+            // the way in, at the back
+            foreach (string name in new[] { "airlock", "ladder" })
+            {
+                Transform t = part.FindModelTransform(name); if (t == null) continue;
+                float a = 25 * Mathf.Deg2Rad; t.localPosition = new Vector3(0, .10f + shape.R * Mathf.Sin(a), -shape.R * Mathf.Cos(a)); Collider c = t.GetComponent<Collider>(); if (c != null) c.enabled = kind == 2;
+            }
+            string[] names = { "RingHull", "DomeHull", "GunHull" };
+            for (int i = 0; i < 3; i++)
+            {
+                List<Vector3[]> shapes = turret.hulls.Where(h => h.Key == i).Select(h => h.Value).ToList(); List<Transform> all = Copies(names[i], Mathf.Max(1, shapes.Count));
+                for (int k = 0; k < all.Count; k++) { all[k].gameObject.SetActive(k < shapes.Count); if (k < shapes.Count) Solid(all[k], names[i] + k, shapes[k], k > 0); }
+            }
+            Fairing(!turret.sideways);
+            part.CoMOffset = new Vector3(0, shape.H * .6f, 0);
+        }
+
+        void Solid(Transform t, string name, Vector3[] corners, bool copy)
+        {
+            var c = t.GetComponent<MeshCollider>(); if (c == null) return;
+            Mesh to; if (!filled.TryGetValue(name, out to) || to == null) filled[name] = to = new Mesh { name = "Kerbach" + name };
+            to.Clear(); to.vertices = corners; to.triangles = Enumerable.Range(0, corners.Length - 2).SelectMany(i => new[] { i, i + 1, i + 2 }).ToArray(); to.RecalculateBounds();     // Unity makes the convex shape from the corners alone
+            if (copy) c.isTrigger = false; c.sharedMesh = null; c.convex = true; c.sharedMesh = to;
+        }
+
+        // the fairing under the ring is another plugin's module; a ball mount has none
+        void Fairing(bool on)
+        {
+            PartModule module = null; foreach (PartModule one in part.Modules) if (one.moduleName == "KerbachTurretFairing") module = one;
+            if (module == null || module.enabled == on) return;
+            module.enabled = on; BaseField text = module.Fields["fairing"], follow = module.Fields["follow"]; if (follow != null) follow.guiActiveEditor = on;
+            if (on || text == null) return;
+            text.SetValue("", module); Transform old = part.FindModelTransform("TurretFairing"); if (old != null) old.gameObject.SetActive(false);
+        }
+
+        /// <summary>What BDArmory's turret may do. The player's own narrower limits stay for as long as the design allows the same aim.</summary>
+        void Aim()
+        {
+            ModuleTurret t = part.FindModuleImplementing<ModuleTurret>(); if (t == null || turret == null) return;
+            t.yawSpeedDPS = t.pitchSpeedDPS = Figures.turn;
+            string now = string.Format(CultureInfo.InvariantCulture, "{0:0.#},{1:0.#},{2:0.#}", turret.least, turret.most, turret.yaw);
+            if (now != limits) { t.minPitch = turret.least; t.maxPitch = turret.most; t.yawRange = turret.yaw; limits = now; }
+            t.minPitchLimit = turret.least; t.maxPitchLimit = turret.most; t.yawRangeLimit = turret.yaw;
+            Slider(t, "minPitch", turret.least, 0); Slider(t, "maxPitch", 0, turret.most); Slider(t, "yawRange", 0, turret.yaw); Slider(t, "yawStandbyAngle", -t.yawRange / 2, t.yawRange / 2);
+        }
+
+        static void Slider(PartModule module, string name, float least, float most)
+        {
+            BaseField field = module.Fields[name]; var range = field == null ? null : field.uiControlEditor as UI_FloatRange; if (range == null) return;
+            range.minValue = least; range.maxValue = most; field.guiActiveEditor = most > least;
+        }
+    }
+
+    /// <summary>In the interior of a designed turret: the same meshes as outside, and the gunner's eyes where this design has them. KerbachTurretView then turns it with the guns.</summary>
+    public class KerbachDesignedView : InternalModule
+    {
+        KerbachDesignedGun gun; Transform eyes, seat, gunner; bool ready;
+
+        void Update()
+        {
+            if (!HighLogic.LoadedSceneIsFlight || internalModel == null || part == null) return;
+            if (!ready)
+            {
+                gun = part.FindModuleImplementing<KerbachDesignedGun>(); if (gun == null || gun.Turret == null) return;
+                ready = true; eyes = internalModel.FindModelTransform("Eyes"); seat = internalModel.FindModelTransform("Seat"); gunner = internalModel.FindModelTransform("Gunner"); bool tilts = gun.Turret.shellTilts;
+                Wear("YawRing", "TurretRing", true); Wear("YawShell", "TurretDome", !tilts); Wear("PitchShell", "TurretDome", tilts); Wear("PitchGuns", "Bare", true);
+            }
+            if (eyes == null || gunner == null) return;
+            // the gunner is turned over on top of an aircraft, but sits at the same side of the guns either way
+            Vector3 at = gun.Turret.eyes - (gun.Turret.shellTilts ? Vector3.zero : gun.Turret.pivot); at.z -= .05f; eyes.localPosition = Quaternion.Inverse(gunner.localRotation) * at;
+            if (seat != null && !placed) { seat.localPosition = eyes.localPosition + new Vector3(0, -.42f, -.02f); placed = true; }
+        }
+        bool placed;
+
+        void Wear(string name, string outside, bool on)
+        {
+            Transform t = internalModel.FindModelTransform(name); if (t == null) return;
+            MeshFilter filter = t.GetComponent<MeshFilter>(); Mesh mesh = gun.Filled(outside); if (!on || mesh == null || filter == null) { t.gameObject.SetActive(false); return; }
+            filter.sharedMesh = mesh;
+        }
+    }
+}

@@ -1,5 +1,5 @@
 // Ties the designer window (../designer/DesignerWindow.cs) to the gun on the craft, keeps the player's presets, and shows only one gun part in the parts list.
-// Another era is another part (one set of tags and one place in the tech tree for each), so there the part is exchanged, as with the engines (../engines/EngineDesigner.cs).
+// Another era, or a mount instead of fixed guns, is another part (one set of tags and one place in the tech tree for each), so there the part is exchanged, as with the engines (../engines/EngineDesigner.cs).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -38,24 +38,25 @@ namespace KerbachEngineering
             KerbachDesignedGun gun = On(target);
             if (gun == null) return null;
             string said; design = GunFamily.One.Allowed(design, Blocked, out said); GunDesign d = GunDesign.Parse(design);
-            if (d.era == gun.era) { gun.Take(design); return said; }
+            string no = GunFamily.One.Refuse(gun.design, design); if (no != null) return no;
+            if (d.era == gun.era && GunFamily.Kind(d) == gun.kind) { gun.Take(design); return said; }
             string message; Part now = Exchange(target, d, out message);
             if (now == null) return message;
             target = now; craftId = now.craftID; return said;
         }
 
         // what BDArmory's weapon keeps that still makes sense: the player's own choices, not the figures
-        static readonly Dictionary<string, string[]> Carried = new Dictionary<string, string[]> { { "ModuleWeapon", new[] { "shortName", "weaponChannel", "useThisWeaponForAim", "BurstOverride", "FireAngleOverride" } } };
+        static readonly Dictionary<string, string[]> Carried = new Dictionary<string, string[]> { { "ModuleWeapon", new[] { "shortName", "weaponChannel", "useThisWeaponForAim", "BurstOverride", "FireAngleOverride" } }, { "ModuleTurret", new[] { "yawStandbyAngle" } }, { "KerbachTurretFairing", new[] { "follow" } } };
 
         static Part Exchange(Part part, GunDesign d, out string message)
         {
-            EditorLogic editor = EditorLogic.fetch; message = null; string name = GunFamily.PartName(d.era).Replace('_', '.');
+            EditorLogic editor = EditorLogic.fetch; message = null; string name = GunFamily.PartName(d).Replace('_', '.');
             AvailablePart kind = PartLoader.getPartInfoByName(name);
             if (kind == null || kind.partConfig == null) { message = "The part " + name + " is missing"; return null; }
             if (EditorLogic.SelectedPart != null) { message = "Put down the part you are holding first."; return null; }
             int place = editor.ship.parts.IndexOf(part);
             if (place < 0) { message = "Attach the gun to your craft first."; return null; }
-            if (!EditorUndo.CanExchange) { message = "This version of KSP can't change the era here."; return null; }
+            if (!EditorUndo.CanExchange) { message = "This version of KSP can't exchange the gun here."; return null; }
             var places = new List<int> { place };
             foreach (Part copy in part.symmetryCounterparts) { int at = editor.ship.parts.IndexOf(copy); if (at >= 0 && !places.Contains(at)) places.Add(at); }
             ConfigNode before = editor.ship.SaveShip(), after = before.CreateCopy();
@@ -100,13 +101,13 @@ namespace KerbachEngineering
             return null;
         }
 
-        /// <summary>Of the five eras' parts the list shows one: Late WWII, or the nearest that can be had.</summary>
+        /// <summary>Of the five eras' parts the list shows one, Late WWII or the nearest that can be had: a gun, and a turret with a gunner. The mounts without one come from the window.</summary>
         public static void Tidy()
         {
-            var names = Enumerable.Range(0, 5).ToDictionary(e => GunFamily.PartName(e).Replace('_', '.'), e => e);
+            var names = new Dictionary<string, int>(); for (int e = 0; e < 5; e++) for (int k = 0; k < 3; k++) names[GunFamily.PartName(e, k).Replace('_', '.')] = 10 * k + e;
             filter = new EditorPartListFilter<AvailablePart>(FilterName, part => {
-                int era; if (part == null) return true; if (part.name.StartsWith("kerbachOption")) return false; if (!names.TryGetValue(part.name, out era)) return true;
-                return era == Enumerable.Range(0, 5).OrderBy(e => Math.Abs(e - 3)).ThenBy(e => e).Where(e => Blocked(GunFamily.PartName(e)) == null).DefaultIfEmpty(3).First(); });
+                int which; if (part == null) return true; if (part.name.StartsWith("kerbachOption")) return false; if (!names.TryGetValue(part.name, out which)) return true;
+                int kind = which / 10; return kind != 1 && which % 10 == Enumerable.Range(0, 5).OrderBy(e => Math.Abs(e - 3)).ThenBy(e => e).Where(e => Blocked(GunFamily.PartName(e, kind)) == null).DefaultIfEmpty(3).First(); });
             EditorPartList.Instance.ExcludeFilters.AddFilter(filter); EditorPartList.Instance.Refresh();
         }
 

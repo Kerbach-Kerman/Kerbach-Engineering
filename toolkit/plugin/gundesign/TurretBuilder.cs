@@ -35,6 +35,8 @@ namespace KerbachEngineering.Design
             if (d.mount == "ring") { back = body * .42f; P = d.Length - back; ahead = R * .62f; H = .20f + low; half = d.Wide / 2; return; }
             float far = left + half, reach = d.mount == "ball" ? .90f : .86f;
             back = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(.0004f, reach * reach * R * R - far * far - (d.mount == "ball" ? Mathf.Pow(Mathf.Max(above, low), 2) : 0))), .02f, body * .5f); P = d.Length - back;
+            // short guns in a wide turret stand further forward, so that they never fire inside it
+            if (P < R + .10f) { P = R + .10f; back = d.Length - P; }
             float front = body - back;                          // the receiver's front end, ahead of the pivot
             if (d.mount == "dome")
             {
@@ -256,10 +258,10 @@ namespace KerbachEngineering.Design
         /// <summary>The cradle: a bar through the pivot, two rails under the lowest guns. It tilts with them.</summary>
         void Cradle(PartMesh guns)
         {
-            var kit = new MeshKit(); float w = d.Wide / 2 + .012f, y = -s.low, k = Mathf.Clamp(d.Scale, .8f, 2.2f), length = Mathf.Min(.22f * k, s.back + .02f); Func<float, float, float, Vector3> at = (x, h, z) => new Vector3(x - s.left, h, z);
+            var kit = new MeshKit(); float w = d.Wide / 2 + .012f, y = -s.low, k = Mathf.Clamp(d.Scale, .8f, 2.2f), length = Mathf.Min(.22f * k, Mathf.Max(.03f, s.back + .02f)), far = Mathf.Max(length, .15f * k - s.back); Func<float, float, float, Vector3> at = (x, h, z) => new Vector3(x - s.left, h, z);
             Box(kit, "iron2", at(-w, y - .014f, -.022f * k), at(w, y - .001f, .022f * k));
             foreach (int q in new[] { -1, 1 }) { float x = q * (w - .004f); Box(kit, "iron2", at(x - .004f, y - .014f, -.022f * k), at(x + .004f, .018f * k, .022f * k)); }
-            for (int i = 0; i < d.nx; i++) { float x = (i - (d.nx - 1) / 2f) * d.gx, h = d.HalfWidth * .5f; foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(x + q * h - .006f, y - .008f, -length), at(x + q * h + .006f, y + .002f, length)); }
+            for (int i = 0; i < d.nx; i++) { float x = (i - (d.nx - 1) / 2f) * d.gx, h = d.HalfWidth * .5f; foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(x + q * h - .006f, y - .008f, -length), at(x + q * h + .006f, y + .002f, far)); }
             if (d.ny > 1) foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(q * w - .004f, -s.stack, -.016f * k), at(q * w + .004f, s.stack + .02f, .016f * k));
             if (d.ny > 1) for (int j = 1; j < d.ny; j++) { float h = -s.low + j * d.gy; Box(kit, "iron2", at(-w, h - .012f, -.016f * k), at(w, h - .002f, .016f * k)); }
             // a sight in front of the gunner, or grips behind the guns of an open ring
@@ -366,7 +368,7 @@ namespace KerbachEngineering.Design
             m.hulls.Add(new KeyValuePair<int, Vector3[]>(0, Circle(R, -.012f).Concat(Circle(R, .06f)).ToArray())); m.spot = R;
         }
 
-        // ---- ball mount: only the ball, its socket and the barrels show; it aims straight out of its foot
+        // ---- ball mount: ball, socket, and the whole gun behind them, which reaches into the aircraft (User, 2026-12-31); it aims straight out of its foot
         void Sock()
         {
             float R = s.R, lip = .52f * R, open = 1.03f * Mathf.Sqrt(R * R - lip * lip), foot = -s.H;
@@ -383,7 +385,7 @@ namespace KerbachEngineering.Design
         {
             var b = new TurretBuilder(d); TurretShape s = b.s; TurretModel m = b.m; float middle = d.Length - (d.Body.rear - (d.Body.feedFrom + d.Body.feedTo) / 2) * d.Scale, z = s.P - middle;
             float room = !d.Closed ? 1 : Mathf.Sqrt(Mathf.Max(0, Mathf.Pow(.93f * s.R, 2) - z * z)) - s.left - d.Wide / 2 - .02f; if (d.mount == "ball") room = Mathf.Min(room, s.half - s.left - d.Wide / 2 - .02f);
-            GunModel guns = GunBuilder.Loose(d, s.P, s.left, room, d.mount != "sock"); m.guns = guns.mesh; m.muzzles = guns.muzzles; m.ejects = guns.ejects; m.pivot = d.mount == "sock" ? Vector3.zero : new Vector3(0, s.H, d.mount == "ring" ? s.ahead : 0);
+            GunModel guns = GunBuilder.Loose(d, s.P, s.left, room, true); m.guns = guns.mesh; m.muzzles = guns.muzzles; m.ejects = guns.ejects; m.pivot = d.mount == "sock" ? Vector3.zero : new Vector3(0, s.H, d.mount == "ring" ? s.ahead : 0);
             if (d.mount == "dome") b.Dome(); else if (d.mount == "ball") b.Ball(); else if (d.mount == "ring") b.Open(); else b.Sock();
             if (d.mount != "sock") b.Cradle(m.guns);
             m.ring = Ready(b.ring); m.shell = Ready(b.shell); m.glass = Ready(b.glass);

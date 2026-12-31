@@ -17,7 +17,7 @@ using UnityEngine;
 
 namespace KerbachEngineering
 {
-    public class KerbachDesignedGun : PartModule, IPartMassModifier, IPartCostModifier
+    public partial class KerbachDesignedGun : PartModule, IPartMassModifier, IPartCostModifier
     {
         [KSPField(isPersistant = true)] public string design = "";          // GunDesign.ToString
         // plain figures for strategy mods, which read them from the craft file: the parts that unlock the options in use, mm, and how many guns
@@ -36,7 +36,7 @@ namespace KerbachEngineering
         UndoStep undoStep;
         internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
 
-        public GunDesign Wanted { get { GunDesign d = GunDesign.Parse(design); d.era = era; d.mount = "fixed"; d.Tidy(); return d; } }
+        public GunDesign Wanted { get { GunDesign d = GunDesign.Parse(design); d.era = era; OfMyKind(d); d.Tidy(); return d; } }
         GunFigures Figures { get { return figures ?? (figures = Wanted.Figures()); } }
         ModuleWeapon Weapon { get { return part.FindModuleImplementing<ModuleWeapon>(); } }
 
@@ -52,7 +52,7 @@ namespace KerbachEngineering
 
         public override void OnStart(StartState state)
         {
-            Rebuild(); Drum(); Before(Weapon);
+            Rebuild(); Drum(); Before(Weapon); Aim();
             if (HighLogic.LoadedSceneIsFlight) { StartCoroutine(DragCube()); StartCoroutine(Toughen()); }
         }
 
@@ -69,7 +69,7 @@ namespace KerbachEngineering
         /// <summary>Rounds a minute of all barrels, as designed.</summary>
         public float Rate { get { return Figures.rate; } }
 
-        void OnDestroy() { if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); }
+        void OnDestroy() { if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); foreach (Mesh one in filled.Values) if (one != null) Destroy(one); }
 
         /// <summary>From the window: another design of the same era. Symmetry copies follow.</summary>
         public void Take(string wanted, bool lead = true)
@@ -88,7 +88,7 @@ namespace KerbachEngineering
             settling = true;
             while (settleTime > 0 || leads && Input.GetMouseButton(0)) { settleTime -= Time.unscaledDeltaTime; yield return null; }     // one drag is one step to undo
             settling = false;
-            Drum(); Change(Weapon);
+            Drum(); Change(Weapon); Aim();
             part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver);
             bool lead = leads; leads = false;
             if (lead) Undo.End();                           // tells everyone that the craft changed (the ammo boxes too), and lets KSP keep it for Ctrl+Z
@@ -98,9 +98,13 @@ namespace KerbachEngineering
         {
             GunDesign d = Wanted; design = d.ToString();
             figures = d.Figures(); options = string.Join(" ", GunFamily.One.Used(design).ToArray()); caliber = d.cal; guns = d.Guns; shown = GunFamily.One.Name(design);
-            model = GunBuilder.Build(d); made = d;
-            Show(); Barrels(); Hulls();
-            part.CoMOffset = model.boxes.Aggregate(Vector3.zero, (sum, b) => sum + b[0] * Bulk(b)) / Mathf.Max(1e-6f, model.boxes.Sum(b => Bulk(b)));
+            made = d;
+            if (kind != 0) { ShowTurret(d); if (turret == null) return; Barrels(turret.muzzles, turret.ejects); }
+            else
+            {
+                model = GunBuilder.Build(d); Show(); Barrels(model.muzzles, model.ejects); Hulls();
+                part.CoMOffset = model.boxes.Aggregate(Vector3.zero, (sum, b) => sum + b[0] * Bulk(b)) / Mathf.Max(1e-6f, model.boxes.Sum(b => Bulk(b)));
+            }
             if (HighLogic.LoadedScene != GameScenes.LOADING) part.UpdateMass();
             Undo.Remember();
         }
@@ -130,11 +134,11 @@ namespace KerbachEngineering
             return all;
         }
 
-        void Barrels()
+        void Barrels(List<Vector3> muzzles, List<Vector3> cases)
         {
-            List<Transform> barrels = Copies("Barrel", model.muzzles.Count), ejects = Copies("shellEject", model.ejects.Count);
-            for (int i = 0; i < barrels.Count; i++) barrels[i].localPosition = model.muzzles[i];
-            for (int i = 0; i < ejects.Count; i++) ejects[i].localPosition = model.ejects[i];
+            List<Transform> barrels = Copies("Barrel", muzzles.Count), ejects = Copies("shellEject", cases.Count);
+            for (int i = 0; i < barrels.Count; i++) barrels[i].localPosition = muzzles[i];
+            for (int i = 0; i < ejects.Count; i++) ejects[i].localPosition = cases[i];
             // KSP gives a flash or puff its material only on its second frame. If the pointer lies on the gun before that, the highlighter of
             // KSPCommunityFixes stumbles over the missing one (NullReferenceException, once for each new part)
             foreach (KSPParticleEmitter puff in part.FindModelComponents<KSPParticleEmitter>())
@@ -160,11 +164,11 @@ namespace KerbachEngineering
             }
         }
 
-        // ---- a drum holds the rounds in the part itself
+        // ---- a drum or a turret holds the rounds in the part itself
 
         void Drum()
         {
-            string name = made.Ammo; float most = made.feed == "drum" ? made.drum * made.Guns : 0;
+            string name = made.Ammo; float most = made.feed == "drum" ? made.drum * made.Guns : Figures.rounds;
             PartResource now = part.Resources.Get(name);
             if (!HighLogic.LoadedSceneIsEditor || (most == 0 ? part.Resources.Count == 0 : part.Resources.Count == 1 && now != null && Mathf.Approximately((float)now.maxAmount, most))) return;
             AmmoStore.Fill(part, most == 0 ? new Dictionary<string, float>() : new Dictionary<string, float> { { name, most } });

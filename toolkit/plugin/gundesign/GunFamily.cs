@@ -37,7 +37,7 @@ namespace KerbachEngineering.Design
 
         /// <summary>Which of an era's three parts a design needs: 0 fixed guns, 1 a mount without a gunner in it, 2 a turret with one. A part has its crew from its .cfg, so these are parts of their own.</summary>
         public static int Kind(GunDesign d) { return !d.Turns ? 0 : d.Closed && d.inside ? 2 : 1; }
-        public static string PartName(int era, int kind) { string e = PartName(era).Substring(17); return kind == 0 ? PartName(era) : "kerbachDesign_" + e + (kind == 1 ? "_remote_turret" : "_turret"); }
+        public static string PartName(int era, int kind) { string e = PartName(era).Substring(18); return kind == 0 ? PartName(era) : "kerbachDesign_" + e + (kind == 1 ? "_remote_turret" : "_turret"); }
         public static string PartName(GunDesign d) { return PartName(d.era, Kind(d)); }
 
         static string N(float f, string form = "0.###") { return f.ToString(form, CultureInfo.InvariantCulture); }
@@ -99,7 +99,15 @@ namespace KerbachEngineering.Design
             said = gone.Length == 0 ? null : string.Join(", ", gone) + " rounds not researched yet, replaced"; d.belt = string.Join(",", may);
             // a turret takes the best motor there is, or the gunner's own arms
             if (d.Closed && Lock(d.drive) != null && locked(Lock(d.drive)) != null) { string[] motors = { "elec", "hyd", "hand" }; string other = motors.First(m => Lock(m) == null || locked(Lock(m)) == null); if (other != "hand" || d.inside) d.drive = other; }
+            // remote control must be researched, whatever a preset says (User, 2026-12-31)
+            if (d.Closed && !d.inside && locked(Lock("out")) != null) { d.inside = true; said = (said == null ? "" : said + ". ") + "Remote control not researched yet, a gunner sits inside"; if (d.Stuck(d.mount) != null) { d.mount = "fixed"; said = "Remote control not researched yet, and there is no room for a gunner: fixed guns"; } }
             d.Tidy(); return d.ToString();
+        }
+
+        /// <summary>Why a change can't be made, or null: a turret takes no guns that don't fit it. A design that is already so may be changed.</summary>
+        public string Refuse(string now, string design)
+        {
+            GunDesign d = GunDesign.Parse(design), old = GunDesign.Parse(now); string why = d.Turns ? d.Why(d.mount) : null; return why == null || old.mount == d.mount && old.Why(old.mount) != null ? null : "They don't fit this mount any more. " + why;
         }
 
         public override List<DesignTab> Tabs(string design)
@@ -243,7 +251,7 @@ namespace KerbachEngineering.Design
             if (!d.Closed || !d.inside) return;
             float side = d.Astride ? 0 : u.left * 100 - (GunDesign.Person + d.Wide) * 50, up = d.mount == "ball" ? 5 : Mathf.Min(10, H + 0) - 0;
             if (d.mount == "dome") up = Mathf.Min(10, top * TurretShape.Bow(Mathf.Min(.95f, (Mathf.Abs(side) + 10) / R)) - 30 - H);
-            if (d.mount == "ball") { w.Round("mnt", Pane, side, 0, Mathf.Min(.38f * R, d.Astride ? Mathf.Max(4, (d.gx - 2 * u.cheek) * 50 - 2) : .38f * R)); }
+            if (d.mount == "ball") { float r = Mathf.Min(.38f * R, d.Astride ? Mathf.Max(4, (d.gx - 2 * u.cheek) * 50 - 2) : .38f * R), far = Mathf.Max(0, u.half * 100 - r * .9f - 2); side = Mathf.Clamp(side, -far, far); w.Round("mnt", Pane, side, 0, r); }
             float wide = d.mount == "ball" ? Mathf.Min(13, .3f * R) : 15; v.Round("mnt", 0x6f9a4a, P + 9, -up, 15, 20); w.Round("mnt", 0x6f9a4a, side, -up, wide, d.mount == "ball" ? wide : 20);
         }
         static float[] Cut(float R, float half) { var p = new List<float>(); for (int i = 0; i < 48; i++) { float a = i * Mathf.PI / 24; p.Add(Mathf.Clamp(R * Mathf.Cos(a), -half, half)); p.Add(R * Mathf.Sin(a)); } return p.ToArray(); }
@@ -255,7 +263,7 @@ namespace KerbachEngineering.Design
             if (d.mount == "sock")
             {
                 float foot = P + H; v.Shape("mnt", Skin, foot, -1.12f * R - 1, P - .34f * R, -1.02f * R - 1, P - .52f * R, -.88f * R, P - .52f * R, .88f * R, P - .34f * R, 1.02f * R + 1, foot, 1.12f * R + 1); v.Box("mnt", 0x6f7b70, foot, -1.5f * R, 1.5f, 3 * R); v.Round("mnt", Node, foot + 2, 0, node).line = dark;
-                Rect a = v.frame; v.frame = Rect.MinMaxRect(a.xMin, Mathf.Min(a.yMin, -1.5f * R - 1), Mathf.Max(a.xMax, foot + 3 + node), Mathf.Max(a.yMax, 1.5f * R + 1)); a = w.frame; float o = 1.12f * R + 2; w.frame = Rect.MinMaxRect(Mathf.Min(a.xMin, -o), Mathf.Min(a.yMin, -o), Mathf.Max(a.xMax, o), Mathf.Max(a.yMax, o));
+                Rect a = v.frame; v.frame = Rect.MinMaxRect(Mathf.Min(a.xMin, P - R), Mathf.Min(a.yMin, -1.5f * R - 1), Mathf.Max(a.xMax, Mathf.Max(P + R, foot + 3 + node)), Mathf.Max(a.yMax, 1.5f * R + 1)); a = w.frame; float o = 1.12f * R + 2; w.frame = Rect.MinMaxRect(Mathf.Min(a.xMin, -o), Mathf.Min(a.yMin, -o), Mathf.Max(a.xMax, o), Mathf.Max(a.yMax, o));
                 s.labels.Add(new SketchLabel("mnt", "Ball mount", P, -R)); return;
             }
             if (d.mount == "ring")
@@ -276,7 +284,7 @@ namespace KerbachEngineering.Design
                 v.Shape("mnt", 0xb4baae, Round(P, 0, ears * .7f, 0, 180).Concat(new[] { P - ears, H, P + ears, H }).ToArray()); wide = R + 5.5f;
             }
             foreach (var o in new[] { new { q = v, x = middle }, new { q = w, x = 0f } }) { o.q.Box("mnt", 0xaab0a4, o.x - wide, H - 2, wide * 2, 4); if (d.Closed) o.q.Shape("mnt", 0x6f7b70, o.x - R, H + 2, o.x + R, H + 2, o.x + .72f * R, low, o.x - .72f * R, low); o.q.Round("mnt", Node, o.x, low + 1, o.q == v ? node : 2.1f).line = dark; }
-            float high = d.mount == "dome" ? top - H : d.mount == "ball" ? R : 0, floor = Mathf.Max(low + node + 2, d.mount == "ball" ? R + 1 : 0); Rect f = v.frame; v.frame = Rect.MinMaxRect(f.xMin, Mathf.Min(f.yMin, -high - 1), Mathf.Max(f.xMax, middle + wide + 1), Mathf.Max(f.yMax, floor)); f = w.frame;
+            float high = d.mount == "dome" ? top - H : d.mount == "ball" ? R : 0, floor = Mathf.Max(low + node + 2, d.mount == "ball" ? R + 1 : 0); Rect f = v.frame; v.frame = Rect.MinMaxRect(Mathf.Min(f.xMin, middle - wide - 1), Mathf.Min(f.yMin, -high - 1), Mathf.Max(f.xMax, middle + wide + 1), Mathf.Max(f.yMax, floor)); f = w.frame;
             float to = Mathf.Max(wide, u.left * 100 + d.Reach * 100) + 1; w.frame = Rect.MinMaxRect(Mathf.Min(f.xMin, -to), Mathf.Min(f.yMin, -high - 1), Mathf.Max(f.xMax, to), Mathf.Max(f.yMax, floor));
             s.labels.Add(new SketchLabel("mnt", d.mount == "dome" ? "Dome" : d.mount == "ball" ? "Ball" : "Ring", middle + R * .3f, d.mount == "ring" ? H - 2 : -high * .9f));
         }
