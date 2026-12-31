@@ -270,6 +270,8 @@ namespace KerbachQA
             List<Part> guns = Guns(Ship);
             for (int i = 0; i < designs.Length; i++) Matches(guns[i], "reloaded " + (i + 1), designs[i], result);
             Filled("after save and reload", result);
+            Transform shape = Ship.First(p => p.partInfo.name == Box).transform.Find("model"); float size = Mathf.Pow(load / 23, 1 / 3f);     // KSP puts the model back to its usual size after OnStart
+            if (Mathf.Abs(Mathf.Abs(shape.localScale.x) - size) > .01f) result.Fail("after save and reload the box is drawn " + shape.localScale.x + " times its usual size instead of " + size);
             string after = Holds(Ship.First(p => p.partInfo.name == Box));
             if (after != before) result.Fail("after save and reload the box holds " + after + " instead of " + before);
             EditorLogic.fetch.ship.SaveShip().Save(file);
