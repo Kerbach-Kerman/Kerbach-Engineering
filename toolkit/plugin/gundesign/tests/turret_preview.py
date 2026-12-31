@@ -27,7 +27,7 @@ for i, j in enumerate(D):
     for part, (q, mat, own) in enumerate(zip(j['parts'], (domes, domes, pane, guns), (0, j['tilts'], j['tilts'], 1))):
         T = TO@up@(M.Identity(4) if part == 0 and j['sideways'] else turn)@(tilt if own else M.Identity(4)); N = T.to_3x3()
         if q['t']: kit.mesh('x', [T@V(v) for v in q['v']], [N@V(n) for n in q['n']], q['uv'], [(a, c, b) for a, b, c in q['t']], mat)
-    if j['crew'] and os.environ.get('MAN'): head(TO@turn@(tilt if j['tilts'] else M.Identity(4))@M.Translation(j['eyes']))
+    if j['crew'] and os.environ.get('MAN'): head(TO@turn@(tilt if j['tilts'] else M.Identity(4))@M.Translation(j['eyes'])); any(j['mate']) and head(TO@turn@(tilt if j['tilts'] else M.Identity(4))@M.Translation(j['mate']))
     box = [o for o in bpy.data.objects if o.type == 'MESH']; on = os.environ.get('ON', '').split(';'); on = on[i] if i < len(on) else ''
     if on: aircraft(on, max(math.hypot(q[0], q[2]) for q in j['parts'][0]['v'] if q[1] < .02)-.004)
     kit.floor(-1.75 if on == 'fuselage' else -.9 if on else 0 if not j['sideways'] else -.3); S = kit.S; S.render.film_transparent = False; S.view_settings.exposure = float(os.environ.get('LIGHT', '-.55'))

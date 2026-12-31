@@ -3,15 +3,15 @@
 python gun_designer_parts.py GameData/KerbachEngineering [--cfg]    writes Parts/gun_design.mu, turret_design.mu, turret_iva_designed.mu (not with --cfg; needs Blender's bpy), Parts/designed_guns.cfg, Spaces/turret_iva_designed.cfg, Ammo/designed_ammo.cfg
 gun_design.mu is only a frame: one mesh and one collision box for the plugin to fill, and the group "Barrel" (where a shot, its flash and its smoke start), which the plugin copies for each barrel.
 turret_design.mu is the frame for every mount that aims, with the names BDArmory, the paints and the fairing look for; turret_iva_designed.mu is the view from inside, whose meshes the plugin copies from the part.
-Three parts for each era: fixed guns, a turret with a gunner, a mount or turret without one (KSP reads a part's crew from its .cfg, so the plugin can't change it). One part for each era, because a part has one set of tags and one name for a strategy mod to unlock. The parts list shows one of them. Option parts do nothing: the window greys an option out while its part can't be had."""
+Five parts for each era: fixed guns, a turret with a gunner, a mount or turret without one, and for guns that a second kerbal loads, fixed guns and a turret with a seat more (KSP reads a part's crew from its .cfg, so the plugin can't change it). One part for each era, because a part has one set of tags and one name for a strategy mod to unlock. The parts list shows one of them. Option parts do nothing: the window greys an option out while its part can't be had."""
 import math, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 # era word: title, the design it starts with
 ERAS = dict(ww1=('WWI', 'cal:7.7 bar:79 muz:plain cool:water belt:Ball,Ball,INC'), interwar=('Interwar', 'cal:7.7 bar:79 muz:plain cool:jacket belt:AP,INC'), ww2early=('Early WWII', 'cal:12.7 bar:72 muz:cone cool:jacket belt:AP,API,INC'),
     ww2late=('Late WWII', 'cal:12.7 bar:72 muz:cone cool:jacket belt:AP,API,INC'), postwar=('Postwar', 'cal:20 bar:80 muz:plain cool:bare belt:HE,API'))
 OPTIONS = [('gunFlashCone', 'Flash Cone'), ('gunBrake', 'Muzzle Brake'), ('gunHeavyBarrel', 'Heavy Barrel'), ('gunRoundsAP', 'Armor-Piercing Rounds'), ('gunRoundsAPI', 'Armor-Piercing Incendiary Rounds'), ('gunRoundsMine', 'Mine Shells'),
-    ('gunDome', 'Dome Turret'), ('gunBall', 'Ball Turret'), ('gunElectric', 'Electric Turret Drive'), ('gunHydraulic', 'Hydraulic Turret Drive'), ('gunRemote', 'Remote Turret Control')]
-TECH = dict(gunElectric='electrics', gunRemote='unmannedTech')      # KSP's own tree; the others come with the guns
+    ('gunDome', 'Dome Turret'), ('gunBall', 'Ball Turret'), ('gunElectric', 'Electric Turret Drive'), ('gunHydraulic', 'Hydraulic Turret Drive'), ('gunRemote', 'Remote Turret Control'), ('gunAutoloader', 'Autoloader')]
+TECH = dict(gunElectric='electrics', gunRemote='unmannedTech', gunAutoloader='electrics')      # KSP's own tree; the others come with the guns
 # mm: kg of a whole round, as in plugin/gundesign/GunDesign.cs (tests/GunWindowPreview.cs compares the names)
 REAL = {7.7: .024, 11: .07, 12.7: .117, 13.2: .125, 15: .165, 20: .21, 23: .33, 30: .48, 37: .9, 40: 1.8, 50: 4.1, 57: 5.56, 75: 11.9, 102: 24, 120: 38}; SHARED = {7.7, 12.7, 13.2, 20, 23, 30, 37, 40, 50, 57, 75, 102, 120}
 
@@ -58,7 +58,7 @@ def interior_frame(out):
     turn = (rest@M.Rotation(math.pi, 3, 'Z')).to_euler(); hang = empty('YawPivot', (0, 0, 0), 0, root); hang.rotation_euler = turn; pivot = empty('TurretPivot', (0, 0, 0), 0, root); pivot.rotation_euler = turn; pivot.location = rest@V((0, 0, .3))
     man = empty('Gunner', (0, 0, 0), 0, pivot); man.rotation_euler = (0, math.pi, 0)
     for name, m, parent in (('YawRing', skin, hang), ('YawShell', skin, hang), ('PitchShell', skin, pivot), ('PitchGuns', mat, pivot)): k = G(0); k.box('iron', 0, .05, 90, (.02, .02, .02), .002); k.obj(name, m, parent)
-    empty('Eyes', (0, 0, 0), 0, man); empty('Seat', (0, -.02, -.42), 0, man)
+    empty('Eyes', (0, 0, 0), 0, man); empty('Seat', (0, -.02, -.42), 0, man); empty('Eyes2', (0, 0, 0), 0, man); empty('Seat2', (0, -.02, -.42), 0, man)
     l = bpy.data.lights.new('Lamp', 'POINT'); l.color = (1, .95, .86); l.energy = 450; l.use_custom_distance = True; l.cutoff_distance = 1.4
     for i in range(32): l.mulightprop.cullingMask[i] = i in (16, 20)
     lamp = bpy.data.objects.new('Lamp', l); bpy.context.collection.objects.link(lamp); lamp.parent = man; lamp.location = (0, -.22, -.05)
@@ -101,8 +101,12 @@ INTERNAL
 	}
 }
 '''
+SEAT = '\tMODULE\n\t{\n\t\tname = InternalSeat\n\t\tseatTransformName = Seat\n\t\tallowCrewHelmet = true\n\t}\n'
+# beside a fixed gun: a seat and nothing to see
+LOADER = 'INTERNAL\n{\n\tname = kerbachTurret_loader\n\tMODEL\n\t{\n\t\tmodel = KerbachEngineering/Parts/turret_iva_designed\n\t}\n'+SEAT+'}\n'
 TURRETS = dict(crew=('_turret', 'Designed Turret', 'nx:2 gx:.6 mount:dome ring:1.12', 'A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. Its window sets the ring size, the drive and how far it aims. A dome or ball holds rounds of its own and takes more from a self-filling ammo box. The kerbal climbs in at the back. Warranty void if turned faster than your stomach.'),
-    remote=('_remote_turret', 'Designed Gun Mount', 'nx:1 mount:ring ring:.8 drive:hand crew:out', 'Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. The gun designer puts this part in place when you choose one of those.'))
+    remote=('_remote_turret', 'Designed Gun Mount', 'nx:1 mount:ring ring:.8 drive:hand crew:out', 'Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. The gun designer puts this part in place when you choose one of those.'),
+    loader=('_loader_turret', 'Designed Turret for Two', 'cal:75 bar:41 nx:1 mount:dome ring:2 feed:hand', 'A turret of your own design for guns above 57 mm, with a gunner and a second kerbal who loads. The gun designer puts this part in place when you choose such a gun without an autoloader. Warranty void if the loader is asked to hurry.'))
 
 
 def turret(era, k, kind):
@@ -114,8 +118,8 @@ def turret(era, k, kind):
     def put(a, b):
         nonlocal one; assert one.count(a) == 1, a; one = one.replace(a, b)
     put(f'name = kerbachDesign_gun_{era}\n', f'name = kerbachDesign_{era}{tail}\n'); put('Parts/gun_design\n', 'Parts/turret_design\n'); put(f'Designed Gun ({ERAS[era][0]})', f'{title} ({ERAS[era][0]})'); put('bdacategory = Guns', 'bdacategory = Gun turrets')
-    put('\tattachRules = 0,1,0,0,1', '\tnode_stack_bottom = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1\n\tattachRules = 1,1,0,0,1'); put(f'\t\tdesign = {start}\n', f'\t\tdesign = {start} {mount}\n\t\tkind = {2 if kind == "crew" else 1}\n')
-    one = re.sub(r'(?m)^\tdescription = .*', '\tdescription = '+text, one); one = re.sub(r'(?m)^\ttags = .*', '\ttags = gun turret dome ball ring mount designer custom caliber weapon bomber gunner kerbach', one); put('\tcost = 200\n', '\tcost = 900\n'); put('\tmass = 0.03\n', '\tmass = 0.3\n'+('\tCrewCapacity = 1\n' if kind == 'crew' else ''))
+    put('\tattachRules = 0,1,0,0,1', '\tnode_stack_bottom = 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1\n\tattachRules = 1,1,0,0,1'); put(f'\t\tdesign = {start}\n', f'\t\tdesign = {start} {mount}\n\t\tkind = {dict(crew=2, remote=1, loader=4)[kind]}\n')
+    one = re.sub(r'(?m)^\tdescription = .*', '\tdescription = '+text, one); one = re.sub(r'(?m)^\ttags = .*', '\ttags = gun turret dome ball ring mount designer custom caliber weapon bomber gunner kerbach', one); put('\tcost = 200\n', '\tcost = 900\n'); put('\tmass = 0.03\n', '\tmass = 0.3\n'+dict(crew='\tCrewCapacity = 1\n', remote='', loader='\tCrewCapacity = 2\n')[kind])
     put('\tMODULE\n\t{\n\t\tname = ModuleWeapon\n', '''\tMODULE
 	{
 		name = ModuleTurret
@@ -134,8 +138,15 @@ def turret(era, k, kind):
 	{
 		name = ModuleWeapon
 ''')
-    if kind == 'crew': i = one.rindex('}'); one = one[:i]+'\tINTERNAL\n\t{\n\t\tname = kerbachTurret_designed\n\t}\n'+one[i:]
+    if kind != 'remote': i = one.rindex('}'); one = one[:i]+'\tINTERNAL\n\t{\n\t\tname = kerbachTurret_designed'+('2' if kind == 'loader' else '')+'\n\t}\n'+one[i:]
     return turret_fairing.added(one, 'dome')
+
+
+def loaded(era, k):
+    """The gun's part with a seat for the loader, who is inside the aircraft and not shown."""
+    one = gun(era, k)
+    for a, b in ((f'name = kerbachDesign_gun_{era}\n', f'name = kerbachDesign_gun_{era}_loader\n'), (f'Designed Gun ({ERAS[era][0]})', f'Designed Gun with Loader ({ERAS[era][0]})'), ('\tcost = 200\n', '\tcost = 900\n'), ('\tmass = 0.03\n', '\tmass = 1\n\tCrewCapacity = 1\n'), (f'\t\tdesign = {ERAS[era][1]}\n', f'\t\tdesign = {ERAS[era][1]} cal:75 bar:41 feed:hand\n\t\tkind = 3\n')): assert one.count(a) == 1, a; one = one.replace(a, b)
+    one = re.sub(r'(?m)^\tdescription = .*', '\tdescription = A gun of your own design above 57 mm, with a kerbal inside the aircraft who loads it. The gun designer puts this part in place when you choose such a gun without an autoloader.', one); i = one.rindex('}'); return one[:i]+'\tINTERNAL\n\t{\n\t\tname = kerbachTurret_loader\n\t}\n'+one[i:]
 
 
 def gun(era, k):
@@ -289,8 +300,8 @@ if __name__ == '__main__':
     if '--frame' in sys.argv: dict(gun=frame, turret=turret_frame, interior=interior_frame)[sys.argv[-1]](root+'/Parts'); sys.exit()
     if '--cfg' not in sys.argv:
         import subprocess; [subprocess.run([sys.executable, __file__, root, '--frame', f], check=True) for f in ('gun', 'turret', 'interior')]        # the .mu add-on can only be started once per run
-    open(root+'/Spaces/turret_iva_designed.cfg', 'w').write(INTERIOR)
+    open(root+'/Spaces/turret_iva_designed.cfg', 'w').write(INTERIOR+INTERIOR[INTERIOR.index('INTERNAL'):].replace('kerbachTurret_designed', 'kerbachTurret_designed2').replace(SEAT, SEAT+SEAT.replace('= Seat', '= Seat2'))+LOADER)
     note = '// Written by toolkit/gun_designer_parts.py. Needs BDArmory Plus and Module Manager; skipped without them.\n'
-    open(root+'/Parts/designed_guns.cfg', 'w').write(tagged(note+''.join(gun(e, k) for k, e in enumerate(ERAS))+''.join(turret(e, k, q) for q in TURRETS for k, e in enumerate(ERAS))+''.join(option(*o) for o in OPTIONS)))
+    open(root+'/Parts/designed_guns.cfg', 'w').write(tagged(note+''.join(gun(e, k) for k, e in enumerate(ERAS))+''.join(loaded(e, k) for k, e in enumerate(ERAS))+''.join(turret(e, k, q) for q in TURRETS for k, e in enumerate(ERAS))+''.join(option(*o) for o in OPTIONS)))
     open(root+'/Ammo/designed_ammo.cfg', 'w').write(tagged(note+box(root)+''.join(map(ammo, calibers()))))
     print(len(ERAS), 'guns,', len(OPTIONS), 'options,', len(calibers()), 'calibers with ammunition of their own')

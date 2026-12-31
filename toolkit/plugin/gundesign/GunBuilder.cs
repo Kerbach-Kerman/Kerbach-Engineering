@@ -188,6 +188,15 @@ namespace KerbachEngineering.Design
                 }
                 return;
             }
+            if (d.feed == "auto")                               // rounds waiting one above the other in an open frame on the gun
+            {
+                float r = .72f * c, l = Mathf.Min(5.4f * c, (b.rear - b.front) * k * .6f), high = d.Atop, w = Mathf.Min(d.HalfWidth, 2.2f * r); int row = w > 2 * r + .004f ? 2 : 1;
+                Box("cast", middle - l * .55f, middle + l * .55f, s0 - w, s0 + w, top - .02f * k, top + .10f * high);
+                foreach (float x in new[] { -.42f, .42f }) foreach (int q in new[] { -1, 1 }) Box("iron", middle + x * l - .06f * l, middle + x * l + .06f * l, s0 + q * w - .005f, s0 + q * w + .005f, top + .05f * high, top + high * .98f);
+                foreach (float x in new[] { -.42f, .42f }) Box("iron", middle + x * l - .06f * l, middle + x * l + .06f * l, s0 - w, s0 + w, top + high * .94f, top + high);
+                for (int j = 0; j < 2; j++) for (int i = 0; i < row; i++) Round(middle, new Vector2(s0 + (i - (row - 1) / 2f) * 2.06f * r, top + .10f * high + r * (1.02f + 2.02f * j)), l, r, d.Order[(i + j * row) % d.Order.Length], 0);
+                return;
+            }
             if (!d.OneByOne) Belt(middle, lastInRow);
         }
 
@@ -278,7 +287,7 @@ namespace KerbachEngineering.Design
             g.Frame(low); m.mesh = g.kit.Ready(0, false, 38);
             Func<Vector3, Vector3> turn = v => new Vector3(-v.x, -v.z, -v.y);
             for (int i = 0; i < m.mesh.vertices.Count; i++) { m.mesh.vertices[i] = turn(m.mesh.vertices[i]) - new Vector3(0, 0, g.attach); m.mesh.normals[i] = turn(m.mesh.normals[i]); }
-            float high = low + (d.ny - 1) * d.gy + g.b.top * g.k, rear = d.Length - g.attach, r = 2 * g.Thin; if (d.feed == "drum") high += d.DrumHigh * .9f;
+            float high = low + (d.ny - 1) * d.gy + g.b.top * g.k, rear = d.Length - g.attach, r = 2 * g.Thin; if (d.feed == "drum") high += d.DrumHigh * .9f; else high += d.Atop;
             m.boxes.Add(new[] { new Vector3(0, high / 2, (d.Front - g.attach + rear) / 2), new Vector3(d.Wide, high, rear - d.Front + g.attach) });
             m.boxes.Add(new[] { new Vector3(0, low + (d.ny - 1) * d.gy / 2, d.Front / 2 - g.attach), new Vector3(2 * W + 2 * r, (d.ny - 1) * d.gy + 2 * r, d.Front) });
             return m;

@@ -12,7 +12,7 @@ namespace KerbachEngineering
 {
     public partial class KerbachDesignedGun
     {
-        [KSPField] public int kind;                                         // GunFamily.Kind: 0 fixed guns, 1 a mount with nobody in it, 2 a turret with its gunner; the part's own
+        [KSPField] public int kind;                                         // GunFamily.Kind: 0 fixed guns, 1 a mount with nobody in it, 2 a turret with its gunner, 3 fixed guns with a loader, 4 a turret with both; the part's own
         [KSPField(isPersistant = true)] public string limits = "";          // the aim that the design allowed when the player last set the turret's sliders
         [KSPField] public string crew = "";                                 // where the gunner is seen from outside: read by KerbachCrew.dll
         TurretModel turret;
@@ -25,7 +25,9 @@ namespace KerbachEngineering
         // the design must go with the part: a craft file edited by hand could ask for anything
         void OfMyKind(GunDesign d)
         {
-            if (kind == 0) d.mount = "fixed";
+            bool two = kind >= 3; if (!two) d.feed = d.feed == "hand" ? "auto" : d.feed;        // no seat for a loader
+            if (kind == 0 || kind == 3) d.mount = "fixed";
+            else if (kind == 4) { if (!d.Closed) d.mount = "dome"; d.inside = true; }
             else if (kind == 2) { if (!d.Ringed) d.mount = "dome"; d.inside = true; }
             else { if (!d.Turns) d.mount = "ring"; d.inside = false; }
         }
@@ -58,7 +60,7 @@ namespace KerbachEngineering
             foreach (string name in new[] { "airlock", "ladder" })
             {
                 Transform t = part.FindModelTransform(name); if (t == null) continue;
-                float a = 25 * Mathf.Deg2Rad; t.localPosition = new Vector3(0, .10f + shape.R * Mathf.Sin(a), -shape.R * Mathf.Cos(a)); Collider c = t.GetComponent<Collider>(); if (c != null) c.enabled = kind == 2;
+                float a = 25 * Mathf.Deg2Rad; t.localPosition = new Vector3(0, .10f + shape.R * Mathf.Sin(a), -shape.R * Mathf.Cos(a)); Collider c = t.GetComponent<Collider>(); if (c != null) c.enabled = kind == 2 || kind == 4;
             }
             string[] names = { "RingHull", "DomeHull", "GunHull" };
             for (int i = 0; i < 3; i++)
@@ -109,7 +111,7 @@ namespace KerbachEngineering
     /// <summary>In the interior of a designed turret: the same meshes as outside, and the gunner's eyes where this design has them. KerbachTurretView then turns it with the guns.</summary>
     public class KerbachDesignedView : InternalModule
     {
-        KerbachDesignedGun gun; Transform eyes, seat, gunner, tilting; bool ready;
+        KerbachDesignedGun gun; Transform eyes, seat, gunner, tilting, eyes2, seat2; bool ready; Kerbal second; float since;
 
         void Update()
         {
@@ -117,15 +119,28 @@ namespace KerbachEngineering
             if (!ready)
             {
                 gun = part.FindModuleImplementing<KerbachDesignedGun>(); if (gun == null || gun.Turret == null) return;
-                ready = true; tilting = part.FindModelTransform("pitchTransform"); eyes = internalModel.FindModelTransform("Eyes"); seat = internalModel.FindModelTransform("Seat"); gunner = internalModel.FindModelTransform("Gunner"); bool tilts = gun.Turret.shellTilts;
+                ready = true; tilting = part.FindModelTransform("pitchTransform"); eyes = internalModel.FindModelTransform("Eyes"); seat = internalModel.FindModelTransform("Seat"); eyes2 = internalModel.FindModelTransform("Eyes2"); seat2 = internalModel.FindModelTransform("Seat2"); gunner = internalModel.FindModelTransform("Gunner"); bool tilts = gun.Turret.shellTilts;
                 Wear("YawRing", "TurretRing", true); Wear("YawShell", "TurretDome", !tilts); Wear("PitchShell", "TurretDome", tilts); Wear("PitchGuns", "Bare", true);
             }
             if (eyes == null || gunner == null || tilting == null) return;
             // the gunner is turned over on top of an aircraft, but sits at the same side of the guns either way
-            Vector3 at = gun.Turret.eyes; at.z -= .05f; if (!gun.Turret.shellTilts) at = Quaternion.Inverse(tilting.localRotation) * (at - gun.Turret.pivot);       // only a ball lifts its gunner with the guns
-            Vector3 to = Quaternion.Inverse(gunner.localRotation) * at; if (seat != null) seat.localPosition = placed ? seat.localPosition + to - eyes.localPosition : to + new Vector3(0, -.42f, -.02f); eyes.localPosition = to; placed = true;
+            Place(gun.Turret.eyes, eyes, seat); if (gun.Turret.mate != Vector3.zero && eyes2 != null && seat2 != null) { Place(gun.Turret.mate, eyes2, seat2); Settle(); }
+            placed = true;
         }
         bool placed;
+
+        // KerbachTurretView brings the first kerbal's eyes to their place; this does the same for the loader
+        void Settle()
+        {
+            if (internalModel.seats == null || internalModel.seats.Count < 2) return; Kerbal kerbal = internalModel.seats[1].kerbalRef; if (kerbal != second) { second = kerbal; since = Time.time; }
+            if (kerbal != null && kerbal.eyeTransform != null && Time.time - since < 2) seat2.position += eyes2.position - kerbal.eyeTransform.position;
+        }
+
+        void Place(Vector3 at, Transform eyes, Transform seat)
+        {
+            at.z -= .05f; if (!gun.Turret.shellTilts) at = Quaternion.Inverse(tilting.localRotation) * (at - gun.Turret.pivot);       // only a ball lifts its gunner with the guns
+            Vector3 to = Quaternion.Inverse(gunner.localRotation) * at; if (seat != null) seat.localPosition = placed ? seat.localPosition + to - eyes.localPosition : to + new Vector3(0, -.42f, -.02f); eyes.localPosition = to;
+        }
 
         void Wear(string name, string outside, bool on)
         {

@@ -13,29 +13,31 @@ namespace KerbachEngineering.Design
     public class TurretModel
     {
         public PartMesh ring, shell, glass, guns; public bool shellTilts, sideways;            // sideways: it aims out of its foot (ball mount)
-        public Vector3 pivot, eyes; public float spot, least, most, yaw;                    // spot: radius that a fairing must end at, 0 = none; aim in degrees; eyes: the gunner's, from the ring's middle (dome) or the pivot (ball)
+        public Vector3 pivot, eyes, mate; public float spot, least, most, yaw;                    // spot: radius that a fairing must end at, 0 = none; aim in degrees; eyes: the gunner's, from the ring's middle (dome) or the pivot (ball); mate: the loader's, zero = none
         public List<Vector3> muzzles, ejects;
         /// <summary>Corners of the closed shapes for collisions; which = 0 ring, 1 shell, 2 guns.</summary>
         public List<KeyValuePair<int, Vector3[]>> hulls = new List<KeyValuePair<int, Vector3[]>>();
-        /// <summary>For KerbachCrew.dll: transform, side (+ left), up, ahead | up, ahead on top of an aircraft | side, up, ahead, lean, legs under a belly. Empty = nobody inside.</summary>
+        /// <summary>For KerbachCrew.dll: transform, side (+ left), up, ahead | up, ahead on top of an aircraft | side, up, ahead, lean, legs under a belly. Empty = nobody inside; after a ; the loader's.</summary>
         public string crew = "";
     }
 
     /// <summary>The measures of a mount, m. The drawing in the window and the model both use them.</summary>
     public class TurretShape
     {
-        public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek, wall; public Vector3 eyes, hung; public bool glazed;       // eyes: the gunner's, from the middle of the ring; hung: the same under a belly, where his head points towards the aircraft
+        public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek, wall; public Vector3 eyes, hung, mate; public bool glazed;       // eyes: the gunner's, from the middle of the ring; hung: the same under a belly, where his head points towards the aircraft; mate: the loader's
         public TurretShape(GunDesign d)
         {
-            float k = d.Scale, top = d.Body.top * k + (d.feed == "drum" ? d.DrumHigh * .92f : 0), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Reach;
+            float k = d.Scale, top = d.Body.top * k + (d.feed == "drum" ? d.DrumHigh * .92f : d.Atop), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Reach;
             stack = (d.ny - 1) * d.gy / 2; above = stack + top; low = stack + under; bool between = d.Astride; glazed = d.Closed && d.inside;
-            R = d.mount == "sock" ? d.Need("sock") / 2 : d.ring / 2; left = d.Closed && d.inside && !between ? GunDesign.Person / 2 : 0;
+            R = d.mount == "sock" ? d.Need("sock") / 2 : d.ring / 2; left = d.Closed && d.inside && !between && !d.Loader ? GunDesign.Person / 2 : 0;
             float barrel = d.JacketRadius;
             if (d.mount == "sock") { H = .36f * R; P = d.Front + .25f * R; slot = barrel; return; }
             if (d.mount == "ring") { back = body * .42f; P = d.Length - back; ahead = R * .62f; H = .20f + low; half = d.Wide / 2;
                 // the whole kerbal sits above the aircraft's skin, his legs behind a low wall (User, 2026-12-31): eyes 57 cm above his feet
                 if (d.inside) { wall = .26f; H = Mathf.Max(.50f, wall + .05f + low); eyes = new Vector3(0, Sits, Mathf.Clamp(ahead - back - .24f, -(R - .25f), 0)); hung = new Vector3(0, .30f, eyes.z); }
                 return; }
+            // the loader: across the guns from the gunner, or behind him
+            if (d.Loader) mate = between ? new Vector3(0, 0, -Mathf.Min(.56f, R - .27f)) : new Vector3(-(GunDesign.Person + d.Wide) / 2, 0, 0);
             float far = left + half, reach = d.mount == "ball" ? .90f : .86f;
             back = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(.0004f, reach * reach * R * R - far * far - (d.mount == "ball" ? Mathf.Pow(Mathf.Max(above, low), 2) : 0))), .02f, body * .5f); P = d.Length - back;
             // short guns in a wide turret stand further forward, so that they never fire inside it
@@ -51,11 +53,13 @@ namespace KerbachEngineering.Design
             else
             {
                 float surface = Mathf.Sqrt(Mathf.Max(.01f, R * R - far * far)); cheek = front > surface - .03f ? new Vector2(wide, Mathf.Max(top, under)).magnitude + .008f : barrel * 1.25f + .012f;
-                this.half = Mathf.Clamp(Mathf.Max(far + .015f, .733f * R), .3f * R, .96f * R); H = Mathf.Max(.215f * R, stack + cheek + .05f); ahead = Mathf.Max(surface, front) + .035f;
+                this.half = Mathf.Clamp(Mathf.Max(far + .015f, .733f * R, d.Loader && !between ? half + GunDesign.Person * .9f : 0), .3f * R, .96f * R); H = Mathf.Max(.215f * R, stack + cheek + .05f); ahead = Mathf.Max(surface, front) + .035f;
                 // with a gunner it stands so high that all of him is above the aircraft's skin
-                if (d.inside) { H = Mathf.Max(H, .36f); float side = d.Astride ? 0 : (GunDesign.Person + d.Wide) / 2 - left; eyes = new Vector3(side, H + Mathf.Clamp(Sits - H, 0, .97f * R - .25f), -.05f); hung = new Vector3(side, H - Mathf.Clamp(H - .25f, .03f, .15f), -.05f); }
+                if (d.inside) { H = Mathf.Max(H, .36f); float side = d.Astride ? 0 : (GunDesign.Person + d.Wide) / 2 - left; eyes = new Vector3(side, H + Mathf.Clamp(Sits - H, 0, .97f * R - .25f), -.05f); hung = new Vector3(side, H - Mathf.Clamp(H - .25f, .03f, .15f), -.05f); mate.y = eyes.y; mate.z -= .05f; }
             }
         }
+        /// <summary>How high above the pivot the eyes of a kerbal in a dome are, at a place beside or behind the guns: as high as the roof lets him, at most 10 cm.</summary>
+        public float Under(float x, float z) { return Mathf.Max(.03f, Mathf.Min(H + .10f, roof * Bow(Mathf.Min(.95f, (new Vector2(x, z).magnitude + .10f) / R)) - .30f)); }
         /// <summary>From a seated kerbal's feet to his eyes, and a finger's width.</summary>
         public const float Sits = .58f;
         /// <summary>Height of the dome, as a share of its roof's, at a share of its radius.</summary>
@@ -415,12 +419,18 @@ namespace KerbachEngineering.Design
             if (d.Crewed)
             {
                 Func<float, string> n = f => f.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);        // the crew plugin counts + to the left, a mesh to the right
-                if (d.mount == "ball") { float up = s.eyes.y - s.H, hung = s.H - s.hung.y; m.eyes = new Vector3(s.eyes.x, up, s.eyes.z); m.crew = "GunnerSeat, 0, " + n(hung) + ", " + n(s.eyes.z) + "|" + n(up - hung) + ", 0"; }
+                if (d.mount == "ball")
+                {
+                    float up = s.eyes.y - s.H, hung = s.H - s.hung.y; m.eyes = new Vector3(s.eyes.x, up, s.eyes.z); m.crew = "GunnerSeat, 0, " + n(hung) + ", " + n(s.eyes.z) + "|" + n(up - hung) + ", 0";
+                    // the seat turns over on top of an aircraft, so there the loader's side changes too
+                    if (d.Loader) { float off = s.mate.x - s.eyes.x; m.mate = new Vector3(s.mate.x, up, s.mate.z); m.crew += ";GunnerSeat, " + n(off) + ", " + n(hung) + ", " + n(s.mate.z) + "|" + n(up - hung) + ", 0, " + n(2 * off); }
+                }
                 else if (d.mount == "ring") { m.eyes = s.eyes; m.crew = "yawTransform, 0, " + n(s.eyes.y) + ", " + n(s.eyes.z) + "||0, " + n(s.hung.y) + ", " + n(s.hung.z) + ", 0, 0"; }
                 else
                 {
-                    float side = d.Astride ? 0 : -(GunDesign.Person + d.Wide) / 2 + s.left, up = Mathf.Min(s.H + .10f, s.roof * TurretShape.Bow(Mathf.Min(.95f, (Mathf.Abs(side) + .10f) / s.R)) - .30f), lean = Mathf.Clamp((.78f - s.roof) / .26f, 0, 1) * 45; up = Mathf.Max(.03f, up); m.eyes = new Vector3(-side, up, 0);
+                    float side = d.Astride ? 0 : -(GunDesign.Person + d.Wide) / 2 + s.left, up = s.Under(side, 0), lean = Mathf.Clamp((.78f - s.roof) / .26f, 0, 1) * 45; m.eyes = new Vector3(-side, up, 0);
                     m.crew = "yawTransform, " + n(side) + ", " + n(up) + ", 0.000||" + n(side) + ", 0.180, 0.050, " + n(lean) + ", -70";
+                    if (d.Loader) { m.mate = new Vector3(s.mate.x, s.Under(s.mate.x, s.mate.z), s.mate.z); m.crew += ";yawTransform, " + n(-s.mate.x) + ", " + n(m.mate.y) + ", " + n(s.mate.z) + "||" + n(-s.mate.x) + ", 0.180, " + n(s.mate.z + .05f) + ", " + n(lean) + ", -70"; }
                 }
             }
             return m;

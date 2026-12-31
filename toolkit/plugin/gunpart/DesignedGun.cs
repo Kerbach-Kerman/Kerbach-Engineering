@@ -99,7 +99,7 @@ namespace KerbachEngineering
             GunDesign d = Wanted; design = d.ToString();
             figures = d.Figures(); options = string.Join(" ", GunFamily.One.Used(design).ToArray()); caliber = d.cal; guns = d.Guns; shown = GunFamily.One.Name(design);
             made = d;
-            if (kind != 0) { ShowTurret(d); if (turret == null) return; Barrels(turret.muzzles, turret.ejects); }
+            if (d.Turns) { ShowTurret(d); if (turret == null) return; Barrels(turret.muzzles, turret.ejects); }
             else
             {
                 model = GunBuilder.Build(d); Show(); Barrels(model.muzzles, model.ejects); Hulls();

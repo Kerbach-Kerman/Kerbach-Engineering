@@ -35,6 +35,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbach_jupiter7 interwar uk+de+ussr; kerbach_r1340 interwar us; kerbach_bmw132 ww2early de;  kerbach_m62 ww2early ussr;    kerbach_mercury ww2early uk''',
     gun='''
         kerbachDesign_gun_ww1 ww1; kerbachDesign_gun_interwar interwar; kerbachDesign_gun_ww2early ww2early; kerbachDesign_gun_ww2late ww2late; kerbachDesign_gun_postwar postwar;
+        kerbachDesign_gun_ww1_loader ww1; kerbachDesign_gun_interwar_loader interwar; kerbachDesign_gun_ww2early_loader ww2early; kerbachDesign_gun_ww2late_loader ww2late; kerbachDesign_gun_postwar_loader postwar;
         kerbach_mg17 interwar de;       kerbach_shkas interwar ussr;   kerbach_mg131 ww2early de;    kerbach_ubs ww2early ussr
         kerbach_vickers_s ww2late uk;   kerbach_aden postwar uk;       kerbach_m39 postwar us;       kerbach_nr30 postwar ussr
         kerbach_ww1_vickers ww1 uk;     kerbach_ww1_lmg0815 ww1 de
@@ -50,6 +51,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachTank_qf20pdr postwar uk; kerbachTank_l1 postwar uk+us;  kerbachTank_d25ta postwar ussr''',
     turret='''
         kerbachDesign_ww1_turret ww1; kerbachDesign_interwar_turret interwar; kerbachDesign_ww2early_turret ww2early; kerbachDesign_ww2late_turret ww2late; kerbachDesign_postwar_turret postwar
+        kerbachDesign_ww1_loader_turret ww1; kerbachDesign_interwar_loader_turret interwar; kerbachDesign_ww2early_loader_turret ww2early; kerbachDesign_ww2late_loader_turret ww2late; kerbachDesign_postwar_loader_turret postwar
         kerbachDesign_ww1_remote_turret ww1; kerbachDesign_interwar_remote_turret interwar; kerbachDesign_ww2early_remote_turret ww2early; kerbachDesign_ww2late_remote_turret ww2late; kerbachDesign_postwar_remote_turret postwar
         kerbach_mg15_turret interwar de; kerbach_shkas_turret interwar ussr; kerbach_edl131_turret ww2late de; kerbach_b36_turret postwar us
         kerbach_ww1_lewis_turret ww1 uk; kerbach_ww1_parabellum_turret ww1 de
@@ -112,7 +114,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachRadar_ai4_rx ww2early uk+us
         kerbachOption_supercharger1 ww2early; kerbachOption_supercharger2 ww2late; kerbachOption_turbo1 ww2late; kerbachOption_turbo2 postwar; kerbachOption_coolingFlaps ww2early; kerbachOption_coolingFan ww2late; kerbachOption_radiatorChin interwar; kerbachOption_radiatorRing ww2late; kerbachOption_radiatorAway interwar; kerbachOption_propellerMiddle postwar; kerbachOption_contra postwar; kerbachOption_blades1 ww2early; kerbachOption_blades3 interwar; kerbachOption_blades4 ww2early; kerbachOption_blades5 ww2late; kerbachOption_blades6 postwar
         kerbachOption_gunFlashCone interwar; kerbachOption_gunBrake ww2late; kerbachOption_gunHeavyBarrel ww2early; kerbachOption_gunRoundsAP interwar; kerbachOption_gunRoundsAPI interwar; kerbachOption_gunRoundsMine ww2late
-        kerbachOption_gunDome interwar; kerbachOption_gunBall ww2early; kerbachOption_gunElectric ww2early; kerbachOption_gunHydraulic interwar; kerbachOption_gunRemote ww2late
+        kerbachOption_gunDome interwar; kerbachOption_gunBall ww2early; kerbachOption_gunElectric ww2early; kerbachOption_gunHydraulic interwar; kerbachOption_gunRemote ww2late; kerbachOption_gunAutoloader ww2late
         kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
         kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',
