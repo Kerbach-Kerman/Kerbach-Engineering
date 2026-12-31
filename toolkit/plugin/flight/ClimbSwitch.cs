@@ -13,8 +13,8 @@ namespace KerbachEngineering
     [DefaultExecutionOrder(10000)]
     public class ClimbSwitch : MonoBehaviour
     {
-        const string Lettering = "x100\nft/min";
-        const float Wider = 3;                              // room for the lettering on each side, in KSP's interface units
+        const string Lettering = "X100\nFT/MIN";
+        const float Wider = 3.5f;                              // free room right of KSP's own lettering, in its interface units
 
         ClimbNeedle standIn;
         VerticalSpeedGauge dial;                            // the one that has the stand-in
@@ -45,7 +45,7 @@ namespace KerbachEngineering
             from.gauge = standIn;
             text = label.text; size = label.fontSize; auto = label.enableAutoSizing; wrap = label.enableWordWrapping; margin = label.margin;
             label.enableWordWrapping = false;
-            label.margin = margin - new Vector4(Wider, 0, Wider, 0);
+            label.margin = margin - new Vector4(0, 0, Wider, 0);
             label.fontSizeMax = size; label.fontSizeMin = size / 2; label.enableAutoSizing = true;
             label.text = Lettering;
         }
