@@ -3,7 +3,7 @@ NAME_NRM.png, and for Textures Unlimited NAME_MASK.png, NAME_MET.png; and ../Ker
 as it is and recolorable (the test grid only as it is). One picture is 1 m square
 and repeats in both directions; the plugin stretches it so that whole panels fit round and along a part.
 Usage: python shape_sheet.py GameData/KerbachEngineering/Shapes"""
-import sys, numpy as np, skin_paint
+import sys, numpy as np, skin_paint, paint_shader
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 S = 512
 rng = np.random.default_rng(7)
@@ -234,12 +234,13 @@ for kind, title, title2, base, bumps, colors in LARGE:
     met = f"\n\t\ttexture = _MetallicGlossMap,KerbachEngineering/Shapes/{n+base}_MET"
     # bare metal shows its surroundings, which only TU's shader can do
     sets += large(set_+'_Default', title, *(('TU/Metallic', n+kind, n+bumps, met) if kind in ('bare', 'corrugated') else ('KSP/Bumped Specular', n+kind, n+bumps, STOCK)))
-    sets += large(set_+'_Paint', title2, 'TU/Metallic', n+base, n+bumps, f"""
+    worn = large(set_+'_Paint', title2, 'TU/Metallic', n+base, n+bumps, f"""
 		keyword = TU_RECOLOR
 		vector = _DiffuseNorm,{lum}
 		vector = _MetalNorm,{metal}
 		vector = _SmoothnessNorm,{shine}{met}
 		texture = _MaskTex,KerbachEngineering/Shapes/{n+kind}_MASK""", colors)
+    sets += worn if kind in ('bare', 'corrugated') else paint_shader.recolored(worn)
 file, set_, title, kind = GRID; paint(file, kind); names.append(set_+'_Default')
 sets += large(set_+'_Default', title, 'KSP/Bumped Specular', file, file, STOCK).replace('scale = 0.25,0.25', 'scale = 1,1').replace('textureScale = 0.25,0.25', 'textureScale = 1,1')
 presets = ''.join(f"""KSP_COLOR_PRESET{N}
