@@ -386,6 +386,51 @@ namespace KerbachEngineering
         public void Remove() { if (holder != null) UnityEngine.Object.Destroy(holder); }
     }
 
+    /// <summary>The background of the portraits at the bottom right. KSP's portrait camera draws only the layer of kerbals (16). KSP's own interiors are on it too; ours are on the layer
+    /// of interiors (20), so behind our crew the picture was black. Here the camera of everyone who sits in one of our parts is told to draw both. It stands .65 m in front of the kerbal,
+    /// in a narrow cockpit behind the gun sight or inside the panel, so it leaves out what is nearer to it than a hand's breadth before his face. Behind the glass it shows a sky.
+    /// toolkit/portrait_view.py draws all portraits without KSP: run it for a new cockpit.</summary>
+    static class Portraits
+    {
+        const int Inside = 1 << 20;
+        const float Before = 0.268f;                                                    // metres ahead of the kerbal's origin, where the picture begins; his face ends at about .17
+
+        public static void Look(Vessel craft)
+        {
+            if (craft == null || craft.parts == null) return;
+            Color sky = Sky(craft);
+            foreach (Part part in craft.parts)
+            {
+                if (part == null || part.protoModuleCrew.Count == 0 || part.partInfo == null || part.partInfo.internalConfig == null) continue;
+                string name = part.partInfo.internalConfig.GetValue("name");
+                if (name == null || !name.StartsWith(CrewSeats.Prefix) && !name.StartsWith(CrewSeats.Turret)) continue;
+                foreach (ProtoCrewMember crew in part.protoModuleCrew)
+                {
+                    Kerbal kerbal = crew == null ? null : crew.KerbalRef;               // a new one, with KSP's own settings, whenever the player comes back to this craft
+                    if (kerbal == null || kerbal.InPart != part || kerbal.kerbalCam == null) continue;
+                    Camera camera = kerbal.kerbalCam;
+                    if ((camera.cullingMask & Inside) == 0)
+                    {
+                        camera.cullingMask |= Inside;
+                        camera.nearClipPlane = Mathf.Max(camera.nearClipPlane, kerbal.transform.InverseTransformPoint(camera.transform.position).z - Before);
+                        Debug.Log("[KerbachCrew] portrait of " + crew.name + " shows " + name + ", from " + camera.nearClipPlane.ToString("F2") + " m");
+                    }
+                    camera.backgroundColor = sky;                                       // KSP sets black once, when the kerbal starts
+                }
+            }
+        }
+
+        /// <summary>Blue by day, dark by night and high up.</summary>
+        static Color Sky(Vessel craft)
+        {
+            CelestialBody body = craft.mainBody;
+            if (body == null || !body.atmosphere || body.atmDensityASL <= 0d || Sun.Instance == null) return Color.black;
+            float air = Mathf.Sqrt(Mathf.Clamp01((float)(craft.atmDensity / body.atmDensityASL) * 2f));
+            float sun = (float)Vector3d.Dot(-Sun.Instance.sunDirection, FlightGlobals.getUpAxis(body, craft.GetWorldPos3D()));       // sine of its height
+            return Color.Lerp(Color.black, Color.Lerp(new Color(0.03f, 0.04f, 0.08f), new Color(0.42f, 0.58f, 0.78f), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.12f, 0.2f, sun))), air);
+        }
+    }
+
     /// <summary>Looks after the figures of all loaded craft.</summary>
     [KSPAddon(KSPAddon.Startup.Flight, false)]
     public class KerbachCrew : MonoBehaviour
@@ -422,6 +467,7 @@ namespace KerbachEngineering
 
         void Look()
         {
+            Portraits.Look(FlightGlobals.ActiveVessel);                                 // KSP keeps interiors and portraits only for the craft being flown
             foreach (Vessel vessel in FlightGlobals.VesselsLoaded) if (vessel != null && vessel.parts != null) foreach (Part part in vessel.parts)
             {
                 if (part == null) continue;

@@ -14,6 +14,16 @@ namespace KerbachEngineering.Design
         public List<Vector3> vertices = new List<Vector3>(), normals = new List<Vector3>();
         public List<Vector2> uv = new List<Vector2>();
         public List<int> triangles = new List<int>();
+        /// <summary>The faces that asked for the look "paint", with picture places in metres: they wear a skin of the procedural parts, not kerbach.png, so
+        /// they need an object of their own. Null when there are none.</summary>
+        public PartMesh paint;
+
+        public void Add(PartMesh more)
+        {
+            int n = vertices.Count; vertices.AddRange(more.vertices); normals.AddRange(more.normals); uv.AddRange(more.uv);
+            foreach (int i in more.triangles) triangles.Add(n + i);
+            if (more.paint != null) { if (paint == null) paint = new PartMesh(); paint.Add(more.paint); }
+        }
     }
 
     /// <summary>A place on the part with axes of its own: across = around the part, out = away from the centre line, ahead = forwards.</summary>
@@ -60,7 +70,21 @@ namespace KerbachEngineering.Design
         public int Faces { get { return starts.Count; } }
 
         /// <summary>One face of three or more corners, anticlockwise seen from outside.</summary>
-        public void Face(Vector3[] p, Vector2[] t) { starts.Add(points.Count); points.AddRange(p); spots.AddRange(t); }
+        public void Face(Vector3[] p, Vector2[] t) { starts.Add(points.Count); paints.Add(0); points.AddRange(p); spots.AddRange(t); }
+
+        // Painted skin keeps the real size of its panels and rivets whatever the shape: its corners get their place on the picture in Ready(), measured on the
+        // finished shape. Faces of one surface form a sheet, rows (along the part) by columns (around it).
+        readonly List<int> paints = new List<int>();        // for each face: 0 = not painted, 1 = painted by itself, more = the number of its sheet
+        int sheets = 1;
+        /// <summary>A number for a new painted surface. like: surfaces that go on from one another share one. place: where its top and widest row lie on the picture, in
+        /// metres, instead of where the surface lies on the part.</summary>
+        public int Sheet(Girth like = null, Vector2? place = null) { sheets++; if (like != null) likes[sheets] = like; if (place != null) placed[sheets] = place.Value; return sheets; }
+        /// <summary>How the picture is shared out round surfaces that follow one another, so that it runs on from each to the next: as on the widest of them. They need the same
+        /// number of columns; a kit whose Ready() comes later must not be wider.</summary>
+        public class Girth { internal float most = -1, first, side = 1; internal bool round; internal float[] around; }
+        readonly Dictionary<int, Girth> likes = new Dictionary<int, Girth>(); readonly Dictionary<int, Vector2> placed = new Dictionary<int, Vector2>();
+        /// <summary>One painted face. sheet 1: a face by itself; else corners holds the row (x) and column (y) of each corner.</summary>
+        public void Paint(int sheet, Vector3[] p, Vector2[] corners = null) { starts.Add(points.Count); paints.Add(sheet); points.AddRange(p); spots.AddRange(corners ?? new Vector2[p.Length]); }
         void Face(string color, params Vector3[] p)
         {
             var t = new Vector2[p.Length];
@@ -78,14 +102,14 @@ namespace KerbachEngineering.Design
 
         /// <summary>A shape turned round the part's centre line, or round a line of its own (its "ahead"). path: x, r, x, r ... from front to rear for an
         /// outside, from rear to front for an inside. from, to: which share of the band's height it takes; shift, repeat: round the band.</summary>
-        public void Lathe(string look, float[] path, int around = 32, Frame? own = null, float from = 0, float to = 1, float shift = 0, float repeat = 1, Func<float, float, float> radius = null)
+        public void Lathe(string look, float[] path, int around = 32, Frame? own = null, float from = 0, float to = 1, float shift = 0, float repeat = 1, Func<float, float, float> radius = null, Girth like = null, Vector2? place = null)
         {
             int n = path.Length / 2;
             var along = new float[n];
             for (int i = 1; i < n; i++) along[i] = along[i - 1] + new Vector2(path[2 * i] - path[2 * i - 2], path[2 * i + 1] - path[2 * i - 1]).magnitude;
             Frame f = own ?? new Frame { across = Vector3.right, away = Vector3.up, ahead = Vector3.forward };
             Func<float, float, float, Vector3> p = (x, r, a) => { if (radius != null) r = radius(r, a); return f.On(r * Mathf.Cos(a * Mathf.Deg2Rad), r * Mathf.Sin(a * Mathf.Deg2Rad), -x); };
-            bool plain = Plain(look);
+            bool plain = Plain(look); int sheet = look == "paint" ? Sheet(like, place) : 0;
             for (int i = 0; i < n - 1; i++)
             {
                 float x0 = path[2 * i], r0 = path[2 * i + 1], x1 = path[2 * i + 2], r1 = path[2 * i + 3];
@@ -95,9 +119,10 @@ namespace KerbachEngineering.Design
                     float a0 = 360f * j / around, a1 = 360f * (j + 1) / around, u0 = shift + repeat * j / around, u1 = shift + repeat * (j + 1) / around;
                     var q = new List<Vector3> { p(x0, r0, a0), p(x1, r1, a0), p(x1, r1, a1), p(x0, r0, a1) };
                     var t = plain ? new List<Vector2> { Color(look, .3f, .3f), Color(look, .3f, .7f), Color(look, .7f, .7f), Color(look, .7f, .3f) }
+                        : sheet > 0 ? new List<Vector2> { new Vector2(i, j), new Vector2(i + 1, j), new Vector2(i + 1, j + 1), new Vector2(i, j + 1) }
                         : new List<Vector2> { new Vector2(u0, v0), new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v0) };
                     if (r0 < 1e-6f) { q.RemoveAt(3); t.RemoveAt(3); } else if (r1 < 1e-6f) { q.RemoveAt(2); t.RemoveAt(2); }
-                    Face(q.ToArray(), t.ToArray());
+                    if (sheet > 0) Paint(sheet, q.ToArray(), t.ToArray()); else Face(q.ToArray(), t.ToArray());
                 }
             }
         }
@@ -105,16 +130,17 @@ namespace KerbachEngineering.Design
         /// <summary>A strip of skin between two angles: rows of (x, r). turned: seen from inside.</summary>
         public void Strip(string look, float[] path, float a0, float a1, int around, bool turned = false, float from = 0, float to = 1, float lower = 0)
         {
-            int n = path.Length / 2;
+            int n = path.Length / 2, sheet = look == "paint" ? Sheet() : 0;
             for (int i = 0; i < n - 1; i++)
                 for (int j = 0; j < around; j++)
                 {
                     float b0 = a0 + (a1 - a0) * j / around, b1 = a0 + (a1 - a0) * (j + 1) / around, v0 = from + (to - from) * i / (n - 1), v1 = from + (to - from) * (i + 1) / (n - 1);
                     var q = new[] { At(path[2 * i], path[2 * i + 1] - lower, b0), At(path[2 * i + 2], path[2 * i + 3] - lower, b0), At(path[2 * i + 2], path[2 * i + 3] - lower, b1), At(path[2 * i], path[2 * i + 1] - lower, b1) };
                     var t = Plain(look) ? new[] { Color(look, .3f, .3f), Color(look, .3f, .7f), Color(look, .7f, .7f), Color(look, .7f, .3f) }
+                        : sheet > 0 ? new[] { new Vector2(i, j), new Vector2(i + 1, j), new Vector2(i + 1, j + 1), new Vector2(i, j + 1) }
                         : new[] { new Vector2(b0 / 360, V(look, v0)), new Vector2(b0 / 360, V(look, v1)), new Vector2(b1 / 360, V(look, v1)), new Vector2(b1 / 360, V(look, v0)) };
                     if (turned) { Array.Reverse(q); Array.Reverse(t); }
-                    Face(q, t);
+                    if (sheet > 0) Paint(sheet, q, t); else Face(q, t);
                 }
         }
 
@@ -320,10 +346,12 @@ namespace KerbachEngineering.Design
                     place[i] = at; meet[at].Add(f);
                 }
             }
-            var mesh = new PartMesh(); var same = new Dictionary<long, List<int>>();
+            Measure(turned);
+            PartMesh all = new PartMesh(), mesh = all; var bare = new Dictionary<long, List<int>>(); var painted = new Dictionary<long, List<int>>();
             for (int f = 0; f < faces; f++)
             {
                 if (normal[f] == Vector3.zero) continue;
+                Dictionary<long, List<int>> same = paints[f] > 0 ? painted : bare; mesh = paints[f] == 0 ? all : all.paint ?? (all.paint = new PartMesh());
                 int a = starts[f], b = f + 1 < faces ? starts[f + 1] : points.Count; var made = new int[b - a];
                 for (int i = a; i < b; i++)
                 {
@@ -344,7 +372,75 @@ namespace KerbachEngineering.Design
                 if (hollow) Ears(mesh.triangles, made, a, normal[f]);
                 else for (int i = 1; i < made.Length - 1; i++) { mesh.triangles.Add(made[0]); mesh.triangles.Add(made[i + 1]); mesh.triangles.Add(made[i]); }
             }
-            return mesh;
+            return all;
+        }
+
+        // ---- where painted corners lie on the picture: x = metres around, from the top, so that the seam is under the belly; y = metres along, more towards the
+        // aircraft's nose. A sheet has its true width where it is widest and runs together from there, as the panels of a real tail do.
+
+        int End(int face) { return face + 1 < starts.Count ? starts[face + 1] : points.Count; }
+
+        void Measure(bool turned)
+        {
+            var faces = new Dictionary<int, List<int>>();
+            for (int f = 0; f < starts.Count; f++)
+            {
+                if (paints[f] == 1) Alone(f);
+                if (paints[f] < 2) continue;
+                List<int> of; if (!faces.TryGetValue(paints[f], out of)) faces[paints[f]] = of = new List<int>(); of.Add(f);
+            }
+            foreach (var s in faces) Spread(s.Value, s.Key, true);            // first find the widest of those that belong together
+            foreach (var s in faces) Spread(s.Value, s.Key, false);
+            if (turned) for (int f = 0; f < starts.Count; f++) if (paints[f] > 0) for (int i = starts[f]; i < End(f); i++) spots[i] = new Vector2(spots[i].x, -spots[i].y);
+        }
+
+        static float FromTop(Vector3 p) { return Mathf.Atan2(-p.x, p.y); }     // grows with the angle of At()
+        static float Out(Vector3 p) { return new Vector2(p.x, p.y).magnitude; }
+
+        // a small flat face: laid down as it is
+        void Alone(int f)
+        {
+            int a = starts[f], b = End(f); Vector3 n = Vector3.zero, middle = Vector3.zero; for (int i = a; i < b; i++) middle += points[i] / (b - a);
+            for (int i = a + 1; i < b - 1; i++) n += Vector3.Cross(points[i] - points[a], points[i + 1] - points[a]);
+            n = n.magnitude > 1e-12f ? n / n.magnitude : Vector3.up; Vector3 up = Mathf.Abs(n.z) < .8f ? Vector3.forward : Vector3.up; up = (up - n * Vector3.Dot(up, n)).normalized; Vector3 side = Vector3.Cross(up, n);
+            float u = FromTop(middle) * Out(middle); for (int i = a; i < b; i++) spots[i] = new Vector2(u + Vector3.Dot(points[i] - middle, side), middle.z + Vector3.Dot(points[i] - middle, up));
+        }
+
+        void Spread(List<int> faces, int sheet, bool look)
+        {
+            int n = 0, m = 0; foreach (int f in faces) for (int i = starts[f]; i < End(f); i++) { n = Mathf.Max(n, (int)spots[i].x + 1); m = Mathf.Max(m, (int)spots[i].y + 1); }
+            var at = new Vector3[n, m]; var known = new bool[n, m];
+            foreach (int f in faces) for (int i = starts[f]; i < End(f); i++) { int r = (int)spots[i].x, c = (int)spots[i].y; at[r, c] = points[i]; known[r, c] = true; }
+            for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) if (!known[i, j]) at[i, j] = at[i, j > 0 ? j - 1 : 1];       // the tip of a cone
+            // the widest row, how far each row is from the first along the skin, and how far forward it lies
+            int wide = 0; float most = -1; var along = new float[n]; var ahead = new float[n]; var around = new float[m];
+            for (int i = 0; i < n; i++)
+            {
+                float w = 0; for (int j = 1; j < m; j++) w += (at[i, j] - at[i, j - 1]).magnitude; if (w > most + 1e-4f) { most = w; wide = i; }
+                for (int j = 0; j < m; j++) { ahead[i] += at[i, j].z / m; if (i > 0) along[i] += (at[i, j] - at[i - 1, j]).magnitude / m; } if (i > 0) along[i] += along[i - 1];
+            }
+            float way = (wide < n - 1 ? ahead[n - 1] - ahead[wide] : ahead[wide] - ahead[0]) < 0 ? -1 : 1, turn = 0, first = 0, mean = 0; int top = 0;
+            for (int j = 0; j < m; j++)
+            {
+                Vector3 p = at[wide, j]; mean += Out(p) / m; if (Mathf.Abs(FromTop(p)) < Mathf.Abs(FromTop(at[wide, top]))) top = j; if (j == 0) continue;
+                around[j] = around[j - 1] + (p - at[wide, j - 1]).magnitude; turn += Mathf.DeltaAngle(FromTop(at[wide, j - 1]) * Mathf.Rad2Deg, FromTop(p) * Mathf.Rad2Deg);
+            }
+            bool round = Mathf.Abs(turn) > 300; float side = turn < 0 ? -1 : 1;
+            if (round) first = side * FromTop(at[wide, top]) * Out(at[wide, top]) - around[top];
+            else { Vector3 middle = Vector3.zero; for (int j = 0; j < m; j++) middle += at[wide, j] / m; first = side * FromTop(middle) * mean - most / 2; }
+            Girth like; if (likes.TryGetValue(sheet, out like))
+            {
+                if (look) { if (most > like.most + 1e-4f) { like.most = most; like.around = around; like.first = first; like.side = side; like.round = round; } }
+                else { most = like.most; around = like.around; first = like.first; side = like.side; round = like.round; }
+            }
+            if (look) return;
+            Vector2 at0; float across = 0, start = ahead[wide]; if (placed.TryGetValue(sheet, out at0)) { across = at0.x; start = at0.y; }
+            foreach (int f in faces)
+            {
+                // round the axis: what lies past the belly belongs to the other side
+                int a = starts[f], b = End(f); float x = 0, shift = 0; for (int i = a; i < b; i++) x += (first + around[(int)spots[i].y]) / (b - a); if (round) shift = x > most / 2 ? -most : x < -most / 2 ? most : 0;
+                for (int i = a; i < b; i++) { int r = (int)spots[i].x; spots[i] = new Vector2(across + side * (first + around[(int)spots[i].y] + shift), start + way * (along[r] - along[wide])); }
+            }
         }
 
         /// <summary>Triangles for an outline with hollows: cuts off one corner after the other that has no other corner in it.</summary>

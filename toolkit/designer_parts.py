@@ -24,10 +24,10 @@ def frame(out):
     from propkit import start, radial_mat, Mesh, empty, hull, finish, animate
     root, mat = start('engine_design'); radial = radial_mat('kerbach_radial', 'KSP/Specular'); blur = radial_mat('kerbach_blur', 'KSP/Alpha/Translucent')
     def grain(name, m, parent): k = Mesh(0); k.box('iron', 0, .05, 90, (.02, .02, .02), .002); return k.obj(name, m, parent)
-    for n in ('Core', 'Bare', 'Cowl'): grain(n, mat, root)
+    for n in ('Core', 'Bare', 'Cowl', 'Skin'): grain(n, mat, root)
     grain('Cylinders', radial, root); hold = empty('PropAnim', parent=root)
     for n in ('', '2'):
-        spin = empty('PropSpin'+n, parent=hold); grain('Hub'+n, mat, spin); grain('Blades'+n, radial, spin); grain('Blur'+n, blur, spin)
+        spin = empty('PropSpin'+n, parent=hold); grain('Hub'+n, mat, spin); grain('SpinSkin'+n, mat, spin); grain('Blades'+n, radial, spin); grain('Blur'+n, blur, spin)
     hull(root, 'Hull', [(-.5, .3), (0, .3)], 0, 12); empty('exhaustTransform', (0, 0, 0), 180, root)
     f = f'{out}/engine_design.mu'; finish(root, 0, f, 0); animate(f, 'design')
 

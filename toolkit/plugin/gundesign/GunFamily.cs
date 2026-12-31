@@ -169,7 +169,7 @@ namespace KerbachEngineering.Design
             string[] says = { "forward", "by hand", "by hand", null, null };
             one.rows.Add(Pick("mount", "Mount", GunDesign.Mounts.Select((m, i) => { string why = d.Why(m); return new Option(m, titles[i], why != null ? d.Stuck(m) : says[i] ?? "from " + Cm(d.Need(m)), Lock(m)) { why = why }; }).ToArray()));
             if (!d.Turns) { one.rows.Add(Say("Aim", "The guns point straight ahead, the pilot aims the aircraft")); one.rows.Add(Say("Strength", "<b>" + N(f.hits, "#,0") + "</b> hit points"));
-                if (f.frame >= 1) one.rows.Add(Say("Airframe", "<b>" + Kg(f.frame) + "</b> of the weight is structure to stand the recoil" + (d.muz == "brake" ? "" : ", a muzzle brake cuts it"))); return tabs; }
+                if (f.frame >= 1) one.rows.Add(Say("Airframe", "<b>" + Kg(f.frame) + "</b> of the weight is mount and stronger airframe" + (d.muz == "brake" ? "" : ", a muzzle brake cuts it"))); return tabs; }
             float least = Mathf.Round(d.Need(d.mount) * 100), largest = GunDesign.LargestRing * 100; string size = d.mount == "ball" ? "Ball size" : "Ring size";
             if (!d.Ringed) one.rows.Add(Say("Ball size", "<b>" + Cm(d.Need("sock")) + "</b>, just around the guns"));
             else if (least >= largest) one.rows.Add(Say(size, "<b>" + Cm(d.ring) + "</b>, the largest there is, and these guns need all of it"));

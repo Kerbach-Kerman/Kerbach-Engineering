@@ -21,6 +21,7 @@ namespace KerbachEngineering.Design
 
         public void Bend(PartMesh mesh)
         {
+            if (mesh.paint != null) Bend(mesh.paint);
             const float h = .003f;
             for (int i = 0; i < mesh.vertices.Count; i++)
             {
