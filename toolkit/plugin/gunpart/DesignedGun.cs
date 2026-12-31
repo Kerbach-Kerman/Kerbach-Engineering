@@ -62,6 +62,7 @@ namespace KerbachEngineering
         public override void OnStartFinished(StartState state)
         {
             After(Weapon);
+            if (HighLogic.LoadedSceneIsFlight && Weapon != null) blast = new Blast(part, Weapon, made.cal, made.muz == "brake");
             if (HighLogic.LoadedSceneIsEditor) StartCoroutine(Again());
         }
 
@@ -70,7 +71,25 @@ namespace KerbachEngineering
         /// <summary>Rounds a minute of all barrels, as designed.</summary>
         public float Rate { get { return Figures.rate; } }
 
-        void OnDestroy() { if (hears) GameEvents.onEditorShipModified.Remove(Rehang); if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); foreach (Mesh one in filled.Values) if (one != null) Destroy(one); }
+        void OnDestroy() { if (blast != null) blast.Gone(); if (hears) GameEvents.onEditorShipModified.Remove(Rehang); if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); foreach (Mesh one in filled.Values) if (one != null) Destroy(one); }
+
+        // ---- a shot: flash, smoke, and from 34 mm on the barrels run back in their cradles
+
+        Blast blast; float ran = -9; bool away; readonly List<Vector3> moved = new List<Vector3>();
+
+        void LateUpdate()
+        {
+            if (blast == null) return;
+            if (blast.Fired()) ran = Time.time;
+            float far = made.Recoil; if (far <= 0 || !away && ran < 0) return;
+            // back in three hundredths of a second, home again in at most .7, sooner if the next shot is due
+            float t = Time.time - ran, home = Mathf.Min(.25f + 4 * made.cal / 1000, 45 * made.Guns / Mathf.Max(1, Figures.rate)), at = t < .03f ? t / .03f : 1 - Mathf.SmoothStep(0, 1, (t - .03f) / home); bool done = t > home + .03f;
+            Mesh one = made.Turns ? Filled("Bare") : mesh; PartMesh rest = made.Turns ? turret == null ? null : turret.guns : model.mesh; if (done) ran = -9; if (one == null || rest == null) return;
+            int from = made.Turns ? turret.slides : model.slides, to = made.Turns ? turret.slid : model.slid; Vector3 step = new Vector3(0, 0, (made.Turns ? -1 : 1) * (done ? 0 : at * far));
+            if (moved.Count != rest.vertices.Count) { moved.Clear(); moved.AddRange(rest.vertices); one.MarkDynamic(); }
+            for (int i = from; i < to; i++) moved[i] = rest.vertices[i] + step;
+            one.SetVertices(moved); away = !done;
+        }
 
         /// <summary>From the window: another design of the same era. Symmetry copies follow.</summary>
         public void Take(string wanted, bool lead = true)

@@ -75,20 +75,20 @@ namespace KerbachEngineering
             part.CoMOffset = new Vector3(0, shape.H * .6f, 0);
         }
 
-        // ---- an open ring's seat is upright on top of an aircraft, under its belly and on its side
+        // ---- a ball's round window is where its gunner's eyes are, and he hangs lower under a belly. An open ring's seat is upright on top of an aircraft, under its belly and on its side
 
         void Rehang(ShipConstruct craft) { if (craft != null && craft.parts.Contains(part)) Rehang(); }
 
         /// <summary>Looks how the ring is mounted, and builds it anew when that has changed. In the hangar whenever the craft changes, in flight once.</summary>
         bool Rehang()
         {
-            if (made == null || made.mount != "ring" || !made.inside) return false;
+            if (made == null || made.mount != "ring" && made.mount != "ball" || !made.inside) return false;
             // in flight the same rule as in Crew.cs: the back of the control point is up. In the spaceplane hangar craft stand as they fly
             Vector3 top; Transform control = part.vessel != null ? part.vessel.ReferenceTransform : null;
             if (HighLogic.LoadedSceneIsFlight) { if (control == null) return false; top = -control.forward; }
             else top = EditorDriver.editorFacility == EditorFacility.SPH || EditorLogic.RootPart == null ? Vector3.up : -EditorLogic.RootPart.transform.forward;
             Transform root = part.FindModelTransform("turretBase"); if (root == null) return false;
-            float high = Vector3.Dot(part.transform.up, top); RingOn on = high > .7f ? RingOn.Top : high < -.7f ? RingOn.Belly : RingOn.Side; float lean = 0;
+            float high = Vector3.Dot(part.transform.up, top); RingOn on = high > .7f ? RingOn.Top : high < -.7f ? RingOn.Belly : RingOn.Side; float lean = 0; if (made.mount == "ball" && on == RingOn.Side) on = RingOn.Top;
             if (on == RingOn.Side) { Vector3 flat = root.InverseTransformDirection(top); lean = Mathf.Round(Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg); }
             if ((int)on == ringOn && Mathf.Abs(Mathf.DeltaAngle(lean, ringLean)) < 1.5f) return false;
             ringOn = (int)on; ringLean = lean; ShowTurret(made); part.ResetModelRenderersCache(); return true;

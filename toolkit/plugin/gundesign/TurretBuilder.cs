@@ -13,6 +13,7 @@ namespace KerbachEngineering.Design
     public class TurretModel
     {
         public PartMesh ring, shell, glass, guns; public bool shellTilts, sideways;            // sideways: it aims out of its foot (ball mount)
+        public int slides, slid;        // guns: these corners are the barrels, which run back at a shot
         public Vector3 pivot, eyes, mate; public float spot, least, most, yaw;                    // spot: radius that a fairing must end at, 0 = none; aim in degrees; eyes: the gunner's, from the ring's middle (dome) or the pivot (ball); mate: the loader's, zero = none
         public List<Vector3> muzzles, ejects;
         /// <summary>Corners of the closed shapes for collisions; which = 0 ring, 1 shell, 2 guns.</summary>
@@ -29,13 +30,13 @@ namespace KerbachEngineering.Design
     /// <summary>The measures of a mount, m. The drawing in the window and the model both use them.</summary>
     public class TurretShape
     {
-        public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek, wall; public Vector3 eyes, hung, mate; public bool glazed;       // eyes: the gunner's, from the middle of the ring; hung: the same under a belly, where his head points towards the aircraft; mate: the loader's
+        public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek, wall, seat, port; public float look; public Vector3 eyes, hung, mate; public bool glazed;       // seat: how far the gunner sits to the right of the middle; port: radius of a ball's round window, before his face; eyes: the gunner's, from the middle of the ring; hung: the same under a belly, where his head points towards the aircraft; mate: the loader's
         public TurretShape(GunDesign d) : this(d, RingOn.Top) { }        // the test plugin makes one with the design alone
         public TurretShape(GunDesign d, RingOn on)
         {
             float k = d.Scale, top = d.Body.top * k + (d.feed == "drum" ? d.DrumHigh * .92f : d.Atop), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Reach;
             stack = (d.ny - 1) * d.gy / 2; above = stack + top; low = stack + under; bool between = d.Astride; glazed = d.Closed && d.inside;
-            R = d.mount == "sock" ? d.Need("sock") / 2 : d.ring / 2; left = d.Closed && d.inside && !between && !d.Loader ? GunDesign.Person / 2 : 0;
+            R = d.mount == "sock" ? d.Need("sock") / 2 : d.ring / 2; float way = d.Sits == "right" ? -1 : 1; left = d.Closed && d.inside && !between && !d.Loader ? way * GunDesign.Person / 2 : 0; seat = d.Closed && d.inside && !between ? way * (GunDesign.Person + d.Wide) / 2 - left : 0;
             float barrel = d.JacketRadius;
             if (d.mount == "sock") { H = .36f * R; P = d.Front + .25f * R; slot = barrel; return; }
             if (d.mount == "ring") { back = body * .42f; P = d.Length - back; ahead = R * .62f; H = .20f + low; half = d.Wide / 2;
@@ -47,8 +48,8 @@ namespace KerbachEngineering.Design
                 if (d.inside && on == RingOn.Side) { eyes = new Vector3(0, .31f, 0); H = Mathf.Max(H, .58f + low); ahead = R - .07f; }
                 return; }
             // the loader: across the guns from the gunner, or behind him
-            if (d.Loader) mate = between ? new Vector3(0, 0, -Mathf.Min(.56f, R - .27f)) : new Vector3(-(GunDesign.Person + d.Wide) / 2, 0, 0);
-            float far = left + half, reach = d.mount == "ball" ? .90f : .86f;
+            if (d.Loader) mate = between ? new Vector3(0, 0, -Mathf.Min(.56f, R - .27f)) : new Vector3(-seat, 0, 0);
+            float far = Mathf.Abs(left) + half, reach = d.mount == "ball" ? .90f : .86f;
             back = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(.0004f, reach * reach * R * R - far * far - (d.mount == "ball" ? Mathf.Pow(Mathf.Max(above, low), 2) : 0))), .02f, body * .5f); P = d.Length - back;
             // short guns in a wide turret stand further forward, so that they never fire inside it
             if (P < R + .10f) { P = R + .10f; back = d.Length - P; }
@@ -56,7 +57,7 @@ namespace KerbachEngineering.Design
             if (d.mount == "dome")
             {
                 float corner = Mathf.Sqrt(back * back + far * far) / R; H = .06f + R * .09f + stack + Mathf.Max(barrel + .015f, front > Mathf.Sqrt(Mathf.Max(0, R * R - far * far)) - .03f ? under + .01f : 0);
-                roof = Mathf.Max(H + above + .05f, (H + above + back * .1f + .03f) / Bow(Mathf.Min(corner, .96f)), d.inside ? Mathf.Max(H + .30f, .44f) : 0);
+                roof = Mathf.Max(H + above + .05f, (H + above + back * .1f + .03f) / Bow(Mathf.Min(corner, .96f)), d.inside ? Mathf.Max(H + .30f, Mathf.Min(.75f, .37f / (Mathf.Max(.5f, Bow(Mathf.Min(.95f, (Mathf.Abs(seat) + .10f) / R))) - Sill))) : 0);        // the gunner looks out over the sill (User, 2026-12-31: he needs to be able to aim)
                 bool thick = new Vector2(front, above - stack).magnitude > Mathf.Min(roof - H - stack, Mathf.Sqrt(Mathf.Max(0, R * R - far * far))) - .02f;
                 slot = (thick ? d.feed == "drum" ? Mathf.Max(wide, d.DrumWide / 2) : wide : barrel) + .012f;
             }
@@ -65,13 +66,18 @@ namespace KerbachEngineering.Design
                 float surface = Mathf.Sqrt(Mathf.Max(.01f, R * R - far * far)); cheek = front > surface - .03f ? new Vector2(wide, Mathf.Max(top, under)).magnitude + .008f : barrel * 1.25f + .012f;
                 this.half = Mathf.Clamp(Mathf.Max(far + .015f, .733f * R, d.Loader && !between ? half + GunDesign.Person * .9f : 0), .3f * R, .96f * R); H = Mathf.Max(.215f * R, stack + cheek + .05f); ahead = Mathf.Max(surface, front) + .035f;
                 // with a gunner it stands so high that all of him is above the aircraft's skin
-                if (d.inside) { H = Mathf.Max(H, .36f); float side = d.Astride ? 0 : (GunDesign.Person + d.Wide) / 2 - left; eyes = new Vector3(side, H + Mathf.Clamp(Sits - H, 0, .97f * R - .25f), -.05f); hung = new Vector3(side, H - Mathf.Clamp(H - .25f, .03f, .15f), -.05f); mate.y = eyes.y; mate.z -= .05f; }
+                if (d.inside) { H = Mathf.Max(H, .36f); eyes = new Vector3(seat, H + Mathf.Clamp(Sits - H, 0, .97f * R - .25f), -.05f); hung = new Vector3(seat, H - Mathf.Clamp(H - .25f, .03f, .15f), -.05f); mate.y = eyes.y; mate.z -= .05f;
+                    // the window stands before his eyes, as large as the guns beside it leave room for
+                    float up = on == RingOn.Belly ? hung.y - H : eyes.y - H, near = 9; for (int i = 0; i < d.nx; i++) for (int j = 0; j < d.ny; j++) near = Mathf.Min(near, new Vector2(-left + d.Place(i) - seat, -stack + j * d.gy - up).magnitude);
+                    port = Mathf.Max(.10f, Mathf.Min(Mathf.Min(.36f * R, .94f * R - new Vector2(seat, up).magnitude), Mathf.Min((this.half - Mathf.Abs(seat)) / .9f - .02f, near - cheek - .036f))); look = up; }
             }
         }
-        /// <summary>How high above the pivot the eyes of a kerbal in a dome are, at a place beside or behind the guns: as high as the roof lets him, at most 10 cm.</summary>
-        public float Under(float x, float z) { return Mathf.Max(.03f, Mathf.Min(H + .10f, roof * Bow(Mathf.Min(.95f, (new Vector2(x, z).magnitude + .10f) / R)) - .30f)); }
+        /// <summary>How high above the pivot the eyes of a kerbal in a dome are, at a place beside or behind the guns: as high as the roof lets him, at most 10 cm or 7 cm over the windows' sill.</summary>
+        public float Under(float x, float z) { return Mathf.Max(.03f, Mathf.Min(Mathf.Max(H + .10f, Sill * roof + .07f), roof * Bow(Mathf.Min(.95f, (new Vector2(x, z).magnitude + .10f) / R)) - .30f)); }
         /// <summary>From a seated kerbal's feet to his eyes, and a finger's width.</summary>
         public const float Sits = .58f;
+        /// <summary>Lower edge of a dome's windows, as a share of its height.</summary>
+        public const float Sill = .36f;
         /// <summary>Height of the dome, as a share of its roof's, at a share of its radius.</summary>
         public static float Bow(float r) { return Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(Mathf.Clamp01(r), 3.3f)), 1 / 3.3f); }
     }
@@ -217,11 +223,11 @@ namespace KerbachEngineering.Design
             float hi = (d.tilt + 4) * Mathf.Deg2Rad; var slots = new List<Prism>(); var guards = new List<Prism>();
             for (int i = 0; i < d.nx; i++)
             {
-                float x = -s.left + (i - (d.nx - 1) / 2f) * d.gx, low = Mathf.Max(.05f, s.H - s.stack - Mathf.Tan(8 * Mathf.Deg2Rad) * R - (s.slot > d.HalfWidth ? Mathf.Max(s.low - s.stack, d.JacketRadius) : d.JacketRadius) - .01f), behind = Mathf.Max(-R * .45f, (top - s.H) / Mathf.Tan(hi) - (s.above + .012f) / Mathf.Sin(hi));
+                float x = -s.left + d.Place(i), low = Mathf.Max(.05f, s.H - s.stack - Mathf.Tan(8 * Mathf.Deg2Rad) * R - (s.slot > d.HalfWidth ? Mathf.Max(s.low - s.stack, d.JacketRadius) : d.JacketRadius) - .01f), behind = Mathf.Max(-R * .45f, (top - s.H) / Mathf.Tan(hi) - (s.above + .012f) / Mathf.Sin(hi));
                 slots.Add(Slot(x, s.slot, low, behind)); guards.Add(Slot(x, s.slot + .024f, low - .024f, behind - .024f));
             }
             // windows: sectors with a post between two of them, one row on the wall and a round one in the roof
-            int count = R < .36f ? 6 : R < .62f ? 8 : R < .85f ? 10 : 12; float sector = 360f / count, post = Mathf.Rad2Deg * .017f / R, sill = Mathf.Max(.36f, (Rim + .055f) / top); bool two = R > .62f;
+            int count = R < .36f ? 6 : R < .62f ? 8 : R < .85f ? 10 : 12; float sector = 360f / count, post = Mathf.Rad2Deg * .017f / R, sill = Mathf.Max(TurretShape.Sill, (Rim + .055f) / top); bool two = R > .62f;
             var rows = new List<Vector2>(); foreach (float r in new[] { 0, .10f, .26f, .42f, .50f, .62f, .74f, .84f, .91f, .955f }) rows.Add(new Vector2(r * R, TurretShape.Bow(r) * top));
             Func<float, float> at = h => R * Mathf.Pow(Mathf.Max(0, 1 - Mathf.Pow(h, 3.3f)), 1 / 3.3f);
             foreach (float h in new[] { .5f, sill }.Where(h => h >= sill).Distinct()) rows.Add(new Vector2(at(h), h * top)); foreach (float h in new[] { .5f, 0 }) rows.Add(new Vector2(at(Mathf.Lerp(.03f / top, sill, h)), Mathf.Lerp(.03f, sill * top, h)));
@@ -281,13 +287,15 @@ namespace KerbachEngineering.Design
         void Cradle(PartMesh guns)
         {
             var kit = new MeshKit(); float w = d.Wide / 2 + .012f, y = -s.low, k = Mathf.Clamp(d.Scale, .8f, 2.2f), length = Mathf.Min(.22f * k, Mathf.Max(.03f, s.back + .02f)), far = Mathf.Max(length, .15f * k - s.back); Func<float, float, float, Vector3> at = (x, h, z) => new Vector3(x - s.left, h, z);
-            Box(kit, "iron2", at(-w, y - .014f, -.022f * k), at(w, y - .001f, .022f * k));
+            float gap = d.Astride ? d.Place(d.nx / 2) - d.HalfWidth - .012f : 0;       // no bar through the gunner between them
+            Action<float, float, float> bar = (h0, h1, deep) => { if (gap <= 0) { Box(kit, "iron2", at(-w, h0, -deep), at(w, h1, deep)); return; } foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(Mathf.Min(q * gap, q * w), h0, -deep), at(Mathf.Max(q * gap, q * w), h1, deep)); };
+            bar(y - .014f, y - .001f, .022f * k);
             foreach (int q in new[] { -1, 1 }) { float x = q * (w - .004f); Box(kit, "iron2", at(x - .004f, y - .014f, -.022f * k), at(x + .004f, .018f * k, .022f * k)); }
-            for (int i = 0; i < d.nx; i++) { float x = (i - (d.nx - 1) / 2f) * d.gx, h = d.HalfWidth * .5f; foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(x + q * h - .006f, y - .008f, -length), at(x + q * h + .006f, y + .002f, far)); }
+            for (int i = 0; i < d.nx; i++) { float x = d.Place(i), h = d.HalfWidth * .5f; foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(x + q * h - .006f, y - .008f, -length), at(x + q * h + .006f, y + .002f, far)); }
             if (d.ny > 1) foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(q * w - .004f, -s.stack, -.016f * k), at(q * w + .004f, s.stack + .02f, .016f * k));
-            if (d.ny > 1) for (int j = 1; j < d.ny; j++) { float h = -s.low + j * d.gy; Box(kit, "iron2", at(-w, h - .012f, -.016f * k), at(w, h - .002f, .016f * k)); }
+            if (d.ny > 1) for (int j = 1; j < d.ny; j++) { float h = -s.low + j * d.gy; bar(h - .012f, h - .002f, .016f * k); }
             // a sight in front of the gunner, or grips behind the guns of an open ring
-            if (s.glazed) { float x = d.Astride ? 0 : -s.left + (GunDesign.Person + d.Wide) / 2, z = Mathf.Min(.26f, s.R * .5f), h = d.mount == "ball" ? .0f : .07f; Box(kit, "iron2", new Vector3(x - .045f, h - .09f, z - .03f), new Vector3(x + .045f, h - .02f, z + .03f)); foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", new Vector3(x + q * .045f - .004f, h - .02f, z - .004f), new Vector3(x + q * .045f + .004f, h + .06f, z + .004f)); Box(kit, "iron2", new Vector3(x - .049f, h + .06f, z - .004f), new Vector3(x + .049f, h + .068f, z + .004f)); }
+            if (s.glazed) { float x = s.seat, z = Mathf.Min(.26f, s.R * .5f), h = d.mount == "ball" ? s.look - .02f : .07f; Box(kit, "iron2", new Vector3(x - .045f, h - .09f, z - .03f), new Vector3(x + .045f, h - .02f, z + .03f)); foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", new Vector3(x + q * .045f - .004f, h - .02f, z - .004f), new Vector3(x + q * .045f + .004f, h + .06f, z + .004f)); Box(kit, "iron2", new Vector3(x - .049f, h + .06f, z - .004f), new Vector3(x + .049f, h + .068f, z + .004f)); }
             if (d.mount == "ring") { Box(kit, "iron2", at(-w * .7f, -s.stack - .02f, -s.back - .030f), at(w * .7f, -s.stack + .01f, -s.back)); foreach (int q in new[] { -1, 1 }) Box(kit, "iron2", at(q * w * .6f - .013f, -s.stack - .09f, -s.back - .055f), at(q * w * .6f + .013f, -s.stack + .05f, -s.back - .028f)); }
             PartMesh more = Ready(kit); int first = guns.vertices.Count; guns.vertices.AddRange(more.vertices); guns.normals.AddRange(more.normals); guns.uv.AddRange(more.uv); guns.triangles.AddRange(more.triangles.Select(i => i + first));
         }
@@ -295,13 +303,14 @@ namespace KerbachEngineering.Design
         // ---- ball
         void Ball()
         {
-            float R = s.R, half = s.half, lat = Mathf.Asin(half / R), eye = d.Astride ? 0 : -s.left + (GunDesign.Person + d.Wide) / 2; var guards = new List<Prism>(); var cuts = new List<Prism>();
-            float r = Mathf.Min(.38f * R, d.Astride ? (d.gx - 2 * s.cheek) / 2 - .02f : .38f * R); eye = Mathf.Clamp(eye, -half + r * .9f + .02f, half - r * .9f - .02f); Prism front = Tunnel(eye, 0, r, 16);
+            float R = s.R, half = s.half, lat = Mathf.Asin(half / R), eye = s.seat, look = s.look, r = s.port; var guards = new List<Prism>(); var cuts = new List<Prism>();
+            Prism front = Tunnel(eye, look, r, 16);
             foreach (float x in Rows()) for (int j = 0; j < d.ny; j++) guards.Add(Tunnel(x, -s.stack + j * d.gy, s.cheek + .014f, 12));
             if (s.glazed) { cuts.Add(front); cuts.AddRange(guards); }
             // windows, two by two, as in the Sperry but larger, so that the gunner shows (User, 2026-12-31): from and to in degrees round the ball (0 = ahead, 90 = away from the aircraft), and sideways as shares of the way to the flat side
-            var panes = new[] { new[] { 30, 56, .08f, .57f }, new[] { 62, 100, .08f, .57f }, new[] { 106, 142, .08f, .57f }, new[] { 20, 56, .63f, .90f }, new[] { 62, 100, .63f, .90f }, new[] { 106, 142, .63f, .90f }, new[] { -32, 14, .63f, .90f } };
-            var turns = new SortedList<float, bool>(); foreach (float[] q in panes) { turns[q[0]] = true; turns[q[1]] = true; } turns[-180] = true; turns[180] = true;
+            float over = Mathf.Asin(Mathf.Clamp((look + r + .03f) / Mathf.Sqrt(R * R - eye * eye), -1, 1)) * Mathf.Rad2Deg + 2, row = Mathf.Clamp(over, 30, 56);        // the lowest row starts above the round window
+            var panes = new[] { new[] { row > 50 ? 200 : row, row > 50 ? 201 : 56, .08f, .57f }, new[] { Mathf.Max(62, over), 100, .08f, .57f }, new[] { 106, 142, .08f, .57f }, new[] { row > 50 ? 200 : row, row > 50 ? 201 : 56, .63f, .90f }, new[] { Mathf.Max(62, over), 100, .63f, .90f }, new[] { 106, 142, .63f, .90f }, new[] { -32, 14, .63f, .90f } };
+            var turns = new SortedList<float, bool>(); foreach (float[] q in panes.Where(q => q[0] < 180)) { turns[q[0]] = true; turns[q[1]] = true; } turns[-180] = true; turns[180] = true;
             List<float> T = Fine(turns.Keys.ToList(), 9), A = Fine(new List<float> { -1, -.9f, -.63f, -.57f, -.08f, .08f, .57f, .63f, .9f, 1 }, 9 / (lat * Mathf.Rad2Deg));
             Func<Vector3, Stuff> kind = p =>
             {
@@ -321,12 +330,12 @@ namespace KerbachEngineering.Design
             }
             if (s.glazed)                                       // the frame of the round window, standing a little proud
             {
-                const int n = 32; Func<int, float, float, Vector3> f = (i, k, proud) => { float a = 2 * Mathf.PI * i / n, x = eye + k * Mathf.Cos(a), y = k * Mathf.Sin(a); return new Vector3(x, y, Mathf.Sqrt(Mathf.Max(0, R * R - x * x - y * y)) + proud); };
+                const int n = 32; Func<int, float, float, Vector3> f = (i, k, proud) => { float a = 2 * Mathf.PI * i / n, x = eye + k * Mathf.Cos(a), y = look + k * Mathf.Sin(a); return new Vector3(x, y, Mathf.Sqrt(Mathf.Max(0, R * R - x * x - y * y)) + proud); };
                 float[] k0 = { r + .024f, r + .021f, r + .001f, r - .002f }, u0 = { -.004f, .008f, .008f, -Deep };
                 for (int i = 0; i < n; i++)
                 {
                     if (guards.Any(g => g.Has(f(i, r + .01f, 0)) || g.Has(f(i + 1, r + .01f, 0)))) continue;
-                    for (int j = 0; j < 3; j++) { Vector3 c = f(i, k0[j], 0) - new Vector3(eye, 0, 0); c.z = 0; Plain(shell, "metal", j == 0 ? c : j == 1 ? Vector3.forward : -c, f(i, k0[j], u0[j]), f(i, k0[j + 1], u0[j + 1]), f(i + 1, k0[j + 1], u0[j + 1]), f(i + 1, k0[j], u0[j])); }
+                    for (int j = 0; j < 3; j++) { Vector3 c = f(i, k0[j], 0) - new Vector3(eye, look, 0); c.z = 0; Plain(shell, "metal", j == 0 ? c : j == 1 ? Vector3.forward : -c, f(i, k0[j], u0[j]), f(i, k0[j + 1], u0[j + 1]), f(i + 1, k0[j + 1], u0[j + 1]), f(i + 1, k0[j], u0[j])); }
                 }
             }
             float bore = d.JacketRadius;
@@ -338,7 +347,7 @@ namespace KerbachEngineering.Design
             m.hulls.Add(new KeyValuePair<int, Vector3[]>(1, (from t in Enumerable.Range(0, 12) from a in new[] { -1, -.45f, .45f, 1 } select at(t * 30, a)).ToArray()));
             Skirt(R, half); m.shellTilts = true;
         }
-        IEnumerable<float> Rows() { return Enumerable.Range(0, d.nx).Select(i => -s.left + (i - (d.nx - 1) / 2f) * d.gx); }
+        IEnumerable<float> Rows() { return Enumerable.Range(0, d.nx).Select(i => -s.left + d.Place(i)); }
         static List<float> Fine(List<float> f, float step) { var o = new List<float>(); for (int i = 0; i < f.Count - 1; i++) { int n = Mathf.Max(1, Mathf.CeilToInt((f[i + 1] - f[i]) / step - .01f)); for (int j = 0; j < n; j++) o.Add(Mathf.Lerp(f[i], f[i + 1], j / (float)n)); } o.Add(f[f.Count - 1]); return o; }
 
         /// <summary>Round the ball a low collar on the aircraft's skin, and over each pivot the closed cover of the finished ball turret. Both turn, but don't tilt.</summary>
@@ -453,13 +462,13 @@ namespace KerbachEngineering.Design
         public static TurretModel Build(GunDesign d, RingOn on = RingOn.Top, float topAt = 0)
         {
             var b = new TurretBuilder(d, on, topAt); TurretShape s = b.s; TurretModel m = b.m; float middle = d.Length - (d.Body.rear - (d.Body.feedFrom + d.Body.feedTo) / 2) * d.Scale, z = s.P - middle;
-            float room = !d.Closed ? 1 : Mathf.Sqrt(Mathf.Max(0, Mathf.Pow(.93f * s.R, 2) - z * z)) - s.left - d.Wide / 2 - .02f; if (d.mount == "ball") room = Mathf.Min(room, s.half - s.left - d.Wide / 2 - .02f);
-            GunModel guns = GunBuilder.Loose(d, s.P, s.left, room, true); m.guns = guns.mesh; m.muzzles = guns.muzzles; m.ejects = guns.ejects; m.pivot = d.mount == "sock" ? Vector3.zero : new Vector3(0, s.H, d.mount == "ring" ? s.ahead : 0);
+            float room = !d.Closed ? 1 : Mathf.Sqrt(Mathf.Max(0, Mathf.Pow(.93f * s.R, 2) - z * z)) - Mathf.Abs(s.left) - d.Wide / 2 - .02f; if (d.mount == "ball") room = Mathf.Min(room, s.half - Mathf.Abs(s.left) - d.Wide / 2 - .02f);
+            GunModel guns = GunBuilder.Loose(d, s.P, s.left, room, true); m.guns = guns.mesh; m.slides = guns.slides; m.slid = guns.slid; m.muzzles = guns.muzzles; m.ejects = guns.ejects; m.pivot = d.mount == "sock" ? Vector3.zero : new Vector3(0, s.H, d.mount == "ring" ? s.ahead : 0);
             if (d.mount == "dome") b.Dome(); else if (d.mount == "ball") b.Ball(); else if (d.mount == "ring") b.Open(); else b.Sock();
             if (d.mount != "sock") b.Cradle(m.guns);
             m.ring = Ready(b.ring); m.shell = Ready(b.shell); m.glass = Ready(b.glass);
             m.least = d.mount == "ball" ? 0 : d.mount == "ring" ? -10 : d.mount == "sock" ? -d.tilt : -5; m.most = d.tilt; m.yaw = d.mount == "sock" ? 2 * d.tilt : 360;
-            float j = d.JacketRadius * 1.1f; Vector3 c = new Vector3(-s.left, 0, 0), wide = new Vector3((d.nx - 1) * d.gx / 2 + j, s.stack + j, 0); float from = d.mount == "ring" ? s.P - d.Front : s.R * .8f;
+            float j = d.JacketRadius * 1.1f; Vector3 c = new Vector3(-s.left, 0, 0), wide = new Vector3(d.Place(d.nx - 1) + j, s.stack + j, 0); float from = d.mount == "ring" ? s.P - d.Front : s.R * .8f;
             m.hulls.Add(new KeyValuePair<int, Vector3[]>(2, Corners(c, wide, Mathf.Min(from, s.P - .05f), s.P))); if (d.mount == "ring") m.hulls.Add(new KeyValuePair<int, Vector3[]>(2, Corners(c, new Vector3(d.Wide / 2, s.low, 0), -s.back, from)));
             if (d.Crewed)
             {
@@ -473,7 +482,7 @@ namespace KerbachEngineering.Design
                 else if (d.mount == "ring") { m.eyes = b.Seated(m.shell); m.crew = "RingSeat, 0, 0, 0"; }          // a point that stands and turns with his seat
                 else
                 {
-                    float side = d.Astride ? 0 : -(GunDesign.Person + d.Wide) / 2 + s.left, up = s.Under(side, 0), lean = Mathf.Clamp((.78f - s.roof) / .26f, 0, 1) * 45; m.eyes = new Vector3(-side, up, 0);
+                    float side = -s.seat, up = s.Under(side, 0), lean = Mathf.Clamp((.78f - s.roof) / .26f, 0, 1) * 45; m.eyes = new Vector3(-side, up, 0);
                     m.crew = "yawTransform, " + n(side) + ", " + n(up) + ", 0.000||" + n(side) + ", 0.180, 0.050, " + n(lean) + ", -70";
                     if (d.Loader) { m.mate = new Vector3(s.mate.x, s.Under(s.mate.x, s.mate.z), s.mate.z); m.crew += ";yawTransform, " + n(-s.mate.x) + ", " + n(m.mate.y) + ", " + n(s.mate.z) + "||" + n(-s.mate.x) + ", 0.180, " + n(s.mate.z + .05f) + ", " + n(lean) + ", -70"; }
                 }

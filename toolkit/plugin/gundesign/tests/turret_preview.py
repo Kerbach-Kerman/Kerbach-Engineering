@@ -29,7 +29,7 @@ for i, j in enumerate(D):
     turn = M.Rotation(math.radians(yaw), 4, 'Y'); tilt = M.Translation(j['pivot'])@M.Rotation(math.radians(-pitch), 4, 'X'); up = M.Rotation(math.radians(-90), 4, 'X') if j['sideways'] else M.Identity(4)
     for part, (q, mat, own) in enumerate(zip(j['parts'], (domes, domes, pane, guns), (0, j['tilts'], j['tilts'], 1))):
         T = TO@up@(M.Identity(4) if part == 0 and j['sideways'] or part == 1 and j['stands'] else turn)@(tilt if own else M.Identity(4)); N = T.to_3x3()
-        if q['t']: kit.mesh('x', [T@V(v) for v in q['v']], [N@V(n) for n in q['n']], q['uv'], [(a, c, b) for a, b, c in q['t']], mat)
+        if q['t']: kit.mesh('x', [T@V(v) for v in q['v']], [N@V(n) for n in q['n']], q['uv'], [(a, c, b) for a, b, c in q['t'] if len({a, b, c}) == 3], mat)
     if j['crew'] and os.environ.get('MAN'): head(TO@(M.Identity(4) if j['stands'] else turn)@(tilt if j['tilts'] else M.Identity(4))@M.Translation(j['eyes'])@Quaternion(j['seat']).to_matrix().to_4x4()); any(j['mate']) and head(TO@turn@(tilt if j['tilts'] else M.Identity(4))@M.Translation(j['mate']))
     box = [o for o in bpy.data.objects if o.type == 'MESH']; on = os.environ.get('ON', '').split(';'); on = on[i] if i < len(on) else ''
     if on: aircraft(on, max(math.hypot(q[0], q[2]) for q in j['parts'][0]['v'] if q[1] < .02)-.004)

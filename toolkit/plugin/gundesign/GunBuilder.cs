@@ -9,7 +9,8 @@ namespace KerbachEngineering.Design
 {
     public class GunModel
     {
-        public PartMesh mesh; public List<Vector3> muzzles = new List<Vector3>(), ejects = new List<Vector3>();
+        public PartMesh mesh; public int slides, slid;        // the corners from "slides" up to "slid" are the barrels, which run back at a shot
+        public List<Vector3> muzzles = new List<Vector3>(), ejects = new List<Vector3>();
         /// <summary>Boxes for collisions: middle and size.</summary>
         public List<Vector3[]> boxes = new List<Vector3[]>();
     }
@@ -17,8 +18,9 @@ namespace KerbachEngineering.Design
     public class GunBuilder
     {
         const float Foot = .034f;                               // from the frame's underside to the lowest gun
-        readonly GunDesign d; readonly GunBody b; readonly float k, front, attach; readonly MeshKit kit = new MeshKit();
+        readonly GunDesign d; readonly GunBody b; readonly float k, front, attach; MeshKit kit = new MeshKit(); readonly MeshKit moving = new MeshKit();        // moving: what runs back at a shot
         float s0, y0; bool lastInRow;                                           // the gun being built: its bore
+        float gear = 9;                                                          // how far the recoil cylinders may stand out ahead of the receiver: in a turret they stay inside
         float room = 1, hang = float.NaN;                                       // in a turret: how far a belt may stand out beside the outermost gun, and how low it may hang
 
         GunBuilder(GunDesign d) { this.d = d; b = d.Body; k = d.Scale; front = d.Front; attach = front + .45f * (b.rear - b.front) * k; }
@@ -79,6 +81,7 @@ namespace KerbachEngineering.Design
 
         void Receiver()
         {
+            if (d.Big) { Breech(); return; }
             float vx0 = b.view[0], vx1 = b.view[1], lo = b.view[2], hi = b.view[3], half = b.view[4]; Func<float, float> u = x => Mathf.Clamp01((x - vx0) / (vx1 - vx0));
             foreach (GunBody.Slab q in b.slabs)
             {
@@ -112,8 +115,84 @@ namespace KerbachEngineering.Design
         float Thin { get { return .0090f * Mathf.Pow(d.cal / 7.7f, .78f); } }
         float Bore { get { return d.cal / 2000; } }
 
+        // ---- from 34 mm on a gun is built like artillery (User, 2026-12-31: "They shouldnt have the same cooling jacket looks"): a stepped barrel that runs back in a cradle,
+        // two recoil cylinders below it, a breech block with a sliding wedge. The outside measures stay those of GunBody, so nothing around the gun moves
+        void Ring(string art, float x, float wide, float inner, float r) { Tube(art, new[] { x, inner, x + .0005f, r, x + wide, r, x + wide + .0005f, inner }, 12); }
+        void Slide(Action what) { MeshKit still = kit; kit = moving; what(); kit = still; }
+
+        void Cannon()
+        {
+            float r = Thin, c = d.cal / 1000, f = front, end = front + .55f * (b.rear - b.front) * k, fit = d.HalfWidth * .98f;
+            Slide(() =>
+            {
+                float start = 0;
+                if (d.muz == "brake")
+                {
+                    // two baffles with open sides between them
+                    float a = 2.0f * r, l = Mathf.Min(4.4f * c, f * .24f), w = l / 8; Cap("disc", 0, r * 1.3f, true, 12, 0, 0, Mathf.Min(.49f, .21f * r * 1.3f / Bore));
+                    Tube("t_dark", new[] { 0, r * 1.3f, w * .5f, a * .90f, w * 1.6f, a, w * 2.4f, a * .97f, w * 2.7f, r * 1.15f, w * 4.3f, r * 1.15f, w * 4.4f, a * .88f, w * 5.2f, a, w * 6.2f, a * .97f, w * 7, r * 1.25f, l, r * 1.1f }, 14);
+                    foreach (int q in new[] { -1, 1 }) Box("dark", w * 2.3f, w * 4.6f, s0 - r * .75f, s0 + r * .75f, y0 + (q < 0 ? -a * .92f : r * .9f), y0 + (q < 0 ? -r * .9f : a * .92f), "fk");
+                    start = l;
+                }
+                else if (d.muz == "cone")
+                {
+                    float a = 1.8f * r, l = Mathf.Min(2.6f * c, f * .2f); Tube("t_dark", new[] { 0, a, l * .5f, r * 1.35f, l, r * 1.12f }, 14); Tube("t_dark", new[] { l * .7f, Bore, 0, a * .93f }, 14); Tube("t_steel", new[] { 0, a * .93f, .0004f, a }, 14); start = l;
+                }
+                else if (d.muz == "boost")
+                {
+                    float a = 2.0f * r, l = Mathf.Min(4.2f * c, f * .25f); Cap("disc", 0, r * 1.25f, true, 12, 0, 0, Mathf.Min(.49f, .21f * r * 1.25f / Bore)); Tube("t_cast", new[] { 0, r * 1.25f, l * .2f, r * 1.35f, l * .35f, a, l * .92f, a, l, a * .7f, l + .001f, r }, 14); start = l;
+                }
+                else { Cap("disc", 0, r * 1.22f, true, 12, 0, 0, Mathf.Min(.49f, .21f * r * 1.22f / Bore)); Tube("t_dark", new[] { 0, r * 1.22f, c * .15f, r * 1.32f, c * .8f, r * 1.32f, c * 1.3f, r }, 12); start = c * 1.3f; }
+                if (d.cool == "heavy") Tube("t_dark", new[] { start, r * 1.2f, f * .24f, r * 1.28f, f * .26f, r * 1.6f, f * .55f, r * 1.68f, f * .56f, r * 1.88f, front, r * 1.88f, front + .001f, Mathf.Min(fit * .88f, r * 1.8f), end, Mathf.Min(fit * .88f, r * 1.8f) }, 14);
+                else Tube("t_dark", new[] { start, r, f * .5f, r * 1.18f, f * .51f, r * 1.34f, f * .8f, r * 1.42f, f * .81f, r * 1.55f, end, r * 1.55f }, 14);
+                if (d.cool == "fins")
+                {
+                    const int n = 8; float from = f * .58f, step = f * .38f / n;
+                    for (int i = 0; i < n; i++) { float x = from + i * step; Tube("t_cast", new[] { x, r * 1.35f, x + step * .10f, r * 2.0f, x + step * .48f, r * 2.0f, x + step * .58f, r * 1.35f }, 10); }
+                }
+            });
+            if (d.cool == "jacket")
+            {
+                float x0 = f * .52f; Tube("t_cast", new[] { x0 - .001f, r * 1.2f, x0, r * 1.60f, x0 + r * .5f, r * 1.72f, f, r * 1.75f, f + .001f, r * 1.4f }, 14);
+                foreach (float q in new[] { .55f, .74f, .93f }) { Ring("t_dark", f * q, r * .8f, r * 1.7f, r * 1.88f); Box("steel", f * q + r * .1f, f * q + r * .7f, s0 - r * .3f, s0 + r * .3f, y0 + r * 1.8f, y0 + r * 2.1f, "b"); }
+            }
+            if (d.cool == "water")
+            {
+                float x0 = f * .42f, a = r * 2.3f; Tube("t_cast", new[] { x0 - .001f, r * 1.2f, x0, a * .86f, x0 + r * .5f, a, x0 + (f - x0) * .5f, a, f - r * .5f, a, f, a * .86f, f + .001f, r * 1.4f }, 16);
+                foreach (float q in new[] { .10f, .5f, .86f }) Ring("t_steel", x0 + (f - x0) * q, r * .5f, a * .98f, a * 1.06f);
+                foreach (float q in new[] { .16f, .92f }) { float x = x0 + (f - x0) * q; Box("steel", x, x + r * .9f, s0 - r * .4f, s0 + r * .4f, y0 + a * .95f, y0 + a * 1.22f, "b"); }
+            }
+        }
+
+        void Breech()
+        {
+            float r = Thin, L = (b.rear - b.front) * k, lo = b.under * k, hi = b.top * k, w = d.HalfWidth, under = d.cool == "water" ? 2.5f : 2.0f; Func<float, float> at = q => front + q * L;
+            // the cradle: a trough under the barrel, its cheeks, two straps over the barrel, trunnions
+            Box("cast", front, at(.57f), s0 - w * .80f, s0 + w * .80f, y0 + lo, y0 - r * .9f); foreach (int q in new[] { -1, 1 }) { Box("iron", at(.02f), at(.56f), s0 + (q < 0 ? -w * .96f : w * .72f), s0 + (q < 0 ? -w * .72f : w * .96f), y0 + lo * .55f, y0 + r * .15f); }
+            float strap = Mathf.Min(w * .97f, r * 1.98f); foreach (float x in new[] { .04f, .20f }) Ring("t_steel", at(x), .035f * L, r * 1.5f, strap);
+            Tube("t_steel", new[] { front - .0005f, r * 1.4f, front, strap * .98f, at(.04f), strap * .98f }, 12);
+            // recoil cylinders side by side below the barrel, their rods, and the yoke by which the barrel pulls them
+            float rc = Mathf.Min(.62f * r, (w * .94f) / 2.1f), y = -(under * r + rc * .9f), off = rc * 1.08f, ahead = Mathf.Min(front * .28f, gear), rod = front * .08f;
+            if (ahead > .06f) foreach (int q in new[] { -1, 1 })
+                {
+                    Tube("t_iron", new[] { front - ahead - .001f, rc * .3f, front - ahead, rc * .86f, front - ahead + rc * .2f, rc, front + .01f, rc }, 10, q * off, y); Cap("iron", front - ahead - .0005f, rc * .86f, true, 10, q * off, y);
+                    Tube("t_steel", new[] { front - ahead * .5f, rc, front - ahead * .5f + .0005f, rc * 1.12f, front - ahead * .5f + rc * .7f, rc * 1.12f, front - ahead * .5f + rc * .7f + .0005f, rc }, 10, q * off, y); int side = q;
+                    if (gear > 5) Slide(() => Tube("t_steel", new[] { front - ahead - rod, rc * .34f, front - ahead * .7f, rc * .34f }, 6, side * off, y));
+                }
+            if (ahead > .06f && gear > 5) Slide(() => { float x = front - ahead - rod - r * .3f; Box("dark", x, x + r * .8f, s0 - off - rc * .8f, s0 + off + rc * .8f, y0 + y - rc * .7f, y0 - r * .6f); if (d.cool == "bare" || d.cool == "heavy") Ring("t_dark", x, r * .8f, r * 1.2f, r * (d.cool == "heavy" ? 2.0f : 1.72f)); });
+            // the breech block with its sliding wedge and lever, a guard behind it
+            Box("plate", at(.55f), at(.80f), s0 - w, s0 + w, y0 + lo, y0 + hi); Box("dark", at(.565f), at(.785f), s0 - w * .8f, s0 + w * .8f, y0 + hi, y0 + hi + .008f * k, "b");
+            foreach (int q in new[] { -1, 1 }) Box("steel", at(.61f), at(.73f), s0 + (q < 0 ? -w - .004f * k : w - .01f), s0 + (q < 0 ? -w + .01f : w + .004f * k), y0 - r * 1.15f, y0 + Mathf.Min(hi * .85f, r * 1.15f));
+            Box("iron", at(.745f), at(.775f), s0 + w - .002f, s0 + w + .012f * k, y0 - r * 1.6f, y0 + hi * .6f); Box("steel", at(.735f), at(.785f), s0 + w + .008f * k, s0 + w + .030f * k, y0 + hi * .35f, y0 + hi * .75f);
+            Cap("disc", at(.80f) + .0005f, r * 1.25f, false, 12);
+            foreach (int q in new[] { -1, 1 }) Box("iron", at(.80f), at(1), s0 + q * w * .88f - .005f * k, s0 + q * w * .88f + .005f * k, y0 + lo * .62f, y0 + hi * .15f); Box("cast", at(.80f), at(.985f), s0 - w * .87f, s0 + w * .87f, y0 + lo * .66f, y0 + lo * .56f); Box("iron", at(.975f), at(1), s0 - w * .87f, s0 + w * .87f, y0 + lo * .62f, y0 - r * 1.1f);
+            // a gun that feeds itself has a housing over the barrel; a hand-loaded one is open there
+            if (d.feed != "hand") { Box("cast", at(.27f), at(.56f), s0 - w * .93f, s0 + w * .93f, y0 - r * .5f, y0 + hi, "b"); Box("dark", at(.31f), at(.52f), s0 - w * .55f, s0 + w * .55f, y0 + hi, y0 + hi + .006f * k, "b"); }
+        }
+
         void Barrel()
         {
+            if (d.Big) { Cannon(); return; }
             float r = Thin, c = d.cal / 1000, end = front + .004f, start = 0; bool shortOne = front < .12f;
             // the hole in the picture is 21 hundredths of its width
             Action<float> hole = q => Cap("disc", 0, q, true, 10, 0, 0, Mathf.Min(.49f, .21f * q / Bore));
@@ -260,18 +339,25 @@ namespace KerbachEngineering.Design
             if (d.nx > 1) foreach (int q in new[] { -1, 1 }) Box("iron", xa - t, xb + t, q * W * .5f - .016f, q * W * .5f + .016f, .0005f, .010f);       // ties the two crossbars
         }
 
+        // the barrels' corners come last, so that the plugin can move them alone
+        void Join(GunModel m)
+        {
+            m.mesh = kit.Ready(0, false, 38); m.slides = m.slid = m.mesh.vertices.Count; if (moving.Faces == 0) return;
+            PartMesh more = moving.Ready(0, false, 38); m.mesh.vertices.AddRange(more.vertices); m.mesh.normals.AddRange(more.normals); m.mesh.uv.AddRange(more.uv); m.mesh.triangles.AddRange(more.triangles.Select(i => i + m.slides)); m.slid = m.mesh.vertices.Count;
+        }
+
         /// <summary>The guns of a turret, without the frame, as they lie about their pivot: X = right, Y = up, Z = where they shoot. pivot: metres from the muzzles back to it; left: how far
         /// the middle of the guns stands to the left; room: for the belt of the outermost gun; whole: false = only the barrels, for a ball mount.</summary>
         internal static GunModel Loose(GunDesign d, float pivot, float left, float room, bool whole)
         {
-            var g = new GunBuilder(d) { room = room }; var m = new GunModel(); float W = (d.nx - 1) * d.gx / 2, H = (d.ny - 1) * d.gy / 2;
+            var g = new GunBuilder(d) { room = room, gear = d.Closed ? Mathf.Max(0, d.ring * .42f - (pivot - d.Front)) : d.mount == "sock" ? 0 : 9 }; var m = new GunModel(); float H = (d.ny - 1) * d.gy / 2;
             g.hang = -H + g.b.under * g.k - .16f;
             for (int j = 0; j < d.ny; j++) for (int i = 0; i < d.nx; i++)
                 {
-                    g.s0 = left - W + i * d.gx; g.y0 = -H + j * d.gy; g.lastInRow = i == d.nx - 1; g.Barrel(); if (whole) { g.Receiver(); g.Feed(); }
+                    g.s0 = left + d.Place(i); g.y0 = -H + j * d.gy; g.lastInRow = i == d.nx - 1; g.Barrel(); if (whole) { g.Receiver(); g.Feed(); }
                     m.muzzles.Add(new Vector3(-g.s0, g.y0, pivot)); m.ejects.Add(new Vector3(-g.s0, g.y0 + g.b.under * g.k, pivot - g.X((g.b.feedFrom + g.b.feedTo) / 2)));
                 }
-            m.mesh = g.kit.Ready(0, false, 38);
+            g.Join(m);
             for (int i = 0; i < m.mesh.vertices.Count; i++) { Vector3 v = m.mesh.vertices[i], n = m.mesh.normals[i]; m.mesh.vertices[i] = new Vector3(v.x, -v.z, pivot + v.y); m.mesh.normals[i] = new Vector3(n.x, -n.z, n.y); }
             return m;
         }
@@ -284,7 +370,7 @@ namespace KerbachEngineering.Design
                     g.s0 = -W + i * d.gx; g.y0 = low + j * d.gy; g.lastInRow = i == d.nx - 1; g.Barrel(); g.Receiver(); g.Feed();
                     m.muzzles.Add(new Vector3(g.s0, g.y0, -g.attach)); m.ejects.Add(new Vector3(g.s0, g.y0 + g.b.under * g.k, g.X((g.b.feedFrom + g.b.feedTo) / 2) - g.attach));
                 }
-            g.Frame(low); m.mesh = g.kit.Ready(0, false, 38);
+            g.Frame(low); g.Join(m);
             Func<Vector3, Vector3> turn = v => new Vector3(-v.x, -v.z, -v.y);
             for (int i = 0; i < m.mesh.vertices.Count; i++) { m.mesh.vertices[i] = turn(m.mesh.vertices[i]) - new Vector3(0, 0, g.attach); m.mesh.normals[i] = turn(m.mesh.normals[i]); }
             float high = low + (d.ny - 1) * d.gy + g.b.top * g.k, rear = d.Length - g.attach, r = 2 * g.Thin; if (d.feed == "drum") high += d.DrumHigh * .9f; else high += d.Atop;

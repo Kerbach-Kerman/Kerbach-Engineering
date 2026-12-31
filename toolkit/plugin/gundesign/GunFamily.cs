@@ -58,6 +58,7 @@ namespace KerbachEngineering.Design
                 case "ring": return N(d.ring * 100);
                 case "gx": case "gy": case "drum": return key == "gx" ? N(d.gx * 100) : key == "gy" ? N(d.gy * 100) : d.drum.ToString();
                 case "add": case "cut": return "";
+                case "side": return d.Sits;
                 case "preset": string plain = d.ToString(); return GunPreset.All.Select(p => p.design).Concat(Own().Select(p => GunDesign.Parse(p.Value).ToString())).FirstOrDefault(p => p == plain) ?? "";
             }
             foreach (string word in d.ToString().Split(' ')) if (word.StartsWith(key + ":")) return word.Substring(key.Length + 1);
@@ -142,7 +143,7 @@ namespace KerbachEngineering.Design
             one.rows.Add(Say("Spread", "8 of 10 shots land within <b>" + N(f.spread, "0.0") + " m</b> at 300 m"));
 
             one = tab("cool", "Cooling");
-            titles = new[] { "Bare barrel", "Perforated jacket", "Fins and air shroud", "Heavy barrel", "Water jacket" };
+            titles = d.Big ? new[] { "Bare barrel", "Barrel sleeve", "Cooling ribs", "Heavy barrel", "Water jacket" } : new[] { "Bare barrel", "Perforated jacket", "Fins and air shroud", "Heavy barrel", "Water jacket" };
             one.rows.Add(Pick("cool", "Cooling", GunDesign.Coolings.Select((c, i) => { GunFigures o = with(x => x.cool = c).Figures(); return new Option(c, titles[i], N(o.hot, "0") + " s / " + N(o.ready, "0") + " s, " + Kg(o.kg), Lock(c)); }).ToArray()));
             one.rows.Add(Say("", "On the buttons: fires until it overheats / cools down again, weight of the part"));
             one.rows.Add(Say("Long fight", (f.hot == 0 ? "Each shot overheats it. It" : "This one") + " can fire <b>" + N(100 * f.share, "0") + "%</b> of the time"));
@@ -179,6 +180,8 @@ namespace KerbachEngineering.Design
                 Func<Action<GunDesign>, string> turning = c => N(with(c).Figures().turn, "0") + "\u00b0 a second"; string[] motors = { "By hand", "Electric", "Hydraulic" };
                 one.rows.Add(Pick("drive", "Drive", GunDesign.Drives.Select((m, i) => new Option(m, motors[i], !d.inside && m == "hand" ? "needs a gunner" : turning(x => x.drive = m), Lock(m), !d.inside && m == "hand" ? "needs a gunner inside" : null)).ToArray()));
                 one.rows.Add(Pick("crew", "Gunner", new Option("in", "Inside"), new Option("out", "Remote control", null, Lock("out"))));
+                string odd = d.nx % 2 == 0 ? null : d.nx == 1 ? "a single gun sits on one side" : "an odd number sits on one side";
+                if (d.inside) one.rows.Add(Pick("side", "Guns sit", new Option("both", "On both sides", odd == null ? "of the gunner" : "needs an even number", null, odd), new Option("left", "Left of the gunner"), new Option("right", "Right of the gunner")));
             }
             if (d.mount == "ring") one.rows.Add(Pick("crew", "Gunner", new Option("in", "In the ring"), new Option("out", "Nobody")));
             if (!d.Closed) one.rows.Add(Say("Turning", "<b>" + N(f.turn, "0") + "\u00b0</b> a second, swung by the gunner's arms"));
@@ -211,11 +214,12 @@ namespace KerbachEngineering.Design
                 if (d.muz == "brake") { v.Box("bar", 0x55594f, -c * 3.6f, y - br * 1.7f, c * 3.9f, br * 3.4f); foreach (float q in new[] { .7f, 2.1f }) v.Box("bar", 0x191b18, -c * 3.6f + c * q, y - br * 1.7f, c * .7f, br * 3.4f); }
                 if (d.muz == "boost") { v.Box("bar", 0x55594f, -c * 2.6f, y - br * 2.3f, c * 4, br * 4.6f); v.Box("bar", 0x777d74, -c * 3.4f, y - br * 1.4f, c * .9f, br * 2.8f); }
                 v.Box("bar", 0x777d74, 0, y - br, B, br * 2);
-                if (d.cool == "jacket") { v.Box("cool", 0x8a8f88, x1, y - J, B - x1, J * 2); for (float x = x1 + J * 1.6f; x < B - J; x += J * 2.2f) v.Round("cool", 0x191b18, x, y, J * .55f, J * .42f); }
-                if (d.cool == "heavy") v.Box("cool", 0x8a8f88, x1, y - J, B - x1, J * 2);
-                if (d.cool == "fins") { v.Box("cool", 0x9aa197, x1, y - J, B - x1, J * 2); for (float x = x1 + 1.5f; x < B - 1; x += Mathf.Max(2, B / 34)) v.Box("cool", 0x4b504a, x, y - J * .86f, .7f, J * 1.72f); }
-                if (d.cool == "water") { v.Box("cool", 0x6b8a94, x1, y - J, B - x1, J * 2); v.Box("cool", 0x8fb0ba, x1, y - J * .45f, B - x1, J * .35f); v.Box("cool", 0x4c646c, x1 + 3, y - J - 1.6f, 3, 1.8f); }
-                v.Box("cal", 0xa3a99d, B, y - hu, RL, hu + hd); v.Box("cal", 0x7b8276, B + RL * .1f, y - hu, RL * .5f, (hu + hd) * .18f);
+                if (d.Big) { Artillery(v, d, y, br, B, RL, hu, hd); }
+                else if (d.cool == "jacket") { v.Box("cool", 0x8a8f88, x1, y - J, B - x1, J * 2); for (float x = x1 + J * 1.6f; x < B - J; x += J * 2.2f) v.Round("cool", 0x191b18, x, y, J * .55f, J * .42f); }
+                if (d.cool == "heavy" && !d.Big) v.Box("cool", 0x8a8f88, x1, y - J, B - x1, J * 2);
+                if (d.cool == "fins" && !d.Big) { v.Box("cool", 0x9aa197, x1, y - J, B - x1, J * 2); for (float x = x1 + 1.5f; x < B - 1; x += Mathf.Max(2, B / 34)) v.Box("cool", 0x4b504a, x, y - J * .86f, .7f, J * 1.72f); }
+                if (d.cool == "water" && !d.Big) { v.Box("cool", 0x6b8a94, x1, y - J, B - x1, J * 2); v.Box("cool", 0x8fb0ba, x1, y - J * .45f, B - x1, J * .35f); v.Box("cool", 0x4c646c, x1 + 3, y - J - 1.6f, 3, 1.8f); }
+                if (!d.Big) { v.Box("cal", 0xa3a99d, B, y - hu, RL, hu + hd); v.Box("cal", 0x7b8276, B + RL * .1f, y - hu, RL * .5f, (hu + hd) * .18f); }
                 if (d.feed == "auto")
                 {
                     float ah = d.Atop * 100, r = c * .72f; for (int i = 0; i < 2; i++) { float q = y - hu - ah * .1f - r * (2.04f + 2.02f * i); v.Box("belt", 0xc9a55a, B + RL * .25f, q, l, r * 2); v.Shape("belt", GunDesign.RoundColor(order[i % order.Length]), B + RL * .25f, q, B + RL * .25f - c * 1.5f, q + r, B + RL * .25f, q + r * 2).line = rim; }
@@ -237,10 +241,10 @@ namespace KerbachEngineering.Design
             v.Box("arr", 0x6f7b70, B + RL * .1f, drop + hd, RL * .8f, u == null ? 2.4f : 1.4f); if (u == null) v.Round("arr", Node, B + RL * .5f, drop + hd + 4, ball).line = SketchView.Rgb(0x14361a);
             float gu = drop + hu + (d.feed == "drum" ? dh : Mathf.Max(l * (d.OneByOne ? .5f : 2.4f), d.Atop * 100)) + 2, dn = drop + hd + 5 + ball, left = -c * 3.6f - 2; v.frame = Rect.MinMaxRect(left, -gu, Mathf.Max(B + RL, B + RL * .12f + c * 15) + 2, dn);
 
-            float W = (d.nx - 1) * d.gx * 100, narrow = Mathf.Min(h, d.gx * 46), aside = u == null ? 0 : u.left * 100; w.Box("arr", 0x6f7b70, aside - W / 2 - h - 2, drop + hd, W + h * 2 + 4, u == null ? 2.4f : 1.4f);
+            float W = d.Place(d.nx - 1) * 200, narrow = Mathf.Min(h, d.gx * 46), aside = u == null ? 0 : u.left * 100; w.Box("arr", 0x6f7b70, aside - W / 2 - h - 2, drop + hd, W + h * 2 + 4, u == null ? 2.4f : 1.4f);
             for (int i = 0; i < d.nx; i++) for (int j = 0; j < d.ny; j++)
             {
-                float x = aside - W / 2 + i * d.gx * 100, y = -drop + j * d.gy * 100; if (j == 0 && d.ny > 1) w.Box("arr", 0x6f7b70, x - 1, -drop, 2, drop * 2 + hd);
+                float x = aside + d.Place(i) * 100, y = -drop + j * d.gy * 100; if (j == 0 && d.ny > 1) w.Box("arr", 0x6f7b70, x - 1, -drop, 2, drop * 2 + hd);
                 if (d.feed == "drum") { if (d.cal < 10) w.Box("belt", 0x8a8f88, x - dw / 2, y - hu - dh, dw, dh); else { w.Round("belt", 0x8a8f88, x, y - hu - dh / 2, dw / 2, dh / 2); w.Round("belt", 0x5d6658, x, y - hu - dh / 2, dw * .14f); } }
                 w.Box("cal", 0xa3a99d, x - narrow * .8f, y - hu, narrow * 1.6f, hu + hd); w.Round("cool", d.cool == "water" ? 0x6b8a94 : 0x8a8f88, x, y, Mathf.Min(J, Mathf.Max(narrow, br * 1.05f))); w.Round("bar", 0x55594f, x, y, br); w.Round("bar", 0x0d0f0c, x, y, c / 2);
             }
@@ -250,6 +254,19 @@ namespace KerbachEngineering.Design
             s.labels.Add(new SketchLabel("belt", d.feed == "drum" ? "Drum" : d.feed == "auto" ? "Autoloader" : d.OneByOne ? "Round" : "Belt", on, -drop - hu - (d.feed == "drum" ? dh : c * 6))); if (u != null) { s.labels.Add(new SketchLabel("arr", "Guns", B + RL * .5f, -drop - hu)); InFront(d, u, s); return s; }
             foreach (string t in new[] { "arr", "mnt" }) s.labels.Add(new SketchLabel(t, "Attachment point", B + RL * .5f, drop + hd + 4));
             return s;
+        }
+
+        // from the side, as GunBuilder.Cannon and Breech build it
+        static void Artillery(SketchView v, GunDesign d, float y, float br, float B, float RL, float hu, float hd)
+        {
+            Action<string, int, float, float, float> tube = (key, color, x0, x1, r) => v.Box(key, color, x0, y - r, x1 - x0, r * 2);
+            tube("bar", 0x777d74, B * .5f, B + RL * .55f, br * 1.35f); tube("bar", 0x6b7168, B * .8f, B + RL * .55f, br * 1.55f);
+            if (d.cool == "heavy") { tube("cool", 0x8a8f88, B * .12f, B * .55f, br * 1.65f); tube("cool", 0x7e837c, B * .55f, B, br * 1.95f); }
+            if (d.cool == "jacket") { tube("cool", 0x9aa197, B * .52f, B, br * 1.75f); foreach (float q in new[] { .55f, .74f, .93f }) tube("cool", 0x55594f, B * q, B * q + br, br * 1.9f); }
+            if (d.cool == "fins") for (int i = 0; i < 9; i++) tube("cool", 0x9aa197, B * (.58f + .042f * i), B * (.58f + .042f * i) + B * .02f, br * 2.05f);
+            if (d.cool == "water") { tube("cool", 0x6b8a94, B * .42f, B, br * 2.4f); v.Box("cool", 0x8fb0ba, B * .42f, y - br, B * .58f, br * .8f); }
+            float low = br * (d.cool == "water" ? 2.5f : 2) + br * .6f; v.Box("cal", 0x8a8f88, B * .72f, y + low - br * .55f, B * .28f, br * 1.1f); v.Box("cal", 0xc9cec4, B * .64f, y + low - br * .2f, B * .08f, br * .4f); v.Box("cal", 0x55594f, B * .63f, y, br * .9f, low + br * .4f);
+            v.Box("cal", 0xa3a99d, B, y + br * .4f, RL * .58f, hd - br * .4f); v.Box("cal", 0x6f7b70, B + RL * .55f, y - hu, RL * .25f, hu + hd); v.Box("cal", 0xc9cec4, B + RL * .61f, y - br * 1.1f, RL * .12f, br * 2.2f); v.Box("cal", 0x8a8f88, B + RL * .8f, y, RL * .2f, hd * .5f);
         }
 
         const int Skin = 0xc9cec4, Pane = 0x3d545e, Iron = 0x8a8f88;
@@ -267,9 +284,9 @@ namespace KerbachEngineering.Design
             if (d.mount == "sock") { v.Round("mnt", Iron, P, 0, R); w.Round("mnt", Skin, 0, 0, R * 1.12f); w.Round("mnt", Iron, 0, 0, R * .88f); }
             if (d.mount == "ring" && d.inside) { float at = P + (u.ahead - u.eyes.z) * 100; Kerbal(v, at, -(u.eyes.y * 100 - H), 15, true); Kerbal(w, 0, -(u.eyes.y * 100 - H), 15, false); return; }
             if (!d.Closed || !d.inside) return;
-            float side = d.Astride ? 0 : u.left * 100 - (GunDesign.Person + d.Wide) * 50, up = u.eyes.y * 100 - H;
-            if (d.mount == "dome") up = Mathf.Min(10, top * TurretShape.Bow(Mathf.Min(.95f, (Mathf.Abs(side) + 10) / R)) - 30 - H);
-            if (d.mount == "ball") { float r = Mathf.Min(.38f * R, d.Astride ? Mathf.Max(4, (d.gx - 2 * u.cheek) * 50 - 2) : .38f * R), far = Mathf.Max(0, u.half * 100 - r * .9f - 2); side = Mathf.Clamp(side, -far, far); w.Round("mnt", Pane, side, 0, r); }
+            float side = -u.seat * 100, up = u.eyes.y * 100 - H;
+            if (d.mount == "dome") up = u.Under(u.seat, 0) * 100 - H;
+            if (d.mount == "ball") w.Round("mnt", Pane, side, -u.look * 100, u.port * 100);
             if (d.mount == "dome" && d.Loader) { float hers = u.Under(u.mate.x, u.mate.z) * 100 - H; v.Round("mnt", 0x55803a, P + 9 - u.mate.z * 100, -hers, 15, 20); w.Round("mnt", 0x55803a, -u.mate.x * 100, -hers, 15, 20); }
             if (d.mount == "ball" && d.Loader) { Kerbal(v, P + 5 - u.mate.z * 100, -up, 13, true); if (!d.Astride) Kerbal(w, -u.mate.x * 100, -up, 13, false); }
             if (d.mount == "dome") { v.Round("mnt", 0x6f9a4a, P + 9, -up, 15, 20); w.Round("mnt", 0x6f9a4a, side, -up, 15, 20); return; }        // the rest of him is in the aircraft
@@ -312,7 +329,7 @@ namespace KerbachEngineering.Design
             }
             foreach (var o in new[] { new { q = v, x = middle }, new { q = w, x = 0f } }) { o.q.Box("mnt", 0xaab0a4, o.x - wide, H - 2, wide * 2, 4); if (d.Closed) o.q.Shape("mnt", 0x6f7b70, o.x - R, H + 2, o.x + R, H + 2, o.x + .72f * R, low, o.x - .72f * R, low); o.q.Round("mnt", Node, o.x, low + 1, o.q == v ? node : 2.1f).line = dark; }
             float high = d.mount == "dome" ? top - H : d.mount == "ball" ? R : d.inside ? u.eyes.y * 100 - H + 22 : 0, floor = Mathf.Max(low + node + 2, d.mount == "ball" ? R + 1 : 0); wide = Mathf.Max(wide, R + 1); Rect f = v.frame; v.frame = Rect.MinMaxRect(Mathf.Min(f.xMin, middle - wide - 1), Mathf.Min(f.yMin, -high - 1), Mathf.Max(f.xMax, middle + wide + 1), Mathf.Max(f.yMax, floor)); f = w.frame;
-            float to = Mathf.Max(wide, u.left * 100 + d.Reach * 100, d.Loader ? 16 - u.mate.x * 100 : 0) + 1; w.frame = Rect.MinMaxRect(Mathf.Min(f.xMin, -to), Mathf.Min(f.yMin, -high - 1), Mathf.Max(f.xMax, to), Mathf.Max(f.yMax, floor));
+            float to = Mathf.Max(wide, Mathf.Abs(u.left) * 100 + d.Reach * 100, d.Loader ? 16 - u.mate.x * 100 : 0) + 1; w.frame = Rect.MinMaxRect(Mathf.Min(f.xMin, -to), Mathf.Min(f.yMin, -high - 1), Mathf.Max(f.xMax, to), Mathf.Max(f.yMax, floor));
             s.labels.Add(new SketchLabel("mnt", d.mount == "dome" ? "Dome" : d.mount == "ball" ? "Ball" : "Ring", middle + R * .3f, d.mount == "ring" ? H - 2 : -high * .9f));
         }
         /// <summary>Along a circle; angles in degrees, 0 = to the right, 90 = up.</summary>

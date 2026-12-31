@@ -24,7 +24,7 @@ namespace KerbachEngineering.Design
             // BK 7,5 and the Ansaldo of the Piaggio P.108A, as our finished ones; 120 mm never flew: a guess that follows on from them
             new[] { 75, 41, 790, 6.8f, .68f, 30, 1000, 11.9f }, new[] { 102, 35, 700, 13.75f, 1.1f, 15, 1500, 24 }, new[] { 120, 35, 690, 22, 1.9f, 10, 2250, 38 } };
         public static readonly string[] Eras = { "WWI", "Interwar", "Early WWII", "Late WWII", "Postwar" }, Muzzles = { "plain", "cone", "brake", "boost" }, Coolings = { "bare", "jacket", "fins", "heavy", "water" },
-            Rounds = { "Ball", "AP", "API", "INC", "HE", "MINE" }, Feeds = { "belt", "drum", "hand", "auto" }, Mounts = { "fixed", "ring", "sock", "dome", "ball" }, Drives = { "hand", "elec", "hyd" };
+            Rounds = { "Ball", "AP", "API", "INC", "HE", "MINE" }, Feeds = { "belt", "drum", "hand", "auto" }, Mounts = { "fixed", "ring", "sock", "dome", "ball" }, Drives = { "hand", "elec", "hyd" }, Sides = { "both", "left", "right" };
         static readonly float[] Good = { 8, 10, 13.2f, 23, 45 };                                 // an era's guns are at their best up to this caliber
         // heat it holds, heat it loses a second, extra weight (water: see Extra), extra cost, spread
         static readonly float[][] Cool = { new[] { .6f, 360, 0, 1, 1 }, new[] { 1, 300, .08f, 1.1f, 1 }, new[] { 1.1f, 380, .25f, 1.3f, 1 }, new[] { 2.2f, 200, .35f, 1.4f, .85f }, new[] { 2.6f, 520, .8f, 1.8f, 1 } };
@@ -35,13 +35,13 @@ namespace KerbachEngineering.Design
 
         // ---- choices. Lengths in metres, caliber in mm, barrel in calibers
         public int era = 3, nx = 1, ny = 1, drum = 60, trace = 4; public float cal = 12.7f, bar = 72, gx = .2f, gy = .2f, ring = 1, tilt = 80; public bool inside = true;
-        public string muz = "cone", cool = "jacket", feed = "belt", mount = "fixed", drive = "elec", belt = "AP,API,INC";     // belt: the order of the rounds; trace: every so manieth round glows, 0 = none
+        public string muz = "cone", cool = "jacket", feed = "belt", mount = "fixed", drive = "elec", belt = "AP,API,INC", side = "both";     // belt: the order of the rounds; trace: every so manieth round glows, 0 = none
 
         static string N(float f) { return f.ToString("0.###", CultureInfo.InvariantCulture); }
         public override string ToString()
         {
             return "era:" + era + " cal:" + N(cal) + " bar:" + N(bar) + " muz:" + muz + " cool:" + cool + " feed:" + feed + " belt:" + belt + " drum:" + drum + " trace:" + trace + " nx:" + nx + " ny:" + ny + " gx:" + N(gx) + " gy:" + N(gy)
-                + " mount:" + mount + " ring:" + N(ring) + " drive:" + drive + " crew:" + (inside ? "in" : "out") + " tilt:" + N(tilt);
+                + " mount:" + mount + " ring:" + N(ring) + " drive:" + drive + " crew:" + (inside ? "in" : "out") + " tilt:" + N(tilt) + " side:" + side;
         }
 
         /// <summary>Reads a design; what is missing or can't be read keeps its usual value.</summary>
@@ -54,7 +54,7 @@ namespace KerbachEngineering.Design
                 string k = word.Substring(0, at), v = word.Substring(at + 1); float f; bool number = float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out f) && !float.IsNaN(f) && !float.IsInfinity(f);
                 switch (k)
                 {
-                    case "muz": d.muz = v; break; case "cool": d.cool = v; break; case "feed": d.feed = v; break; case "belt": d.belt = v; break; case "mount": d.mount = v; break; case "drive": d.drive = v; break; case "crew": d.inside = v != "out"; break;
+                    case "muz": d.muz = v; break; case "cool": d.cool = v; break; case "feed": d.feed = v; break; case "belt": d.belt = v; break; case "mount": d.mount = v; break; case "drive": d.drive = v; break; case "crew": d.inside = v != "out"; break; case "side": d.side = v; break;
                     default:
                         if (!number) break;
                         switch (k) { case "era": d.era = (int)f; break; case "cal": d.cal = f; break; case "bar": d.bar = f; break; case "drum": d.drum = (int)f; break; case "trace": d.trace = (int)f; break; case "nx": d.nx = (int)f; break; case "ny": d.ny = (int)f; break;
@@ -76,7 +76,7 @@ namespace KerbachEngineering.Design
             // written with three decimals, so kept with three
             Func<float, float> three = f => Mathf.Round(f * 1000) / 1000; bar = three(bar); gx = three(gx); gy = three(gy); ring = three(ring); tilt = Mathf.Round(tilt);
             bar = Mathf.Clamp(bar, 15, LongestBar); nx = Mathf.Clamp(nx, 1, 6); ny = Mathf.Clamp(ny, 1, 4);
-            muz = One(Muzzles, muz, "plain"); cool = One(Coolings, cool, "bare"); mount = One(Mounts, mount, "fixed"); drive = One(Drives, drive, "elec");
+            muz = One(Muzzles, muz, "plain"); cool = One(Coolings, cool, "bare"); mount = One(Mounts, mount, "fixed"); drive = One(Drives, drive, "elec"); side = One(Sides, side, "both");
             // a large gun has a loader, unless nobody can be there with it
             feed = !OneByOne ? feed == "drum" ? "drum" : "belt" : feed == "auto" || Turns && !(Closed && inside) ? "auto" : "hand";
             // explosive rounds need a caliber of 12.5 mm, thin-walled mine shells 20
@@ -98,6 +98,11 @@ namespace KerbachEngineering.Design
         public float Scale { get { return Mathf.Pow(cal / Body.caliber, .6f) * Mathf.Pow(Mathf.Clamp(cal / 40, 1, 57f / 40), .6f); } }
         /// <summary>The longest barrel, in calibers.</summary>
         public int LongestBar { get { return Mathf.Min(110, Mathf.FloorToInt(LongestBarrel * 1000 / cal)); } }
+        /// <summary>From here on a gun is built like artillery: cradle, breech block, recoil cylinders, no machine gun's jacket (User, 2026-12-31).</summary>
+        public const float Artillery = 34;
+        public bool Big { get { return cal >= Artillery; } }
+        /// <summary>How far the barrel slides back at a shot, m.</summary>
+        public float Recoil { get { return Big ? Mathf.Min(.24f * (Body.rear - Body.front) * Scale, .0035f * cal) : 0; } }
         public bool OneByOne { get { return cal > LoadedByHand; } }
         public float HalfWidth { get { return Body.wide * Scale; } }
         public float Barrel { get { return bar * cal / 1000; } }
@@ -113,9 +118,19 @@ namespace KerbachEngineering.Design
         /// <summary>Least distance between two guns side by side, and one above the other.</summary>
         public float Gap { get { return Mathf.Ceil((Mathf.Max(2 * HalfWidth + .012f, feed == "drum" ? DrumWide + .01f : 0)) * 100) / 100; } }
         public float Rise { get { return Mathf.Ceil(((Body.top - Body.under) * Scale + .04f + Atop) * 100) / 100; } }
-        public float Wide { get { return (nx - 1) * gx + 2 * HalfWidth; } }
+        public float Wide { get { return 2 * Place(nx - 1, mount) + 2 * HalfWidth; } }
+        /// <summary>Guns on both sides of the gunner, who sits in the middle and aims between them (User, 2026-12-31: beside the aiming port, on one side or evenly on both). An odd number stays on one side.</summary>
+        bool Parted(string on) { return (on == "dome" || on == "ball") && inside && nx % 2 == 0 && side == "both"; }
+        /// <summary>A gun's or its drum's half width.</summary>
+        float Bulky { get { return Mathf.Max(HalfWidth, feed == "drum" ? DrumWide / 2 : 0); } }
+        /// <summary>How far gun number i of a row stands sideways from the middle of all, m.</summary>
+        public float Place(int i) { return Place(i, mount); }
+        float Place(int i, string on) { float x = (i - (nx - 1) / 2f) * gx; return Parted(on) ? x + (i < nx / 2 ? -1 : 1) * Mathf.Max(0, Person / 2 + Bulky - gx / 2) : x; }
+        /// <summary>Which side the guns are really on: both, left or right of the gunner.</summary>
+        public string Sits { get { return Astride ? "both" : side == "right" ? "right" : "left"; } }
         /// <summary>Half the width with the drums, which are wider than some guns.</summary>
-        public float Reach { get { return (nx - 1) * gx / 2 + Mathf.Max(HalfWidth, feed == "drum" ? DrumWide / 2 : 0); } }
+        public float Reach { get { return ReachOn(mount); } }
+        float ReachOn(string on) { return Place(nx - 1, on) + Bulky; }
         public int Guns { get { return nx * ny; } }
 
         // ---- turrets
@@ -127,21 +142,21 @@ namespace KerbachEngineering.Design
         /// <summary>A second kerbal hands in the rounds: beside a fixed gun he is inside the aircraft, in a turret he sits across the guns from the gunner, or behind him when that one sits between them.</summary>
         public bool Loader { get { return OneByOne && feed == "hand" && (!Turns || Closed && inside); } }
         public const float Person = .44f;
-        /// <summary>Is there room for the gunner between the guns?</summary>
-        public bool Astride { get { return nx % 2 == 0 && gx - 2 * HalfWidth >= Person; } }
+        /// <summary>The gunner sits between the guns.</summary>
+        public bool Astride { get { return Parted(mount); } }
         /// <summary>The barrel with its cooling, as GunBuilder makes it.</summary>
-        public float JacketRadius { get { float r = .0090f * Mathf.Pow(cal / 7.7f, .78f); return r * (cool == "bare" ? 1.35f : cool == "heavy" ? 1.86f : cool == "jacket" ? 2.05f : cool == "fins" ? 2.2f : 2.95f); } }
+        public float JacketRadius { get { float r = .0090f * Mathf.Pow(cal / 7.7f, .78f); if (Big) return r * (cool == "heavy" ? 1.97f : cool == "jacket" ? 1.9f : cool == "fins" ? 2.05f : cool == "water" ? 2.45f : 1.7f); return r * (cool == "bare" ? 1.35f : cool == "heavy" ? 1.86f : cool == "jacket" ? 2.05f : cool == "fins" ? 2.2f : 2.95f); } }
         static float Up(float f) { return Mathf.Ceil(f * 100 - .001f) / 100; }
         /// <summary>The smallest ring or ball these guns fit in, m: their rear halves turn inside it, beside the gunner unless there is room between the guns. All nine finished turrets pass.</summary>
         public float Need(string on)
         {
             if (on == "fixed") return 0;
-            if (on == "sock") return Up(Mathf.Max(Wide + .1f, (ny - 1) * gy + (Body.top - Body.under) * Scale + .1f));
-            if (on == "ring") return Up(Mathf.Max(inside ? .8f : .7f, Wide + .16f, inside ? 2 * ((Body.rear - Body.front) * Scale * .42f + .47f) / 1.62f : 0));        // with a gunner: he sits behind the guns, all of him inside the ring
-            bool two = inside && OneByOne && feed != "auto"; float w = Reach * 2 + (inside && !Astride ? two ? 2 * Person : Person : 0), deep = 1.1f * .4f * Mathf.Pow(cal / 7.7f, .6f);
+            if (on == "sock") return Up(Mathf.Max((nx - 1) * gx + 2 * HalfWidth + .1f, (ny - 1) * gy + (Body.top - Body.under) * Scale + .1f));
+            if (on == "ring") return Up(Mathf.Max(inside ? .8f : .7f, (nx - 1) * gx + 2 * HalfWidth + .16f, inside ? 2 * ((Body.rear - Body.front) * Scale * .42f + .47f) / 1.62f : 0));        // with a gunner: he sits behind the guns, all of him inside the ring
+            bool two = inside && OneByOne && feed != "auto"; bool parted = Parted(on); float w = ReachOn(on) * 2 + (inside && !parted ? two ? 2 * Person : Person : 0), deep = 1.1f * .4f * Mathf.Pow(cal / 7.7f, .6f);
             // in a ball the upper corners of the top row, or its drums, must lie inside too
             float high = on == "ball" ? (ny - 1) * gy + 2 * Mathf.Max(Body.top * Scale + Atop, -Body.under * Scale) : 0;
-            return Up(Mathf.Max(two && Astride ? 1.7f : inside ? on == "ball" ? .96f : .84f : .45f, Mathf.Sqrt(w * w + deep * deep) * (1 + .08f * (ny - 1)), Mathf.Sqrt(w * w + high * high) * 1.02f) * (on == "ball" ? 1.04f : 1));
+            return Up(Mathf.Max(two && parted ? 1.7f : inside ? on == "ball" ? .96f : .84f : .45f, Mathf.Sqrt(w * w + deep * deep) * (1 + .08f * (ny - 1)), Mathf.Sqrt(w * w + high * high) * 1.02f) * (on == "ball" ? 1.04f : 1));
         }
         public float Room { get { return Ringed ? Mathf.Max(0, ring / Need(mount) - 1) : 0; } }
         /// <summary>How far the guns can leave the level, degrees: in a tight ring their rear ends meet it sooner.</summary>
