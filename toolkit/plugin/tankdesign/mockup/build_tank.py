@@ -23,9 +23,15 @@ swap("if('list' in d){","if('mend' in d){listing=listing===2?0:2;paint()}else if
 # while a slider is dragged, rows may come and go: the one in hand stays, all others are drawn anew round it
 m=re.search(r"const A=\[\.\.\.el\.querySelectorAll\('\.body>\.g'\)\].*?\}\);return\}",t,re.S); assert m
 t=t.replace(m[0],"const me=document.activeElement,a=me.closest('.g'),z=n.querySelector('#'+me.id)?.closest('.g'),B=el.querySelector('.body');if(!z)return;a.querySelector('span').replaceWith(z.querySelector('span'));[...B.children].forEach(c=>c!==a&&c.remove());const Z=[...z.parentNode.children],at=Z.indexOf(z);Z.forEach((c,i)=>i<at?a.before(c):i>at&&B.append(c));return}")
+# a row above the tabs that picks the gun; a gun in the drawing can be clicked too; ten dials in two rows
+swap("${mode==='own'?`<div class=\"tabs\">","${mode==='own'&&F.picker?F.picker(s):'<div class=\"gunsel\"></div>'}${mode==='own'?`<div class=\"tabs\">")
+swap("else if(d.set)act(()=>s[d.set]=isNaN(d.v)?d.v:+d.v,d.set);","else if(d.set){act(()=>s[d.set]=isNaN(d.v)?d.v:+d.v,d.set);if(d.set==='sel'&&!['gun','ammo','crew'].includes(tab)){tab='gun';paint();show()}}")
+swap("data-f=\"${x.face||''}\">","data-f=\"${x.face||''}\" ${x.g!==undefined?`data-g=\"${x.g}\"`:''}>")
+swap("s.face=g.dataset.f;","s.face=g.dataset.f;if(tab==='gun'&&g.dataset.g!==undefined)s.sel=g.dataset.g;")
+swap("grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px","grid-template-columns:repeat(5,1fr);gap:6px")
 # a strip above the drawing that every tab shows: the space used
 swap('  <div class="draw">${F.view3d','  ${mode==="own"&&F.strip?F.strip(s):\'<div class="strip"></div>\'}<div class="draw">${F.view3d')
-swap("['.draw','.dials'","['.strip','.draw','.dials'")
+swap("['.draw','.dials'","['.strip','.draw','.gunsel','.dials'")
 swap(">Front</text>",">Front, top</text>")
 swap("bar(496,","bar(520,")
 a=t.index("/* ---- the engine: its drawing"); b=t.index("const bar2=document")
