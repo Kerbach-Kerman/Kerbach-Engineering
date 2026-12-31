@@ -1,6 +1,6 @@
 # Tank designer: scope
 
-30 December 2026, third round after the User's feedback. The window is a mock-up; both trials in KSP (armor by side, own tracks) were passed, see toolkit/plugin/tanktest/README.md. Picture: previews/designer-tank-window.png. All rules and figures: toolkit/plugin/tankdesign/mockup/tank-family.js (start with lay, need, run, plates, ratio). Background: tank-designers-sprocket-and-cts.md in this folder.
+30 December 2026, third round after the User's feedback. The window is a mock-up; both trials in KSP (armor by side, own tracks) were passed, only one recheck is open (does a shell that goes through cost hit points), see toolkit/plugin/tanktest/README.md. Picture: previews/designer-tank-window.png. All rules and figures: toolkit/plugin/tankdesign/mockup/tank-family.js (start with lay, need, run, plates, ratio). Background: tank-designers-sprocket-and-cts.md in this folder.
 
 ## Parts
 Four: hull, turret with its gun, left track, right track. A turretless tank has three. One window designs all of them.
