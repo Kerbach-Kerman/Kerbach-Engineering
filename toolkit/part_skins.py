@@ -16,6 +16,8 @@ from multiprocessing import get_context
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paint_shader
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'; SKIP = ('Guns', 'Gear', 'Shapes', 'Tank'); NORM = .78        # mean brightness of the paint in _WORN
 c = lambda *v: np.array(v, 'f4')/255
 
@@ -182,7 +184,7 @@ def main():
                 if '_MaskTex' not in m: continue
                 tex = re.search(r'_MainTex,(\S+)', m)[1]; d = means[tex.split('/')[-1], s]; k = re.sub(r'(_MainTex,\S+)', r'\1_WORN', m); k = re.sub(r'_MaskTex,\S+', f'_MaskTex,{tex}_{s}', k)
                 for w, v in zip(('_DiffuseNorm', '_MetalNorm', '_SmoothnessNorm'), d): k = re.sub(w+r',\S+', f'{w},{v}', k)
-                q = q.replace(m, k)
+                q = q.replace(m, k if s == 'Bare' else paint_shader.like_ksp(k))       # paint must take the light as on the procedural parts, only bare metal mirrors
             for w, col in zip(('mainColor', 'secondColor', 'detailColor'), cols): q = re.sub(w+r' = \S+', f'{w} = kerbach_{col[0]}', q)
             t += q+'\n'
     for n, title, rgb, shine, metal in {x[0]: x for _, cols in SKINS.values() for x in cols}.values():
