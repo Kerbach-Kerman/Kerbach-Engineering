@@ -16,8 +16,8 @@ for i, j in enumerate(D):
     kit.start(W, H, 40); yaw, pitch = aims[i] if i < len(aims) else (20, 15)
     guns = kit.painted('kerbach_guns', P+'/kerbach_guns.png', P+'/kerbach_guns_NRM.png'); f = P+'/kerbach_domes'; domes = kit.painted('domes', *((f+'.png', f+'_NRM.png') if not skin else (kit.skinned(P, 'kerbach_domes', skin)[0], f+'_NRM.png', kit.skinned(P, 'kerbach_domes', skin)[1]))); pane = kit.painted('pane', P+'/kerbach_cockpit_glass.png', clear='glass')
     turn = M.Rotation(math.radians(yaw), 4, 'Y'); tilt = M.Translation(j['pivot'])@M.Rotation(math.radians(-pitch), 4, 'X'); up = M.Rotation(math.radians(-90), 4, 'X') if j['sideways'] else M.Identity(4)
-    for q, mat, own in zip(j['parts'], (domes, domes, pane, guns), (0, j['tilts'], j['tilts'], 1)):
-        T = TO@up@turn@(tilt if own else M.Identity(4)); N = T.to_3x3()
+    for part, (q, mat, own) in enumerate(zip(j['parts'], (domes, domes, pane, guns), (0, j['tilts'], j['tilts'], 1))):
+        T = TO@up@(M.Identity(4) if part == 0 and j['sideways'] else turn)@(tilt if own else M.Identity(4)); N = T.to_3x3()
         if q['t']: kit.mesh('x', [T@V(v) for v in q['v']], [N@V(n) for n in q['n']], q['uv'], [(a, c, b) for a, b, c in q['t']], mat)
     if j['crew'] and os.environ.get('MAN'): head(TO@turn@(tilt if j['tilts'] else M.Identity(4))@M.Translation(j['eyes']))
     box = [o for o in bpy.data.objects if o.type == 'MESH']; kit.floor(0 if not j['sideways'] else -.3); S = kit.S; S.render.film_transparent = False; S.view_settings.exposure = .35

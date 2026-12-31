@@ -27,19 +27,19 @@ namespace KerbachEngineering.Design
         public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek; public bool glazed;
         public TurretShape(GunDesign d)
         {
-            float k = d.Scale, top = d.Body.top * k + (d.feed == "drum" ? d.DrumHigh * .92f : 0), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Wide / 2;
+            float k = d.Scale, top = d.Body.top * k + (d.feed == "drum" ? d.DrumHigh * .92f : 0), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Reach;
             stack = (d.ny - 1) * d.gy / 2; above = stack + top; low = stack + under; bool between = d.Astride; glazed = d.Closed && d.inside;
             R = d.mount == "sock" ? d.Need("sock") / 2 : d.ring / 2; left = d.Closed && d.inside && !between ? GunDesign.Person / 2 : 0;
             float barrel = d.JacketRadius;
             if (d.mount == "sock") { H = .36f * R; P = d.Front + .25f * R; slot = barrel; return; }
             if (d.mount == "ring") { back = body * .42f; P = d.Length - back; ahead = R * .62f; H = .20f + low; half = d.Wide / 2; return; }
             float far = left + half, reach = d.mount == "ball" ? .90f : .86f;
-            back = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(.0004f, reach * reach * R * R - far * far)) , .02f, body * .5f); P = d.Length - back;
+            back = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(.0004f, reach * reach * R * R - far * far - (d.mount == "ball" ? Mathf.Pow(Mathf.Max(above, low), 2) : 0))), .02f, body * .5f); P = d.Length - back;
             float front = body - back;                          // the receiver's front end, ahead of the pivot
             if (d.mount == "dome")
             {
                 float corner = Mathf.Sqrt(back * back + far * far) / R; H = .06f + R * .09f + stack + Mathf.Max(barrel + .015f, front > Mathf.Sqrt(Mathf.Max(0, R * R - far * far)) - .03f ? under + .01f : 0);
-                roof = Mathf.Max(H + above + .05f, (H + above + back * .1f + .03f) / Bow(Mathf.Min(corner, .92f)), d.inside ? Mathf.Max(H + .30f, .44f) : 0);
+                roof = Mathf.Max(H + above + .05f, (H + above + back * .1f + .03f) / Bow(Mathf.Min(corner, .96f)), d.inside ? Mathf.Max(H + .30f, .44f) : 0);
                 bool thick = new Vector2(front, above - stack).magnitude > Mathf.Min(roof - H - stack, Mathf.Sqrt(Mathf.Max(0, R * R - far * far))) - .02f;
                 slot = (thick ? d.feed == "drum" ? Mathf.Max(wide, d.DrumWide / 2) : wide : barrel) + .012f;
             }
@@ -78,7 +78,7 @@ namespace KerbachEngineering.Design
         /// <summary>On a plain color. The corners get places round the middle of it, so that no face is without an area on the picture.</summary>
         static void Plain(MeshKit kit, string color, Vector3 outwards, params Vector3[] p)
         {
-            var t = new Vector2[p.Length]; for (int i = 0; i < p.Length; i++) { float a = 2 * Mathf.PI * (i + .5f) / p.Length; t[i] = At(color, .5f + .35f * Mathf.Cos(a), .5f + .35f * Mathf.Sin(a)); }
+            var t = new Vector2[p.Length]; for (int i = 0; i < p.Length; i++) { float a = 2 * Mathf.PI * (i + .5f) / p.Length; t[i] = At(color, .5f + .08f * Mathf.Cos(a), .5f + .08f * Mathf.Sin(a)); }
             Put(kit, p, t, outwards);
         }
         static PartMesh Ready(MeshKit kit)
@@ -370,8 +370,8 @@ namespace KerbachEngineering.Design
         void Sock()
         {
             float R = s.R, lip = .52f * R, open = 1.03f * Mathf.Sqrt(R * R - lip * lip), foot = -s.H;
-            // the socket stands still; a mount that turns by 45 degrees at most hides that it turns with the ball
-            Lathe(ring, "metal", Vector3.zero, true, 28, false, foot, open + .020f, lip * .55f, open + .012f, lip - .004f, open + .006f, lip, open, lip * .7f, open - .004f);
+            // the socket stands still, the ball turns and tilts in it
+            Lathe(ring, "plain", Vector3.zero, true, 28, false, foot, open + .020f, lip * .55f, open + .012f, lip - .004f, open + .006f, lip, open, lip * .7f, open - .004f);
             var path = new List<float>(); for (int i = 0; i <= 9; i++) { float a = Mathf.Lerp(105, 0, i / 9f) * Mathf.Deg2Rad; path.Add(R * Mathf.Cos(a)); path.Add(i == 9 ? 0 : R * Mathf.Sin(a)); }
             Lathe(shell, "metal", Vector3.zero, true, 28, false, path.ToArray());
             float bore = d.JacketRadius; foreach (float x in Rows()) for (int j = 0; j < d.ny; j++) { float y = -s.stack + j * d.gy, z = Mathf.Sqrt(Mathf.Max(.0001f, R * R - x * x - y * y)); Lathe(shell, "dark", new Vector3(x, y, 0), true, 14, false, z - .03f, bore * 1.25f + .006f, z + .010f, bore * 1.25f + .004f, z + .014f, bore * 1.1f); }

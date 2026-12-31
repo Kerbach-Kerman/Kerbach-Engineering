@@ -340,9 +340,32 @@ namespace KerbachEngineering.Design
                         mesh.vertices.Add(Way(p, turned)); mesh.normals.Add(way); mesh.uv.Add(spots[i]);
                     }
                 }
-                for (int i = 1; i < made.Length - 1; i++) { mesh.triangles.Add(made[0]); mesh.triangles.Add(made[i + 1]); mesh.triangles.Add(made[i]); }
+                bool hollow = false; for (int i = a + 1; i < b - 1 && !hollow; i++) hollow = Vector3.Dot(Vector3.Cross(points[i] - points[a], points[i + 1] - points[a]), normal[f]) < -1e-8f;
+                if (hollow) Ears(mesh.triangles, made, a, normal[f]);
+                else for (int i = 1; i < made.Length - 1; i++) { mesh.triangles.Add(made[0]); mesh.triangles.Add(made[i + 1]); mesh.triangles.Add(made[i]); }
             }
             return mesh;
+        }
+
+        /// <summary>Triangles for an outline with hollows: cuts off one corner after the other that has no other corner in it.</summary>
+        void Ears(List<int> triangles, int[] made, int a, Vector3 n)
+        {
+            var left = new List<int>(); for (int i = 0; i < made.Length; i++) left.Add(i);
+            Func<Vector3, Vector3, Vector3, float> area = (p, q, r) => Vector3.Dot(Vector3.Cross(q - p, r - p), n);
+            while (left.Count > 2)
+            {
+                int best = -1; float most = float.NegativeInfinity;
+                for (int k = 0; k < left.Count; k++)
+                {
+                    int i0 = left[(k + left.Count - 1) % left.Count], i1 = left[k], i2 = left[(k + 1) % left.Count]; Vector3 p = points[a + i0], q = points[a + i1], r = points[a + i2]; float size = area(p, q, r);
+                    if (size > 0) foreach (int o in left) { if (o == i0 || o == i1 || o == i2) continue; Vector3 v = points[a + o]; if (area(p, q, v) > 1e-9f && area(q, r, v) > 1e-9f && area(r, p, v) > 1e-9f) { size = float.NegativeInfinity; break; } }
+                    // the roundest corner first, or the least harm where the outline crosses itself
+                    if (size > 0) size /= (q - p).sqrMagnitude + (r - q).sqrMagnitude + (p - r).sqrMagnitude;
+                    if (size > most || best < 0) { most = size; best = k; }
+                }
+                int c = left.Count; if (most > 0) { triangles.Add(made[left[(best + c - 1) % c]]); triangles.Add(made[left[(best + 1) % c]]); triangles.Add(made[left[best]]); }
+                left.RemoveAt(best);
+            }
         }
 
         /// <summary>From the drawing's axes to the part's. Mirrors, so faces change their direction.</summary>

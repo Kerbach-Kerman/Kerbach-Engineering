@@ -105,6 +105,8 @@ namespace KerbachEngineering.Design
         public float Gap { get { return Mathf.Ceil((Mathf.Max(2 * HalfWidth + .012f, feed == "drum" ? DrumWide + .01f : 0)) * 100) / 100; } }
         public float Rise { get { return Mathf.Ceil(((Body.top - Body.under) * Scale + .04f + (feed == "drum" ? DrumHigh : 0)) * 100) / 100; } }
         public float Wide { get { return (nx - 1) * gx + 2 * HalfWidth; } }
+        /// <summary>Half the width with the drums, which are wider than some guns.</summary>
+        public float Reach { get { return (nx - 1) * gx / 2 + Mathf.Max(HalfWidth, feed == "drum" ? DrumWide / 2 : 0); } }
         public int Guns { get { return nx * ny; } }
 
         // ---- turrets
@@ -123,8 +125,10 @@ namespace KerbachEngineering.Design
             if (on == "fixed") return 0;
             if (on == "sock") return Up(Mathf.Max(Wide + .1f, (ny - 1) * gy + (Body.top - Body.under) * Scale + .1f));
             if (on == "ring") return Up(Mathf.Max(.7f, Wide + .16f));
-            float w = Wide + (inside && !Astride ? Person : 0), deep = 1.1f * .4f * Mathf.Pow(cal / 7.7f, .6f);
-            return Up(Mathf.Max(inside ? on == "ball" ? .96f : .84f : .45f, Mathf.Sqrt(w * w + deep * deep) * (1 + .08f * (ny - 1))) * (on == "ball" ? 1.04f : 1));
+            float w = Reach * 2 + (inside && !Astride ? Person : 0), deep = 1.1f * .4f * Mathf.Pow(cal / 7.7f, .6f);
+            // in a ball the upper corners of the top row, or its drums, must lie inside too
+            float high = on == "ball" ? (ny - 1) * gy + 2 * Mathf.Max(Body.top * Scale + (feed == "drum" ? DrumHigh : 0), -Body.under * Scale) : 0;
+            return Up(Mathf.Max(inside ? on == "ball" ? .96f : .84f : .45f, Mathf.Sqrt(w * w + deep * deep) * (1 + .08f * (ny - 1)), Mathf.Sqrt(w * w + high * high) * 1.02f) * (on == "ball" ? 1.04f : 1));
         }
         public float Room { get { return Ringed ? Mathf.Max(0, ring / Need(mount) - 1) : 0; } }
         /// <summary>How far the guns can leave the level, degrees: in a tight ring their rear ends meet it sooner.</summary>
