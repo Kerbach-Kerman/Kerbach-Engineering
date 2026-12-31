@@ -37,6 +37,13 @@ GUNS2 = [
  Gun('big_ansaldo', 'Ansaldo 102 mm Cannon', 'Ansaldo 102 mm', 3.95, .95, [(.95, .118, .118, .118), (1.30, .130, .150, .160), (1.60, .170, .280, .265), (2.80, .240, .300, .265), (3.88, .240, .270, .255), (4.02, .150, .170, .160)], -.275, 2.35, 1500, 60, 15, .10, 3000, 6000,
   LARGE, '102x649RAPBullet; 102x649RHEBullet', 2.4, 200, 'big75', 1850, 'ansaldo 102mm cannon italian piaggio p108a naval gun', "The naval gun in the nose of the Piaggio P.108A, the biggest gun any aircraft of the war carried. It is made for ships."),
 ]
+# RECOIL = shell kg, m/s, muzzle brake: adds the aircraft's reinforcement to the kg above, by the gun designer's rule (GunDesign.Frame; User, 2026-12-30). A gun lighter than the designer's own
+# of that caliber recoils as if it had that weight (last figure): the T13E1 slid far back in its mount, by its 186 kg alone it would need 2,800 kg of structure.
+RECOIL = dict(big_t13e1=(6.79, 619, 0, 1000), big_molins=(3.2, 831, 0, 0), big_bk75=(6.8, 790, 1, 0), big_ns45=(1.065, 850, 1, 0), big_ho401=(1.5, 495, 0, 0), big_ansaldo=(13.75, 700, 0, 0))
+def frame(g):
+    """Kilograms of structure this gun's recoil needs."""
+    shell, speed, brake, least = RECOIL[g.id]; return .06*max(0, (shell*speed)**2/(2*max(g.kg, least))*(.45 if brake else 1)-150)
+GUNS2 = [g._replace(kg=round(g.kg+frame(g))) for g in GUNS2]
 MUZZLE = dict(      # outline of the barrel back to where the body begins, (x, radius); bore
  big_t13e1=([(0, .052), (.060, .052), (.065, .047), (1.20, .060)], .0375), big_molins=([(0, .052), (.12, .052), (.125, .041), (1.50, .056)], .0285), big_bk75=([(0, .078), (.040, .078), (.045, .066), (.380, .066), (.385, .076), (.430, .076), (.435, .050), (1.60, .062)], .0375),
  big_ns45=([(0, .046), (.045, .046), (.050, .039), (.200, .039), (.205, .048), (.240, .048), (.245, .0285), (1.45, .035)], .0225), big_ho401=([(0, .054), (.060, .054), (.065, .044), (.96, .048)], .0285), big_ansaldo=([(0, .086), (.10, .086), (.11, .073), (1.10, .086), (1.11, .096), (2.00, .106)], .051))
