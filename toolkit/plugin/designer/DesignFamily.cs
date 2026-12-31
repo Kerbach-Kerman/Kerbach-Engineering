@@ -27,6 +27,12 @@ namespace KerbachEngineering.Design
 
     public class Dial { public string title, unit; public float value; public int decimals; public Dial(string title, float value, string unit = "", int decimals = 0) { this.title = title; this.value = value; this.unit = unit; this.decimals = decimals; } }
 
+    /// <summary>uses: what takes the room, in the order of the bar; colors as 0xRRGGBB.</summary>
+    public class RoomBar { public string title; public double room; public string[] uses; public double[] use; public int[] colors; public double Used { get { double s = 0; foreach (double u in use) s += u; return s; } } }
+
+    /// <summary>cures: title, key, value.</summary>
+    public class Trouble { public string tab, title, text; public List<string[]> cures = new List<string[]>(); }
+
     public abstract class DesignFamily
     {
         public abstract string Header { get; }                  // of the window
@@ -41,5 +47,19 @@ namespace KerbachEngineering.Design
         /// <summary>A line at the bottom of the window, and what is wrong with the design, or null.</summary>
         public abstract string Note(string design);
         public abstract string Warning(string design);
+
+        // ---- only for families that need more; the others leave these alone
+        /// <summary>Goes up when something changes that belongs to the window and not to the design, such as the plate that is looked at.</summary>
+        public virtual int Seen { get { return 0; } }
+        /// <summary>Bars above the drawing that show how much room is used, or null.</summary>
+        public virtual List<RoomBar> Bars(string design) { return null; }
+        /// <summary>Everything that is wrong with the design, each with ways to put it right, or null. Shown by a button at the bottom.</summary>
+        public virtual List<Trouble> Troubles(string design) { return null; }
+        /// <summary>Which pieces of the drawing are lit while a tab is open. A piece named "tab:key:value" opens the tab and makes that choice when clicked.</summary>
+        public virtual string Lit(string design, string tab) { return tab; }
+        // the tab's height (its rows scroll if there are more), the width of the rows' names and of the sliders
+        public virtual float High { get { return 232; } }
+        public virtual float NameWide { get { return 92; } }
+        public virtual float SlideWide { get { return 280; } }
     }
 }

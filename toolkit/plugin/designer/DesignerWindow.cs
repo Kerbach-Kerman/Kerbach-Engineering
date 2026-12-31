@@ -12,10 +12,13 @@ namespace KerbachEngineering
 {
     public class DesignerWindow
     {
-        const float Wide = 660, Pad = 12, Inner = Wide - 2 * Pad, SketchHigh = 236, TabHigh = 27, BodyHigh = 232, DialHigh = 60, Gap = 5, Button = 27, Tall = 43, Label = 92;
+        const float Wide = 660, Pad = 12, Inner = Wide - 2 * Pad, SketchHigh = 236, TabHigh = 27, DialHigh = 60, BarHigh = 20, Gap = 5, Button = 27, Tall = 43;
         static readonly Rect SidePlace = new Rect(14, 30, 400, 176), FrontPlace = new Rect(432, 22, 192, 190);
         const string Orange = "#ff9955";
         static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
+
+        float BodyHigh { get { return family.High; } }
+        float Label { get { return family.NameWide; } }
 
         // the host's
         public DesignFamily family;
@@ -37,7 +40,9 @@ namespace KerbachEngineering
         readonly string inputLock;
         Rect window = new Rect(140, 80, Wide, 700);
         Vector2 put, scroll;
-        bool listing, naming;
+        bool listing, naming, wrong;                            // wrong: the list of faults is open
+        float rowsHigh; string rowsOf; Vector2 rolled;          // the open tab's rows: their height, and how far they are scrolled
+        int seen = -1; List<RoomBar> bars; List<Trouble> troubles;
         string presetName = "", typed = "";
         int era = Catalog.All;
         List<Dial> before;                                      // the figures ahead of the last change
@@ -129,10 +134,10 @@ namespace KerbachEngineering
         void Refresh()
         {
             string is_ = now();
-            if (is_ == design) return;
-            design = is_;
+            if (is_ == design && seen == family.Seen) return;
+            design = is_; seen = family.Seen;
             if (design == null) return;
-            tabs = family.Tabs(design); dials = family.Figures(design); warning = family.Warning(design);
+            tabs = family.Tabs(design); dials = family.Figures(design); warning = family.Warning(design); bars = family.Bars(design); troubles = family.Troubles(design); if (troubles == null || troubles.Count == 0) wrong = false;
         }
 
         // ---- drawing
@@ -143,7 +148,7 @@ namespace KerbachEngineering
             if (!open) return;
             GUI.skin = WindowStyle.Skin;
             Refresh();
-            window.height = design == null ? 72 : small ? 78 : 34 + 32 + SketchHigh + 6 + 2 * TabHigh + BodyHigh + 8 + DialHigh + 8 + 27 + 12;
+            window.height = design == null ? 72 : small ? 78 : 34 + 32 + (bars == null ? 0 : bars.Count * BarHigh + 22) + SketchHigh + 6 + 2 * TabHigh + BodyHigh + 8 + DialHigh + 8 + 27 + 12;
             Resize.Keep(id, ref window);
             window = GUI.Window(id, window, Window, "");
             if (Resize.Over(id, window)) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, inputLock);
@@ -172,12 +177,13 @@ namespace KerbachEngineering
             y += 32;
             List<Missing> missing = Unresearched(tabs, Get, Locked);
             if (missing.Count == 0) listing = false;
+            if (bars != null) DrawBars(ref y);
             DrawSketch(new Rect(Pad, y, Inner, SketchHigh)); y += SketchHigh + 6;
             DrawTabs(ref y, missing);
             var body = new Rect(Pad, y, Inner, BodyHigh);
             GUI.Box(body, GUIContent.none);
             DesignTab chosen = tabs.Find(t => t.id == tab) ?? tabs[0];
-            if (listing) DrawMissing(body, missing); else if (chosen.rows.Any(r => r.search)) DrawSearch(body, chosen.rows.First(r => r.search)); else DrawRows(body, chosen);
+            if (listing) DrawMissing(body, missing); else if (wrong) DrawTroubles(body); else if (chosen.rows.Any(r => r.search)) DrawSearch(body, chosen.rows.First(r => r.search)); else DrawRolled(body, chosen);
             y += BodyHigh + 8;
             DrawDials(y); y += DialHigh + 8;
             DrawFoot(y, missing);
@@ -187,7 +193,7 @@ namespace KerbachEngineering
         void DrawSketch(Rect place)
         {
             float size = Mathf.Min(2.5f, Scaled.Factor);
-            string want = design + "|" + tab + "|" + size;
+            string want = design + "|" + tab + "|" + size + "|" + seen;
             if (paper == null || painted != want) Paint(place, size, want);
             GUI.DrawTexture(place, paper);
             Color was = GUI.color;
@@ -219,7 +225,7 @@ namespace KerbachEngineering
             sketch = family.Draw(design);
             side = new Fit(sketch.side.frame, SidePlace, sketch.most); front = new Fit(sketch.front.frame, FrontPlace, sketch.most);
             var painter = new Painter(Mathf.RoundToInt(place.width * size), Mathf.RoundToInt(place.height * size), size, WindowStyle.Hex(0x191b18));
-            painter.Paint(sketch.side, side, new Rect(2, 24, 422, SketchHigh - 48), tab, WindowStyle.Hex(0xf2c230)); painter.Paint(sketch.front, front, new Rect(426, 2, Inner - 428, SketchHigh - 26), tab, WindowStyle.Hex(0xf2c230));
+            painter.Paint(sketch.side, side, new Rect(2, 24, 422, SketchHigh - 48), family.Lit(design, tab), WindowStyle.Hex(0xf2c230)); painter.Paint(sketch.front, front, new Rect(426, 2, Inner - 428, SketchHigh - 26), family.Lit(design, tab), WindowStyle.Hex(0xf2c230));
             if (paper != null) UnityEngine.Object.Destroy(paper);
             paper = new Texture2D(painter.wide, painter.high, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             var up = new Color32[painter.pixels.Length];        // a texture starts at the lower left
@@ -237,7 +243,11 @@ namespace KerbachEngineering
             GUI.Label(new Rect(x + wide + 4, y - 12, 60, 24), cm == 100 ? "1 m" : cm + " cm");
         }
 
-        void Go(string to) { explained = null; tab = to; listing = false; scroll = Vector2.zero; typed = ""; era = Catalog.All; }
+        void Go(string to)
+        {
+            string[] part = to.Split(':'); if (part.Length == 3) { to = part[0]; Choose(part[1], part[2]); }
+            explained = null; tab = to; listing = wrong = false; rolled = Vector2.zero; scroll = Vector2.zero; typed = ""; era = Catalog.All;
+        }
 
         void DrawTabs(ref float y, List<Missing> missing)
         {
@@ -253,10 +263,10 @@ namespace KerbachEngineering
                 int from = r == 0 ? 0 : split, to = r == 0 ? split : tabs.Count; float x = Pad, room = Inner - 3 * (to - from - 1), sum = sizes.Skip(from).Take(to - from).Sum();
                 for (int i = from; i < to; i++)
                 {
-                    var place = new Rect(x, y, room * sizes[i] / sum, TabHigh - 2); bool on = tabs[i].id == tab && !listing;
+                    var place = new Rect(x, y, room * sizes[i] / sum, TabHigh - 2); bool on = tabs[i].id == tab && !listing && !wrong;
                     if (GUI.Toggle(place, on, tabs[i].title, GUI.skin.button) && !on) Go(tabs[i].id);
                     string id_ = tabs[i].id;
-                    if (missing.Any(m => m.tab.id == id_)) Dot(place.xMax - 11, place.y + 4);
+                    if (missing.Any(m => m.tab.id == id_) || troubles != null && troubles.Any(t => t.tab == id_)) Dot(place.xMax - 11, place.y + 4);
                     x += place.width + 3;
                 }
                 y += TabHigh;
@@ -265,7 +275,50 @@ namespace KerbachEngineering
 
         static void Dot(float x, float y) { Color was = GUI.color; GUI.color = new Color(1, .6f, .33f); GUI.DrawTexture(new Rect(x, y, 7, 7), Texture2D.whiteTexture); GUI.color = was; }
 
-        void DrawRows(Rect body, DesignTab shown)
+        // rows that don't fit are scrolled; their height is known from the last time they were drawn
+        void DrawRolled(Rect body, DesignTab shown)
+        {
+            if (rowsOf != shown.id) { rowsOf = shown.id; rowsHigh = 0; rolled = Vector2.zero; }
+            if (rowsHigh <= body.height - 4) { rowsHigh = DrawRows(body, shown) - body.y; return; }
+            var frame = new Rect(body.x, body.y + 3, body.width - 2, body.height - 6);
+            rolled = GUI.BeginScrollView(frame, rolled, new Rect(0, 0, body.width - 24, rowsHigh));
+            rowsHigh = DrawRows(new Rect(0, 0, body.width - 20, rowsHigh), shown);
+            GUI.EndScrollView();
+        }
+
+        void DrawBars(ref float y)
+        {
+            Color was = GUI.color;
+            foreach (RoomBar b in bars)
+            {
+                double used = b.Used, most = Math.Max(b.room, Math.Max(used, .01)); bool over = used > b.room * 1.001; var place = new Rect(Pad + 48, y + 4, Inner - 48 - 142, 13);
+                GUI.Label(new Rect(Pad + 2, y - 2, 48, 24), b.title); GUI.color = new Color(.1f, .11f, .09f); GUI.DrawTexture(place, Texture2D.whiteTexture);
+                float x = place.x; for (int i = 0; i < b.use.Length; i++) { float wide = (float)(b.use[i] / most) * place.width; GUI.color = WindowStyle.Hex(b.colors[i]); GUI.DrawTexture(new Rect(x, place.y, wide, place.height), Texture2D.whiteTexture); x += wide; }
+                if (over) { GUI.color = new Color(1, .6f, .33f); GUI.DrawTexture(new Rect(place.x + (float)(b.room / most) * place.width - 1, place.y - 2, 3, place.height + 4), Texture2D.whiteTexture); }
+                GUI.color = was; string say = over ? (used - b.room).ToString("0.0", Plain) + " m³ too much" : (b.room - used).ToString("0.0", Plain) + " of " + b.room.ToString("0.0", Plain) + " m³ free"; GUI.Label(new Rect(place.xMax + 8, y - 2, 134, 24), over ? Warned(say) : say); y += BarHigh;
+            }
+            float at = Pad + 48; RoomBar first = bars[0];
+            for (int i = 0; i < first.use.Length; i++) { if (first.use[i] < .05) continue; string say = first.uses[i] + " " + first.use[i].ToString("0.0", Plain); GUI.color = WindowStyle.Hex(first.colors[i]); GUI.DrawTexture(new Rect(at, y + 6, 8, 8), Texture2D.whiteTexture); GUI.color = was; GUI.Label(new Rect(at + 11, y - 2, 110, 22), Small(say)); at += 22 + say.Length * 6.5f; }
+            y += 22;
+        }
+
+        void DrawTroubles(Rect body)
+        {
+            float y = 4, room = body.width - 40, high = 0; foreach (Trouble t in troubles) high += 26 + 18 * Lines(t.text, Mathf.FloorToInt(room / 6.6f)).Count + (t.cures.Count == 0 ? 0 : CureLines(t, room) * 30) + 8;
+            scroll = GUI.BeginScrollView(new Rect(body.x + 6, body.y + 3, body.width - 8, body.height - 6), scroll, new Rect(0, 0, room, high));
+            foreach (Trouble t in troubles)
+            {
+                GUI.Label(new Rect(0, y, room - 90, 24), "<b>" + Warned(t.title) + "</b>"); if (GUI.Button(new Rect(room - 86, y, 84, 23), "Go there")) { Go(t.tab); break; }
+                y += 24; foreach (string line in Lines(t.text, Mathf.FloorToInt(room / 6.6f))) { GUI.Label(new Rect(0, y, room, 22), line); y += 18; }
+                float x = 0; foreach (string[] c in t.cures) { float wide = 18 + c[0].Length * 7.2f; if (x > 0 && x + wide > room) { x = 0; y += 30; } if (GUI.Button(new Rect(x, y + 2, wide, 26), c[0])) Choose(c[1], c[2]); x += wide + Gap; }
+                y += (t.cures.Count == 0 ? 0 : 30) + 10;
+            }
+            GUI.EndScrollView();
+        }
+
+        static int CureLines(Trouble t, float room) { int n = 1; float x = 0; foreach (string[] c in t.cures) { float wide = 18 + c[0].Length * 7.2f; if (x > 0 && x + wide > room) { x = 0; n++; } x += wide + Gap; } return n; }
+
+        float DrawRows(Rect body, DesignTab shown)
         {
             float y = body.y + 8, x = body.x + 8, step = shown.rows.Count > 6 ? 28 : 32;           // closer together if there are many
             foreach (Row row in shown.rows)
@@ -275,26 +328,27 @@ namespace KerbachEngineering
                 if (row.most > row.least)
                 {
                     float value; float.TryParse(Get(row.key), NumberStyles.Float, Plain, out value);
-                    Color was = GUI.color; GUI.color = new Color(.45f, .5f, .43f); GUI.DrawTexture(new Rect(left - 1, y + 10, 282, 6), Texture2D.whiteTexture); GUI.color = was;      // the usual groove can't be seen on the dark panel
-                    float to = GUI.HorizontalSlider(new Rect(left, y + 6, 280, 14), value, row.least, row.most);
+                    Color was = GUI.color; GUI.color = new Color(.45f, .5f, .43f); GUI.DrawTexture(new Rect(left - 1, y + 10, family.SlideWide + 2, 6), Texture2D.whiteTexture); GUI.color = was;      // the usual groove can't be seen on the dark panel
+                    float to = GUI.HorizontalSlider(new Rect(left, y + 6, family.SlideWide, 14), value, row.least, row.most);
                     to = Mathf.Clamp(Mathf.Round(to / row.step) * row.step, row.least, row.most);
                     if (Mathf.Abs(to - value) > row.step / 2) Change(family.Set(design, row.key, to.ToString("0.###", Plain)), row.key);
-                    GUI.Label(new Rect(left + 292, y, room - 292, 25), row.text);
+                    GUI.Label(new Rect(left + family.SlideWide + 12, y, room - family.SlideWide - 12, 25), row.text);
                     y += step; continue;
                 }
                 if (row.options == null) { GUI.Label(new Rect(left, y, room, 25), row.text); y += 32; continue; }
                 y = DrawOptions(row, left, y, room) + 6;
             }
+            return y;
         }
 
         // buttons as wide as their words need, in as many lines as it takes
         float DrawOptions(Row row, float left, float y, float room)
         {
-            string value = Get(row.key); bool tall = row.options.Any(o => o.hint != null || Reason(row, o) != null && o.title.Length > 2) && (row.tall || row.options.Count <= 5); float high = tall ? Tall : Button, x = left;
+            string value = Get(row.key); bool tall = row.options.Any(o => o.hint != null || Reason(row, o) != null && o.title.Length > 2) && (row.tall || row.options.Count <= 5); float high = tall ? Tall : Button, x = left, top = y;
             foreach (Option option in row.options)
             {
                 string why = Reason(row, option), below = row.tall && option.hint != null ? option.hint : why ?? option.hint; bool on = option.value == value;
-                float wide = Mathf.Max(option.title.Length < 3 || row.tight ? 40 : 58, (row.tight ? 14 : 18) + option.title.Length * 7.4f); if (tall && below != null) wide = Mathf.Max(wide, 14 + below.Length * 6.6f);
+                float wide = Mathf.Max(option.title.Length < 3 || row.tight ? 40 : 58, (row.tight ? 14 : 18) + option.title.Length * 7.4f); if (tall && below != null) wide = Mathf.Max(wide, 14 + below.Length * 6.6f) + (row.tight ? 8 : 0);
                 if (x > left && x + wide > left + room) { x = left; y += high + Gap; }
                 GUI.enabled = why == null || on;
                 Color was = GUI.color; if (option.why != null && !on) GUI.color = new Color(1, 1, 1, .6f);
@@ -312,6 +366,7 @@ namespace KerbachEngineering
                 foreach (string line in Lines(asked_.title + ": " + asked_.why, Mathf.FloorToInt(room / 7.1f))) { GUI.Label(new Rect(left, y, room, 22), Warned(line)); y += 18; }
                 return y;
             }
+            if (row.text != null && y == top) GUI.Label(new Rect(x + 6, y + 1, left + room - x - 6, 24), row.text);     // beside a few narrow buttons
             // small buttons have no room for the reason
             string[] greyed = tall && !row.tall ? new string[0] : row.options.Where(o => o.value != value).Select(o => Reason(row, o)).Where(w => w != null).Distinct().ToArray();
             if (greyed.Length > 0) { y += high; GUI.Label(new Rect(left, y, room, 22), Small("Greyed out: " + string.Join(", ", greyed))); return y + 18; }
@@ -409,6 +464,11 @@ namespace KerbachEngineering
             float used = 226; if (action != null) { if (GUI.Button(new Rect(Pad + 220, y, 160, 27), action)) message = act() ?? ""; used = 390; }
             var right = new Rect(Pad + used, y, Inner - used, 27);
             if (message != "") { GUI.Label(right, Warned(message)); return; }
+            if (troubles != null && troubles.Count > 0)
+            {
+                if (GUI.Button(new Rect(right.xMax - 250, y, 250, 27), Warned(wrong ? "Back to the tab" : troubles.Count + (troubles.Count == 1 ? " fault" : " faults") + ", show"))) { wrong = !wrong; listing = false; scroll = Vector2.zero; }
+                return;
+            }
             if (missing.Count > 0)
             {
                 string words = listing ? "Back to the tab" : missing.Count + (missing.Count == 1 ? " choice" : " choices") + " not researched, show";
