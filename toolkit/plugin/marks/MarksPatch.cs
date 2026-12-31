@@ -17,7 +17,7 @@ namespace KerbachEngineering.Marks
     public class MarksPatch : MonoBehaviour
     {
         /// <summary>The shot whose hit BDArmory is working out just now.</summary>
-        class Shot { public RaycastHit hit; public float caliber; public bool explosive, burst, outward, bounced, marked; public Vector3 speed; }
+        class Shot { public RaycastHit hit; public float caliber; public bool burst, outward, marked; public Vector3 speed; }
         static Shot now;
 
         void Start()
@@ -40,14 +40,15 @@ namespace KerbachEngineering.Marks
         static void Bullet(PooledBullet __instance, BulletHit bulletHit, out object __state)
         {
             __state = now; now = null; PooledBullet b = __instance; if (!Wanted || !b.hasPenetrated || b.hasRicocheted || b.hasDetonated) return;
+            // an armor-piercing shell with a small charge and a delayed fuze leaves the mark of a solid one
             bool charge = b.HEType != PooledBullet.PooledBulletTypes.Slug && b.tntMass > 0 && b.fuzeType != PooledBullet.BulletFuzeTypes.None;
-            now = new Shot { hit = bulletHit.hit, outward = bulletHit.isReverseHit, caliber = b.bullet != null ? b.bullet.caliber : b.caliber, explosive = charge, burst = charge && b.fuzeType != PooledBullet.BulletFuzeTypes.Penetrating && b.fuzeType != PooledBullet.BulletFuzeTypes.Delay, speed = b.currentVelocity };
+            now = new Shot { hit = bulletHit.hit, outward = bulletHit.isReverseHit, caliber = b.bullet != null ? b.bullet.caliber : b.caliber, burst = charge && b.fuzeType != PooledBullet.BulletFuzeTypes.Penetrating && b.fuzeType != PooledBullet.BulletFuzeTypes.Delay, speed = b.currentVelocity };
         }
 
         static void Rocket(PooledRocket __instance, RaycastHit hit, out object __state)
         {
             __state = now; now = null; PooledRocket r = __instance; if (!Wanted || !r.hasPenetrated) return;
-            now = new Shot { hit = hit, caliber = r.caliber, explosive = r.tntMass > 0, burst = r.tntMass > 0, speed = r.currentVelocity };
+            now = new Shot { hit = hit, caliber = r.caliber, burst = r.tntMass > 0, speed = r.currentVelocity };
         }
 
         // BDArmory clears hasPenetrated only when the plate stopped the shot
@@ -83,7 +84,7 @@ namespace KerbachEngineering.Marks
             // on its way out a shot meets the skin from behind; BDArmory has turned the normal round, so out of the part is the other way
             if (s.outward) { normal = -normal; way = -way; }
             var t = part.FindModuleImplementing<HitpointTracker>(); bool plate = t != null && t.Armor >= MarkQueue.Plate;
-            return Add(part, s.hit.collider.transform, s.hit.point, way, normal, MarkStyle.Kind(pierced, bounced, pierced ? s.burst : s.explosive, s.outward, plate), s.caliber);
+            return Add(part, s.hit.collider.transform, s.hit.point, way, normal, MarkStyle.Kind(pierced, bounced, s.burst, s.outward, plate), s.caliber);
         }
 
         // a tank's belt changes its shape as it runs, so nothing can lie on it

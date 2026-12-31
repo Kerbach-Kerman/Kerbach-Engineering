@@ -406,7 +406,10 @@ namespace KerbachQA
                 if (marks == "none") result.Fail(side + ": the hit left no mark");
                 else if (side == "right" && lost[side] > 0 && !marks.Contains("Hole") && !marks.Contains("Torn")) result.Fail("pierced side without a hole: " + marks);
                 else if (side == "front" && marks.Contains("Hole")) result.Fail("a hole although the front held: " + marks);
-                Photo.Views(new List<Part> { box }, Path.Combine(report.Folder, "tank_marks_" + side + ".jpg"), new List<Photo.View> { new Photo.View { From = side == "front" ? new Vector3(.2f, 1, -.4f) : new Vector3(1, .2f, -.3f) } });
+// close to where the shell went in, the whole hull from the gun, and close to where it would come out
+                Func<Vector3, Vector3, Vector3?> on = (start, along) => Physics.RaycastAll(start, along, 100).Where(h => !h.collider.isTrigger && h.collider.gameObject.GetComponentInParent<Part>() == box).OrderBy(h => h.distance).Select(h => (Vector3?)box.transform.InverseTransformPoint(h.point)).FirstOrDefault();
+                Vector3 back = box.transform.InverseTransformDirection((-shot + .3f * up).normalized), behind = box.transform.InverseTransformDirection((shot + .3f * up).normalized);
+                Photo.Views(new List<Part> { box }, Path.Combine(report.Folder, "tank_marks_" + side + ".jpg"), new List<Photo.View> { new Photo.View { From = back, At = on(muzzle, shot), Distance = 2 }, new Photo.View { From = back }, new Photo.View { From = behind, At = on(muzzle + shot * 100, -shot), Distance = 2 } });
                 result.Pictures.Add("tank_marks_" + side + ".jpg");
                 if (side == "front") yield return FlightTests.Screen(report, result, "tank_plates");
             }
