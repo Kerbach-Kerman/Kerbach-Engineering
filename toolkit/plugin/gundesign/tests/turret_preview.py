@@ -20,7 +20,7 @@ for i, j in enumerate(D):
         T = TO@up@(M.Identity(4) if part == 0 and j['sideways'] else turn)@(tilt if own else M.Identity(4)); N = T.to_3x3()
         if q['t']: kit.mesh('x', [T@V(v) for v in q['v']], [N@V(n) for n in q['n']], q['uv'], [(a, c, b) for a, b, c in q['t']], mat)
     if j['crew'] and os.environ.get('MAN'): head(TO@turn@(tilt if j['tilts'] else M.Identity(4))@M.Translation(j['eyes']))
-    box = [o for o in bpy.data.objects if o.type == 'MESH']; kit.floor(0 if not j['sideways'] else -.3); S = kit.S; S.render.film_transparent = False; S.view_settings.exposure = .35
+    box = [o for o in bpy.data.objects if o.type == 'MESH']; kit.floor(0 if not j['sideways'] else -.3); S = kit.S; S.render.film_transparent = False; S.view_settings.exposure = float(os.environ.get('LIGHT', '-.55'))
     for d, p in (((-.6, -.6, .8), 2.6), ((-.3, .9, .4), 1.0), ((.9, -.4, .3), .8)): kit.sun(d, p)
     kit.camera(None, way, 85, box); S.render.filepath = f'{kit.TMP}/{len(pics)}.png'; bpy.ops.render.render(write_still=True); pics.append(Image.open(S.render.filepath).convert('RGB').resize((W, H)))
 sheet = Image.new('RGB', (W*C, H*math.ceil(len(pics)/C)), (40, 44, 40)); g = ImageDraw.Draw(sheet); f = ImageFont.truetype(HERE+'/../../../RacingSansOne-Regular.ttf', H//16)

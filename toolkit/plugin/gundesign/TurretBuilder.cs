@@ -371,11 +371,11 @@ namespace KerbachEngineering.Design
         {
             float R = s.R, lip = .52f * R, open = 1.03f * Mathf.Sqrt(R * R - lip * lip), foot = -s.H;
             // the socket stands still, the ball turns and tilts in it
-            Lathe(ring, "plain", Vector3.zero, true, 28, false, foot, open + .020f, lip * .55f, open + .012f, lip - .004f, open + .006f, lip, open, lip * .7f, open - .004f);
+            Lathe(ring, "plain", Vector3.zero, true, 28, false, foot, 1.12f * R + .012f, .10f * R, 1.07f * R + .008f, .34f * R, 1.02f * R + .007f, lip - .004f, open + .008f, lip, open, lip * .8f, open - .004f);
             var path = new List<float>(); for (int i = 0; i <= 9; i++) { float a = Mathf.Lerp(105, 0, i / 9f) * Mathf.Deg2Rad; path.Add(R * Mathf.Cos(a)); path.Add(i == 9 ? 0 : R * Mathf.Sin(a)); }
             Lathe(shell, "metal", Vector3.zero, true, 28, false, path.ToArray());
             float bore = d.JacketRadius; foreach (float x in Rows()) for (int j = 0; j < d.ny; j++) { float y = -s.stack + j * d.gy, z = Mathf.Sqrt(Mathf.Max(.0001f, R * R - x * x - y * y)); Lathe(shell, "dark", new Vector3(x, y, 0), true, 14, false, z - .03f, bore * 1.25f + .006f, z + .010f, bore * 1.25f + .004f, z + .014f, bore * 1.1f); }
-            m.hulls.Add(new KeyValuePair<int, Vector3[]>(0, Turned(Circle(open + .018f, foot).Concat(Circle(open, lip))).ToArray())); m.hulls.Add(new KeyValuePair<int, Vector3[]>(1, Turned(Circle(R * .95f, .1f * R).Concat(Circle(R * .45f, R * .9f))).ToArray())); m.shellTilts = true; m.sideways = true;
+            m.hulls.Add(new KeyValuePair<int, Vector3[]>(0, Turned(Circle(1.12f * R, foot).Concat(Circle(open, lip))).ToArray())); m.hulls.Add(new KeyValuePair<int, Vector3[]>(1, Turned(Circle(R * .95f, .1f * R).Concat(Circle(R * .45f, R * .9f))).ToArray())); m.shellTilts = true; m.sideways = true;
         }
         static IEnumerable<Vector3> Turned(IEnumerable<Vector3> p) { return p.Select(v => new Vector3(v.x, v.z, v.y)); }
 

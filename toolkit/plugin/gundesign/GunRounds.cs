@@ -72,7 +72,7 @@ namespace KerbachEngineering.Design
         static readonly Dictionary<float, string> Known = new Dictionary<float, string> { { 7.7f, ".303" }, { 12.7f, ".50 cal" } };
         public static string CaliberName(float cal) { string name; return Known.TryGetValue(cal, out name) ? name : cal.ToString("0.#", CultureInfo.InvariantCulture) + " mm"; }
         public static IEnumerable<float> RealCalibers { get { return Real.Select(r => r[0]); } }
-        public string Name { get { return (Guns == 1 ? "" : ny > 1 ? nx + " x " + ny + ", " : nx + " x ") + CaliberName(cal); } }
+        public string Name { get { return (Guns == 1 ? "" : ny > 1 ? nx + " x " + ny + ", " : nx + " x ") + CaliberName(cal) + (mount == "ring" ? " ring" : mount == "sock" ? " ball mount" : mount == "dome" ? " dome turret" : mount == "ball" ? " ball turret" : ""); } }
 
         /// <summary>For an era's guns above their best caliber: how much heavier, and how much slower the shell and the firing. 0, 0, 0 = none.</summary>
         public float[] Strain { get { return new[] { Heavier - 1, 1 - Mathf.Exp(-.4f * Large), 1 - Mathf.Exp(-.6f * Large) }; } }
