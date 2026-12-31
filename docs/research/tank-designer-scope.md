@@ -161,6 +161,8 @@ Armor and horsepower caps by decade; the decade of each option; usual gun sizes 
 Real size. Engine is a type and a power slider, not an engine from the engine designer. Crew are KSP seats and a number, not seen inside. One hidden marker part for each option that can be locked. Presets: Renault FT, T-26 (one and two turrets), T-28, M3 Lee, Panzer III J, T-34, Sherman, Panther, StuG III, Jagdpanther, Marder III, Wirbelwind, IS-3, T-54, Schneider CA1, Char B1 bis, Type 2 Ka-Mi, Sherman DD, PT-76. First World War tanks with tracks all round the hull come later: they need another hull shape. Also later: skirts and spaced plates, small turrets or hull guns on a casemate, simulated hits, commander's bonus.
 
 ## Build order for the KSP version
+
+Step 1 is built (2026-12-31): toolkit/guide/tanks.md. Unlike the mock-up it has a construction of its own for hull and turret.
 Done: armor by side and own tracks work in KSP.
 1. First playable version: hull (all sliders, eleven plates, seats, engine as figures), tracks with one suspension look, one turret or casemate with the gun, ammo as designed, this window, five presets (T-26, T-34, Sherman, Panther, StuG III). Mass, cost, crew, speed and fuel from the rules in tank-family.js.
 2. The other suspensions, rivets, welds and mold lines, open platform.

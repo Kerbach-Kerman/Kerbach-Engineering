@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine_choices
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
-ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile radar'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile radar tank'.split()
 
 # role: part name, era, country (two countries: uk+us)
 PARTS = {name: (era, country, role) for role, table in dict(
@@ -76,6 +76,9 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachTorpedo_mark12 interwar uk; kerbachTorpedo_mark13 ww2early us; kerbachTorpedo_type91 ww2early jp''',
     missile='''
         kerbachMissile_fritzx ww2late de; kerbachMissile_azon ww2late us; kerbachMissile_wasserfall ww2late de; kerbachMissile_wasserfall_stand ww2late de; kerbachMissile_lark postwar us; kerbachMissile_lark_stand postwar us; kerbachSight_lotfe7 ww2early de''',
+    # the tank designer's parts: one set for every era, because the design says which it is
+    tank='''
+        kerbachTankDesign_hull ww1; kerbachTankDesign_turret ww1; kerbachTankDesign_track ww1''',
     ammo='''
         kerbachAmmo_auto ww1;
         kerbachAmmo_303 ww1;            kerbachAmmo_50cal interwar;    kerbachAmmo_20mm interwar

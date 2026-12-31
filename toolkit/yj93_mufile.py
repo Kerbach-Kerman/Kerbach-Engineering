@@ -52,10 +52,12 @@ def w_mesh(w, m):
 def w_node(w, n):
     w.s(n['name']); w.f(*n.get('pos', (0, 0, 0))); w.f(*n.get('rot', (0, 0, 0, 1))); w.f(*n.get('scale', (1, 1, 1)))
     w.i(TAGLAYER); w.s(n.get('tag', 'Untagged')); w.i(n.get('layer', 0))
-    if 'collider' in n: w.i(MESHCOL2); w.y(0); w.y(1); w_mesh(w, n['collider'])   # not a trigger, convex
+    if 'collider' in n: w.i(MESHCOL2); w.y(n.get('trigger', 0)); w.y(1); w_mesh(w, n['collider'])   # convex
     if 'mesh' in n:
         w.i(FILTER); w_mesh(w, n['mesh'])
         w.i(RENDERER); w.y(1, 1); w.i(len(n['materials']), *n['materials'])
+    if 'light' in n: w.i(LIGHT); w.b.write(n['light'])
+    if 'particles' in n: w.i(PARTICLES); w.b.write(n['particles'])      # as read from another file; it holds the number of its material
     if 'anim' in n:
         w.i(ANIM, len(n['anim']))
         for c in n['anim']:
@@ -76,7 +78,7 @@ def write(path, name, root, materials, textures):
             w.s(k); w.i(t)
             if t in (0, 1): w.f(*v)
             elif t in (2, 3): w.f(v)
-            else: w.i(v); w.f(1, 1, 0, 0)
+            else: w.i(v[0] if type(v) is tuple else v); w.f(*((v[1], v[1]) if type(v) is tuple else (1, 1)), 0, 0)       # (texture, scale) or texture
     w.i(TEXTURES, len(textures))
     for t, k in textures: w.s(t); w.i(k)
     open(path, 'wb').write(w.b.getvalue())
@@ -117,8 +119,8 @@ def r_node(r, F):
         elif t in (BOXCOL, BOXCOL2): r._u('<%dx' % (24 + (t == BOXCOL2)))
         elif t == FILTER: n['mesh'] = r_mesh(r)
         elif t == RENDERER: n['shadows'] = (r.y(), r.y()); n['materials'] = r.i(r.i())
-        elif t == LIGHT: r._u('<%dx' % 36)
-        elif t == PARTICLES: r._u('<290x')      # one emitter, skipped
+        elif t == LIGHT: n['light'] = r.d[r.p:r.p+36]; r._u('<%dx' % 36)
+        elif t == PARTICLES: n['particles'] = r.d[r.p:r.p+290]; r._u('<290x')      # one emitter, kept as it is
         elif t == ANIM:
             n['anim'] = []
             for _ in range(r.i()):

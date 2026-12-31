@@ -9,6 +9,7 @@ This file holds what every part needs. Then read ONLY the page for the kind of p
 | Medium or heavy bomber cockpit | [guide/bombers.md](guide/bombers.md) |
 | Kerbals and uniforms seen in a cockpit | [guide/kerbals.md](guide/kerbals.md) |
 | Gun, turret, gun mount, ammo box | [guide/guns.md](guide/guns.md) |
+| Tank designer | [guide/tanks.md](guide/tanks.md) |
 | Bomb, rocket, torpedo, guided weapon, radar, explosion | [guide/stores.md](guide/stores.md) |
 | Procedural part | [guide/procedural.md](guide/procedural.md), then [plugin/shapes/README.md](plugin/shapes/README.md) |
 | Engine sound | [guide/sounds.md](guide/sounds.md) |

@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**279 parts** so far. Click a heading to open its list.
+**282 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -445,6 +445,17 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | 40-57 mm Ammo Box | A steel box with 8 rounds of 40-57 mm ammunition for the Vickers S 40 mm, Molins 57 mm, NS-45 and Ho-401 cannons and the 2-pounder, 3-pounder, 45 mm 20-K and 5 cm KwK 38. |
 | 75-102 mm Ammo Box | A steel box with 4 rounds of 75-102 mm ammunition for the T13E1 75 mm, BK 7,5 and Ansaldo 102 mm cannons and the 76 mm F-34, 20-pounder, 85 mm ZiS-S-53, 8.8 cm KwK 36 and 90 mm M3. |
 | 120-122 mm Ammo Box | A steel box with 2 rounds of 120-122 mm ammunition for the 120 mm L1 and 122 mm D-25TA tank guns. |
+
+</details>
+
+<details>
+<summary><b>Other parts</b> (3)</summary>
+
+| Part | Country | Era | About |
+| --- | --- | --- | --- |
+| Designed Tank |  | WWI | A tank of your own design. |
+| Designed Tank Track |  | WWI | One track of a designed tank, with its wheels and springs. |
+| Designed Tank Turret |  | WWI | The turret or casemate of a designed tank, with its gun and ammunition. |
 
 </details>
 

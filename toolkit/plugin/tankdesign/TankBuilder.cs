@@ -8,7 +8,7 @@ using UnityEngine;
 namespace KerbachEngineering.Design
 {
     /// <summary>One plate as BDArmory's hits need it: which one it is, and where it lies.</summary>
-    public struct PlatePlace { public string tag; public Vector3 n; public float d; }
+    public struct PlatePlace { public string tag; public Vector3 n; public Vector3 mid; public float d, area; }
 
     public class HullModel { public PartMesh skin, metal; public List<Vector3[]> solids = new List<Vector3[]>(); public List<PlatePlace> plates = new List<PlatePlace>(); public Vector3 turret, trackLeft, trackRight; public float top, bottom; }
 
@@ -65,7 +65,8 @@ namespace KerbachEngineering.Design
             if (mid) all.Add(Half(d, true, F(d.wu), d.sa, L * .3f, -L * .3f, false)); return all;
         }
 
-        static void Note(List<PlatePlace> to, ArmorBody b, Func<Vector3, Vector3> turn) { foreach (ArmorBody.Plate q in b.plates) if (!q.hidden) to.Add(new PlatePlace { tag = q.tag, n = turn(q.n), d = q.d }); }
+        static void Note(List<PlatePlace> to, ArmorBody b, Func<Vector3, Vector3> turn) { foreach (ArmorBody.Plate q in b.plates) if (!q.hidden) { List<Vector3> p = b.Face(q); if (p.Count > 2) to.Add(new PlatePlace { tag = q.tag, n = turn(q.n), d = q.d, area = Area(p), mid = turn(p.Aggregate(Vector3.zero, (sum, v) => sum + v) / p.Count) }); } }
+        static float Area(List<Vector3> p) { Vector3 sum = Vector3.zero; for (int i = 2; i < p.Count; i++) sum += Vector3.Cross(p[i - 1] - p[0], p[i] - p[0]); return sum.magnitude / 2; }
         /// <summary>From the drawing's axes to those of a KSP part whose nose is +y and whose roof is -z.</summary>
         public static Vector3 InPart(Vector3 v) { return new Vector3(v.x, v.z, -v.y); }
 
