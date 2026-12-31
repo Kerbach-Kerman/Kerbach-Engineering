@@ -61,6 +61,16 @@ namespace KerbachQA
                 case "climb": return ClimbTests.Run(node, result, report, alive);
                 case "tank armor": return TankTests.Armor(node, result, report, alive);
                 case "tank tracks": return TankTests.Tracks(node, result, report, alive);
+                case "tank designer": return TankDesignTests.Run(node, result, report, alive);
+                case "floats": return FloatTests.Run(node, result, report, alive);
+                case "spinner ring": return DesignerTests.Rings(node, result, report, alive);
+                case "portraits": return HangarTests.Portraits(node, result, report, alive);
+                case "bay lag": return HangarTests.BayLag(node, result, report, alive);
+                case "ammo mix": return HangarTests.Mix(node, result, report, alive);
+                case "rear end": return HangarTests.RearEnd(node, result, report, alive);
+                case "gear plates": return HangarTests.Gear(node, result, report, alive);
+                case "look": return HangarTests.See(node, result, report, alive);
+                case "guard": return HangarTests.Guard(node, result, report, alive);
                 case "dials": return DialTests.Run(node, result, report, alive);
                 default: throw new Exception("unknown test type: " + node.GetValue("type"));
             }

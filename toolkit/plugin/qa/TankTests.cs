@@ -128,7 +128,8 @@ namespace KerbachQA
                 if (!on) continue;
                 if (hits.Count == 0 || hits[0].Face != Sides[side]) result.Fail(line + ": our plugin saw " + (hits.Count == 0 ? "no hit" : "a hit on the " + hits[0].Face));
                 for (int i = 0; i < 6; i++) if (now[i] < full[i] - .01f && !hits.Any(h => h.Face == Sides[i])) result.Fail(line + ": the " + Sides[i] + " plate wore down without a hit");
-                if (pierces > 0 && w[2] == "1" && pierces < .66f * through && lost > 1)           // from .66 on BDArmory lets a plate that holds splinter inside (CalculateArmorDamage) result.Fail(string.Format("{0}: cost {1:0} hit points though the plate held", line, lost));
+                if (pierces > 0 && w[2] == "1" && pierces < .66f * through && lost > 1)           // from .66 on BDArmory lets a plate that holds splinter inside (CalculateArmorDamage)
+                    result.Fail(string.Format("{0}: cost {1:0} hit points though the plate held", line, lost));
                 if (pierces > 0 && w[2] == "1" && pierces > 1.05f * through && lost < 1) result.Fail(line + ": went through and did no damage");
                 report.Write();
             }
@@ -248,7 +249,7 @@ namespace KerbachQA
             Tests.LogProblems(report, errors, result);
         }
 
-        static IEnumerator Drive(Vessel v, float seconds, float throttle, float steer, bool brake, Action alive, Action each)
+        internal static IEnumerator Drive(Vessel v, float seconds, float throttle, float steer, bool brake, Action alive, Action each)
         {
             FlightInputCallback keys = s => { s.wheelThrottle = throttle; s.wheelSteer = steer; };
             v.ActionGroups.SetGroup(KSPActionGroup.Brakes, brake);
@@ -257,7 +258,7 @@ namespace KerbachQA
             if (v != null) v.OnFlyByWire -= keys;
         }
 
-        static bool Broken(Vessel v, int count, Report.Result result, string when)
+        internal static bool Broken(Vessel v, int count, Report.Result result, string when)
         {
             if (v != null && v.state != Vessel.State.DEAD && v.parts.Count == count && Vector3.Angle(Roof(v), v.upAxis) < 60) return false;
             result.Fail((v == null || v.state == Vessel.State.DEAD ? "destroyed " : v.parts.Count < count ? "lost parts " : "turned over ") + when);
@@ -267,15 +268,15 @@ namespace KerbachQA
         static Vector3 Roof(Vessel v) { return -v.ReferenceTransform.forward; }
 
         // degrees, more = to the right
-        static float Heading(Vessel v)
+        internal static float Heading(Vessel v)
         {
             Vector3 up = v.upAxis, north = Vector3.ProjectOnPlane(v.mainBody.transform.up, up).normalized;
             return Vector3.SignedAngle(north, Vector3.ProjectOnPlane(v.ReferenceTransform.up, up), up);
         }
 
-        static Vector3d Place(Vessel v) { return new Vector3d(v.latitude, v.longitude, 0); }
+        internal static Vector3d Place(Vessel v) { return new Vector3d(v.latitude, v.longitude, 0); }
 
-        static double Away(Vessel v, Vector3d from)
+        internal static double Away(Vessel v, Vector3d from)
         {
             double metres = Math.PI / 180 * v.mainBody.Radius, north = (v.latitude - from.x) * metres, east = (v.longitude - from.y) * metres * Math.Cos(from.x * Math.PI / 180);
             return Math.Sqrt(north * north + east * east);

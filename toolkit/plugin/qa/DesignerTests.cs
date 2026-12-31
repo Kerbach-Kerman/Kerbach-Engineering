@@ -81,6 +81,7 @@ namespace KerbachQA
             yield return Take(start, result, alive);
             yield return ShapeTests.Settle(alive);
 
+            if (node.GetValue("only") == "lock") { yield return Lock(Words(node.GetValue("lock")), report, alive); yield break; }
             yield return Choices(start, (node.GetValue("skip") ?? "").Split(',').Select(s => s.Trim()).ToList(), result, alive);
             yield return Take(start, result, alive);
             yield return ShapeTests.Settle(alive);
@@ -535,6 +536,70 @@ namespace KerbachQA
             bool same = true;
             for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) { same = false; result.Fail(when + ": " + (i == 0 ? Different(a[0], b[0]) : a[i].Length > 80 ? a[i].Split(' ')[0] + " has changed" : b[i] + " instead of " + a[i])); }
             if (same) result.Notes.Add(when + ": design, fit, weight, cost and joints are the same");
+        }
+
+        // ring = name | layout | choices | part and node ahead | part and node behind. The ring follows its neighbours without a button; one undo of a change; save, reload, launch
+        public static IEnumerator Rings(ConfigNode node, Report.Result summary, Report report, Action alive)
+        {
+            foreach (string line in node.GetValues("ring"))
+            {
+                alive();
+                string[] w = line.Split('|').Select(x => x.Trim()).ToArray();
+                Report.Result result = report.Add("spinner ring: " + w[0]);
+                yield return Scenes.Editor();
+                int errors = report.ErrorCount;
+                string design = Design(w[1], w[2]);
+                AvailablePart info;
+                ConfigNode craft = Craft(design, w[3].Split(' '), w[4].Split(' '), out info);
+                yield return Again(craft, info, 3, report, result);
+                if (result.Problems.Count > 0) continue;
+                yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive);
+                if (Text(Engine, "fit") == "" || Text(Engine, "fitTail") == "") result.Fail("the ring did not follow both neighbours by itself: fit \"" + (Text(Engine, "fit") == "" ? "none" : "there") + "\", tail \"" + (Text(Engine, "fitTail") == "" ? "none" : "there") + "\"");
+                Joined("in the hangar", result);
+                Steps(Engine, "in the hangar", true, design, result);
+                yield return ShapeTests.Look(report, result, "ring_" + w[0].Replace(' ', '_'), new[] { new Photo.View { From = new Vector3(.7f, .6f, -.5f) }, new Photo.View { From = Vector3.right }, new Photo.View { From = new Vector3(.6f, .3f, -.8f), At = Vector3.zero, Distance = 4 } });
+
+                Reach.CallStatic(Designer, "Open", Engine);
+                yield return null;
+                string from = Now;
+                var middle = new Vector3[2];
+                for (int i = 0; i < 2; i++) { yield return Take(Set(from, "inside", i.ToString()), result, alive); yield return ShapeTests.Settle(alive); middle[i] = Engine.CoMOffset; }
+                result.Notes.Add("centre of mass, metres ahead of the part: engine behind " + middle[0].y.ToString("0.00") + ", ahead " + middle[1].y.ToString("0.00"));
+                if (!(middle[0].y < 0 && middle[1].y > 0)) result.Fail("the engine's place does not move the centre of mass to either side of the ring");
+                yield return Undo(alive);
+                if (Engine == null) { result.Fail("no engine after the undo"); continue; }
+                if (Now != Set(from, "inside", "0")) result.Fail("one undo gives " + Different(Set(from, "inside", "0"), Now));
+                yield return ShapeTests.Settle(alive);
+
+                // another width beside it
+                Part body = EditorLogic.fetch.ship.parts.FirstOrDefault(p => p.partInfo.name == Fuselage.Replace('_', '.'));
+                string was = Text(Engine, "fit") + Text(Engine, "fitTail");
+                if (body != null)
+                {
+                    PartModule shape = Reach.Module(body, "KerbachProceduralFuselage");
+                    ShapeTests.Each(shape, s => Reach.Set(s, "width", (float)Reach.Get(s, "width") + .3f));
+                    yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive);
+                    if (Text(Engine, "fit") + Text(Engine, "fitTail") == was) result.Fail("the ring did not follow a wider neighbour");
+                    Steps(Engine, "after widening the neighbour", true, Now, result);
+                }
+                string state = State(Engine), text = Now;
+                ConfigNode saved = EditorLogic.fetch.ship.SaveShip();
+                yield return Again(saved, info, 3, report, result);
+                yield return ShapeTests.Settle(alive);
+                if (Engine == null) { result.Fail("no engine after save and reload"); continue; }
+                Compare(state, State(Engine), "after save and reload", result);
+                Steps(Engine, "after save and reload", true, text, result);
+                Reach.CallStatic(Designer, "Forget");
+                string file = Path.Combine(report.Folder, "ring.craft");
+                saved.Save(file);
+                yield return Scenes.Runway(file, 1);
+                yield return new WaitForSeconds(3);
+                Part flying = Engines(FlightGlobals.ActiveVessel.parts).FirstOrDefault();
+                if (flying == null) result.Fail("no engine on the runway"); else Compare(state, State(flying), "on the runway", result);
+                yield return FlightTests.Screen(report, result, "ring_runway_" + w[0].Replace(' ', '_'));
+                Tests.LogProblems(report, errors, result);
+                report.Write();
+            }
         }
 
         // ---- on the runway

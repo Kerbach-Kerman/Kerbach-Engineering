@@ -89,7 +89,7 @@ namespace KerbachQA
             foreach (Part p in vessel.parts) p.temperature = p.skinTemperature = p.skinUnexposedTemperature = 280;
         }
 
-        static void Still(Vessel vessel)
+        internal static void Still(Vessel vessel)
         {
             Go(vessel, Vector3d.zero);
             foreach (Part p in vessel.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero;
