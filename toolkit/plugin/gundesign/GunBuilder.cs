@@ -188,7 +188,7 @@ namespace KerbachEngineering.Design
                 }
                 return;
             }
-            Belt(middle, lastInRow);
+            if (!d.OneByOne) Belt(middle, lastInRow);
         }
 
         // the tip of each kind of round, as on the window's belt; Ball: bare copper
@@ -269,7 +269,7 @@ namespace KerbachEngineering.Design
 
         public static GunModel Build(GunDesign d)
         {
-            var g = new GunBuilder(d); var m = new GunModel(); float low = Foot - g.b.under * g.k, W = (d.nx - 1) * d.gx / 2;
+            var g = new GunBuilder(d); var m = new GunModel(); float low = Mathf.Max(Foot - g.b.under * g.k, d.cool == "water" ? g.Thin * 4.02f : 0), W = (d.nx - 1) * d.gx / 2;
             for (int j = 0; j < d.ny; j++) for (int i = 0; i < d.nx; i++)
                 {
                     g.s0 = -W + i * d.gx; g.y0 = low + j * d.gy; g.lastInRow = i == d.nx - 1; g.Barrel(); g.Receiver(); g.Feed();

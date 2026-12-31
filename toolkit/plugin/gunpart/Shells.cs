@@ -28,7 +28,7 @@ namespace KerbachEngineering
         public static bool Sound(GunDesign d, out string shot, out string end)
         {
             const string At = "KerbachEngineering/Sounds/gun_";
-            if (d.cal >= 34) { shot = At + (d.cal < 45 ? "m4_shot" : "big57_shot"); end = "BDArmory/Parts/50CalTurret/sounds/turretOverheat"; return true; }
+            if (d.cal >= 34) { shot = At + (d.cal < 45 ? "m4_shot" : d.cal < 66 ? "big57_shot" : "big75_shot"); end = "BDArmory/Parts/50CalTurret/sounds/turretOverheat"; return true; }
             string gun = d.cal < 10 ? d.era == 0 ? "lmg0815" : "browning303" : d.cal < 14 ? "anm2" : d.cal < 22 ? "hispano" : d.era == 4 ? "aden" : "mk108";
             shot = At + gun + "_loop"; end = At + gun + "_end"; return false;
         }

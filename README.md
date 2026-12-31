@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**259 parts** so far. Click a heading to open its list.
+**269 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -73,15 +73,25 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Gun designer</b> (5)</summary>
+<summary><b>Gun designer</b> (15)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
-| Designed Gun (WWI) |  | WWI | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
-| Designed Gun (Interwar) |  | Interwar | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
-| Designed Gun (Early WWII) |  | WWII, to 1942 | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
-| Designed Gun (Late WWII) |  | WWII, from 1943 | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
-| Designed Gun (Postwar) |  | Postwar | A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. |
+| Designed Gun (WWI) |  | WWI | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
+| Designed Gun Mount (WWI) |  | WWI | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
+| Designed Turret (WWI) |  | WWI | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
+| Designed Gun (Interwar) |  | Interwar | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
+| Designed Gun Mount (Interwar) |  | Interwar | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
+| Designed Turret (Interwar) |  | Interwar | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
+| Designed Gun (Early WWII) |  | WWII, to 1942 | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
+| Designed Gun Mount (Early WWII) |  | WWII, to 1942 | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
+| Designed Turret (Early WWII) |  | WWII, to 1942 | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
+| Designed Gun (Late WWII) |  | WWII, from 1943 | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
+| Designed Gun Mount (Late WWII) |  | WWII, from 1943 | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
+| Designed Turret (Late WWII) |  | WWII, from 1943 | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
+| Designed Gun (Postwar) |  | Postwar | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
+| Designed Gun Mount (Postwar) |  | Postwar | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
+| Designed Turret (Postwar) |  | Postwar | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
 
 </details>
 

@@ -34,9 +34,32 @@ namespace KerbachEngineering
             if (part.CrewCapacity <= 0 || part.partInfo == null || part.partInfo.internalConfig == null) return null;
             string name = part.partInfo.internalConfig.GetValue("name");
             if (name == null || !name.StartsWith(Prefix) && !name.StartsWith(Turret)) return null;
-            List<Seat> seats;
+            List<Seat> seats; string own = name.StartsWith(Turret) ? Told(part) : null;
+            if (own != null)
+            {
+                if (!known.TryGetValue(own, out seats)) { string[] lines = (own + "||").Split('|'); known[own] = seats = new List<Seat>(); Turning(seats, lines[0], lines[1], lines[2]); }
+                return seats.Count > 0 ? seats : null;
+            }
             if (!known.TryGetValue(name, out seats)) known[name] = seats = Read(name);
             return seats.Count > 0 ? seats : null;
+        }
+
+        /// <summary>A turret of the gun designer has its gunner wherever its design leaves room: its module says so in a field named crew, with the three lines below parted by |.</summary>
+        static string Told(Part part)
+        {
+            foreach (PartModule m in part.Modules) if (m.moduleName == "KerbachDesignedGun") { BaseField f = m.Fields["crew"]; return f == null ? null : f.GetValue(m) as string ?? ""; }
+            return null;
+        }
+
+        static void Turning(List<Seat> seats, string where, string onTop, string under)
+        {
+            string[] at = where.Split(','), above = onTop.Split(','), hung = under.Split(',');
+            float side, high, front, more, fore, x, y, z, lean, legs;
+            Vector3 top = above.Length == 2 && Number(above[0], out more) && Number(above[1], out fore) ? new Vector3(0f, more, fore) : Vector3.zero;
+            Place below = hung.Length == 5 && Number(hung[0], out x) && Number(hung[1], out y) && Number(hung[2], out z) && Number(hung[3], out lean) && Number(hung[4], out legs)
+                ? new Place { eyes = new Vector3(-x, y, z), turn = Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(lean, 0f, 0f), legs = legs } : null;
+            if (at.Length == 4 && Number(at[1], out side) && Number(at[2], out high) && Number(at[3], out front))
+                seats.Add(new Seat { eyes = new Vector3(-side, high, front), turn = Quaternion.identity, on = at[0].Trim(), top = top, below = below });      // + is left in the turrets' tables
         }
 
         static List<Seat> Read(string name)
@@ -47,16 +70,7 @@ namespace KerbachEngineering
             foreach (ConfigNode node in GameDatabase.Instance.GetConfigNodes("INTERNAL")) if (node.GetValue("name") == name) config = node;
             if (config != null && name.StartsWith(Turret))
             {
-                string[] at = (config.GetValue("kerbachCrewAt") ?? "").Split(',');
-                string[] above = (config.GetValue("kerbachCrewTop") ?? "").Split(',');
-                float side, high, front, more, fore;
-                Vector3 top = above.Length == 2 && Number(above[0], out more) && Number(above[1], out fore) ? new Vector3(0f, more, fore) : Vector3.zero;
-                string[] hung = (config.GetValue("kerbachCrewBelow") ?? "").Split(',');
-                float x, y, z, lean, legs;
-                Place below = hung.Length == 5 && Number(hung[0], out x) && Number(hung[1], out y) && Number(hung[2], out z) && Number(hung[3], out lean) && Number(hung[4], out legs)
-                    ? new Place { eyes = new Vector3(-x, y, z), turn = Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(lean, 0f, 0f), legs = legs } : null;
-                if (at.Length == 4 && Number(at[1], out side) && Number(at[2], out high) && Number(at[3], out front))
-                    seats.Add(new Seat { eyes = new Vector3(-side, high, front), turn = Quaternion.identity, on = at[0].Trim(), top = top, below = below });      // + is left in the turrets' tables
+                Turning(seats, config.GetValue("kerbachCrewAt") ?? "", config.GetValue("kerbachCrewTop") ?? "", config.GetValue("kerbachCrewBelow") ?? "");
                 return seats;                                                           // none without that line: an older turret has painted windows
             }
             if (inside == null || config == null) { Debug.LogWarning("[KerbachCrew] no interior " + name); return seats; }

@@ -26,8 +26,8 @@ namespace KerbachEngineering
         void OfMyKind(GunDesign d)
         {
             if (kind == 0) d.mount = "fixed";
-            else if (kind == 2) { if (!d.Closed) d.mount = "dome"; d.inside = true; }
-            else if (!d.Turns) d.mount = "ring"; else if (d.Closed) d.inside = false;
+            else if (kind == 2) { if (!d.Ringed) d.mount = "dome"; d.inside = true; }
+            else { if (!d.Turns) d.mount = "ring"; d.inside = false; }
         }
 
         Transform One(string name) { Transform t = part.FindModelTransform(name); if (t == null) Debug.LogError("[KerbachGunDesigner] " + part.name + " has nothing called " + name); return t; }
@@ -109,7 +109,7 @@ namespace KerbachEngineering
     /// <summary>In the interior of a designed turret: the same meshes as outside, and the gunner's eyes where this design has them. KerbachTurretView then turns it with the guns.</summary>
     public class KerbachDesignedView : InternalModule
     {
-        KerbachDesignedGun gun; Transform eyes, seat, gunner; bool ready;
+        KerbachDesignedGun gun; Transform eyes, seat, gunner, tilting; bool ready;
 
         void Update()
         {
@@ -117,13 +117,13 @@ namespace KerbachEngineering
             if (!ready)
             {
                 gun = part.FindModuleImplementing<KerbachDesignedGun>(); if (gun == null || gun.Turret == null) return;
-                ready = true; eyes = internalModel.FindModelTransform("Eyes"); seat = internalModel.FindModelTransform("Seat"); gunner = internalModel.FindModelTransform("Gunner"); bool tilts = gun.Turret.shellTilts;
+                ready = true; tilting = part.FindModelTransform("pitchTransform"); eyes = internalModel.FindModelTransform("Eyes"); seat = internalModel.FindModelTransform("Seat"); gunner = internalModel.FindModelTransform("Gunner"); bool tilts = gun.Turret.shellTilts;
                 Wear("YawRing", "TurretRing", true); Wear("YawShell", "TurretDome", !tilts); Wear("PitchShell", "TurretDome", tilts); Wear("PitchGuns", "Bare", true);
             }
-            if (eyes == null || gunner == null) return;
+            if (eyes == null || gunner == null || tilting == null) return;
             // the gunner is turned over on top of an aircraft, but sits at the same side of the guns either way
-            Vector3 at = gun.Turret.eyes - (gun.Turret.shellTilts ? Vector3.zero : gun.Turret.pivot); at.z -= .05f; eyes.localPosition = Quaternion.Inverse(gunner.localRotation) * at;
-            if (seat != null && !placed) { seat.localPosition = eyes.localPosition + new Vector3(0, -.42f, -.02f); placed = true; }
+            Vector3 at = gun.Turret.eyes; at.z -= .05f; if (!gun.Turret.shellTilts) at = Quaternion.Inverse(tilting.localRotation) * (at - gun.Turret.pivot);       // only a ball lifts its gunner with the guns
+            Vector3 to = Quaternion.Inverse(gunner.localRotation) * at; if (seat != null) seat.localPosition = placed ? seat.localPosition + to - eyes.localPosition : to + new Vector3(0, -.42f, -.02f); eyes.localPosition = to; placed = true;
         }
         bool placed;
 

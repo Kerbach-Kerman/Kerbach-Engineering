@@ -13,7 +13,7 @@ OPTIONS = [('gunFlashCone', 'Flash Cone'), ('gunBrake', 'Muzzle Brake'), ('gunHe
     ('gunDome', 'Dome Turret'), ('gunBall', 'Ball Turret'), ('gunElectric', 'Electric Turret Drive'), ('gunHydraulic', 'Hydraulic Turret Drive'), ('gunRemote', 'Remote Turret Control')]
 TECH = dict(gunElectric='electrics', gunRemote='unmannedTech')      # KSP's own tree; the others come with the guns
 # mm: kg of a whole round, as in plugin/gundesign/GunDesign.cs (tests/GunWindowPreview.cs compares the names)
-REAL = {7.7: .024, 11: .07, 12.7: .117, 13.2: .125, 15: .165, 20: .21, 23: .33, 30: .48, 37: .9, 40: 1.8, 50: 4.1, 57: 5.56}; SHARED = {7.7, 12.7, 13.2, 20, 23, 30, 37, 40, 50, 57}
+REAL = {7.7: .024, 11: .07, 12.7: .117, 13.2: .125, 15: .165, 20: .21, 23: .33, 30: .48, 37: .9, 40: 1.8, 50: 4.1, 57: 5.56, 75: 11.9, 102: 24, 120: 38}; SHARED = {7.7, 12.7, 13.2, 20, 23, 30, 37, 40, 50, 57, 75, 102, 120}
 
 
 def frame(out):
@@ -101,8 +101,8 @@ INTERNAL
 	}
 }
 '''
-TURRETS = dict(crew=('_turret', 'Designed Turret', 'nx:2 gx:.6 mount:dome ring:1.12', 'A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose. Its window sets the ring size, the drive and how far it aims. It holds rounds of its own and takes more from a self-filling ammo box. The kerbal climbs in at the back. Warranty void if turned faster than your stomach.'),
-    remote=('_remote_turret', 'Designed Gun Mount', 'nx:1 mount:ring ring:.8 drive:hand', 'Guns of your own design on a mount without a seat: a ring or a ball mount aimed by hand, or a turret under remote control. The gun designer puts this part in place when you choose one of those.'))
+TURRETS = dict(crew=('_turret', 'Designed Turret', 'nx:2 gx:.6 mount:dome ring:1.12', 'A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. Its window sets the ring size, the drive and how far it aims. A dome or ball holds rounds of its own and takes more from a self-filling ammo box. The kerbal climbs in at the back. Warranty void if turned faster than your stomach.'),
+    remote=('_remote_turret', 'Designed Gun Mount', 'nx:1 mount:ring ring:.8 drive:hand crew:out', 'Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. The gun designer puts this part in place when you choose one of those.'))
 
 
 def turret(era, k, kind):
@@ -161,7 +161,7 @@ def gun(era, k):
 	bulkheadProfiles = srf
 	title = Designed Gun ({title})
 	manufacturer = Kerbach Engineering
-	description = A gun of your own design, or several side by side in one part, from 7.5 to 60 mm. Attach it and its window opens: choose caliber, barrel, cooling, belt and number of guns. It takes its rounds from a self-filling ammo box or from its own drum. Warranty void if fired.
+	description = A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. Attach it and its window opens: choose caliber, barrel, cooling, belt and number of guns. It takes its rounds from a self-filling ammo box or from its own drum. Warranty void if fired.
 	tags = gun cannon machinegun designer custom caliber fixed weapon kerbach
 	mass = 0.03
 	dragModelType = default
@@ -252,8 +252,8 @@ def option(name, title):
 
 
 def calibers():
-    """Each caliber that the designer can have and no finished gun has: every half millimetre that isn't within .4 of a real one, and the real ones without ammunition."""
-    half = [i/2 for i in range(15, 121)]; return sorted({c for c in half if min(abs(c-r) for r in REAL) > .4} | (set(REAL)-SHARED))
+    """Each caliber that the designer can have and no finished gun has: every half millimetre (above 60 every whole one) that isn't within .4 of a real one, and the real ones without ammunition."""
+    half = [i/2 for i in range(15, 121)]+[float(i) for i in range(61, 121)]; return sorted({c for c in half if min(abs(c-r) for r in REAL) > .4} | (set(REAL)-SHARED))
 
 
 def weight(mm):

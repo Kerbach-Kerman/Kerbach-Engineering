@@ -42,13 +42,14 @@ namespace KerbachEngineering.Design
             return length < mm ? p * length / mm : p;
         }
 
-        // seconds of fire until it overheats, if its heat came evenly
-        float Steady { get { return 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large) / Mathf.Max(30, 675 * Z[1] * Z[2] - C[1]); } }
+        // seconds of fire until it overheats, if its heat came evenly. A gun slower than 50 shots a minute heats and cools slower too, or its first shot would be its last
+        float Steady { get { return 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large) / Mathf.Max(30, 675 * Z[1] * Z[2] - C[1]) * Slow; } }
+        float Slow { get { return Mathf.Max(1, 60 * Guns / Rate / 1.2f); } }
 
         /// <summary>BDArmory's maxHeat, heatLoss (a second) and heatPerShot (of one barrel).</summary>
         public void Heat(out float most, out float loss, out float shot)
         {
-            most = 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large); loss = C[1] * Mathf.Exp(-.7f * Large); shot = (most / Steady + loss) * 60 / Rate;
+            most = 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large); loss = C[1] * Mathf.Exp(-.7f * Large) / Slow; shot = (most / Steady + loss) * 60 / Rate;
         }
 
         // How long BDArmory lets it fire and rest. All barrels fire together and each volley brings its heat at once, so a slow gun stops at a whole shot:
@@ -63,7 +64,7 @@ namespace KerbachEngineering.Design
         }
 
         // ---- ammunition: the finished guns' own where the caliber is theirs, else a resource for each half millimetre (Ammo/designed_ammo.cfg, by gun_designer_parts.py)
-        static readonly Dictionary<float, string> Shared = new Dictionary<float, string> { { 7.7f, "303BritishAmmo" }, { 12.7f, "50CalAmmo" }, { 13.2f, "50CalAmmo" }, { 20, "20mmWW2Ammo" }, { 23, "23x152Ammo" }, { 30, "30x90Ammo" }, { 37, "37x145Ammo" }, { 40, "57mmWW2Ammo" }, { 50, "57mmWW2Ammo" }, { 57, "57mmWW2Ammo" } };
+        static readonly Dictionary<float, string> Shared = new Dictionary<float, string> { { 7.7f, "303BritishAmmo" }, { 12.7f, "50CalAmmo" }, { 13.2f, "50CalAmmo" }, { 20, "20mmWW2Ammo" }, { 23, "23x152Ammo" }, { 30, "30x90Ammo" }, { 37, "37x145Ammo" }, { 40, "57mmWW2Ammo" }, { 50, "57mmWW2Ammo" }, { 57, "57mmWW2Ammo" }, { 75, "75mmWW2Ammo" }, { 102, "75mmWW2Ammo" }, { 120, "120mmTankAmmo" } };
         public string Ammo { get { string name; return Shared.TryGetValue(cal, out name) ? name : "Kerbach" + Mathf.RoundToInt(cal * 10) + "Ammo"; } }
         /// <summary>kg of a whole round.</summary>
         public float RoundWeight { get { return Between(7); } }
@@ -75,7 +76,7 @@ namespace KerbachEngineering.Design
         public string Name { get { return (Guns == 1 ? "" : ny > 1 ? nx + " x " + ny + ", " : nx + " x ") + CaliberName(cal) + (mount == "ring" ? " ring" : mount == "sock" ? " ball mount" : mount == "dome" ? " dome turret" : mount == "ball" ? " ball turret" : ""); } }
 
         /// <summary>For an era's guns above their best caliber: how much heavier, and how much slower the shell and the firing. 0, 0, 0 = none.</summary>
-        public float[] Strain { get { return new[] { Heavier - 1, 1 - Mathf.Exp(-.4f * Large), 1 - Mathf.Exp(-.6f * Large) }; } }
-        public float BestCaliber { get { return Good[era]; } }
+        public float[] Strain { get { return new[] { Mathf.Exp(.3f * Large) - 1, 1 - Mathf.Exp(-.4f * Large), 1 - Mathf.Exp(-.6f * Large) }; } }
+        public float BestCaliber { get { return era > 2 ? LargestCaliber : Good[era]; } }
     }
 }
