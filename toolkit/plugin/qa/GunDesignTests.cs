@@ -447,7 +447,7 @@ namespace KerbachQA
                 {
                     int id = o.GetInstanceID();
                     float age = (float)Reach.Get(o, "timeAlive"), old;
-                    bool fresh = !ages.TryGetValue(id, out old) || age < old;
+                    bool fresh = !ages.TryGetValue(id, out old) || TurretDesignTests.Fresh(age, old);
                     ages[id] = age;
                     if (!fresh) continue;
                     Firing1 g = guns.FirstOrDefault(x => x.Gun == (Part)Reach.Get(o, "sourceWeapon"));

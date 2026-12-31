@@ -403,6 +403,10 @@ namespace KerbachQA
             }
         }
 
+        // BDArmory uses its bullets again, and then their age starts at 0. But every bullet older than 5 s is set back by 1 s for its smoke trail (PooledBullet.SetTracerPosition):
+        // taken for a new shell, it was measured along a straight line from the muzzle, some 5 m beside the point. That was the 75 mm turrets' "1 of 3 astray" until 2026-12-31.
+        internal static bool Fresh(float age, float before) { return age < before && age < .5f; }
+
         static void Judge(Shell s)
         {
             if (s.Age > .3f) s.Of.Misses.Add(s.Miss);
@@ -433,7 +437,7 @@ namespace KerbachQA
                     float age = (float)Reach.Get(b, "timeAlive");
                     Vector3 at = ((Component)b).transform.position;
                     Shell s;
-                    if (!flying.TryGetValue(id, out s) || age < s.Age)
+                    if (!flying.TryGetValue(id, out s) || Fresh(age, s.Age))
                     {
                         if (s != null) Judge(s);
                         One of = all.FirstOrDefault(o => o.Part == (Part)Reach.Get(b, "sourceWeapon"));
