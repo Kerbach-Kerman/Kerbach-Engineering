@@ -20,7 +20,7 @@ namespace KerbachEngineering
 
         public static readonly DesignerWindow Window = new DesignerWindow(0x4B454447, "KerbachDesignerWindow") {
             family = EngineFamily.One, now = () => { KerbachDesignedEngine e = On(target); return e == null ? null : e.design; }, take = Take,
-            stuck = (key, value) => { KerbachDesignedEngine e = key == "at" ? On(target) : null; return e == null ? null : e.Stuck(value); },
+            stuck = (key, value) => { KerbachDesignedEngine e = On(target); return e == null || key != "at" && key != "setup" && key != "cover" && key != "shape" && key != "real" ? null : e.Stuck(key, value); },
             act = () => { KerbachDesignedEngine e = On(target); if (e == null) return null; string was = e.fit + e.fitTail, problem = e.MatchEnds(); if (e.fit + e.fitTail != was) Window.changes++; return problem; }, action = "Match attached parts",
             locked = EngineRack.Blocked, undo = Undo, readyMade = () => { Part part = target; Rect place = Window.Place; Window.Close(); EngineWindow.Show(part, place); },
             presets = () => Presets().ConvertAll(p => p.Key), save = Save, delete = name => Save(name, null) };

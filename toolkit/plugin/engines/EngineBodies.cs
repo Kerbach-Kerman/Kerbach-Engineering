@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using KerbachEngineering.Shapes;
 using UnityEngine;
 
 namespace KerbachEngineering.Design
@@ -34,9 +35,22 @@ namespace KerbachEngineering.Design
         // ---- the fuselage look
 
         bool Fuse { get { return d.HasFuselage; } }
-        float RingRadius { get { return Mathf.Max(RC * d.midring, .22f * hubSize); } }
+        bool InRing { get { return Fuse && d.at == "mid"; } }
+        bool InNose { get { return Fuse && d.at == "front"; } }              // the propeller is in the aircraft's nose, the cockpit between it and the engine
+        float RingRadius { get { if (ringRadius <= 0) ringRadius = FollowedRing(); return ringRadius; } }
+        float ringRadius;
+        // a propeller round the fuselage that follows its neighbours is as wide as the line between them, so the fuselage has no waist there
+        float FollowedRing()
+        {
+            float own = Mathf.Max(RC * d.midring, .22f * hubSize); if (!InRing || d.follow == 0 || fit == null && fitTail == null) return own;
+            float front = fit == null ? own : Mean(fit), rear = fitTail == null ? own : Mean(fitTail), t = (joint - plane) / Mathf.Max(.1f, joint - TailEnd);
+            return Mathf.Clamp(Mathf.Lerp(front, rear, t), .22f * hubSize, Mathf.Max(own, .30f * d.dia));      // the blades must still be long enough outside
+        }
+        static float Mean(Radii r) { float sum = 0; for (int i = 0; i < 24; i++) sum += r.At(i * Mathf.PI / 12); return sum / 24; }
         float RingHalf { get { return (d.contra == 1 ? .145f : .16f) * hubSize; } }
-        float FuseLip { get { return plane2 + RingHalf + .012f; } }
+        float FuseLip { get { return InNose ? FrontJoint : InRing ? plane2 + RingHalf + .012f : plane2 + .15f * hubSize + .012f; } }
+        /// <summary>Where the part in front is bolted on, if the propeller is ahead of it.</summary>
+        float FrontJoint { get { return gear - .03f; } }
 
         /// <summary>The fixed piece behind the propeller, for every propeller in the middle: from where to where, width at the tail's joint.</summary>
         float TailFrom { get { return plane - (d.contra == 1 && !Fuse ? .15f * hubSize : RingHalf) - (Fuse ? .012f : .015f); } }

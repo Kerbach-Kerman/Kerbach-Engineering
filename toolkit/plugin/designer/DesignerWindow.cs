@@ -267,7 +267,7 @@ namespace KerbachEngineering
 
         void DrawRows(Rect body, DesignTab shown)
         {
-            float y = body.y + 8, x = body.x + 8, step = shown.rows.Count > 7 ? 28 : 32;           // closer together if there are many
+            float y = body.y + 8, x = body.x + 8, step = shown.rows.Count > 6 ? 28 : 32;           // closer together if there are many
             foreach (Row row in shown.rows)
             {
                 GUI.Label(new Rect(x, y, Label, 25), row.title);

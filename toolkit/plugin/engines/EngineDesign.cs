@@ -89,10 +89,28 @@ namespace KerbachEngineering.Design
         public static readonly string[] Cores = { "Honeycomb", "Fins", "Mesh", "Shutters" };
         // behind a closed cowling: a nacelle with a straight tail (1) or one that rises to the wing (2); its length, height and bluntness. For a propeller in the middle:
         // the fuselage look, width of its turning ring against the cowling's, metres of fuselage behind the propeller, width at the tail's joint against the ring
-        public int nacelle, midlook;
+        // midlook 2: the engine is inside the fuselage, with its propeller in front in the nose or behind at the tail. midring is then the width at the front joint or at the propeller.
+        // propup: metres that the propeller in the nose stands above the joints. follow: shaft and skin are measured from the parts at the joints (DesignedEngine.cs)
+        public int nacelle, midlook, follow = 1;
+        public float propup;
         public float naclong = 1, naclift = 1, nacround = 2.3f, midring = .92f, midlong = .9f, midrear = .85f;
-        public bool HasNacelle { get { return nacelle > 0 && cover == 2 && at != "mid"; } }
-        public bool HasFuselage { get { return midlook > 0 && cover == 2 && at == "mid"; } }
+        public bool HasNacelle { get { return nacelle > 0 && cover == 2 && at != "mid" && !HasFuselage; } }
+        /// <summary>The engine's skin is a piece of the fuselage, not a cowling with a mouth.</summary>
+        public bool HasFuselage { get { return cover == 2 && midlook == (at == "mid" ? 1 : 2); } }
+        /// <summary>Where such an engine has its propeller: nose, tail or ring; none for an ordinary engine.</summary>
+        public string Setup { get { return !HasFuselage ? "none" : at == "mid" ? "ring" : at == "front" ? "nose" : "tail"; } }
+        public bool HasTop { get { return at != "front" || HasFuselage; } }         // which joints there are
+        public bool HasBottom { get { return at != "rear"; } }
+
+        /// <summary>One of the three ways to put the engine inside the fuselage, or back to an ordinary one.</summary>
+        public void Arrange(string to)
+        {
+            if (to == Setup) return;
+            if (to == "none") { if (at == "mid") at = "front"; midlook = 0; shaft = 0; midring = .92f; return; }
+            at = to == "ring" ? "mid" : to == "nose" ? "front" : "rear"; midlook = to == "ring" ? 1 : 2; cover = 2; nacelle = 0; propup = 0;
+            shaft = to == "nose" ? 2.5f : to == "tail" ? 1.5f : .5f; midring = to == "nose" ? 1 : to == "tail" ? .4f : .92f;
+            if (to != "ring") spin = 1; if (liquid == 0 && scoop == 0) scoop = 1;      // the front is closed, so the air comes in through a scoop
+        }
         // the spinner: width against the hub's, length against the hub's, 1 = a cone, 2 = an ellipse
         public float spinwide = 1, spinlong = .66f, spinround = 1.4f;
         public int spincolor;
@@ -209,7 +227,7 @@ namespace KerbachEngineering.Design
             era = Mathf.Clamp(era, 0, 4); per = Mathf.Clamp(per, 1, 9); banks = Vee ? 2 : per == 1 ? 1 : Mathf.Clamp(banks, 1, 4); vee = Within(vee, 40, 90, 5); gearup = Within(gearup, 0, .3f, .01f); square = Within(square, 2, 6, .1f); tint = Mathf.Clamp(tint, 0, Colors.Length - 1);
             sup = Mathf.Clamp(sup, 0, 2); speeds = sup == 1 ? Mathf.Clamp(speeds, 1, 2) : 1; turbo = Mathf.Clamp(turbo, 0, 2); liquid = Mathf.Clamp(liquid, 0, 1); blades = Mathf.Clamp(blades, 1, 6);
             contra = Mathf.Clamp(contra, 0, 1); spin = Mathf.Clamp(spin, 0, 1); cover = Mathf.Clamp(cover, 0, 2);
-            lit = Mathf.Clamp(Mathf.Round(lit * 10) / 10, .5f, 4); shaft = Mathf.Clamp(Mathf.Round(shaft * 10) / 10, 0, 4); dia = Mathf.Clamp(Mathf.Round(dia * 10) / 10, 1.5f, 6);
+            lit = Mathf.Clamp(Mathf.Round(lit * 10) / 10, .5f, 4); shaft = Within(shaft, 0, 8, .01f); dia = Mathf.Clamp(Mathf.Round(dia * 10) / 10, 1.5f, 6);
             boost = Within(boost, .5f, 2, .01f); chord = Within(chord, .6f, 1.8f, .05f);
             mouth = Within(mouth, .3f, .95f, .01f); reach = Within(reach, .2f, 1.6f, .01f); curve = Within(curve, .1f, 1.8f, .01f); round = Within(round, 1, 4, .1f); wide = Within(wide, 1, 1.5f, .01f);
             rear = Within(rear, .6f, 1.5f, .005f); tail = Within(tail, 0, 2, .05f); deep = Within(deep, 0, .7f, .01f); scoopsize = Within(scoopsize, .5f, 2.5f, .05f);
@@ -219,8 +237,8 @@ namespace KerbachEngineering.Design
             string[] ways = liquid == 1 ? new[] { "ring", "chin", "sides", "flat", "pod", "away" } : new[] { "open", "flaps", "fan" };
             if (Array.IndexOf(ways, cool) < 0) cool = ways[0];
             if (at != "rear" && at != "mid") at = "front";
-            nacelle = Mathf.Clamp(nacelle, 0, 2); midlook = Mathf.Clamp(midlook, 0, 1); naclong = Within(naclong, .4f, 2, .05f); naclift = Within(naclift, -1.5f, 1.5f, .05f); nacround = Within(nacround, 1.3f, 4, .1f);
-            midring = Within(midring, .45f, 1.1f, .01f); midlong = Within(midlong, .3f, 3, .05f); midrear = Within(midrear, .4f, 1.3f, .01f);
+            nacelle = Mathf.Clamp(nacelle, 0, 2); midlook = Mathf.Clamp(midlook, 0, 2); follow = Mathf.Clamp(follow, 0, 1); propup = Within(propup, -.4f, .4f, .01f); naclong = Within(naclong, .4f, 2, .05f); naclift = Within(naclift, -1.5f, 1.5f, .05f); nacround = Within(nacround, 1.3f, 4, .1f);
+            midring = Within(midring, midlook == 2 ? .2f : .45f, 1.1f, .01f); if (Setup != "nose") shaft = Mathf.Min(shaft, 4); midlong = Within(midlong, .3f, 3, .05f); midrear = Within(midrear, .4f, 1.3f, .01f);
             if (HasFuselage && (cool == "ring" || cool == "flat")) cool = "chin";      // there is no mouth
         }
 
@@ -249,7 +267,7 @@ namespace KerbachEngineering.Design
             f.thrust = .0645f * Mathf.Pow(f.used * dia, 2f / 3) * Numbers.BladeThrust[blades] * (1 - .06f * Mathf.Abs(chord - 1)) * (contra == 1 ? Numbers.ContraThrust : 1) * Mathf.Min(1, f.horsepower / f.least);
             float cowlKg = cover == 0 ? 0 : cover == 1 && !Vee ? 4 + 18 * Size * Size : Numbers.CowlSquareMetre * 2 * Mathf.PI * CowlRadius * CowlLong * (cover == 1 ? .5f : 1) * (1 + .08f * bumps) + (scoop == 0 ? 0 : (scoop > 2 ? 2 : 1) * 5 * scoopsize * Size);
             if (HasNacelle) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * CowlRadius / (1 + (Vee ? .35f : .5f) * deep) * rear * EngineBuilder.NacelleLong * naclong * Size * .75f;
-            if (HasFuselage) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * CowlRadius / (1 + (Vee ? .35f : .5f) * deep) * midring * (midlong * (1 + midrear) / 2 + shaft * .97f + .4f);
+            if (HasFuselage) cowlKg += Numbers.CowlSquareMetre * 2 * Mathf.PI * CowlRadius / (1 + (Vee ? .35f : .5f) * deep) * (at == "mid" ? midring * (midlong * (1 + midrear) / 2 + shaft * .97f + .4f) : at == "rear" ? (1 + midring) / 2 * shaft : 0);
             // the engine alone, what hangs on it, and the propeller, which must be strong enough for its size even behind a small engine
             float engine = (Vee ? (Numbers.PerLitreV * Litres + Numbers.PerHorsepowerV * f.horsepower) * Numbers.EraWeightV[era] : (Numbers.PerLitre * Litres + Numbers.PerHorsepower * f.horsepower) * Numbers.EraWeight[era] * Numbers.BankWeight[banks]) * Numbers.SuperchargerWeight[Blower], grip = Mathf.Max(f.used, f.least);
             float extras = Numbers.TurboWeight[turbo] + Numbers.CoolingWeight[cool] * (liquid == 1 && cool != "away" ? .6f + .4f * radsize : 1) + (shaft > 0 ? Numbers.ShaftWeight + Numbers.ShaftMetreWeight * shaft : 0) + contra * Numbers.ContraWeight;
