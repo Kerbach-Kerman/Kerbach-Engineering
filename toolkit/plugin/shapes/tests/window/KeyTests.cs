@@ -12,7 +12,7 @@ using GUI = UnityEngine.GUI;
 
 namespace KerbachEngineering
 {
-    public abstract class ShapeTool { public abstract bool IsOpen { get; } public abstract bool Takes(Part part); public abstract void Open(Part part); public abstract void Close(); public abstract void Draw(); }
+    public abstract class ShapeTool { public abstract bool IsOpen { get; } public abstract bool Takes(Part part); public abstract void Open(Part part); public abstract void Close(); public abstract void Draw(); public virtual void Attached(Part part) { } }
 
     public class KerbachProceduralWing
     {

@@ -1,6 +1,6 @@
 # Procedural parts: map of the plugin
 
-Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugins/KerbachShapes.dll`: fuselage, wing, control surface, landing gear and the engines' fitted cowls. Several threads work on it, so **merge origin/main before building**, or the other thread's code is missing from the plugin. Line numbers go stale; search for the names below.
+Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugins/KerbachShapes.dll`: fuselage, wing, control surface, landing gear, seaplane floats and the engines' fitted cowls. Several threads work on it, so **merge origin/main before building**, or the other thread's code is missing from the plugin. Line numbers go stale; search for the names below.
 
 ## Files
 
@@ -21,6 +21,7 @@ Everything in this folder becomes ONE plugin, `GameData/KerbachEngineering/Plugi
 | RingFit.cs, TurretFairing.cs | The fairing under a turret on any part: RingFit is the mathematics (testable without KSP), TurretFairing the module `KerbachTurretFairing` on the turrets. See "Turret fairings on any part" |
 | WingEditor.cs, WingHandles.cs, ControlEditor.cs | The wing's window and its balls and arrows on the part (one class in two files); the control surface's window and balls |
 | GearShape, GearPresets, LandingGear, GearEditor | Landing gear: see "Procedural landing gear" there |
+| FloatShape, ProceduralFloat, FloatEditor, FloatCraft | Seaplane floats and boat hulls: see "How floats work" |
 | CowlFit, FittedCowl | Engine cowls that fit the part behind: see "Cowls that fit" there |
 | ReadyShapes.cs, ReadyWindow.cs | SHARED by the fuselage's and wing's windows: the "Ready-made" list of whole wings, tails and fuselage sections. ReadyShapes is one shape (reading, search, picture; testable without KSP), ReadyWindow the list with search and the parts tab's filters (../catalog/Catalog.cs, Choices.cs). See "Ready-made shapes" |
 | Camouflage.cs, CamouflagePicture.cs, SkinPaint.cs | SHARED by fuselage, bays, wing and control surface: camouflage that doesn't repeat. Camouflage is the mathematics, CamouflagePicture paints it (both testable without KSP), SkinPaint puts it on the part. See "How the camouflage works" |
@@ -172,3 +173,13 @@ Part names start with `kerbachShape_` (keeps the engines' recolor file off them)
 3. Window or handles changed: `tests/window/preview.sh MANAGED out.png small 1 2` draws it with the real style and names texts that are too wide, `preview.sh MANAGED - drag` pulls every handle, `preview.sh MANAGED - keys` picks and moves points in both windows and must say that all checks passed. 9999 px for a Ring is normal.
 4. Copy KerbachShapes.dll to GameData/KerbachEngineering/Plugins, commit source and plugin together, push.
 5. Install on the PC, read the file back and compare checksums, and check first that the PC's plugin is the one on main. The game must be restarted. The game itself can't be run by the build: say what is untested.
+
+## How floats work
+
+One part, `kerbachShape_procedural_float` (Shapes/float.cfg, model from `shape_part.py float.json Shapes/float.mu`; build.sh writes float.json). Two modules: `KerbachProceduralFloat` (shape, folding, rudder) and `KerbachWater` (../water: what the water does to it; see its README.md).
+
+- **FloatShape.cs** is plain mathematics, testable without KSP: `FloatSize` (everything the player sets), `FloatShape` (skin from ShapeBuilder like a fuselage's, struts, rudder, two collision shapes, the water hull), `FloatPreset.All` (ready-made ones: add one = one line; sizes are estimates). Axes: y forward, z down, x sideways, the hull's middle is the origin.
+- **Held at the top of its struts** (`FloatShape.node`, `nodeWay`). When a size changes, `Hang` moves the part so that this point stays where it is on the craft. "Hangs level" keeps it straight on the craft on sloping surfaces; KSP's rotate tool switches that off.
+- **Mounting**: On the belly (a boat hull, `sunk` metres into the craft), struts, pylon, or at the side (a sponson). **Folding**: `Fold(far)` gives the pose of the whole model; `ProceduralFloat.Pose` turns the model with its collision shapes, and the water follows because `HullFrame` is that model. Gear key; it won't fold while it is in the water.
+- **FloatEditor.cs** is the window; `Drawing` has the squares to pull (`Grab`, `Pull`). **FloatCraft.cs** looks at the craft: lift, how deep it lies, centre of mass against the step.
+- **Tests**: tests/FloatTests.cs (shapes, folding, 300 odd sizes, takeoffs on simulated water; `TELL="Fighter, pair"` prints one takeoff), tests/window/FloatWindow.cs (`FLOAT=0 PRESET="Boat hull, small" preview.sh MANAGED OUT.png`; `preview.sh MANAGED - keys` pulls every square). Pictures of all: ../../float_preview.py.

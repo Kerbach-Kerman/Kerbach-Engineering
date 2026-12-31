@@ -1,20 +1,24 @@
 """Writes the model of a procedural part: the shape it has before anyone moves a slider (also its picture in the part list), with the
-objects the plugin fills in afterwards: Skin and Ends (meshes, one material) and Hull (collision shape); on the fuselage also Inside and Glass, for its windows.
-Usage: python shape_part.py default.json OUT/fuselage.mu     (default.json, wing.json, control.json, cargo_bay.json, bomb_bay.json and rear_door.json come from plugin/shapes/build.sh)"""
+objects the plugin fills in afterwards: Skin and Ends (meshes, one material) and Hull (collision shape); on the fuselage also Inside and Glass, for its windows; on the float also Rudder.
+Usage: python shape_part.py default.json OUT/fuselage.mu     (default.json, wing.json, control.json, float.json, cargo_bay.json, bomb_bay.json and rear_door.json come from plugin/shapes/build.sh)"""
 import sys, json, os
 import yj93_mufile as mu
 d = json.load(open(sys.argv[1])); name = os.path.splitext(os.path.basename(sys.argv[2]))[0]
 mesh = lambda m: dict(verts=m['verts'], normals=m['normals'], tangents=m['tangents'], uv=m['uv'], tris=m['tris'])
+hull = d['Hull'] if 'Hull' in d else d['hulls'][0]['Hull']
 shapes = [
     dict(name='Skin', mesh=mesh(d['Skin']), materials=[0]),             # first, because BDArmory takes a part's size from its first mesh
     dict(name='Ends', mesh=mesh(d['Ends']), materials=[0]),
-    dict(name='Hull', collider=dict(verts=d['Hull']['verts'], tris=d['Hull']['tris']))]
+    dict(name='Hull', collider=dict(verts=hull['verts'], tris=hull['tris']))]
 if 'doors' in d:                                                        # a bay: every collision shape of its walls, and its doors, closed
     shapes[2:] = [dict(name='Hull', collider=dict(verts=h['Hull']['verts'], tris=h['Hull']['tris'])) for h in d['hulls']]
     for door in d['doors']:
         near = lambda verts: [[v[i] - door['pivot'][i] for i in range(3)] for v in verts]
         skin = mesh(door['Door']); skin['verts'] = near(skin['verts'])
         shapes.append(dict(name='BayDoor', pos=door['pivot'], mesh=skin, materials=[0], children=[dict(name='DoorHull', collider=dict(verts=near(h['Hull']['verts']), tris=h['Hull']['tris'])) for h in door['hulls']]))
+if 'Rudder' in d:                                                       # a float: its other collision shape, and the water rudder, which turns about z
+    shapes += [dict(name='Hull', collider=dict(verts=h['Hull']['verts'], tris=h['Hull']['tris'])) for h in d['hulls'][1:]]
+    shapes.append(dict(name='Rudder', pos=d['hinge'], mesh=mesh(d['Rudder']), materials=[0]))
 if name == 'fuselage':                                                  # filled by the plugin once the part has windows: until then a speck, because an empty mesh can't be written
     speck = dict(verts=[[0, 0, 0], [.001, 0, 0], [0, .001, 0]], normals=[[0, 0, 1]]*3, tangents=[[1, 0, 0, 1]]*3, uv=[[0, 0], [1, 0], [0, 1]], tris=[[0, 1, 2]])
     shapes += [dict(name='Inside', mesh=speck, materials=[1]), dict(name='Glass', mesh=speck, materials=[2])]

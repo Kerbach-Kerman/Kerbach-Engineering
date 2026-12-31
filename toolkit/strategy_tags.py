@@ -119,7 +119,7 @@ PARTS = {name: (era, country, role) for role, table in dict(
         kerbachOption_gunFlashCone interwar; kerbachOption_gunBrake ww2late; kerbachOption_gunHeavyBarrel ww2early; kerbachOption_gunRoundsAP interwar; kerbachOption_gunRoundsAPI interwar; kerbachOption_gunRoundsMine ww2late
         kerbachOption_gunDome interwar; kerbachOption_gunBall ww2early; kerbachOption_gunElectric ww2early; kerbachOption_gunHydraulic interwar; kerbachOption_gunRemote ww2late; kerbachOption_gunAutoloader ww2late
         kerbachShape_procedural_fuselage ww1; kerbachShape_procedural_cargo_bay ww2early; kerbachShape_procedural_rear_door ww2early; kerbachShape_procedural_bomb_bay interwar
-        kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1
+        kerbachShape_procedural_wing ww1; kerbachShape_procedural_control ww1; kerbachShape_procedural_float ww1
         kerbachGear_procedural_fixed ww1; kerbachGear_procedural_retract interwar''',
 ).items() for name, era, country in ((*entry.split(), '')[:3] for entry in re.split(r'[;\n]', table) if entry.strip())}
 for n, (e, c, r) in PARTS.items(): assert e in ERAS and set(c.split('+')) <= {*COUNTRIES, ''} and r in ROLES+['none'], n

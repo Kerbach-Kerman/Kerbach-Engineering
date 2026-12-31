@@ -47,7 +47,7 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**282 parts** so far. Click a heading to open its list.
+**283 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -102,6 +102,17 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Designed Gun with Loader (Postwar) |  | Postwar | A gun of your own design above 57 mm, with a kerbal inside the aircraft who loads it. |
 | Designed Turret (Postwar) |  | Postwar | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
 | Designed Turret for Two (Postwar) |  | Postwar | A turret of your own design for guns above 57 mm, with a gunner and a second kerbal who loads. |
+
+</details>
+
+<details>
+<summary><b>Tank designer</b> (3)</summary>
+
+| Part | Country | Era | About |
+| --- | --- | --- | --- |
+| Designed Tank |  | WWI | A tank of your own design. |
+| Designed Tank Track |  | WWI | One track of a designed tank, with its wheels and springs. |
+| Designed Tank Turret |  | WWI | The turret or casemate of a designed tank, with its gun and ammunition. |
 
 </details>
 
@@ -234,11 +245,12 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 </details>
 
 <details>
-<summary><b>Procedural parts</b> (8)</summary>
+<summary><b>Procedural parts</b> (9)</summary>
 
 | Part | About |
 | --- | --- |
 | Procedural Control Surface | An aileron, elevator, rudder or flap that makes itself fit. |
+| Procedural Float | A float for a seaplane, as large as your craft needs. |
 | Procedural Fuselage | One length of fuselage, as long, wide and tall as you like. |
 | Procedural Landing Gear, fixed | Open its window to pick a ready-made gear, from a light trainer's to those of real aircraft, and change anything you like: struts and an axle as in the first war, a bare leg, or one with a fairing and spats, a fork for a nose or tail wheel; its height, lean, tires and the weight it is made to carry. |
 | Procedural Wing | One wing, tailplane or fin in the shape you draw. |
@@ -445,17 +457,6 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | 40-57 mm Ammo Box | A steel box with 8 rounds of 40-57 mm ammunition for the Vickers S 40 mm, Molins 57 mm, NS-45 and Ho-401 cannons and the 2-pounder, 3-pounder, 45 mm 20-K and 5 cm KwK 38. |
 | 75-102 mm Ammo Box | A steel box with 4 rounds of 75-102 mm ammunition for the T13E1 75 mm, BK 7,5 and Ansaldo 102 mm cannons and the 76 mm F-34, 20-pounder, 85 mm ZiS-S-53, 8.8 cm KwK 36 and 90 mm M3. |
 | 120-122 mm Ammo Box | A steel box with 2 rounds of 120-122 mm ammunition for the 120 mm L1 and 122 mm D-25TA tank guns. |
-
-</details>
-
-<details>
-<summary><b>Other parts</b> (3)</summary>
-
-| Part | Country | Era | About |
-| --- | --- | --- | --- |
-| Designed Tank |  | WWI | A tank of your own design. |
-| Designed Tank Track |  | WWI | One track of a designed tank, with its wheels and springs. |
-| Designed Tank Turret |  | WWI | The turret or casemate of a designed tank, with its gun and ammunition. |
 
 </details>
 
