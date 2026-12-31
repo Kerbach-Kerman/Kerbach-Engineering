@@ -201,10 +201,17 @@ namespace KerbachEngineering.Design
         float Plain { get { return Between(6) * Mathf.Exp(.3f * Large) * (.6f + .4f * Longer); } }
         /// <summary>kg of one bare gun with its cooling and muzzle.</summary>
         public float GunWeight { get { return Plain * (1 + Extra) + (muz == "brake" ? 2.1f * Mathf.Pow(cal / 20, 2.6f) : 0); } }
-        /// <summary>kg that the aircraft's structure needs to stand the recoil of all guns, counted with the gun (User, 2026-12-30: one simple weight for it). A balance figure, not a measured one:
-        /// it grows with the energy of the free recoil, so guns up to 20 mm add nothing, a heavier barrel takes less, and a brake takes 55 % away.
-        /// Twice as much on a mount that turns, because it pushes from every side (User, 2026-12-30).</summary>
-        public float Frame { get { float push = Between(3) * Speed, joules = push * push / (2 * GunWeight) * (muz == "brake" ? .45f : 1); return Guns * .06f * (Turns ? 2 : 1) * Mathf.Max(0, joules - 150); } }
+        /// <summary>kg that a gun needs beside itself to work reliably in an aircraft: feed, mount, recoil gear, beams, stronger frames, counted with the gun (User, 2026-12-30: one simple weight for it).
+        /// From real installations that worked (docs/research/gun-reinforcement-20-to-105-mm.md): it follows the gun's weight, not its recoil. A fixed gun adds 40 %, 25 % beside a drum, which is weighed apart.
+        /// From 75 mm up only 10 %, because those guns' own weights hold the recoil gear already; between 57 and 75 mm it goes over evenly. A brake saves 22 % of it. Above 75 mm it is an extrapolation.
+        /// guns: kg of all guns, mounting: kg of what the design already has for holding them.</summary>
+        float Frame(float guns, float mounting)
+        {
+            float share = Mathf.Lerp(feed == "drum" ? .25f : .4f, .1f, (cal - LoadedByHand) / (75 - LoadedByHand));
+            // a closed turret's own weight holds cradle and feed, so a tenth of it all for the ring's frames; a simple pivot weighs about as much as its guns
+            float kg = Closed ? .1f * (guns + mounting) : (Turns ? guns : share * GunWeight * Guns) - mounting;
+            return Mathf.Max(0, kg * (muz == "brake" ? .78f : 1));
+        }
         public float Speed { get { return Between(2) * Mathf.Exp(-.4f * Large) * Mathf.Pow(Longer, .22f); } }
         /// <summary>BDArmory's maxDeviation, degrees.</summary>
         public float Deviation { get { return .18f * Mathf.Pow(Longer, -.5f) * Z[0] * C[4] * (cal > 28 ? 1.3f : 1); } }
@@ -221,15 +228,16 @@ namespace KerbachEngineering.Design
             Times(f);
             f.spread = Mathf.Tan(Deviation * Mathf.Deg2Rad) * 1.285f * 300;
             float guns = (GunWeight + (feed == "auto" ? .3f * Plain : 0)) * Guns, load = feed == "drum" ? drum * Between(7) * 1.65f : 0; f.up = Turns ? tilt : 0;
-            f.frame = Frame; f.kg = guns + load * Guns + 4 + Guns + f.frame + (Loader && !Turns ? 40 : 0); f.cost = Guns * (Price(Plain) * C[3] * (feed == "auto" ? 1.35f : 1) + Z[3] + (feed == "drum" ? 10 + drum * cal * .02f : 0)) + 40;
+            f.frame = Turns ? 0 : Frame(guns, 4 + Guns); f.kg = guns + load * Guns + 4 + Guns + f.frame + (Loader && !Turns ? 40 : 0); f.cost = Guns * (Price(Plain) * C[3] * (feed == "auto" ? 1.35f : 1) + Z[3] + (feed == "drum" ? 10 + drum * cal * .02f : 0)) + 40;
             // a guess: a finished gun has 100, a heavier one more
             f.hits = Guns * 100 * Mathf.Clamp(Mathf.Pow(GunWeight / 29, .4f), .8f, 4);
             if (!Turns) return f;
             // hand-aimed: carriage and cradle by the guns' weight. How fast a gunner swings it is a guess
-            if (!Closed) { float m = mount == "ring" ? 8 * ring + .6f * guns + (inside ? 20 : 0) : 2 + .3f * guns; f.kg += m; f.cost += 40 + m * 3; f.turn = Mathf.Min(100, 90 * Mathf.Pow(50 / (guns + m), .35f)); return f; }
+            if (!Closed) { float m = mount == "ring" ? 8 * ring + .6f * guns + (inside ? 20 : 0) : 2 + .3f * guns; f.frame = Frame(guns, m); f.kg += m + f.frame; f.cost += 40 + m * 3; f.turn = Mathf.Min(100, 90 * Mathf.Pow(50 / (guns + m), .35f)); return f; }
             f.rounds = feed == "drum" ? 0 : Mathf.RoundToInt(60 * ring * ring * (1 + Room) / Between(7) / 10) * 10;
             // from 15 real turrets of .8 to 1.2 m, a fifth off at most times; above that size it is an extrapolation. A ball's seat and panels are armor plate
             float shell = 70 * ring * ring + 1.5f * guns + (inside ? 70 : 0) + (Loader ? 40 : 0) + (mount == "ball" ? 90 * ring * ring : 0);
+            f.frame = Frame(guns, shell); f.kg += f.frame;
             float turning = shell + guns + load * Guns + f.rounds * Between(7) * 1.1f + (inside ? 90 : 0) + (Loader ? 90 : 0), watts = drive == "hand" ? 100 : Mathf.Clamp(turning, 1000, LargestMotor);
             shell += drive == "hand" ? -34 : drive == "hyd" ? 36 + 16 * (watts / 1000 - 1) : 45 * (watts / 1000 - 1);        // the figures above hold a motor of 1 kW
             f.kg += shell; f.cost += shell * 2.4f * (inside ? 1 : 1.4f); f.turn = Turning(turning, watts);
