@@ -49,8 +49,13 @@ namespace KerbachEngineering
 
         public void Leave(int before)
         {
-            Keep(); piece.struck = names[face] + ", " + now[face].ToString("0") + " of " + full[face].ToString("0") + " mm left"; face = before; Put();
+            Keep(); face = before; Put();
         }
+
+        /// <summary>The plate whose figures stand in BDArmory's module: what it is called, and what BDArmory reckons with, in mm.</summary>
+        public string Name { get { return face < 0 ? "" : names[face]; } }
+        public float Thick { get { return face < 0 ? 0 : tracker.Armor; } }
+        public void Tell(string text) { piece.struck = text; }
 
         void Keep() { if (face >= 0) now[face] = tracker.Armor; }
         float Tons(float mm, float m2) { return mm / 1000 * m2 * tracker.Density / 1000; }
@@ -72,7 +77,20 @@ namespace KerbachEngineering
         }
     }
 
-    public struct TankVisit { public PlateSet Plates; public int Before; }
+    public struct TankVisit { public PlateSet Plates; public int Before; public string Plate, Of; public float Thick, Mass, Mm; public double Way; public Vector3 Flies; }
+
+    /// <summary>What a hit did, in words. Apart from KSP, so that tests/part.sh can read it.</summary>
+    public static class HitReport
+    {
+        /// <summary>angle: between the shot and a line square to the plate. pierces below 0: a shell that works by its charge, so its own punch says nothing.</summary>
+        public static string Text(string plate, float thick, float angle, float pierces, bool bounced)
+        {
+            float counts = Counts(thick, angle); string wall = plate + ", " + thick.ToString("0") + " mm" + (angle >= 10 ? " hit at " + angle.ToString("0") + "°, counts as " + counts.ToString("0") + " mm" : "");
+            return pierces < 0 ? wall : wall + (bounced ? ": bounced off, " : pierces >= counts ? ": pierced, " : ": held, ") + "shell pierces " + pierces.ToString("0") + " mm";
+        }
+        /// <summary>The way through the plate, as BDArmory reckons it.</summary>
+        public static float Counts(float thick, float angle) { return thick / Mathf.Max(.01f, Mathf.Abs(Mathf.Cos(angle * Mathf.Deg2Rad))); }
+    }
 
     // not earlier: wrapping a method makes BDArmory's settings class start
     [KSPAddon(KSPAddon.Startup.MainMenu, true)]
@@ -97,11 +115,49 @@ namespace KerbachEngineering
         }
 
         public static int Apply(Harmony harmony) { foreach (var t in Targets()) Wrap(harmony, t.Key, t.Value); return Targets().Count; }
-        public static void Wrap(Harmony harmony, MethodBase method, string before) { harmony.Patch(method, new HarmonyMethod(typeof(TankPlatesPatch), before), null, null, new HarmonyMethod(typeof(TankPlatesPatch), "After")); }
+        public static void Wrap(Harmony harmony, MethodBase method, string before) { harmony.Patch(method, new HarmonyMethod(typeof(TankPlatesPatch), before), null, null, new HarmonyMethod(typeof(TankPlatesPatch), before == "Bullet" ? "AfterBullet" : "After")); }
 
-        static void Bullet(BulletHit bulletHit, ref TankVisit __state) { Begin(Of(bulletHit.hit), bulletHit.hit, bulletHit.hit.point, ref __state); }
-        static void Rocket(RaycastHit hit, ref TankVisit __state) { Begin(Of(hit), hit, hit.point, ref __state); }
-        static void Blast(Part hitPart, RaycastHit hit, ref TankVisit __state) { Begin(hitPart, hit, hit.point, ref __state); }
+        // On its way out a shell meets a plate from behind, and BDArmory has turned the direction of the surface round
+        static void Bullet(PooledBullet __instance, BulletHit bulletHit, ref TankVisit __state)
+        {
+            Part part = Of(bulletHit.hit); Begin(part, bulletHit.isReverseHit ? -bulletHit.hit.normal : bulletHit.hit.normal, bulletHit.hit.point, ref __state); if (__state.Plates == null || bulletHit.isReverseHit) return;
+            __state.Plate = __state.Plates.Name; __state.Thick = __state.Plates.Thick; __state.Of = part.vessel == null ? "" : part.vessel.GetName(); __state.Mm = __instance.caliber; __state.Mass = __instance.bulletMass; __state.Way = Met(__instance);
+            __state.Flies = __instance.currentVelocity - (part.rb == null ? Vector3.zero : part.rb.velocity + Krakensbane.GetFrameVelocityV3f());
+        }
+
+        // BDArmory notes how far a shot has come, plus the steel it went through, only for a hit that it really works out: not for the shooter's own parts, nor for the same part a second time
+        static readonly FieldInfo way = typeof(PooledBullet).GetField("distanceLastHit", BindingFlags.Instance | BindingFlags.NonPublic), fast = typeof(PooledBullet).GetField("impactSpeed", BindingFlags.Instance | BindingFlags.NonPublic);
+        static double Met(PooledBullet b) { return way == null ? 0 : (double)way.GetValue(b); }
+        static ScreenMessage said;
+
+        static void AfterBullet(PooledBullet __instance, BulletHit bulletHit, ref TankVisit __state)
+        {
+            if (__state.Plates == null) return;
+            try { if (__state.Plate != null && fast != null && Met(__instance) != __state.Way) Report(__instance, bulletHit.hit, __state); }
+            catch (Exception e) { Debug.LogWarning("[KerbachTanks] a hit could not be described: " + e.Message); }
+            finally { __state.Plates.Leave(__state.Before); }
+        }
+
+        // BDArmory's own sum, which is internal
+        public static readonly MethodInfo Sum = typeof(HitpointTracker).Assembly.GetType("BDArmory.Utils.ProjectileUtils").GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault(m => m.Name == "CalculatePenetration" && m.GetParameters().Length == 11);
+        static float Punch(float mm, float speed, float kg, float factor, HitpointTracker t, bool sabot)
+        {
+            return Sum == null ? TankShells.Steel(mm, speed, kg) * factor : (float)Sum.Invoke(null, new object[] { mm, speed, kg, factor, t.Strength, t.vFactor, t.muParam1, t.muParam2, t.muParam3, sabot, 0f });
+        }
+
+        static void Report(PooledBullet b, RaycastHit hit, TankVisit s)
+        {
+            Part part = Of(hit); HitpointTracker t = part == null ? null : part.FindModuleImplementing<HitpointTracker>(); if (t == null) return; float speed = (float)fast.GetValue(b);
+            string text = HitReport.Text(s.Plate, s.Thick, Vector3.Angle(s.Flies, -hit.normal), b.HEType == PooledBullet.PooledBulletTypes.Shaped ? -1 : Punch(s.Mm, speed, s.Mass, b.apBulletMod, t, b.sabot), b.hasRicocheted);
+            s.Plates.Tell(text); if (s.Mm < 20) return;
+            Debug.Log("[KerbachTanks] " + s.Of + " hit by " + b.sourceVesselName + ": " + text);
+            Vessel own = FlightGlobals.ActiveVessel; if (own == null || own != part.vessel && own != b.sourceVessel) return;
+            // one line that the next hit replaces, or an automatic cannon would fill the screen
+            if (said != null) ScreenMessages.RemoveMessage(said); said = ScreenMessages.PostScreenMessage(s.Of + ": " + text, 8, ScreenMessageStyle.UPPER_CENTER);
+        }
+
+        static void Rocket(RaycastHit hit, ref TankVisit __state) { Begin(Of(hit), hit.normal, hit.point, ref __state); }
+        static void Blast(Part hitPart, RaycastHit hit, ref TankVisit __state) { Begin(hitPart, hit.normal, hit.point, ref __state); }
 
         // BDArmory's class of this parameter is internal, so its properties are read by name
         static PropertyInfo eventPart, eventHit, eventPoint;
@@ -109,16 +165,16 @@ namespace KerbachEngineering
         {
             if (eventPart == null) { Type t = eventToExecute.GetType(); eventHit = t.GetProperty("Hit"); eventPoint = t.GetProperty("HitPoint"); eventPart = t.GetProperty("Part"); }
             var part = (Part)eventPart.GetValue(eventToExecute, null); if (part == null || Of(part) == null) return;
-            Begin(part, (RaycastHit)eventHit.GetValue(eventToExecute, null), (Vector3)eventPoint.GetValue(eventToExecute, null), ref __state);
+            Begin(part, ((RaycastHit)eventHit.GetValue(eventToExecute, null)).normal, (Vector3)eventPoint.GetValue(eventToExecute, null), ref __state);
         }
 
         static Part Of(RaycastHit hit) { return hit.collider == null ? null : hit.collider.gameObject.GetComponentInParent<Part>(); }
         static PlateSet Of(Part part) { var piece = part.FindModuleImplementing<TankPiece>(); return piece == null ? null : piece.Plates; }
 
-        static void Begin(Part part, RaycastHit hit, Vector3 point, ref TankVisit state)
+        static void Begin(Part part, Vector3 normal, Vector3 point, ref TankVisit state)
         {
             if (part == null) return; PlateSet plates = Of(part); if (plates == null) return;
-            state.Before = plates.Enter(plates.Find(hit.normal, point)); state.Plates = plates;                 // last: only then After takes the plate out again
+            state.Before = plates.Enter(plates.Find(normal, point)); state.Plates = plates;                 // last: only then After takes the plate out again
         }
 
         // also runs if BDArmory's method fails

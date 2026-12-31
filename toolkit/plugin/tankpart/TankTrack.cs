@@ -14,7 +14,7 @@ namespace KerbachEngineering
 
         const float Travel = .10f;                                          // m the springs give under the tank's weight, and drop again off the ground
         TrackModel model; string drawn; readonly TrackDrive drive = new TrackDrive(); TrackDrive.Wheel[] own; Transform[] ground; Vector3[] spot; Mesh[] belts; MeshFilter belt;
-        List<Transform> wheels, rollers; Transform sprocket, idler; float run;      // m the belt has run
+        List<Transform> wheels, rollers; Transform sprocket, idler; TrackFlex flex; Mesh arms; float[] up, shown; float run;      // m the belt has run
         static readonly RaycastHit[] found = new RaycastHit[16];
 
         public int Wheels { get { return own == null ? 0 : own.Length; } }
@@ -25,7 +25,7 @@ namespace KerbachEngineering
             string now = string.Join(" ", new[] { "tw", "len", "hl", "wheels", "lap", "roll", "ride", "sus", "drive", "era" }.Select(k => made.Get(k)).ToArray()) + " " + TankBuilder.TrackRest(made) + " " + made.Lay().low + " " + side; if (now == drawn && model != null) return; drawn = now;
             model = TankBuilder.Track(made, side < 0 ? -1 : 1); One("TrackBase").localRotation = Quaternion.identity;      // all shapes and places of a track come in the part's own axes; the .mu has this one upright
             belts = Enumerable.Range(0, model.belts.Length).Select(i => Shape("Belt" + i, model.belts[i])).ToArray(); Transform t = One("Belt"); Wear(t, belts[0]); belt = t.GetComponent<MeshFilter>();
-            Wear(One("Arms"), Shape("Arms", model.arms));
+            flex = null; arms = Shape("Arms", model.arms); Wear(One("Arms"), arms);
             wheels = Wheel("Wheel", model.wheels, model.wheelMetal, model.wheelSkin); sprocket = Wheel("Drive", new List<Vector3> { model.drive }, model.driveMetal, model.driveSkin)[0]; idler = Wheel("Idler", new List<Vector3> { model.idler }, model.idlerMetal, model.idlerSkin)[0];
             rollers = Copies("Roller", model.rollers.Count); Mesh small = Shape("Roller", model.roller); for (int i = 0; i < model.rollers.Count; i++) { rollers[i].GetComponent<MeshFilter>().sharedMesh = small; rollers[i].localPosition = model.rollers[i]; }
             Solid(One("Hull"), "Hull", model.solid);
@@ -47,7 +47,7 @@ namespace KerbachEngineering
 
         public override void OnStart(StartState state)
         {
-            base.OnStart(state); int n = model.wheels.Count; own = Enumerable.Range(0, n).Select(i => new TrackDrive.Wheel()).ToArray(); ground = new Transform[n]; spot = new Vector3[n];
+            base.OnStart(state); int n = model.wheels.Count; own = Enumerable.Range(0, n).Select(i => new TrackDrive.Wheel()).ToArray(); ground = new Transform[n]; spot = new Vector3[n]; up = new float[n]; shown = new float[n];
             if (!HighLogic.LoadedSceneIsFlight) return;
             drive.maxSpeed = (float)figures.top / 3.6f; drive.sink = Travel; drive.pull = Mathf.Sin((float)figures.climb * Mathf.Deg2Rad) + .05f;
             drive.kilowatts = (float)(made.hp * .7457 * TankDesign.Of(TankDesign.Boxes, made.box)[0]);
@@ -66,8 +66,8 @@ namespace KerbachEngineering
             for (int i = 0; i < own.Length; i++)
             {
                 TrackDrive.Wheel w = own[i]; RaycastHit hit; w.grounded = Ground(middle + forward * model.wheels[i].y + up * start, -up, start + reach, out hit);
-                if (!w.grounded) { w.held = false; w.squeeze = 0; continue; }
-                on = hit.collider; w.squeeze = start + reach - hit.distance; w.normal = hit.normal; w.speed = part.rb.GetPointVelocity(hit.point) + frame;
+                if (!w.grounded) { w.held = false; w.squeeze = 0; up[i] = -Travel; continue; }
+                on = hit.collider; w.squeeze = start + reach - hit.distance; up[i] = w.squeeze - Travel; w.normal = hit.normal; w.speed = part.rb.GetPointVelocity(hit.point) + frame;
                 if (!w.held || ground[i] != hit.collider.transform) { ground[i] = hit.collider.transform; spot[i] = ground[i].InverseTransformPoint(hit.point); }
                 w.off = hit.point - ground[i].TransformPoint(spot[i]);
             }
@@ -85,8 +85,19 @@ namespace KerbachEngineering
         void Update()
         {
             if (!HighLogic.LoadedSceneIsFlight || model == null || belt == null || wheels == null) return;
-            belt.sharedMesh = belts[Mathf.FloorToInt(Mathf.Repeat(-run / model.pitch, 1) * belts.Length) % belts.Length];
+            int phase = Mathf.FloorToInt(Mathf.Repeat(-run / model.pitch, 1) * belts.Length) % belts.Length; belt.sharedMesh = belts[phase]; Follow(phase);
             foreach (Transform w in wheels) Turn(w, model.wheelRadius); Turn(sprocket, model.driveRadius); Turn(idler, model.idlerRadius); if (model.rollers.Count > 0) foreach (Transform r in rollers) Turn(r, model.rollerRadius, -1);
+        }
+
+        // every road wheel, its arm and the belt go up and down with the ground under it. Belt and arms only where somebody can see it
+        const float Seen = 150;                                             // m from the camera
+        void Follow(int phase)
+        {
+            if (up == null || part.packed) return;
+            if (flex == null) { flex = new TrackFlex(model); foreach (Mesh m in belts) m.MarkDynamic(); arms.MarkDynamic(); } float share = 1 - Mathf.Exp(-25 * Time.deltaTime);
+            for (int i = 0; i < wheels.Count && i < up.Length; i++) { shown[i] = Mathf.Lerp(shown[i], Mathf.Clamp(up[i], -Travel, flex.Most), share); wheels[i].localPosition = model.wheels[i] - Vector3.forward * shown[i]; }
+            Camera eye = FlightCamera.fetch == null ? null : FlightCamera.fetch.mainCamera; if (eye == null || (eye.transform.position - part.transform.position).sqrMagnitude > Seen * Seen) return;
+            flex.Set(shown); Vector3[] now = flex.BeltShape(phase); if (now != null) belts[phase].vertices = now; now = flex.ArmShape(); if (now != null) arms.vertices = now;
         }
 
         void Turn(Transform t, float radius, int way = 1) { if (t != null) t.localRotation = Quaternion.Euler(way * (run / radius * Mathf.Rad2Deg % 360), 0, 0); }

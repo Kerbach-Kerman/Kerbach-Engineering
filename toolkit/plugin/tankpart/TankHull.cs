@@ -18,6 +18,8 @@ namespace KerbachEngineering
         [KSPField(guiActive = true, guiName = "Engine")] public string engine = "";
         [KSPField(guiActiveEditor = true, guiName = "Paint"), UI_ChooseOption(scene = UI_Scene.Editor)] public string color = "White";
 
+        [KSPField(guiActive = false, guiActiveEditor = false, guiName = "Shell"), UI_ChooseOption(scene = UI_Scene.All)] public string shell = "0";       // the turret fills this in (TankTurret.cs, Offer)
+
         HullModel model; UndoStep undoStep; bool settling; float settleTime;
         internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
 

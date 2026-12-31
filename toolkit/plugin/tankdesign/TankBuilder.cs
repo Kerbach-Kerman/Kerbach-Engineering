@@ -22,7 +22,8 @@ namespace KerbachEngineering.Design
     public class TrackModel
     {
         public PartMesh[] belts; public PartMesh arms, wheelSkin, wheelMetal, driveSkin, driveMetal, idlerSkin, idlerMetal, roller; public Vector3[] solid;
-        public List<Vector3> wheels = new List<Vector3>(), rollers = new List<Vector3>(); public Vector3 drive, idler; public float wheelRadius, driveRadius, idlerRadius, rollerRadius, pitch, rest, first, last; public int links;
+        public List<float> armSwing = new List<float>(); public List<int> armWheel = new List<int>();      // for each vertex of the arms: its wheel or -1, and how much of that wheel's way it goes along
+        public List<Vector3> wheels = new List<Vector3>(), rollers = new List<Vector3>(); public Vector3 drive, idler; public float wheelRadius, driveRadius, idlerRadius, rollerRadius, pitch, rest, first, last, sag; public int links;
     }
 
     public static class TankBuilder
@@ -244,13 +245,13 @@ namespace KerbachEngineering.Design
         public static TrackModel Track(TankDesign d, int side)
         {
             const float Thick = .05f; var m = new TrackModel(); float T = F(d.tw) / 100, L = F(d.len), HL = F(d.hl), top = BeltTop(d), rest = m.rest = top / 2, er = Mathf.Clamp((F(d.ride) / 100 + HL) * .24f, .15f, .27f); TankLayout l = d.Lay(); er = Mathf.Min(er, (top - Thick * 2) / 2 * .98f);
-            float low = F(l.low) / 100, ey = top - er - Thick * .8f, f0 = er * .8f + Mathf.Max(0, low * .12f), rt = L - er * .75f, x1 = f0 + ey * .8f + .04f, x2 = rt - ey * .72f - .04f; int n = d.wheels; float sp = (x2 - x1) / n, R = m.wheelRadius = Mathf.Min((d.lap == 1 ? 1.6f : .95f) * sp / 2, (top - .09f) / (d.roll == 1 ? 2.5f : 2)) * (d.sus == "volute" || d.sus == "leaf" ? .82f : 1);
+            float low = F(l.low) / 100, ey = top - er - Thick * .8f, f0 = er * .8f + Mathf.Max(0, low * .12f), rt = L - er * .75f, x1 = f0 + ey * .8f + .04f, x2 = rt - ey * .72f - .04f; int n = d.wheels; float sp = (x2 - x1) / n, R = m.wheelRadius = Mathf.Min((d.lap == 1 ? 1.6f : .95f) * sp / 2, (top - .09f - (d.roll == 1 ? 0 : .08f)) / (d.roll == 1 ? 2.5f : 2)) * (d.sus == "volute" || d.sus == "leaf" ? .82f : 1);
             m.driveRadius = m.idlerRadius = er; Func<float, float, float, Vector3> at = (x, y, z) => V(x, y - rest, L / 2 - z); float driveX = d.drive == "front" ? f0 : rt, idleX = d.drive == "front" ? rt : f0; m.drive = at(0, ey, driveX); m.idler = at(0, ey, idleX);
             for (int i = 0; i < n; i++) m.wheels.Add(at(0, Thick + R, x1 + (i + .5f) * sp)); m.first = m.wheels[0].z; m.last = m.wheels[n - 1].z; m.rollerRadius = Mathf.Min(.075f, er * .4f); if (d.roll == 1) { int k = d.len > 5.2 ? 4 : 3; for (int i = 1; i < k; i++) m.rollers.Add(at(0, top - Thick - m.rollerRadius, f0 + (rt - f0) * i / k)); }
             // the belt runs round the outermost wheels like a rubber band; without rollers it sags onto the wheels
             var circles = new List<Vector3> { new Vector3(m.drive.z, m.drive.y, er), new Vector3(m.idler.z, m.idler.y, er), new Vector3(m.wheels[0].z, m.wheels[0].y, R), new Vector3(m.wheels[n - 1].z, m.wheels[n - 1].y, R) }; foreach (Vector3 r in m.rollers) circles.Add(new Vector3(r.z, r.y, m.rollerRadius));
             var points = new List<Vector2>(); foreach (Vector3 q in circles) for (int i = 0; i < 72; i++) { float a = 2 * Mathf.PI * i / 72; points.Add(new Vector2(q.x + (q.z + Thick / 2) * Mathf.Cos(a), q.y + (q.z + Thick / 2) * Mathf.Sin(a))); }
-            List<Vector2> loop = Around(points); var fine = new List<Vector2>(); float sag = d.roll == 1 ? .012f : Mathf.Clamp(top - Thick * 1.6f - (Thick + 2 * R), 0, .07f), a0 = Mathf.Min(m.drive.z, m.idler.z), a1 = Mathf.Max(m.drive.z, m.idler.z);
+            List<Vector2> loop = Around(points); var fine = new List<Vector2>(); float sag = d.roll == 1 ? .012f : Mathf.Clamp(top - Thick * 1.6f - (Thick + 2 * R), 0, .07f), a0 = Mathf.Min(m.drive.z, m.idler.z), a1 = Mathf.Max(m.drive.z, m.idler.z); m.sag = d.roll == 1 ? 0 : sag;
             for (int i = 0; i < loop.Count; i++) { Vector2 p = loop[i], q = loop[(i + 1) % loop.Count]; int k = Mathf.Max(1, Mathf.CeilToInt((q - p).magnitude / .05f)); for (int j = 0; j < k; j++) { Vector2 v = Vector2.Lerp(p, q, (float)j / k); if (v.y > 0 && v.x > a0 && v.x < a1) { float u = (v.x - a0) / (a1 - a0); v.y -= sag * (d.roll == 1 ? Mathf.Abs(Mathf.Sin(Mathf.PI * u * (m.rollers.Count + 1))) : Mathf.Sin(Mathf.PI * u)); } fine.Add(v); } }
             var along = new float[fine.Count + 1]; for (int i = 0; i < fine.Count; i++) along[i + 1] = along[i] + (fine[(i + 1) % fine.Count] - fine[i]).magnitude; float all = along[fine.Count]; m.links = Mathf.RoundToInt(all / Mathf.Clamp(T * .30f, .10f, .15f)); m.pitch = all / m.links;
             Func<float, Vector2> on = s => { s = Mathf.Repeat(s, all); int i = Array.BinarySearch(along, s); if (i < 0) i = ~i - 1; i = Mathf.Clamp(i, 0, fine.Count - 1); return Vector2.Lerp(fine[i], fine[(i + 1) % fine.Count], (s - along[i]) / Mathf.Max(1e-6f, along[i + 1] - along[i])); };
@@ -268,12 +269,19 @@ namespace KerbachEngineering.Design
             // wheels turn round x. Two discs each with a gap for the belt's teeth
             m.wheelMetal = Wheel(R, T, d.lap == 1, d.Era, out m.wheelSkin); m.driveMetal = Toothed(er, T, true, out m.driveSkin); m.idlerMetal = Toothed(er, T, false, out m.idlerSkin); var small = new MeshKit(); foreach (int q in new[] { -1, 1 }) small.Bar("steel", Axle(V(q * T * .2f, 0, 0)), m.rollerRadius, T * .22f, 16, .01f); small.Bar("dark", Axle(V(-side * T * .3f, 0, 0)), .03f, T * .7f, 10, .004f); m.roller = Made(small, 38);
             // swing arms from the hull to each axle, and the shafts of the wheels at the ends. The first version has this one look for every suspension
-            var arms = new MeshKit(); float inner = -side * T * .5f; float pivotY = Mathf.Min(m.wheels[0].y + R * .55f, -rest + F(d.ride) / 100 + .10f);
-            foreach (Vector3 w in m.wheels) { Vector3 p = V(inner, pivotY, w.z + R * .72f), q = V(inner * .55f, w.y, w.z); arms.Bar("cast", Axle(V(inner - side * .01f, p.y, p.z)), .075f, .10f, 16, .012f); Vector3 way = q - p; arms.Box("cast", Facing((p + q) / 2 + V(side * .02f, 0, 0), way, Vector3.right), .085f, .05f, way.magnitude + .06f, .015f); arms.Bar("steel", Axle(V(inner * .5f, w.y, w.z)), .035f, T * .5f, 12, .004f); }
-            foreach (Vector3 w in new[] { m.drive, m.idler }) { arms.Bar("cast", Axle(V(inner - side * -.03f, w.y, w.z)), er * .52f, .10f, 20, .02f); arms.Bar("steel", Axle(V(inner * .5f, w.y, w.z)), .04f, T * .5f, 12, .004f); } m.arms = Made(arms, 38);
+            var arms = new MeshKit(); m.arms = new PartMesh(); float inner = -side * T * .5f; float pivotY = Mathf.Min(m.wheels[0].y + R * .55f, -rest + F(d.ride) / 100 + .10f);
+            for (int wheel = 0; wheel < n; wheel++) { Vector3 w = m.wheels[wheel]; arms = new MeshKit(); Vector3 p = V(inner, pivotY, w.z + R * .72f), q = V(inner * .55f, w.y, w.z); arms.Bar("cast", Axle(V(inner - side * .01f, p.y, p.z)), .075f, .10f, 16, .012f); Vector3 way = q - p; arms.Box("cast", Facing((p + q) / 2 + V(side * .02f, 0, 0), way, Vector3.right), .085f, .05f, way.magnitude + .06f, .015f); arms.Bar("steel", Axle(V(inner * .5f, w.y, w.z)), .035f, T * .5f, 12, .004f); Vector3 pivot = InPart(p), axle = InPart(q); AddArm(m, Made(arms, 38), wheel, v => Mathf.Clamp01((v.y - pivot.y) / (axle.y - pivot.y))); }
+            arms = new MeshKit();
+            foreach (Vector3 w in new[] { m.drive, m.idler }) { arms.Bar("cast", Axle(V(inner - side * -.03f, w.y, w.z)), er * .52f, .10f, 20, .02f); arms.Bar("steel", Axle(V(inner * .5f, w.y, w.z)), .04f, T * .5f, 12, .004f); } AddArm(m, Made(arms, 38), -1, v => 0);
             // the collision shape hangs clear of the ground, which the wheels feel for by themselves
             List<Vector2> hull = Around(loop.Select(v => new Vector2(v.x, Mathf.Max(v.y, -rest + Mathf.Min(.16f, rest * .4f)))).ToList()); /* every third corner of a round, and both ends of a straight: without those the lower half was missing */ Func<int, float> gap = i => (hull[(i + 1) % hull.Count] - hull[i % hull.Count]).magnitude; m.solid = hull.Where((v, i) => i % 3 == 0 || hull.Count < 40 || gap(i) > .1f || gap(i + hull.Count - 1) > .1f).SelectMany(v => new[] { InPart(V(-T / 2, v.y, v.x)), InPart(V(T / 2, v.y, v.x)) }).ToArray();
             m.drive = InPart(m.drive); m.idler = InPart(m.idler); m.wheels = m.wheels.ConvertAll(w => InPart(w)); m.rollers = m.rollers.ConvertAll(w => InPart(w)); return m;
+        }
+
+        static void AddArm(TrackModel m, PartMesh one, int wheel, Func<Vector3, float> swing)
+        {
+            int first = m.arms.vertices.Count; m.arms.vertices.AddRange(one.vertices); m.arms.normals.AddRange(one.normals); m.arms.uv.AddRange(one.uv); m.arms.triangles.AddRange(one.triangles.Select(t => t + first));
+            foreach (Vector3 v in one.vertices) { m.armWheel.Add(wheel); m.armSwing.Add(swing(v)); }
         }
 
         static Frame Axle(Vector3 p) { return Turned(p); }

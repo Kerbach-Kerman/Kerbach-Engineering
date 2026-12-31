@@ -72,6 +72,28 @@ static class TankPartTests
         float nose = h.skin.vertices.Max(v => v.y), tail = h.skin.vertices.Min(v => v.y); Check(p.name + " lies along +y", Mathf.Abs(nose - tail - (float)d.len) < .8f && Vector3.Dot(h.turret, new Vector3(0, 0, -1)) > 0, (nose - tail).ToString("0.00") + " m, ring at " + h.turret + ", tracks " + h.trackLeft + h.trackRight);
     }
 
+    // one wheel on a bump, the next over a hole: the belt under each goes along, the ends and the upper run stay, and nothing reaches the hull
+    static void Follows(TankPreset p)
+    {
+        TankDesign d = TankDesign.Parse(p.design); TrackModel m = TankBuilder.Track(d, 1); var f = new TrackFlex(m); int n = m.wheels.Count; Check(p.name + " flat ground", f.BeltShape(0) == null && f.ArmShape() == null);
+        var up = new float[n]; int a = n / 2; up[a] = f.Most; up[a - 1] = -.1f; f.Set(up); Vector3[] belt = f.BeltShape(0), arms = f.ArmShape(); List<Vector3> rest = m.belts[0].vertices; float under = 0, hole = 0, ends = 0, top = float.MaxValue, was = rest.Min(v => v.z);
+        for (int i = 0; i < belt.Length; i++)
+        {
+            float moved = rest[i].z - belt[i].z; if (rest[i].z > m.wheels[a].z && Mathf.Abs(rest[i].y - m.wheels[a].y) < .03f) under = Mathf.Max(under, moved); if (rest[i].z > m.wheels[a].z && Mathf.Abs(rest[i].y - m.wheels[a - 1].y) < .03f) hole = Mathf.Min(hole, moved);
+            if (rest[i].y > Mathf.Max(m.drive.y, m.idler.y) || rest[i].y < Mathf.Min(m.drive.y, m.idler.y)) ends = Mathf.Max(ends, Mathf.Abs(moved)); top = Mathf.Min(top, belt[i].z);
+        }
+        float arm = 0; for (int i = 0; i < arms.Length; i++) if (m.armWheel[i] == a) arm = Mathf.Max(arm, m.arms.vertices[i].z - arms[i].z);
+        Check(p.name + " belt follows the wheels", under > f.Most * .95f && hole < -.095f && ends == 0 && Mathf.Abs(arm - f.Most) < .002f && f.Most > .06f, "a wheel rises up to " + f.Most.ToString("0.00") + " m, belt under it " + under.ToString("0.00") + ", over a hole " + hole.ToString("0.00") + ", arm " + arm.ToString("0.00"));
+        Check(p.name + " upper run stays under the hull", was - top < .035f, (was - top).ToString("0.000") + " m higher"); Check(p.name + " drawn once", f.BeltShape(0) == null); f.Set(new float[n]); belt = f.BeltShape(0); Check(p.name + " goes back", belt.Select((v, i) => (v - rest[i]).magnitude).Max() < 1e-5f);
+    }
+
+    // what is said after a hit, with the two tanks of the playtest of 2026-12-31: each side of the one is pierced, no side of the other
+    static void Hits()
+    {
+        Check("BDArmory's penetration", TankPlatesPatch.Sum != null); string s = HitReport.Text("Upper sides", 161, 30, 101, false); Check("held", s == "Upper sides, 161 mm hit at 30°, counts as 186 mm: held, shell pierces 101 mm", s);
+        s = HitReport.Text("Rear", 40, 3, 218, false); Check("pierced", s == "Rear, 40 mm: pierced, shell pierces 218 mm", s); s = HitReport.Text("Front", 45, 20, -1, false); Check("shaped charge", !s.Contains("shell"), s);
+    }
+
     static ConfigNode Node(string name, params string[] values) { var n = new ConfigNode(name); for (int i = 0; i < values.Length; i += 2) n.AddValue(values[i], values[i + 1]); return n; }
 
     static void Assembly()
@@ -99,9 +121,9 @@ static class TankPartTests
     static int Main(string[] args)
     {
         if (args.Length > 0) return Wrap(int.Parse(args[0]));
-        foreach (var t in TankPlatesPatch.Targets()) foreach (ParameterInfo p in typeof(TankPlatesPatch).GetMethod(t.Value, BindingFlags.NonPublic | BindingFlags.Static).GetParameters().Where(p => p.Name != "__state"))
+        foreach (var t in TankPlatesPatch.Targets()) foreach (ParameterInfo p in typeof(TankPlatesPatch).GetMethod(t.Value, BindingFlags.NonPublic | BindingFlags.Static).GetParameters().Where(p => !p.Name.StartsWith("__")))
         { ParameterInfo at = t.Key.GetParameters().FirstOrDefault(q => q.Name == p.Name); Check(t.Key.DeclaringType.Name + "." + t.Key.Name + " " + p.Name, at != null && p.ParameterType.IsAssignableFrom(at.ParameterType)); }
-        Assembly(); Shells(); foreach (TankPreset p in TankPreset.All) { Plates(p); Drive(p); }
+        Assembly(); Shells(); Hits(); foreach (TankPreset p in TankPreset.All) { Plates(p); Follows(p); Drive(p); }
         Console.WriteLine(failed == 0 ? "all checks passed" : failed + " FAILED"); return failed;
     }
 

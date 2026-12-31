@@ -11,7 +11,7 @@ namespace KerbachEngineering
 {
     public static class TankDesigner
     {
-        static Part target; static uint craftId; static float looked = -1, asked = -1;
+        static Part target; static uint craftId; static float looked = -1, asked = -1; static ShipConstruct ship; static int since;
 
         public static readonly DesignerWindow Window = new DesignerWindow(0x4B455454, "KerbachTankDesigner") {
             family = TankFamily.One, now = () => { KerbachTankHull hull = On(target); return hull == null ? null : hull.design; }, take = Take, stuck = (key, value) => null, locked = name => Research.Blocked(name), undo = Undo,
@@ -68,8 +68,10 @@ namespace KerbachEngineering
         public static void Update()
         {
             EditorLogic editor = EditorLogic.fetch; float now = Time.realtimeSinceStartup;
+            // KSP takes the thumbnail of a craft that was just loaded a frame later, from the parts it loaded: none of them may be made anew before that
+            if (editor == null || editor.ship != ship) { ship = editor == null ? null : editor.ship; since = Time.frameCount; }
             // a new hull gets its turret and tracks as soon as it has been put down
-            if (now - asked > .3f && editor != null && editor.ship != null && EditorLogic.SelectedPart == null && !Input.GetMouseButton(0))
+            if (Time.frameCount - since > 10 && now - asked > .3f && editor != null && editor.ship != null && EditorLogic.SelectedPart == null && !Input.GetMouseButton(0))
             {
                 asked = now; Part fresh = editor.ship.parts.FirstOrDefault(p => { KerbachTankHull h = On(p); return h != null && !h.assembled && h.Made != null; });
                 if (fresh != null) { KerbachTankHull hull = On(fresh); string no = Assemble(hull); hull.assembled = true; if (no != null) { Debug.LogWarning("[KerbachTanks] turret and tracks were not put on: " + no); target = fresh; } Open(target); if (no != null) Window.message = no; }
@@ -86,7 +88,7 @@ namespace KerbachEngineering
         {
             var piece = part.FindModuleImplementing<TankPiece>(); if (piece == null || piece is KerbachTankHull) return; KerbachTankHull hull = On(part.parent); if (hull == null) return;
             var track = piece as KerbachTankTrack; if (track != null) { AttachNode node = hull.part.FindAttachNodeByPart(part); if (node != null && node.id.StartsWith("track")) { int side = node.id == "trackL" ? -1 : 1; if (side != track.side) { track.side = side; track.design = ""; } } }
-            hull.Arrange();
+            hull.Arrange(); var turret = piece as KerbachTankTurret; if (turret != null) turret.Offer();
         }
 
         // ---- the parts list shows the hull only

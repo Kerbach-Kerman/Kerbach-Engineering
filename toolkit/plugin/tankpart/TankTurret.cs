@@ -20,7 +20,8 @@ namespace KerbachEngineering
         [KSPField(isPersistant = true)] public string named = "";           // the name we gave the weapon; another one is the player's own
         [KSPField(isPersistant = true)] public string rounds = "";          // left of each kind of shell, in flight
         [KSPField(isPersistant = true)] public int loaded;                  // which kind is in the gun
-        [KSPField(guiActive = true, guiName = "Shell")] public string shell = "";
+        [KSPField(guiActive = true, guiName = "In the gun")] public string shell = "";
+        [KSPField(guiActive = true, guiActiveEditor = true, guiName = "Shell"), UI_ChooseOption(scene = UI_Scene.All)] public string choice = "0";      // the place of the kind among those carried
 
         TurretModelT model; List<Shell> shells = new List<Shell>(); List<string> kinds = new List<string>(); int[] left; double had = -1; Blast blast; float ran = -9; bool away; Transform slide;
         ModuleWeapon Weapon { get { return part.FindModuleImplementing<ModuleWeapon>(); } }
@@ -39,7 +40,7 @@ namespace KerbachEngineering
         // ModuleWeapon takes its rate of fire from the .cfg in its own OnStart, so this comes after it. In the hangar its Unity Start(), which sets rate and spread once more, runs later still
         public override void OnStartFinished(StartState state)
         {
-            After(Weapon); Events["NextShell"].guiActive = shells.Count > 1;
+            After(Weapon); Events["NextShell"].guiActive = shells.Count > 1; Offer();
             if (HighLogic.LoadedSceneIsFlight)
             {
                 int[] kept = rounds.Split(',').Select(w => { int n; return int.TryParse(w, out n) ? n : -1; }).ToArray(); left = kept.Length == shells.Count && !kept.Contains(-1) ? kept : shells.Select(s => s.count).ToArray();
@@ -49,7 +50,7 @@ namespace KerbachEngineering
         }
 
         IEnumerator Again() { yield return null; yield return null; Change(Weapon); }
-        internal override void Settled() { base.Settled(); Change(Weapon); Aim(); }
+        internal override void Settled() { base.Settled(); Change(Weapon); Aim(); Offer(); }
         protected override void OnDestroy() { if (blast != null) blast.Gone(); base.OnDestroy(); }
 
         protected override void Build()
@@ -141,7 +142,33 @@ namespace KerbachEngineering
             Say();
         }
 
-        void Ram(int kind) { loaded = kind; ModuleWeapon weapon = Weapon; if (weapon == null) return; weapon.AmmoTypeNum = kind + 1; weapon.SetupAmmo(null, null, false); }
+        // ---- the shell is chosen on the gun's menu or on the hull's
+
+        KerbachTankHull Hull { get { return part.parent == null ? null : part.parent.FindModuleImplementing<KerbachTankHull>(); } }
+
+        internal void Offer()
+        {
+            choice = loaded.ToString(CultureInfo.InvariantCulture); string[] titles = shells.Select(s => TankShells.Title(s.kind) + ", pierces " + s.pen.ToString("0") + " mm").ToArray();
+            Choices(Fields["choice"], titles, () => Choose(choice)); KerbachTankHull hull = Hull; if (hull == null) return;
+            hull.shell = choice; Choices(hull.Fields["shell"], titles, () => Choose(hull.shell)); MonoUtilities.RefreshPartContextWindow(hull.part);
+        }
+
+        static void Choices(BaseField field, string[] titles, Action chosen)
+        {
+            field.guiActive = field.guiActiveEditor = titles.Length > 1; if (titles.Length < 2) return;
+            foreach (UI_Control control in new[] { field.uiControlEditor, field.uiControlFlight }) { var pick = control as UI_ChooseOption; if (pick == null) continue; pick.options = Enumerable.Range(0, titles.Length).Select(i => i.ToString(CultureInfo.InvariantCulture)).ToArray(); pick.display = titles; pick.onFieldChanged = (f, o) => chosen(); }
+        }
+
+        void Choose(string wanted)
+        {
+            int to; if (!int.TryParse(wanted, out to) || to < 0 || to >= shells.Count) to = loaded;
+            if (left != null && left[to] <= 0) { ScreenMessages.PostScreenMessage("No " + TankShells.Title(shells[to].kind) + " shells left", 4, ScreenMessageStyle.UPPER_CENTER); to = loaded; }
+            if (to != loaded) Ram(to); Show(); if (left != null) Say();
+        }
+
+        void Show() { choice = loaded.ToString(CultureInfo.InvariantCulture); KerbachTankHull hull = Hull; if (hull != null) hull.shell = choice; }
+
+        void Ram(int kind) { loaded = kind; Show(); ModuleWeapon weapon = Weapon; if (weapon == null) return; weapon.AmmoTypeNum = kind + 1; weapon.SetupAmmo(null, null, false); }
 
         void Say() { rounds = string.Join(",", left.Select(n => n.ToString(CultureInfo.InvariantCulture)).ToArray()); shell = shells.Count == 0 ? "none" : TankShells.Title(shells[loaded].kind) + ", " + left[loaded] + " left"; }
 

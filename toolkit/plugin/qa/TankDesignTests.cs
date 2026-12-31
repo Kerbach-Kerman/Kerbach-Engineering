@@ -265,6 +265,8 @@ namespace KerbachQA
             errors = report.ErrorCount;
             report.Write();
 
+            yield return Bump(name, v, hull, result, report, alive);
+            if (TankTests.Broken(v, count, result, "on the beam")) yield break;
             yield return Gun(v, result, alive);
             if (TankTests.Broken(v, count, result, "while firing")) yield break;
 
@@ -281,6 +283,21 @@ namespace KerbachQA
             if (off2 < 0 || off2 > 3) result.Fail(off2 < 0 ? "the ground pilot does not set off in 12 s" : "the ground pilot sets off only after " + off2.ToString("0.0") + " s");
             Reach.Call(pilot, "DeactivatePilot");
             Tests.LogProblems(report, errors, result);
+        }
+
+        // over a beam 12 cm high: the road wheels must rise and drop one by one
+        static IEnumerator Bump(string name, Vessel v, Part hull, Report.Result result, Report report, Action alive)
+        {
+            Vector3 up = v.upAxis, ahead = Vector3.ProjectOnPlane(hull.transform.up, up).normalized; float length = (float)Convert.ToDouble(Reach.Get(Reach.Get(Of(hull), "Made"), "len")); RaycastHit ground;
+            if (!Physics.Raycast(hull.transform.position + ahead * (length / 2 + 4) + up * 5, -up, out ground, 20, 1 << 15)) { result.Fail("test: no ground ahead for the beam"); yield break; }
+            GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Cube); beam.layer = 15; beam.transform.position = ground.point; beam.transform.rotation = Quaternion.LookRotation(ahead, up); beam.transform.localScale = new Vector3(8, .24f, .5f);
+            float high = 0, low = 0; bool there = false;
+            Action look = () => { foreach (Part p in v.parts) { PartModule track = Reach.Module(p, "KerbachTankTrack"); if (track == null) continue; var places = (List<Vector3>)Reach.Get(Reach.Get(track, "model"), "wheels"); Transform[] wheels = p.FindModelTransforms("Wheel"); for (int i = 0; i < wheels.Length && i < places.Count; i++) { float rise = places[i].z - wheels[i].localPosition.z; high = Mathf.Max(high, rise); low = Mathf.Min(low, rise); } } };
+            for (float from = Time.time; Time.time - from < 15 && v != null && !there;) { yield return TankTests.Drive(v, .1f, .25f, 0, false, alive, look); there = v != null && Vector3.Dot(hull.transform.position - ground.point, ahead) > -length * .15f; }
+            if (v == null) yield break; yield return TankTests.Drive(v, 2, 0, 0, true, alive, look);
+            yield return FlightTests.Screen(report, result, "tank_beam_" + new string(name.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()));
+            result.Notes.Add(string.Format("over a beam of 12 cm: a wheel rose {0:0.00} m at most and dropped {1:0.00} m", high, -low)); if (!there) result.Fail("does not get onto the beam"); else if (high < .05f || low > -.02f) result.Fail("the road wheels don't follow the ground");
+            UnityEngine.Object.Destroy(beam); yield return TankTests.Drive(v, 2, 0, 0, true, alive, null);
         }
 
         static IEnumerator Gun(Vessel v, Report.Result result, Action alive)
@@ -319,6 +336,16 @@ namespace KerbachQA
                 yield return null;
                 result.Notes.Add("next shell: " + was + " to " + Reach.Get(ours, "loaded") + ", BDArmory " + kind + " to " + Reach.Get(gun, "currentType"));
                 if (Equals(was, Reach.Get(ours, "loaded"))) result.Fail("\"Next shell\" does not change the kind");
+                // the choice on the gun's and on the hull's menu, as a click on it does
+                foreach (PartModule on in new[] { ours, Of(ours.part.parent) })
+                {
+                    BaseField field = on.Fields[on == ours ? "choice" : "shell"]; var pick = field.uiControlFlight as UI_ChooseOption;
+                    if (!field.guiActive || pick == null || pick.display == null || pick.display.Length < 2) { result.Fail("no choice of shells on " + on.part.partInfo.name); continue; }
+                    string to = Reach.Get(ours, "loaded").ToString() == "0" ? "1" : "0";
+                    field.SetValue(to, on); pick.onFieldChanged(field, null); yield return null;
+                    result.Notes.Add("chosen on " + on.part.partInfo.name + ": " + pick.display[int.Parse(to)] + ", now " + Reach.Get(ours, "shell"));
+                    if (Reach.Get(ours, "loaded").ToString() != to || Reach.Get(gun, "AmmoTypeNum").ToString() != (int.Parse(to) + 1).ToString()) result.Fail("the choice on " + on.part.partInfo.name + " does not reach the gun");
+                }
             }
             Reach.Call(gun, "DisableWeapon");
         }
