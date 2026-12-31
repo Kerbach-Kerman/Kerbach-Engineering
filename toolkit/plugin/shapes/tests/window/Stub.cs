@@ -75,8 +75,8 @@ f.part.transform.up=Vector3.right;f.part.transform.forward=Vector3.down;f.part.t
 t.forward=look;t.right=Vector3.Cross(Vector3.up,look).normalized;t.up=Vector3.Cross(look,t.right);t.position=-look*(fitted?13:32);
 Action<EventType> ev=k=>{Event.current.type=k;Event.current.button=0;ProfileEditor.Draw();};
 Action<Vector2> mouse=m=>{Event.current.mousePosition=m;Input.mousePosition=new Vector3(m.x,Screen.height-m.y,0);};
-if(a.Length==3&&a[2]=="keys"){Environment.Exit(KeyTests.Run(f));}
-if(Environment.GetEnvironmentVariable("WING")!=null){KeyTests.DrawWing();return;}
+if(a.Length==3&&a[2]=="keys"){int wrong=KeyTests.Run(f);Environment.Exit(wrong+FloatWindow.Run());}
+if(Environment.GetEnvironmentVariable("WING")!=null){KeyTests.DrawWing();return;}if(Environment.GetEnvironmentVariable("FLOAT")!=null){FloatWindow.Draw();return;}
 const int Id=0x4B455348;Resize.Set(Id,float.Parse(Environment.GetEnvironmentVariable("SIZE")??"1",System.Globalization.CultureInfo.InvariantCulture));
 if(a.Length==3&&a[2]=="corner"){ // drags the window's corner, and says how large the window is then and how far the corner is from the pointer
  var say=Console.Out;foreach(var by in new[]{new Vector2(200,150),new Vector2(-150,-160),new Vector2(-2000,-2000),new Vector2(9000,9000)}){Console.SetOut(System.IO.TextWriter.Null);Resize.Set(Id,1);mouse(new Vector2(5,5));ev(EventType.Layout);
