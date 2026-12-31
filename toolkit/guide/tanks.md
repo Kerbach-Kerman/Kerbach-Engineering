@@ -7,6 +7,8 @@ HOW IT WORKS IN THE HANGAR: only the hull stands in the parts list. When it has 
 - toolkit/tank_designer_parts.py writes the .mu frames, .cfg, seats and ammunition; tank_skins.py the paint.
 
 RULES
+- Axes: everything TankBuilder.Track returns (shapes and places) is in the part's own axes, so TrackBase must not be turned; only the turret's shapes are upright. The first version turned the tracks once too often and all belts stood on end, wheels looked right. The drawings of tests/tanks.sh don't go through the plugin and can't show this; the test plugin measures the belts in the hangar, on the runway and after driving.
+- Launch: KSP measures how low a craft reaches before the parts have built their design, on the shapes of the parts list. TankPiece.OnPutToGround tells it the real height; a new kind of tank part that can be lowest needs its own Underside.
 - Hull and turret each have their own construction (armk, armt), because real tanks mix them.
 - Part names begin with kerbachTankDesign_. kerbachTank_ and kerbachDesign_ belong to paint patches for guns and aircraft. Never "armor" in a name: BDArmory takes such a part for a plain plate.
 - Weight and price are shared: turret = walls, gun and mount times 1.16; a track = half of trk; the hull has the rest, less the fuel and shells it holds. What BDArmory adds for armor is taken off again (TankPiece.Extra), because the design counts the plates. Hit points: hull 65 %, turret 35 %, each track 20 % on top.

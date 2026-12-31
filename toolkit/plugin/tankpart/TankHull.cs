@@ -50,6 +50,8 @@ namespace KerbachEngineering
             shown = TankFamily.One.Name(design); horsepower = (float)made.hp; caliber = (float)made.cal; tonnes = Mathf.Round((float)figures.t * 10) / 10; era = made.era;
         }
 
+        protected override IEnumerable<Vector3> Underside(TankDesign d) { return TankBuilder.Hull(d).solids.SelectMany(s => s); }
+
         protected override void Load() { Fill(new Dictionary<string, float> { { "LiquidFuel", Mathf.Round(Litres(made) * FuelUnits * 10) / 10 }, { "ElectricCharge", 200 } }); }
 
         protected override float Tonnes { get { return Mathf.Max(.3f, (float)(figures.t - figures.trk) - TowerTonnes(figures) - AmmoTonnes(made) - Weighs("LiquidFuel", Litres(made) * FuelUnits)); } }

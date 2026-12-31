@@ -50,6 +50,10 @@ static class TankPartTests
     static void Drive(TankPreset p)
     {
         TankDesign d = TankDesign.Parse(p.design); TankFigures r = d.Run(); float top = (float)r.top;
+        // in the part's axes: nose +y, roof -z. The belt lies along the hull and on the ground, and the collision shape reaches nearly as low
+        TrackModel k = TankBuilder.Track(d, 1); float along = k.belts[0].vertices.Max(v => v.y) - k.belts[0].vertices.Min(v => v.y), low = k.belts[0].vertices.Max(v => v.z), shape = k.solid.Max(v => v.z);
+        Check(p.name + " belt", along > .8f * d.len && along < 1.1f * d.len && Mathf.Abs(low - k.rest) < .05f, along.ToString("0.00") + " m long, down to " + low.ToString("0.00") + ", ground at " + k.rest.ToString("0.00"));
+        Check(p.name + " track's collision shape", shape < k.rest - .05f && shape > k.rest - .25f, "down to " + shape.ToString("0.00") + ", " + k.solid.Length + " corners");
         var b = new Block(d, 0); b.For(4, 0, 0, true); Vector3 at = b.at; float lean = Mathf.Asin(b.z.y) * Mathf.Rad2Deg; b.For(8, 0, 0, true); Check(p.name + " stands", (b.at - at).magnitude < .01f && Mathf.Abs(b.at.y - b.Rest) < .04f && Mathf.Abs(lean) < 2, (b.at.y - b.Rest).ToString("0.000") + " m off, leans " + lean.ToString("0.0"));
         b.For(20, 1, 0, false); float after = b.Kmh; b.For(70, 1, 0, false); Check(p.name + " drives", b.Kmh > top * .9f && b.Kmh < top * 1.12f, b.Kmh.ToString("0") + " km/h, the window says " + top.ToString("0") + "; " + after.ToString("0") + " after 20 s");
         float from = b.at.z; for (int i = 0; i < 1000 && b.Kmh > .5f; i++) b.Step(0, 0, true); Check(p.name + " stops", b.Kmh < 1 && b.at.z - from < 40, (b.at.z - from).ToString("0.0") + " m");

@@ -41,6 +41,17 @@ namespace KerbachEngineering
         /// <summary>The design has come to rest after a change in the hangar.</summary>
         internal virtual void Settled() { Load(); part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver); }
 
+        /// <summary>Corners that may reach lowest, in the part's axes; null leaves it to what KSP measured.</summary>
+        protected virtual IEnumerable<Vector3> Underside(TankDesign d) { return null; }
+
+        // Before a launch KSP asks how low every part reaches. It has measured the shapes from the parts list, before this design was built: a Sherman's hull and no tracks at all,
+        // so that every tank was set into the runway and lifted out again. KSP calls this by its name (as in LandingGear.cs)
+        public void OnPutToGround(PartHeightQuery query)
+        {
+            IEnumerable<Vector3> corners = Underside(TankDesign.Parse(design == "" ? First : design)); if (corners == null) return;
+            query.lowestOnParts[part] = corners.Min(c => part.transform.TransformPoint(c).y); query.lowestPoint = query.lowestOnParts.Values.Min();
+        }
+
         // while the game loads: the copy in the parts list gets its shape too, for its picture
         public override void OnLoad(ConfigNode node)
         {
@@ -76,7 +87,6 @@ namespace KerbachEngineering
         protected static Transform In(Transform on, string name) { Transform t = on.Find(name); if (t == null) throw new Exception(on.name + " has nothing called " + name); return t; }
         protected static void Hang(Transform one, Transform on) { if (one.parent != on) one.SetParent(on, false); one.localPosition = Vector3.zero; one.localRotation = Quaternion.identity; }
         protected static Quaternion Upright { get { return Quaternion.LookRotation(Vector3.up, Vector3.back); } }      // ahead to the part's nose, up to its roof
-        protected static Vector3 OutPart(Vector3 v) { return new Vector3(v.x, -v.z, v.y); }                              // the reverse of TankBuilder.InPart
 
         // one mesh for each part and object: the model's own is shared by all copies
         protected Mesh Shape(string key, PartMesh data)

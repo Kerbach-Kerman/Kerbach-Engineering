@@ -23,11 +23,11 @@ namespace KerbachEngineering
         {
             // a track takes longest to draw, and most changes of a design leave it alone
             string now = string.Join(" ", new[] { "tw", "len", "hl", "wheels", "lap", "roll", "ride", "sus", "drive", "era" }.Select(k => made.Get(k)).ToArray()) + " " + TankBuilder.TrackRest(made) + " " + made.Lay().low + " " + side; if (now == drawn && model != null) return; drawn = now;
-            model = TankBuilder.Track(made, side < 0 ? -1 : 1); One("TrackBase").localRotation = Upright;
+            model = TankBuilder.Track(made, side < 0 ? -1 : 1); One("TrackBase").localRotation = Quaternion.identity;      // all shapes and places of a track come in the part's own axes; the .mu has this one upright
             belts = Enumerable.Range(0, model.belts.Length).Select(i => Shape("Belt" + i, model.belts[i])).ToArray(); Transform t = One("Belt"); Wear(t, belts[0]); belt = t.GetComponent<MeshFilter>();
             Wear(One("Arms"), Shape("Arms", model.arms));
             wheels = Wheel("Wheel", model.wheels, model.wheelMetal, model.wheelSkin); sprocket = Wheel("Drive", new List<Vector3> { model.drive }, model.driveMetal, model.driveSkin)[0]; idler = Wheel("Idler", new List<Vector3> { model.idler }, model.idlerMetal, model.idlerSkin)[0];
-            rollers = Copies("Roller", model.rollers.Count); Mesh small = Shape("Roller", model.roller); for (int i = 0; i < model.rollers.Count; i++) { rollers[i].GetComponent<MeshFilter>().sharedMesh = small; rollers[i].localPosition = OutPart(model.rollers[i]); }
+            rollers = Copies("Roller", model.rollers.Count); Mesh small = Shape("Roller", model.roller); for (int i = 0; i < model.rollers.Count; i++) { rollers[i].GetComponent<MeshFilter>().sharedMesh = small; rollers[i].localPosition = model.rollers[i]; }
             Solid(One("Hull"), "Hull", model.solid);
             SetNode("side", new Vector3(-side * (float)made.tw / 200, 0, 0), new Vector3(-side, 0, 0));
         }
@@ -35,13 +35,15 @@ namespace KerbachEngineering
         List<Transform> Wheel(string name, List<Vector3> places, PartMesh metal, PartMesh skin)
         {
             List<Transform> all = Copies(name, places.Count); Mesh a = Shape(name + "Metal", metal), b = Shape(name + "Skin", skin);
-            for (int i = 0; i < all.Count; i++) { all[i].localPosition = OutPart(places[i]); Wear(In(all[i], name + "Metal"), a); Wear(In(all[i], "Skin"), b); }
+            for (int i = 0; i < all.Count; i++) { all[i].localPosition = places[i]; Wear(In(all[i], name + "Metal"), a); Wear(In(all[i], "Skin"), b); }
             return all;
         }
 
         protected override float Tonnes { get { return Mathf.Max(.05f, (float)figures.trk / 2); } }
         protected override float Cost { get { return (float)figures.cost * .075f; } }
         protected override float Hits { get { return (float)figures.hits * .2f; } }
+
+        protected override IEnumerable<Vector3> Underside(TankDesign d) { TrackModel m = TankBuilder.Track(d, side < 0 ? -1 : 1); return m.solid.Concat(m.wheels.Select(w => new Vector3(0, w.y, m.rest))); }
 
         public override void OnStart(StartState state)
         {

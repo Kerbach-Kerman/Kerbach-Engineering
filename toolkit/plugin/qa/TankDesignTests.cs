@@ -82,6 +82,24 @@ namespace KerbachQA
                 if ((string)Reach.Get(m, "design") != design) result.Fail(when + ": " + m.moduleName + " has another design than the hull");
             }
             if ((string)Reach.Get(Of(hull), "design") != design) result.Fail(when + ": the hull has another design");
+            Belts(when, hull, all, result);
+        }
+
+        // Each belt lies along the hull, reaches the ground and goes round the wheels at its ends. On 2026-12-31 all belts stood upright, and only the pictures showed it.
+        static void Belts(string when, Part hull, IEnumerable<PartModule> pieces, Report.Result result)
+        {
+            float length = (float)Convert.ToDouble(Reach.Get(Reach.Get(Of(hull), "Made"), "len"));
+            foreach (PartModule m in pieces.Where(p => p.moduleName == "KerbachTankTrack"))
+            {
+                Transform belt = m.part.FindModelTransform("Belt"), on = m.part.transform;
+                Bounds b = belt.GetComponent<MeshFilter>().sharedMesh.bounds, box = new Bounds(on.InverseTransformPoint(belt.TransformPoint(b.center)), Vector3.zero);
+                for (int i = 0; i < 8; i++) box.Encapsulate(on.InverseTransformPoint(belt.TransformPoint(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)))));
+                float rest = (float)Reach.Get(Reach.Get(m, "model"), "rest");
+                string found = string.Format(": belt {0:0.00} m long, {1:0.00} m high, down to {2:0.00} m; hull {3:0.00} m, ground at {4:0.00} m", box.size.y, box.size.z, box.max.z, length, rest);
+                if (box.size.y < .8f * length || box.size.y > 1.1f * length || Mathf.Abs(box.max.z - rest) > .05f) result.Fail(when + found);
+                foreach (string end in new[] { "Drive", "Idler" })
+                    if (!box.Contains(on.InverseTransformPoint(m.part.FindModelTransform(end).position))) result.Fail(when + ": " + end + " is outside its belt" + found);
+            }
         }
 
         static float Weight(IEnumerable<Part> parts)
@@ -197,7 +215,8 @@ namespace KerbachQA
             for (float from = Time.time; Time.time - from < 6 && v != null;) { alive(); top = Math.Max(top, v.altitude); low = Math.Min(low, v.altitude); yield return new WaitForFixedUpdate(); }
             if (TankTests.Broken(v, count, result, "while settling")) yield break;
             result.Notes.Add(string.Format("{0:0.0} t, moved {1:0.00} m up and down while settling", v.GetTotalMass(), top - low));
-            if (top - low > .3) result.Fail("jumped or sank " + (top - low).ToString("0.00") + " m after the launch");
+            Belts("on the runway", hull, v.parts.Select(Of).Where(m => m != null), result);
+            if (top - low > .15) result.Fail("jumped or sank " + (top - low).ToString("0.00") + " m after the launch");
             if (!v.Landed) result.Fail("KSP does not count it as landed");
             foreach (Part p in v.parts.Where(p => Of(p) != null)) result.Notes.Add(string.Format("{0}: {1:0} hit points", p.partInfo.name, Reach.Get(Reach.Module(p, "HitpointTracker"), "maxHitPoints")));
             yield return FlightTests.Screen(report, result, "tank_runway_" + new string(name.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()));
@@ -222,6 +241,7 @@ namespace KerbachQA
             v.ActionGroups.SetGroup(KSPActionGroup.Brakes, true);
             while (v != null && v.srfSpeed > .2 && Time.time - began < 20) { alive(); yield return new WaitForFixedUpdate(); }
             if (TankTests.Broken(v, count, result, "while braking")) yield break;
+            Belts("after driving", hull, v.parts.Select(Of).Where(m => m != null), result);
             result.Notes.Add("stops in " + (Time.time - began).ToString("0.0") + " s");
             if (Time.time - began > 12) result.Fail("the brakes don't stop it in 12 s");
             foreach (int way in new[] { -1, 1 })
