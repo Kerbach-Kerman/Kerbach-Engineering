@@ -381,6 +381,14 @@ namespace KerbachQA
             yield return new WaitForSeconds(8);         // hit points are set again and again in the first seconds
             List<Part> parts = Guns(vessel.parts);
             if (parts.Count != designs.Length) { result.Fail(parts.Count + " guns on the runway instead of " + designs.Length); yield break; }
+            Part store = vessel.parts.FirstOrDefault(p => p.partInfo.name == Box);
+            if (store != null)
+            {
+                List<string> holds = store.Resources.Cast<PartResource>().Select(r => r.resourceName).OrderBy(n => n, StringComparer.Ordinal).ToList();
+                result.Notes.Add("on the runway the box holds " + Holds(store));
+                SortedDictionary<string, float> wanted = Wanted(vessel.parts);
+                if (wanted.Count > 0 && !holds.SequenceEqual(wanted.Keys)) result.Fail("on the runway the box holds " + string.Join(", ", holds.ToArray()) + " instead of " + string.Join(", ", wanted.Keys.ToArray()));
+            }
             var guns = new List<Firing1>();
             for (int i = 0; i < parts.Count; i++)
             {

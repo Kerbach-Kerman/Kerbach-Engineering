@@ -19,13 +19,19 @@ namespace KerbachEngineering.Design
         public List<KeyValuePair<int, Vector3[]>> hulls = new List<KeyValuePair<int, Vector3[]>>();
         /// <summary>For KerbachCrew.dll: transform, side (+ left), up, ahead | up, ahead on top of an aircraft | side, up, ahead, lean, legs under a belly. Empty = nobody inside; after a ; the loader's.</summary>
         public string crew = "";
+        /// <summary>An open ring's gunner sits upright however the ring is mounted: how his seat is turned, against the frame that turns with the guns or, in a ring on the aircraft's side, against its foot (seatStands), because there it doesn't turn with them.</summary>
+        public Quaternion seat = Quaternion.identity; public bool seatStands;
     }
+
+    /// <summary>How a gun ring is mounted, seen from its aircraft.</summary>
+    public enum RingOn { Top, Side, Belly }
 
     /// <summary>The measures of a mount, m. The drawing in the window and the model both use them.</summary>
     public class TurretShape
     {
         public float R, H, roof, left, back, P, slot, half, ahead, above, low, stack, cheek, wall; public Vector3 eyes, hung, mate; public bool glazed;       // eyes: the gunner's, from the middle of the ring; hung: the same under a belly, where his head points towards the aircraft; mate: the loader's
-        public TurretShape(GunDesign d)
+        public TurretShape(GunDesign d) : this(d, RingOn.Top) { }        // the test plugin makes one with the design alone
+        public TurretShape(GunDesign d, RingOn on)
         {
             float k = d.Scale, top = d.Body.top * k + (d.feed == "drum" ? d.DrumHigh * .92f : d.Atop), under = -d.Body.under * k, wide = d.HalfWidth, body = (d.Body.rear - d.Body.front) * k, half = d.Reach;
             stack = (d.ny - 1) * d.gy / 2; above = stack + top; low = stack + under; bool between = d.Astride; glazed = d.Closed && d.inside;
@@ -34,7 +40,11 @@ namespace KerbachEngineering.Design
             if (d.mount == "sock") { H = .36f * R; P = d.Front + .25f * R; slot = barrel; return; }
             if (d.mount == "ring") { back = body * .42f; P = d.Length - back; ahead = R * .62f; H = .20f + low; half = d.Wide / 2;
                 // the whole kerbal sits above the aircraft's skin, his legs behind a low wall (User, 2026-12-31): eyes 57 cm above his feet
-                if (d.inside) { wall = .26f; H = Mathf.Max(.50f, wall + .05f + low); eyes = new Vector3(0, Sits, Mathf.Clamp(ahead - back - .24f, -(R - .25f), 0)); hung = new Vector3(0, .30f, eyes.z); }
+                if (d.inside) { wall = .26f; H = Mathf.Max(.50f, wall + .05f + low); eyes = new Vector3(0, Sits, Mathf.Clamp(ahead - back - .24f, -(R - .25f), 0)); }
+                // under a belly his seat hangs from the ring, his head just below the wall
+                if (d.inside && on == RingOn.Belly) eyes.y = .30f;
+                // on a side he sits in the middle with his back to the aircraft, and the guns go round him: they stand further out, their arms near the rim
+                if (d.inside && on == RingOn.Side) { eyes = new Vector3(0, .31f, 0); H = Mathf.Max(H, .58f + low); ahead = R - .07f; }
                 return; }
             // the loader: across the guns from the gunner, or behind him
             if (d.Loader) mate = between ? new Vector3(0, 0, -Mathf.Min(.56f, R - .27f)) : new Vector3(-(GunDesign.Person + d.Wide) / 2, 0, 0);
@@ -75,7 +85,8 @@ namespace KerbachEngineering.Design
         readonly GunDesign d; readonly TurretShape s; readonly TurretModel m = new TurretModel();
         readonly MeshKit ring = new MeshKit(), shell = new MeshKit(), glass = new MeshKit();
 
-        TurretBuilder(GunDesign d) { this.d = d; s = new TurretShape(d); }
+        readonly RingOn on; readonly float lean;
+        TurretBuilder(GunDesign d, RingOn on, float lean) { this.d = d; this.on = on; this.lean = lean; s = new TurretShape(d, on); }
 
         // ---- faces
         static Vector2 At(string place, float u, float v) { if (place == "iron2") { float[] g = GunArt.At["iron"]; return new Vector2((g[0] + (.08f + .84f * u) * g[2]) / GunArt.Size, 1 - (g[1] + (.08f + .84f * v) * g[3]) / GunArt.Size); } float[] r = Places[place]; return new Vector2((r[0] + Mathf.Clamp01(u) * r[2]) / Wide, 1 - (r[1] + Mathf.Clamp01(v) * r[3]) / High); }
@@ -374,11 +385,11 @@ namespace KerbachEngineering.Design
             foreach (int q in new[] { -1, 1 })
             {
                 float x = q * (w + t); Strut(ring, "metal", new Vector3(x, .06f, z), new Vector3(x, s.H, z), Vector3.right, t, .022f * k); Hub(ring, "metal", new Vector3(x, s.H, z), .032f * k, t * 1.4f);
-                float back = -.35f * R, side = Mathf.Sqrt(R * R - back * back) - .025f; Strut(ring, "metal", new Vector3(q * side, .058f, back), new Vector3(x, s.H - .01f, z), Vector3.up, .008f * k, .008f * k);
+                float back = (on == RingOn.Side && d.inside ? .45f : -.35f) * R, side = Mathf.Sqrt(R * R - back * back) - .025f; Strut(ring, "metal", new Vector3(q * side, .058f, back), new Vector3(x, s.H - .01f, z), Vector3.up, .008f * k, .008f * k);
             }
             if (d.inside)
             {
-                // the wall, lower at the back where he climbs in, and his seat
+                // the wall, lower at the back where he climbs in
                 const int n = 40; float r = R - .016f; Func<float, float, float, Vector3> at = (h, q, a) => new Vector3(q * Mathf.Sin(a), h, q * Mathf.Cos(a)); Func<float, float> high = a => s.wall - .10f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.35f, .9f, -Mathf.Cos(a)));
                 for (int j = 0; j < n; j++)
                 {
@@ -387,9 +398,42 @@ namespace KerbachEngineering.Design
                     Plain(ring, "lining", -o, at(.012f, r - .016f, a), at(.012f, r - .016f, b), at(high(b), r - .016f, b), at(high(a), r - .016f, a));
                     foreach (float[] e in new[] { new[] { .004f, -.006f, .006f, .012f }, new[] { .006f, .012f, -.022f, .012f }, new[] { -.022f, .012f, -.022f, -.006f } }) Plain(ring, "metal", e[0] == e[2] || e[1] < 0 && e[0] > 0 ? (e[0] < 0 ? -o : o) : Vector3.up, at(high(a) + e[1], r + e[0], a), at(high(b) + e[1], r + e[0], b), at(high(b) + e[3], r + e[2], b), at(high(a) + e[3], r + e[2], a));
                 }
-                float y = s.eyes.y - .43f, zs = s.eyes.z - .06f; Box(ring, "deck", new Vector3(-.14f, y - .03f, zs - .10f), new Vector3(.14f, y, zs + .12f)); Box(ring, "metal", new Vector3(-.03f, .012f, zs - .03f), new Vector3(.03f, y - .03f, zs + .03f)); Box(ring, "deck", new Vector3(-.13f, y, zs - .125f), new Vector3(.13f, y + .16f, zs - .10f));
+                Chair();
             }
             m.hulls.Add(new KeyValuePair<int, Vector3[]>(0, Circle(R, -.012f).Concat(Circle(R, Mathf.Max(.06f, s.wall))).ToArray())); m.spot = R;
+        }
+
+        // the gunner's seat, drawn from his eyes (X right, Y up, Z where he faces), with what holds it; then turned and put in its place
+        void Chair()
+        {
+            Box(shell, "deck", new Vector3(-.14f, -.46f, -.16f), new Vector3(.14f, -.43f, .06f)); Box(shell, "deck", new Vector3(-.13f, -.43f, -.185f), new Vector3(.13f, -.27f, -.16f));
+            if (on == RingOn.Top) { Box(shell, "metal", new Vector3(-.03f, .012f - s.eyes.y, -.09f), new Vector3(.03f, -.46f, -.03f)); return; }
+            if (on == RingOn.Belly)
+            {
+                // two tubes from the ring past his shoulders, a bar under the seat, and a rest for his feet
+                float top = s.eyes.y - .03f; Box(shell, "metal", new Vector3(-.225f, -.475f, -.115f), new Vector3(.225f, -.455f, -.085f)); Box(shell, "metal", new Vector3(-.13f, -.60f, .10f), new Vector3(.13f, -.585f, .24f));
+                foreach (int q in new[] { -1, 1 }) { Strut(shell, "metal", new Vector3(q * .215f, -.47f, -.10f), new Vector3(q * .215f, top, -.10f), Vector3.right, .010f, .014f); Strut(shell, "metal", new Vector3(q * .12f, -.45f, .05f), new Vector3(q * .12f, -.59f, .12f), Vector3.right, .006f, .008f); }
+                return;
+            }
+            // on a side: two arms out of the ring's floor carry it, with a stay below each
+            float floor = .012f - s.eyes.y;
+            foreach (int q in new[] { -1, 1 }) { Strut(shell, "metal", new Vector3(q * .10f, -.455f, floor), new Vector3(q * .10f, -.455f, .05f), Vector3.right, .010f, .014f); Strut(shell, "metal", new Vector3(q * .10f, -.30f, floor), new Vector3(q * .10f, -.30f, -.165f), Vector3.right, .008f, .010f); }
+        }
+
+        /// <summary>Turns the finished seat upright and says where the gunner's eyes are.</summary>
+        Vector3 Seated(PartMesh chair)
+        {
+            Vector3 eyes = s.eyes; Vector3 top = new Vector3(Mathf.Sin(lean * Mathf.Deg2Rad), 0, Mathf.Cos(lean * Mathf.Deg2Rad)); m.seatStands = on == RingOn.Side;
+            // Quaternion's own functions are Unity's native code, which the tests don't have
+            if (on == RingOn.Belly) m.seat = new Quaternion(0, 0, 1, 0); else if (on == RingOn.Side) { m.seat = Facing(lean); eyes += top * Mathf.Min(.165f, s.R - .29f); }
+            for (int i = 0; i < chair.vertices.Count; i++) { chair.vertices[i] = m.seat * chair.vertices[i] + eyes; chair.normals[i] = m.seat * chair.normals[i]; }
+            return eyes;
+        }
+
+        // Z to the ring's axis, Y to the aircraft's top: a quarter turn about X takes Z up and Y back, then a turn about the axis
+        static Quaternion Facing(float lean)
+        {
+            float h = Mathf.Sqrt(.5f), a = (lean + 180) * Mathf.Deg2Rad / 2; return new Quaternion(0, Mathf.Sin(a), 0, Mathf.Cos(a)) * new Quaternion(-h, 0, 0, h);
         }
 
         // ---- ball mount: ball, socket, and the whole gun behind them, which reaches into the aircraft (User, 2026-12-31); it aims straight out of its foot
@@ -405,9 +449,10 @@ namespace KerbachEngineering.Design
         }
         static IEnumerable<Vector3> Turned(IEnumerable<Vector3> p) { return p.Select(v => new Vector3(v.x, v.z, v.y)); }
 
-        public static TurretModel Build(GunDesign d)
+        /// <summary>on and topAt are for an open ring with a gunner: where it sits, and on a side the direction of the aircraft's top, degrees from ahead towards the right.</summary>
+        public static TurretModel Build(GunDesign d, RingOn on = RingOn.Top, float topAt = 0)
         {
-            var b = new TurretBuilder(d); TurretShape s = b.s; TurretModel m = b.m; float middle = d.Length - (d.Body.rear - (d.Body.feedFrom + d.Body.feedTo) / 2) * d.Scale, z = s.P - middle;
+            var b = new TurretBuilder(d, on, topAt); TurretShape s = b.s; TurretModel m = b.m; float middle = d.Length - (d.Body.rear - (d.Body.feedFrom + d.Body.feedTo) / 2) * d.Scale, z = s.P - middle;
             float room = !d.Closed ? 1 : Mathf.Sqrt(Mathf.Max(0, Mathf.Pow(.93f * s.R, 2) - z * z)) - s.left - d.Wide / 2 - .02f; if (d.mount == "ball") room = Mathf.Min(room, s.half - s.left - d.Wide / 2 - .02f);
             GunModel guns = GunBuilder.Loose(d, s.P, s.left, room, true); m.guns = guns.mesh; m.muzzles = guns.muzzles; m.ejects = guns.ejects; m.pivot = d.mount == "sock" ? Vector3.zero : new Vector3(0, s.H, d.mount == "ring" ? s.ahead : 0);
             if (d.mount == "dome") b.Dome(); else if (d.mount == "ball") b.Ball(); else if (d.mount == "ring") b.Open(); else b.Sock();
@@ -425,7 +470,7 @@ namespace KerbachEngineering.Design
                     // the seat turns over on top of an aircraft, so there the loader's side changes too
                     if (d.Loader) { float off = s.mate.x - s.eyes.x; m.mate = new Vector3(s.mate.x, up, s.mate.z); m.crew += ";GunnerSeat, " + n(off) + ", " + n(hung) + ", " + n(s.mate.z) + "|" + n(up - hung) + ", 0, " + n(2 * off); }
                 }
-                else if (d.mount == "ring") { m.eyes = s.eyes; m.crew = "yawTransform, 0, " + n(s.eyes.y) + ", " + n(s.eyes.z) + "||0, " + n(s.hung.y) + ", " + n(s.hung.z) + ", 0, 0"; }
+                else if (d.mount == "ring") { m.eyes = b.Seated(m.shell); m.crew = "RingSeat, 0, 0, 0"; }          // a point that stands and turns with his seat
                 else
                 {
                     float side = d.Astride ? 0 : -(GunDesign.Person + d.Wide) / 2 + s.left, up = s.Under(side, 0), lean = Mathf.Clamp((.78f - s.roof) / .26f, 0, 1) * 45; m.eyes = new Vector3(-side, up, 0);

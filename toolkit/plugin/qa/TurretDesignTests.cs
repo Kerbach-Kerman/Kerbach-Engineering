@@ -52,7 +52,7 @@ namespace KerbachQA
             yield return Fuselage(8, 2.4f, report, result, alive);
             if (result.Problems.Count > 0) yield break;
             ConfigNode craft = EditorLogic.fetch.ship.SaveShip();
-            GunDesignTests.Settings(OnSkin(craft, Ship[0], Ship[0], GunDesignTests.PartOf(start), 0, 0, false, result), start);
+            GunDesignTests.Settings(OnSkin(craft, Ship[0], Ship[0], GunDesignTests.PartOf(start), 0, 0, "top", result), start);
             yield return Tests.LoadAlone(GunDesignTests.Info("kerbachCockpit_spitfire"), report, result);
             yield return Tests.Load(craft, body, 2, report, result);
             if (result.Problems.Count > 0) yield break;
@@ -122,10 +122,10 @@ namespace KerbachQA
             yield return ShapeTests.Settle(alive);
         }
 
-        // On the skin of a part of the open craft, x and y metres from the root's middle, guns to the nose.
-        static ConfigNode OnSkin(ConfigNode craft, Part root, Part on, AvailablePart info, float x, float y, bool below, Report.Result result)
+        // On the skin of a part of the open craft, guns to the nose: where = top, below or side (the right one); x (on a side: upwards) and y metres from the root's middle.
+        static ConfigNode OnSkin(ConfigNode craft, Part root, Part on, AvailablePart info, float x, float y, string where, Report.Result result)
         {
-            Vector3 way = new Vector3(0, 0, below ? 1 : -1), from = new Vector3(x, y, below ? 6 : -6);
+            Vector3 way = where == "side" ? Vector3.right : new Vector3(0, 0, where == "below" ? 1 : -1), from = where == "side" ? new Vector3(6, y, -x) : new Vector3(x, y, where == "below" ? 6 : -6);
             Vector3? skin = null;
             foreach (RaycastHit hit in Physics.RaycastAll(root.transform.TransformPoint(from), -root.transform.TransformDirection(way), 12).OrderBy(h => h.distance))
                 if (skin == null && hit.collider.GetComponentInParent<Part>() == on) skin = root.transform.InverseTransformPoint(hit.point);
@@ -140,7 +140,7 @@ namespace KerbachQA
 
         class One
         {
-            public string Name; public Part Part; public object Design, Figures; public bool Below, Turns; public PartModule Weapon, Turret;
+            public string Name; public Part Part; public object Design, Figures; public bool Below, Side, Turns; public PartModule Weapon, Turret;
             public Transform Base, Yaw, Pitch; public Transform[] Barrels; public Vector3 Target; public Report.Result Result;
             public List<Transform> Heads = new List<Transform>(); public List<Vector3> Looked = new List<Vector3>();
             public float YawWas, From = -1, To = -1, Low, High; public double Rounds; public List<float> Misses = new List<float>();
@@ -176,7 +176,7 @@ namespace KerbachQA
             for (int i = 0; i < lines.Count; i++)
             {
                 float[] at = lines[i][2].Split(',').Select(f => float.Parse(f, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-                GunDesignTests.Settings(OnSkin(craft, first, on, GunDesignTests.PartOf(designs[i]), at[0], at[1], lines[i][1] == "below", summary), designs[i]);
+                GunDesignTests.Settings(OnSkin(craft, first, on, GunDesignTests.PartOf(designs[i]), at[0], at[1], lines[i][1], summary), designs[i]);
             }
             Tests.Hang(craft, GunDesignTests.Info(Box), new Vector3(0, wing ? -2 : -length / 2 - .6f, 0), Quaternion.identity, null, null);
             if (!wing)
@@ -205,7 +205,7 @@ namespace KerbachQA
             for (int i = 0; i < parts.Count; i++)
             {
                 object d = GunDesignTests.Read(designs[i]);
-                var o = new One { Name = lines[i][0] + (lines[i][1] == "below" ? " below" : " on top"), Design = d, Figures = Reach.Call(d, "Figures"), Below = lines[i][1] == "below", Turns = (bool)Reach.Get(d, "Turns") };
+                var o = new One { Name = lines[i][0] + (lines[i][1] == "below" ? " below" : lines[i][1] == "side" ? " on a side" : " on top"), Design = d, Figures = Reach.Call(d, "Figures"), Below = lines[i][1] == "below", Side = lines[i][1] == "side", Turns = (bool)Reach.Get(d, "Turns") };
                 o.Result = report.Add((wing ? "on a wing: " : "on a fuselage: ") + o.Name);
                 all.Add(o);
                 GunDesignTests.Matches(parts[i], "hangar", designs[i], o.Result);
@@ -287,7 +287,8 @@ namespace KerbachQA
                 {
                     float with = Vector3.SignedAngle(Flat(o, o.Looked[k]), Flat(o, o.Heads[k].forward), o.Base.up), wrong = Mathf.Abs(Mathf.DeltaAngle(with, yawed - o.YawWas));
                     o.Result.Notes.Add(string.Format("kerbal {0} turned by {1:0} degrees, the guns by {2:0}", k + 1, with, yawed - o.YawWas));
-                    if (wrong > 8) o.Result.Fail(string.Format("kerbal {0} turned by {1:0} degrees, the guns by {2:0}", k + 1, with, yawed - o.YawWas));
+                    if (o.Side && o.Mount == "ring") { if (Mathf.Abs(with) > 8) o.Result.Fail("the kerbal in a ring on a side turned with the guns, " + with.ToString("0") + " degrees"); }
+                    else if (wrong > 8) o.Result.Fail(string.Format("kerbal {0} turned by {1:0} degrees, the guns by {2:0}", k + 1, with, yawed - o.YawWas));
                 }
             }
             yield return new WaitForEndOfFrame();
@@ -383,18 +384,19 @@ namespace KerbachQA
         static void Pictures(List<One> all, Vessel vessel, Report report, Report.Result summary, string name)
         {
             Part root = vessel.rootPart;
-            foreach (bool below in new[] { false, true })
+            foreach (string where in new[] { "top", "below", "side" })
             {
-                List<One> some = all.Where(o => o.Below == below && o.Turns).ToList();
+                bool below = where == "below", side = where == "side";
+                List<One> some = all.Where(o => o.Below == below && o.Side == side && o.Turns).ToList();
                 if (some.Count == 0) continue;
                 var views = new List<Photo.View>();
                 foreach (One o in some)
                 {
                     float ring = o.Mount == "sock" ? .5f : GunDesignTests.Number(o.Design, "ring"), up = below ? .45f : -.45f;
                     Vector3 at = root.transform.InverseTransformPoint(o.Part.transform.position + o.Part.transform.up * .35f * Mathf.Max(ring, .6f));
-                    views.AddRange(new[] { new Vector3(.8f, .7f, up), new Vector3(1, 0, up / 3), new Vector3(-.6f, -.7f, up * 1.6f) }.Select(d => new Photo.View { From = d, At = at, Distance = 2.8f * Mathf.Max(ring, .9f) }));
+                    views.AddRange(new[] { new Vector3(.8f, .7f, up), new Vector3(1, 0, up / 3), new Vector3(-.6f, -.7f, up * 1.6f) }.Select(d => side ? new Vector3(.8f, d.y, -.3f) : d).Select(d => new Photo.View { From = d, At = at, Distance = 2.8f * Mathf.Max(ring, .9f) }));
                 }
-                string file = name + (below ? "_below.jpg" : "_top.jpg");
+                string file = name + "_" + where + ".jpg";
                 Photo.Views(new List<Part> { root }.Concat(vessel.parts.Where(p => p != root)).ToList(), Path.Combine(report.Folder, file), views);
                 summary.Pictures.Add(file);
                 summary.Notes.Add(file + ", a row each: " + string.Join(", ", some.Select(o => o.Name).ToArray()));

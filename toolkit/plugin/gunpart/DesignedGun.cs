@@ -32,7 +32,7 @@ namespace KerbachEngineering
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         GunDesign made; GunModel model; GunFigures figures; Mesh mesh;
         readonly List<Mesh> hulls = new List<Mesh>();
-        bool settling, leads; float settleTime;
+        bool settling, leads, hears; float settleTime;
         UndoStep undoStep;
         internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
 
@@ -53,6 +53,7 @@ namespace KerbachEngineering
         public override void OnStart(StartState state)
         {
             Rebuild(); Drum(); Before(Weapon); Aim();
+            if (HighLogic.LoadedSceneIsEditor && kind == 2) { GameEvents.onEditorShipModified.Add(Rehang); hears = true; }
             if (HighLogic.LoadedSceneIsFlight) { StartCoroutine(DragCube()); StartCoroutine(Toughen()); }
         }
 
@@ -64,19 +65,19 @@ namespace KerbachEngineering
             if (HighLogic.LoadedSceneIsEditor) StartCoroutine(Again());
         }
 
-        IEnumerator Again() { yield return null; yield return null; Change(Weapon); }
+        IEnumerator Again() { yield return null; yield return null; Rehang(EditorLogic.fetch != null ? EditorLogic.fetch.ship : null); Change(Weapon); }
 
         /// <summary>Rounds a minute of all barrels, as designed.</summary>
         public float Rate { get { return Figures.rate; } }
 
-        void OnDestroy() { if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); foreach (Mesh one in filled.Values) if (one != null) Destroy(one); }
+        void OnDestroy() { if (hears) GameEvents.onEditorShipModified.Remove(Rehang); if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); foreach (Mesh one in filled.Values) if (one != null) Destroy(one); }
 
         /// <summary>From the window: another design of the same era. Symmetry copies follow.</summary>
         public void Take(string wanted, bool lead = true)
         {
             design = wanted;
             if (lead) Undo.Begin();
-            Rebuild();
+            Rebuild(); Rehang();
             settleTime = .3f; leads |= lead;                // rounds, drag and undo wait until the slider rests
             if (!settling) StartCoroutine(Settle());
             if (!lead) return;
@@ -241,6 +242,7 @@ namespace KerbachEngineering
         {
             yield return null;
             while (!FlightGlobals.ready) yield return null;
+            Rehang();
             DragCube cube = DragCubeSystem.Instance.RenderProceduralDragCube(part);
             part.DragCubes.ClearCubes(); part.DragCubes.Cubes.Add(cube); part.DragCubes.ResetCubeWeights();
         }

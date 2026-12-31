@@ -291,6 +291,7 @@ def box(root):
         nonlocal one; one, n = re.subn(rf'(?m)^\t{key} = .*', f'\t{key} = {value}', one); assert n == 1, key
     put('name', 'kerbachAmmo_auto'); put('cost', 90); put('title', 'Self-Filling Ammo Box'); put('tags', 'kerbach ammo ammunition box self-filling automatic every caliber gun designer')
     put('description', 'Fills itself with whatever the guns on your aircraft fire, and shares its room among them so that they all run dry together. Set its size in kilograms of ammunition. Comes empty of opinions about your choice of caliber.')
+    one, n = re.subn(r'\tRESOURCE\n\t\{\n(?:\t\t.*\n)*\t\}\n', '', one); assert n == 1        # no rounds of its own: KSP would add them to those in a craft file
     one = one[:one.index('\tMODULE:NEEDS[TweakScale]')]+'\tMODULE\n\t{\n\t\tname = KerbachAmmoBox		// KerbachGunDesigner.dll\n\t\tusual = 23\n\t}\n}\n'       # its own slider instead of TweakScale
     return one
 

@@ -48,10 +48,20 @@ namespace KerbachEngineering
 
         public override void OnStart(StartState state)
         {
-            Resize();
+            Resize(); Strip();
             if (!HighLogic.LoadedSceneIsEditor) return;
             Fields["load"].uiControlEditor.onFieldChanged = (field, old) => Changed(); Fields["load"].uiControlEditor.onSymmetryFieldChanged = (field, old) => Changed();
             GameEvents.onEditorShipModified.Add(Look);
+        }
+
+        /// <summary>KSP adds what a craft file holds to what the .cfg gave the part, so a box saved while its .cfg still had rounds of its own comes back with those too. Out goes all it wasn't filled for.</summary>
+        void Strip()
+        {
+            if (holds == "") return;
+            var kinds = new HashSet<string>(holds.Split(' ').Skip(1).Select(k => k.Split(':')[0]));
+            List<string> extra = part.Resources.Select(r => r.resourceName).Where(r => !kinds.Contains(r)).ToList();
+            foreach (string one in extra) part.RemoveResource(one);
+            if (extra.Count > 0) GameEvents.onPartResourceListChange.Fire(part);
         }
 
         void OnDestroy() { GameEvents.onEditorShipModified.Remove(Look); }
@@ -66,7 +76,7 @@ namespace KerbachEngineering
             if (guns.Count == 0) return;                    // keeps what it has
             string now = load + " " + string.Join(" ", guns.Select(g => g.Key + ":" + Mathf.RoundToInt(g.Value * 60)).ToArray());
             shown = string.Join(", ", guns.Keys.Select(Title).ToArray());
-            if (now == holds) return;
+            if (now == holds && guns.Keys.All(k => part.Resources.Contains(k))) return;
             holds = now;
             float each = guns.Sum(g => g.Value * PartResourceLibrary.Instance.GetDefinition(g.Key).density * 1000);        // kg that all guns fire in a second
             AmmoStore.Fill(part, guns.ToDictionary(g => g.Key, g => Mathf.Max(1, Mathf.Floor(load / each * g.Value))));
