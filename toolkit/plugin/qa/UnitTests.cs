@@ -16,7 +16,7 @@ namespace KerbachQA
         static Type Speeds { get { return WindowTests.Find("SpeedUnits"); } }
         static Type Heights { get { return WindowTests.Find("AltitudeUnits"); } }
 
-        static void Choose(Type of, string value)
+        internal static void Choose(Type of, string value)
         {
             Type kind = of.GetProperty("Current").PropertyType;
             of.GetProperty("Current").SetValue(null, Enum.Parse(kind, value), null);

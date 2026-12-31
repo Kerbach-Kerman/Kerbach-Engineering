@@ -55,6 +55,10 @@ namespace KerbachQA
                 case "setdown": return SetDownTests.Run(node, result, report, alive);
                 case "crowd": return CrowdTests.Run(node, result, report, alive);
                 case "gun designer": return GunDesignTests.Run(node, result, report, alive);
+                case "turret weights": return TurretDesignTests.Weights(node, result, report, alive);
+                case "turret window": return TurretDesignTests.Window(node, result, report, alive);
+                case "turret designs": return TurretDesignTests.Fight(node, result, report, alive);
+                case "climb": return ClimbTests.Run(node, result, report, alive);
                 case "tank armor": return TankTests.Armor(node, result, report, alive);
                 case "tank tracks": return TankTests.Tracks(node, result, report, alive);
                 case "dials": return DialTests.Run(node, result, report, alive);

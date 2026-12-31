@@ -13,22 +13,22 @@ namespace KerbachQA
 {
     public static class GunDesignTests
     {
-        const string Module = "KerbachDesignedGun", Usual = "kerbachDesign.gun.ww2late", Box = "kerbachAmmo.auto";
+        internal const string Module = "KerbachDesignedGun", Usual = "kerbachDesign.gun.ww2late", Box = "kerbachAmmo.auto";
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         // the guns' barrels (-Z) forward (+Y of a cockpit), their tops to its roof (-Z)
         static readonly Quaternion Ahead = Quaternion.LookRotation(Vector3.down, Vector3.back);
 
-        static Type Designer { get { return WindowTests.Find("GunDesigner"); } }
-        static object Window { get { return Reach.Static(Designer, "Window"); } }
-        static string Now { get { return ((Func<string>)Reach.Get(Window, "now"))(); } }
-        static object Read(string design) { return Reach.CallStatic(WindowTests.Find("GunDesign"), "Parse", design); }
+        internal static Type Designer { get { return WindowTests.Find("GunDesigner"); } }
+        internal static object Window { get { return Reach.Static(Designer, "Window"); } }
+        internal static string Now { get { return ((Func<string>)Reach.Get(Window, "now"))(); } }
+        internal static object Read(string design) { return Reach.CallStatic(WindowTests.Find("GunDesign"), "Parse", design); }
         static string[] Rounds(object d) { return ((string[])Reach.Get(d, "Order")).Select(k => (string)Reach.CallStatic(WindowTests.Find("Shells"), "Name", d, k)).ToArray(); }
-        static AvailablePart PartOf(string design) { return Info((string)Reach.CallStatic(WindowTests.Find("GunFamily"), "PartName", (int)Reach.Get(Read(design), "era"))); }
-        static string Text(Part gun) { return (string)Reach.Get(Reach.Module(gun, Module), "design"); }
+        internal static AvailablePart PartOf(string design) { object d = Read(design); return Info((string)Reach.CallStatic(WindowTests.Find("GunFamily"), "PartName", (int)Reach.Get(d, "era"), Reach.CallStatic(WindowTests.Find("GunFamily"), "Kind", d))); }
+        internal static string Text(Part gun) { return (string)Reach.Get(Reach.Module(gun, Module), "design"); }
         static List<Part> Guns(IEnumerable<Part> parts) { return parts.Where(p => p != null && Reach.Module(p, Module) != null).ToList(); }
         static List<Part> Ship { get { return EditorLogic.fetch.ship.parts; } }
 
-        static AvailablePart Info(string name)
+        internal static AvailablePart Info(string name)
         {
             AvailablePart info = PartLoader.getPartInfoByName(name.Trim().Replace('_', '.'));
             if (info == null) throw new Exception("no such part: " + name);
@@ -45,8 +45,9 @@ namespace KerbachQA
             Report.Result result = report.Add("gun designer: parts list");
             List(result);
             report.Write();
-            yield return Timed("gun designer: designs in the hangar", report, r => Hangar(cockpit, names, designs, r, report, alive));
-            yield return Timed("gun designer: mirrored pair and eras", report, r => Pair(cockpit, designs[0], r, report, alive));
+            // only = firing: leaves out what passed before
+            if (node.GetValue("only") != "firing") yield return Timed("gun designer: designs in the hangar", report, r => Hangar(cockpit, names, designs, r, report, alive));
+            if (node.GetValue("only") != "firing") yield return Timed("gun designer: mirrored pair and eras", report, r => Pair(cockpit, designs[0], r, report, alive));
             string file = Path.Combine(report.Folder, "designed_guns.craft");
             yield return Timed("gun designer: ammo box, save and reload", report, r => Boxed(cockpit, designs, float.Parse(node.GetValue("load")), file, r, report, alive));
             if (File.Exists(file)) yield return Timed("gun designer: firing", report, r => Firing(file, names, designs, float.Parse(node.GetValue("seconds")), r, report, alive));
@@ -68,11 +69,12 @@ namespace KerbachQA
         static void List(Report.Result result)
         {
             Func<AvailablePart, bool> shown = p => { foreach (EditorPartListFilter<AvailablePart> rule in EditorPartList.Instance.ExcludeFilters) if (!rule.FilterCriteria(p)) return false; return true; };
-            List<AvailablePart> ours = PartLoader.LoadedPartsList.Where(p => p.partPrefab != null && (p.name.StartsWith("kerbachDesign.gun") || p.name.StartsWith("kerbachOption.gun"))).ToList();
+            List<AvailablePart> ours = PartLoader.LoadedPartsList.Where(p => p.partPrefab != null && (p.name.StartsWith("kerbachDesign") && Reach.Module(p.partPrefab, Module) != null || p.name.StartsWith("kerbachOption.gun"))).ToList();
             List<string> seen = ours.Where(shown).Select(p => p.name).ToList();
             result.Notes.Add("loaded: " + string.Join(", ", ours.Select(p => p.name).ToArray()) + "; the list shows " + string.Join(", ", seen.ToArray()));
-            if (ours.Count(p => p.name.StartsWith("kerbachDesign")) != 5) result.Fail("not all five eras' guns are loaded");
-            if (seen.Count != 1 || seen[0] != Usual) result.Fail("the parts list should show " + Usual + " alone");
+            if (ours.Count(p => p.name.StartsWith("kerbachDesign")) != 25) result.Fail("not all 25 designed guns and turrets are loaded");
+            string[] both = { Usual, "kerbachDesign.ww2late.turret" };
+            if (seen.Count != 2 || both.Except(seen).Any()) result.Fail("the parts list should show " + string.Join(" and ", both) + " alone");
             // in an empty hangar KSP's rule rootPartsOnly greys out every part that can't be a root, guns too: a filter of ours that asks "can it be had" must leave it out
             Func<AvailablePart, string> against = p =>
             {
@@ -142,7 +144,7 @@ namespace KerbachQA
         }
 
         // The gun on the craft against what its design says.
-        static void Matches(Part gun, string name, string design, Report.Result result)
+        internal static void Matches(Part gun, string name, string design, Report.Result result)
         {
             name += ": ";
             if (Text(gun) != design) { result.Fail(name + "the craft has " + Text(gun) + " instead of " + design); return; }
@@ -158,7 +160,8 @@ namespace KerbachQA
             int corners = mesh == null || mesh.sharedMesh == null ? 0 : mesh.sharedMesh.vertexCount;
             if (corners < 100) result.Fail(name + "its mesh has " + corners + " corners");
             // which way: every barrel must point as the part does
-            foreach (Transform t in gun.FindModelTransforms("fireTransform")) if (Vector3.Angle(t.forward, -gun.transform.forward) > .1f) { result.Fail(name + "a barrel points " + Vector3.Angle(t.forward, -gun.transform.forward).ToString("0.0") + " degrees off"); break; }
+            bool turns = (bool)Reach.Get(d, "Turns");
+            if (!turns) foreach (Transform t in gun.FindModelTransforms("fireTransform")) if (Vector3.Angle(t.forward, -gun.transform.forward) > .1f) { result.Fail(name + "a barrel points " + Vector3.Angle(t.forward, -gun.transform.forward).ToString("0.0") + " degrees off"); break; }
 
             string[] order = Rounds(d), kinds = order.Distinct().ToArray();
             var loaded = Reach.Get(weapon, "bulletInfoList") as Array;
@@ -182,18 +185,22 @@ namespace KerbachQA
             Near(name + "heatPerShot", Number(weapon, "heatPerShot"), (float)heat[2], result);
             bool drum = (string)Reach.Get(d, "feed") == "drum";
             float kg = (gun.mass + gun.Resources.Cast<PartResource>().Sum(r => (float)r.amount * r.info.density)) * 1000;
-            if (Mathf.Abs(kg - Number(f, "kg")) > .03f * Number(f, "kg")) result.Fail(name + "weighs " + kg.ToString("0.0") + " kg with a full drum instead of " + Number(f, "kg").ToString("0.0"));
+            // a dome or ball holds rounds of its own, which the window's weight leaves out
+            int rounds = turns ? (int)Reach.Get(f, "rounds") : 0;
+            float should = Number(f, "kg") + (rounds > 0 && gun.Resources.Contains(ammo) ? (float)gun.Resources[ammo].amount * gun.Resources[ammo].info.density * 1000 : 0);
+            if (Mathf.Abs(kg - should) > .03f * should) result.Fail(name + "weighs " + kg.ToString("0.0") + " kg with its rounds instead of " + should.ToString("0.0"));
+            if (rounds > 0 && (gun.Resources.Get(ammo) == null || Math.Abs(gun.Resources.Get(ammo).maxAmount - rounds) > .5)) result.Fail(name + "holds " + (gun.Resources.Get(ammo) == null ? 0 : gun.Resources.Get(ammo).maxAmount) + " rounds instead of " + rounds);
             if (drum)
             {
                 PartResource own = gun.Resources.Get(ammo);
                 int most = (int)Reach.Get(d, "drum") * guns;
                 if (own == null || Math.Abs(own.maxAmount - most) > .5) result.Fail(name + "the drum holds " + (own == null ? 0 : own.maxAmount) + " rounds instead of " + most);
             }
-            else if (gun.Resources.Count > 0) result.Fail(name + "holds rounds although it is belt-fed");
+            else if (rounds == 0 && gun.Resources.Count > 0) result.Fail(name + "holds rounds although it is belt-fed");
             result.Notes.Add(name + string.Format("{0} barrels, {1} corners, {2:0} a minute, {3}, {4}, {5:0} kg, spread {6:0.000}, sound {7}", barrels, corners, Number(weapon, "roundsPerMinute"), string.Join(" ", kinds), ammo, kg, Number(weapon, "maxDeviation"), Reach.Get(weapon, "fireSoundPath")));
         }
 
-        static float Number(object from, string field)
+        internal static float Number(object from, string field)
         {
             object v = Reach.Get(from, field);
             if (v == null) throw new Exception("test: " + from.GetType().Name + " has no " + field);
@@ -269,7 +276,7 @@ namespace KerbachQA
         static Vector3 Place(int i) { return new Vector3((i % 2 == 0 ? 2f : -2f) * (1 + i / 2), 0, 0); }
         static string Holds(Part box) { return string.Join(", ", box.Resources.Cast<PartResource>().Select(r => r.resourceName + " " + r.amount + "/" + r.maxAmount).OrderBy(s => s).ToArray()); }
 
-        static void Settings(ConfigNode part, string design)
+        internal static void Settings(ConfigNode part, string design)
         {
             ConfigNode m = part.AddNode("MODULE");
             m.AddValue("name", Module); m.AddValue("isEnabled", "True"); m.AddValue("design", design); m.AddValue("asked", "True");
@@ -328,7 +335,7 @@ namespace KerbachQA
 
         // ---- the window, as a click would
 
-        static IEnumerator Take(string design, Report.Result result, Action alive)
+        internal static IEnumerator Take(string design, Report.Result result, Action alive)
         {
             alive();
             if (Now == design) yield break;
@@ -340,7 +347,7 @@ namespace KerbachQA
             yield return ShapeTests.Settle(alive);
         }
 
-        static IEnumerator Undo(Action alive)
+        internal static IEnumerator Undo(Action alive)
         {
             ((Action)Reach.Get(Window, "undo"))();
             yield return ShapeTests.Settle(alive);
@@ -358,7 +365,7 @@ namespace KerbachQA
 
         static double Left(Vessel v, string ammo) { return v.parts.Where(p => p.Resources.Contains(ammo)).Sum(p => p.Resources[ammo].amount); }
 
-        static void Trigger(PartModule weapon, bool on)
+        internal static void Trigger(PartModule weapon, bool on)
         {
             weapon.GetType().GetMethod("AGFireToggle", Any).Invoke(weapon, new object[] { new KSPActionParam(KSPActionGroup.None, on ? KSPActionType.Activate : KSPActionType.Deactivate) });
         }

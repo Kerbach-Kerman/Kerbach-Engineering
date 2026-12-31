@@ -188,7 +188,7 @@ namespace KerbachQA
         static List<MeshRenderer> Meshes(Part p) { return p.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name == "TurretFairing" || r.name == "TurretSkirt").ToList(); }
         static Renderer Ring(Part p) { Transform t = p.FindModelTransform((string)Reach.Get(Reach.Module(p, Module), "ring")); return t == null ? null : t.GetComponent<Renderer>(); }
 
-        static void Shown(Part p, string when, Report.Result result)
+        internal static void Shown(Part p, string when, Report.Result result)
         {
             string what = p.partInfo.name + " " + when + ": ";
             if (Reach.Module(p, Module) == null) { result.Fail(what + "no " + Module); return; }
