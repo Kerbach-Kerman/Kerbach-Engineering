@@ -5,7 +5,7 @@ import sys, os, re, glob, fnmatch, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
 from io_object_mu.mu import Mu
-G, only = sys.argv[1], sys.argv[2:]; R = G+'/..'; bad = collections.defaultdict(set); SHADERS = 'KSP/Diffuse', 'KSP/Specular', 'KSP/Bumped', 'KSP/Bumped Specular', 'KSP/Alpha/Cutoff', 'KSP/Alpha/Translucent', 'KSP/Alpha/Translucent Specular', 'KSP/Emissive/Diffuse', 'KSP/Emissive/Specular', 'KSP/Emissive/Bumped Specular', 'KSP/Unlit', 'KSP/Particles/Additive', 'KSP/Particles/Alpha Blended', 'KSP/Scenery/Diffuse', 'TU/Metallic', 'TU/Legacy', 'TU/Specular', 'TU/Transparent/Metallic', 'TU/Transparent/Specular'
+G, only = sys.argv[1], sys.argv[2:]; R = G+'/..'; bad = collections.defaultdict(set); SHADERS = 'KSP/Diffuse', 'KSP/Specular', 'KSP/Bumped', 'KSP/Bumped Specular', 'KSP/Alpha/Cutoff', 'KSP/Alpha/Translucent', 'KSP/Alpha/Translucent Specular', 'KSP/Emissive/Diffuse', 'KSP/Emissive/Specular', 'KSP/Emissive/Bumped Specular', 'KSP/Unlit', 'KSP/Particles/Additive', 'KSP/Particles/Alpha Blended', 'KSP/Scenery/Diffuse', 'TU/Metallic', 'TU/Specular', 'TU/Transparent/Metallic', 'TU/Transparent/Specular'
 seen = {}
 
 

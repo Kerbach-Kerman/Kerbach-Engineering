@@ -1,6 +1,6 @@
 """Shows a cockpit's paint next to a procedural skin as KSP lights them, before and after paint_shader.py, and designed engines in camouflage. KSP adds light up in gamma colors, so everything here
 is kept raw. The body behind the cockpit is its own rear outline drawn straight back, in the picture of the procedural parts. An estimate of KSP's hangar, not a picture from the game.
-Usage: python light_preview.py cockpit b26 metallic|legacy Disruptive OUT.png          python light_preview.py engines DUMP.json - Disruptive OUT.png     (DUMP.json: plugin/engines/tests/DesignDump.cs)"""
+Usage: python light_preview.py cockpit b26 metallic|specular Disruptive OUT.png          python light_preview.py engines DUMP.json - Disruptive OUT.png     (DUMP.json: plugin/engines/tests/DesignDump.cs)"""
 import sys, os, json, re
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE+'/showcase')
 import kit, bpy, numpy as np
@@ -11,12 +11,12 @@ what, item, shader, skin, dest = sys.argv[1:6]
 W, H = (1000, 640) if what == 'cockpit' else (1000, 430)
 
 
-def albedo(tex, legacy):                # what the recolor part of either shader makes of a skin
-    n = f'{kit.PARTS}/{tex}'; out = f'{kit.TMP}/{tex}_{legacy}.png'
+def albedo(tex, specular):                # what the recolor part of either shader makes of a skin
+    n = f'{kit.PARTS}/{tex}'; out = f'{kit.TMP}/{tex}_{specular}.png'
     if os.path.exists(out): return out
     a = np.asarray(Image.open(n+'_WORN.png').convert('RGBA'), 'f4')/255; M = np.asarray(Image.open(f'{n}_{skin}.png').convert('RGB').resize(a.shape[1::-1], Image.BILINEAR), 'f4')/255
     lum = a[..., :3]@np.array((.22, .707, .071), 'f4'); s = M.sum(2); norm = kit.MEANS[tex, skin][0]*s; user = M@np.array([c[2] for c in part_skins.SKINS[skin][1]], 'f4')/255; mix = np.clip(1-s, 0, 1)
-    detail = (lum+1-kit.MEANS[tex, skin][0]-s)*(1-mix)/np.maximum(s, 1e-3) if legacy else (lum-norm)*(1-mix); rgb = np.clip(user*(1+detail[..., None]), 0, 1)+mix[..., None]*a[..., :3]
+    detail = (lum+1-kit.MEANS[tex, skin][0]-s)*(1-mix)/np.maximum(s, 1e-3) if specular else (lum-norm)*(1-mix); rgb = np.clip(user*(1+detail[..., None]), 0, 1)+mix[..., None]*a[..., :3]
     Image.fromarray((np.clip(np.dstack([rgb, a[..., 3]]), 0, 1)*255+.5).astype('u1')).save(out, compress_level=1); return out
 
 
@@ -54,7 +54,7 @@ if what == 'cockpit':
     def painted(name, color, normal=None, metal=None, clear=None, **k):
         if name in made: return made[name]
         tex = os.path.basename(color).removesuffix('.png'); tex = re.sub('_'+skin+'_c$', '', tex); isSkin = (tex, skin) in kit.MEANS
-        made[name] = old(name, color, clear=clear) if clear == 'cut' else lit(name, albedo(tex, shader == 'legacy') if isSkin else color, None if clear else normal, isSkin and shader == 'metallic', clear=bool(clear)); return made[name]
+        made[name] = old(name, color, clear=clear) if clear == 'cut' else lit(name, albedo(tex, shader == 'specular') if isSkin else color, None if clear else normal, isSkin and shader == 'metallic', clear=bool(clear)); return made[name]
     kit.painted = painted; objs = kit.part('Parts/cockpit_'+item, kit.COCKPIT, skin=skin, hide=('Interior',))
     body = next(o for o in objs if o.name == 'Skin'); q = np.array([body.matrix_world@v.co for v in body.data.vertices]); back = q[:, 0].max(); r = q[q[:, 0] > back-.02]; mid = np.array((0, 0, (r[:, 2].max()+r[:, 2].min())/2))
     a = np.arctan2(r[:, 2]-mid[2], r[:, 1]); R = np.hypot(r[:, 2]-mid[2], r[:, 1]); n = 96; bins = np.linspace(-np.pi, np.pi, n+1)[:-1]; o = np.argsort(a); edge = [R[np.argsort(abs((a-b+np.pi) % (2*np.pi)-np.pi))[:6]].max() for b in bins]
