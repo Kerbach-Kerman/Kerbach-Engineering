@@ -146,7 +146,7 @@ namespace KerbachQA
             public float YawWas, From = -1, To = -1, Low, High; public double Rounds; public List<float> Misses = new List<float>();
             public string Mount { get { return (string)Reach.Get(Design, "mount"); } }
         }
-        class Shell { public One Of; public Vector3 At; public float Age, Miss = 999; }
+        class Shell { public One Of; public Vector3 At; public float Age, Miss = 999, Born; }
 
         // turret = name | top or below | x, y (metres from the root's middle) | design; length, wide = of the fuselage; wing = true: on a wing beside a cockpit instead
         // load = kg in the box; seconds = how long they fire; seats = true: also what each kerbal sees
@@ -403,6 +403,12 @@ namespace KerbachQA
             }
         }
 
+        static void Judge(Shell s)
+        {
+            if (s.Age > .3f) s.Of.Misses.Add(s.Miss);
+            if (s.Miss >= 2 || s.Age <= .3f) s.Of.Result.Notes.Add(string.Format("shell first seen after {0:0.00} s, last {1:0.00} s old: {2:0.0} m beside the point{3}", s.Born, s.Age, s.Miss, s.Age > .3f ? "" : ", too young to count"));
+        }
+
         // All at once, each held on its own target; how near do the shells come to it?
         static IEnumerator Shoot(List<One> all, List<One> turning, Vessel vessel, float seconds, Report report, Report.Result summary, Action alive)
         {
@@ -429,10 +435,10 @@ namespace KerbachQA
                     Shell s;
                     if (!flying.TryGetValue(id, out s) || age < s.Age)
                     {
-                        if (s != null && s.Age > .3f) s.Of.Misses.Add(s.Miss);
+                        if (s != null) Judge(s);
                         One of = all.FirstOrDefault(o => o.Part == (Part)Reach.Get(b, "sourceWeapon"));
                         if (of == null) { flying.Remove(id); continue; }
-                        flying[id] = s = new Shell { Of = of, At = of.Barrels.OrderBy(t => (t.position - at).sqrMagnitude).First().position };
+                        flying[id] = s = new Shell { Of = of, Born = Time.fixedTime - began, At = of.Barrels.OrderBy(t => (t.position - at).sqrMagnitude).First().position };
                     }
                     Vector3 way = at - s.At;
                     float along = way.sqrMagnitude < 1e-6f ? 0 : Mathf.Clamp01(Vector3.Dot(s.Of.Target - s.At, way) / way.sqrMagnitude);
@@ -443,7 +449,7 @@ namespace KerbachQA
                 pictured = true;
                 yield return FlightTests.Screen(report, summary, "turret_designs_firing" + (all.Count > 5 ? "" : "_" + all.Count));
             }
-            foreach (Shell s in flying.Values) if (s.Age > .3f) s.Of.Misses.Add(s.Miss);      // younger ones have not flown 150 m
+            foreach (Shell s in flying.Values) Judge(s);      // younger ones have not flown 150 m
             foreach (One o in all)
             {
                 Reach.Call(o.Weapon, "DisableWeapon");
