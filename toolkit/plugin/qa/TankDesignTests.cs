@@ -22,13 +22,13 @@ namespace KerbachQA
         static PartModule Module(IEnumerable<Part> parts, string name) { return parts.Select(p => Reach.Module(p, name)).FirstOrDefault(m => m != null); }
         static double Figure(Part hull, string name) { return Convert.ToDouble(Reach.Get(Reach.Get(Of(hull), "Figures"), name)); }
 
-        // drive = presets (part of the name) that go on the runway, all others only stand in the hangar; pilot = BDArmory's ground pilot
+        // preset = how its name begins: into the hangar and onto the runway; missing = true: a track is taken off and put back; plates = true: shots at a second hull; pilot = BDArmory's ground pilot
         public static IEnumerator Run(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
             var files = new Dictionary<string, string>();
-            Report.Result result = report.Add("tank: hangar");
+            Report.Result result = report.Add("tank in the hangar: " + (node.GetValue("preset") ?? "parts put back"));
             float began = Time.realtimeSinceStartup;
-            yield return Hangar(result, report, alive, files, node.GetValue("pilot"));
+            yield return Hangar(result, report, alive, files, node);
             result.Seconds = Time.realtimeSinceStartup - began;
             report.Write();
             foreach (var f in files)
@@ -39,8 +39,8 @@ namespace KerbachQA
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
             }
-            string gun = files.FirstOrDefault(f => f.Key.StartsWith("Panther")).Value;
-            if (gun == null) yield break;
+            string gun = files.Values.FirstOrDefault();
+            if (gun == null || node.GetValue("plates") != "true") yield break;
             result = report.Add("tank: damage by plate");
             yield return Plates(gun, result, report, alive);
             report.Write();
@@ -89,7 +89,7 @@ namespace KerbachQA
             return parts.Where(p => Of(p) != null).Sum(p => p.mass - new[] { "kerbalMass", "kerbalInventoryMass", "kerbalResourceMass" }.Sum(m => (float)Reach.Get(p, m)) + p.Resources.Cast<PartResource>().Sum(r => (float)(r.amount * r.info.density)));
         }
 
-        static IEnumerator Hangar(Report.Result result, Report report, Action alive, Dictionary<string, string> files, string pilot)
+        static IEnumerator Hangar(Report.Result result, Report report, Action alive, Dictionary<string, string> files, ConfigNode node)
         {
             yield return Scenes.Editor();
             yield return Tests.LoadAlone(PartLoader.getPartInfoByName("kerbachCockpit.spitfire"), report, result);
@@ -115,16 +115,18 @@ namespace KerbachQA
             if (Ship.Count != 1) result.Fail("after the undo the parts came back by themselves");
             Reach.CallStatic(Designer, "Open", Root);
             yield return Missing("after undoing the adding", result, alive);
-            Part track = Ship.FirstOrDefault(p => Reach.Module(p, "KerbachTankTrack") != null);
-            if (track != null)
+            if (node.GetValue("missing") == "true")
             {
-                EditorLogic.DeletePart(track);
+                Part track = Ship.First(p => Reach.Module(p, "KerbachTankTrack") != null);
+                Tests.TakeOff(track);
                 yield return ShapeTests.Settle(alive);
                 if (Ship.Count != 3) result.Fail("test: the track was not taken off, " + Ship.Count + " parts");
                 yield return Missing("after taking a track off", result, alive);
             }
+            Tests.LogProblems(report, errors, result);
+            errors = report.ErrorCount;
 
-            var presets = ((IEnumerable)Reach.Static(WindowTests.Find("TankPreset"), "All")).Cast<object>().ToList();
+            var presets = ((IEnumerable)Reach.Static(WindowTests.Find("TankPreset"), "All")).Cast<object>().Where(p => ((string)Reach.Get(p, "name")).StartsWith(node.GetValue("preset") ?? "none")).ToList();
             foreach (object preset in presets)
             {
                 alive();
@@ -158,7 +160,7 @@ namespace KerbachQA
                 var roof = (Vector3)Reach.Call(Of(Root), "Place", 0);
                 float back = -.4f * (float)Convert.ToDouble(Reach.Get(Reach.Get(Of(Root), "Made"), "len"));
                 Tests.Hang(saved, PartLoader.getPartInfoByName("missileController"), new Vector3(-.3f, back, roof.z), OnRoof, null, null);
-                Tests.Hang(saved, PartLoader.getPartInfoByName(pilot), new Vector3(.3f, back, roof.z), OnRoof, null, null);
+                Tests.Hang(saved, PartLoader.getPartInfoByName(node.GetValue("pilot")), new Vector3(.3f, back, roof.z), OnRoof, null, null);
                 string craft = Path.Combine(report.Folder, "tank_" + label + ".craft");
                 saved.Save(craft);
                 files[name] = craft;

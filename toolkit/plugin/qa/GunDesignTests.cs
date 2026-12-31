@@ -186,6 +186,7 @@ namespace KerbachQA
             bool drum = (string)Reach.Get(d, "feed") == "drum";
             // KSP adds the kerbals aboard, about 94 kg each, to the part's own mass
             float crew = new[] { "kerbalMass", "kerbalInventoryMass", "kerbalResourceMass" }.Sum(m => (float)Reach.Get(gun, m));
+            if (HighLogic.LoadedSceneIsFlight) crew += gun.protoModuleCrew.Sum(c => c.InventoryMass()) - (float)Reach.Get(gun, "kerbalInventoryMass");       // in flight KSP keeps what they carry elsewhere
             float kg = (gun.mass - crew + gun.Resources.Cast<PartResource>().Sum(r => (float)r.amount * r.info.density)) * 1000;
             // a dome or ball holds rounds of its own, which the window's weight leaves out
             int rounds = turns ? (int)Reach.Get(f, "rounds") : 0;

@@ -208,7 +208,8 @@ namespace KerbachQA
             List<AvailablePart> hidden = PartLoader.LoadedPartsList.Where(p => p.name.StartsWith("kerbachDesign") || p.name.StartsWith("kerbachOption")).ToList();
             result.Notes.Add(hidden.Count + " parts of the designer");
             if (hidden.Count == 0) result.Fail("test: the designer's parts were not found");
-            foreach (AvailablePart p in hidden.Where(shown)) result.Fail("in the parts list: " + p.name);
+            // one gun and one turret stand in the list for all of them
+            foreach (AvailablePart p in hidden.Where(p => p.name != "kerbachDesign.gun.ww2late" && p.name != "kerbachDesign.ww2late.turret").Where(shown)) result.Fail("in the parts list: " + p.name);
 
             string part = Info(w[0]).name;
             var locked = (Func<string, string>)Reach.Get(Window, "locked");

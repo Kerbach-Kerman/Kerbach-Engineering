@@ -223,7 +223,7 @@ namespace KerbachQA
                 if (round == 0) { yield return ShapeTests.Look(report, result, "rear_end", new[] { new Photo.View { From = new Vector3(.5f, -1, -.4f) }, new Photo.View { From = Vector3.right } }); craft = EditorLogic.fetch.ship.SaveShip(); }
             }
             shape = Reach.Module(body, Module);
-            EditorLogic.DeletePart(body.FindAttachNode(mount).attachedPart);
+            Tests.TakeOff(body.FindAttachNode(mount).attachedPart);
             yield return ShapeTests.Settle(alive);
             Reach.Call(shape, "RemoveFitting", number);
             yield return ShapeTests.Settle(alive);

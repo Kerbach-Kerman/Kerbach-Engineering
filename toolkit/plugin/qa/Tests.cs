@@ -78,6 +78,15 @@ namespace KerbachQA
 
         // Puts each matching part alone in the SPH, in every look, and takes a picture of it.
         // part = pattern with * (several allowed); looks = false for the first look only
+        // As if picked up and thrown away. EditorLogic.DeletePart alone fails while no part is in hand (KSP 1.12.5).
+        internal static void TakeOff(Part part)
+        {
+            Reach.Call(EditorLogic.fetch, "detachPart", part);
+            EditorLogic.fetch.SetBackup();
+            GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartDeleted, part);
+            Reach.Call(EditorLogic.fetch, "deletePart", part, false, false);
+        }
+
         static IEnumerator Parts(ConfigNode node, Report.Result summary, Report report, Action alive)
         {
             List<AvailablePart> parts = Matching(node);

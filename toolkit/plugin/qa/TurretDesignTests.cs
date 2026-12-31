@@ -287,7 +287,7 @@ namespace KerbachQA
                 {
                     float with = Vector3.SignedAngle(Flat(o, o.Looked[k]), Flat(o, o.Heads[k].forward), o.Base.up), wrong = Mathf.Abs(Mathf.DeltaAngle(with, yawed - o.YawWas));
                     o.Result.Notes.Add(string.Format("kerbal {0} turned by {1:0} degrees, the guns by {2:0}", k + 1, with, yawed - o.YawWas));
-                    if (o.Side && o.Mount == "ring") { if (Mathf.Abs(with) > 8) o.Result.Fail("the kerbal in a ring on a side turned with the guns, " + with.ToString("0") + " degrees"); }
+                    if (o.Side && o.Mount == "ring") { float swung = Vector3.Angle(o.Looked[k], o.Heads[k].forward);      /* he faces along the axis, so an angle round it says nothing */ if (swung > 25) o.Result.Fail("the kerbal in a ring on a side turned with the guns, " + swung.ToString("0") + " degrees"); }
                     else if (wrong > 8) o.Result.Fail(string.Format("kerbal {0} turned by {1:0} degrees, the guns by {2:0}", k + 1, with, yawed - o.YawWas));
                 }
             }
@@ -429,7 +429,7 @@ namespace KerbachQA
                     Shell s;
                     if (!flying.TryGetValue(id, out s) || age < s.Age)
                     {
-                        if (s != null) s.Of.Misses.Add(s.Miss);
+                        if (s != null && s.Age > .3f) s.Of.Misses.Add(s.Miss);
                         One of = all.FirstOrDefault(o => o.Part == (Part)Reach.Get(b, "sourceWeapon"));
                         if (of == null) { flying.Remove(id); continue; }
                         flying[id] = s = new Shell { Of = of, At = of.Barrels.OrderBy(t => (t.position - at).sqrMagnitude).First().position };
@@ -443,7 +443,7 @@ namespace KerbachQA
                 pictured = true;
                 yield return FlightTests.Screen(report, summary, "turret_designs_firing" + (all.Count > 5 ? "" : "_" + all.Count));
             }
-            foreach (Shell s in flying.Values) s.Of.Misses.Add(s.Miss);
+            foreach (Shell s in flying.Values) if (s.Age > .3f) s.Of.Misses.Add(s.Miss);      // younger ones have not flown 150 m
             foreach (One o in all)
             {
                 Reach.Call(o.Weapon, "DisableWeapon");
@@ -471,7 +471,7 @@ namespace KerbachQA
                     yield return new WaitForEndOfFrame();
                     float off = Vector3.Angle(InternalSpace.InternalToWorld(InternalCamera.Instance.transform.rotation) * Vector3.forward, o.Barrels[0].forward);
                     o.Result.Notes.Add(seat + off.ToString("0") + " degrees from the guns' direction");
-                    if (off > 45) o.Result.Fail(seat + off.ToString("0") + " degrees away from the guns' direction");
+                    if (off > 45 && !(o.Side && o.Mount == "ring")) o.Result.Fail(seat + off.ToString("0") + " degrees away from the guns' direction");
                     string file = label + "_seat_" + new string(o.Name.Select(x => char.IsLetterOrDigit(x) ? x : '_').ToArray()) + "_" + (c.seatIdx + 1) + ".jpg";
                     Photo.Screen(Path.Combine(report.Folder, file));
                     o.Result.Pictures.Add(file);
