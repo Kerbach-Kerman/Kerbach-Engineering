@@ -102,7 +102,7 @@ Loss = share x propellant / (propellant + 4 kg for each ton of tank), propellant
 Drive: one or two propellers, water jets (postwar), or the tracks alone. It floats when the outer volume (hull, wheels, screen or pontoons) carries the weight plus a tenth; the drawing shows the waterline. Speed in water grows with the root of the length and a little with power per ton: PT-76 10.3 km/h (real 10.2), Ka-Mi 9.7 (10), Sherman DD 7.1 (7). Real figures: Wikipedia, 30 December 2026.
 For KSP: buoyancy of the part, thrust from our track module when the hull is in water, screen and pontoons as switched meshes, dropping them as an action. BDArmory's ground pilot has a surface type "Amphibious" (land and water). None of this tried yet.
 
-Models and animation (User, 30 December 2026): the amphibious versions need animations for the screens coming up and going down. So build the canvas screen from the start as a model that folds: a frame that rises, canvas that follows it, a lowered state lying around the hull's edge, and an action to raise and lower it. Idea to go with it: the tank floats only with the screen fully up and fires only with it down.
+Models and animation (User, 30 December 2026): the amphibious versions need animations for the screens coming up and going down. So build the canvas screen from the start as a model that folds: a frame that rises, canvas that follows it, a lowered state lying around the hull's edge, and an action to raise and lower it. Rule (approved by the User): the tank floats only with the screen fully up and fires only with it down.
 
 ## Ammo
 Types: AP, APHE, APCBC, APCR, APDS, HEAT, HE. A click sets sensible length, propellant and filler; sliders change them. Loadouts fill the whole table.
