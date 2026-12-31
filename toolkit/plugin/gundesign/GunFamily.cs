@@ -101,8 +101,8 @@ namespace KerbachEngineering.Design
             one.rows.Add(Pick("era", "Technology", GunDesign.Eras.Select((e, i) => new Option(i, e, null, PartName(i))).ToArray()));
             one.rows.Add(Slide("cal", "Caliber", 7.5f, GunDesign.LargestCaliber, .1f, "<b>" + N(d.cal, "0.0") + " mm</b>"));
             one.rows.Add(Pick("cal", "Presets", GunDesign.RealCalibers.Select(c => new Option(N(c), GunDesign.CaliberName(c))).ToArray()));
-            one.rows.Add(Say("Size", worse[0] < .01f ? GunDesign.Eras[d.era] + " guns are at their best up to " + N(d.BestCaliber) + " mm"
-                : "Large for " + GunDesign.Eras[d.era] + " guns: " + N(worse[0] * 100, "0") + "% heavier, shells " + N(worse[1] * 100, "0") + "% slower, fires " + N(worse[2] * 100, "0") + "% slower, hotter"));
+            one.rows.Add(Say("Size", worse[1] < .01f ? GunDesign.Eras[d.era] + " guns are at their best up to " + N(d.BestCaliber) + " mm"
+                : "Large for " + GunDesign.Eras[d.era] + " guns: " + (worse[0] < .01f ? "" : N(worse[0] * 100, "0") + "% heavier, ") + "shells " + N(worse[1] * 100, "0") + "% slower, fires " + N(worse[2] * 100, "0") + "% slower, hotter"));
             one.rows.Add(Say("Ammo box", d.feed == "drum" ? "None needed, the drum holds the rounds" : "A self-filling box holds " + GunDesign.CaliberName(d.cal) + " rounds, " + Kg(d.RoundWeight * 100) + " for 100"));
 
             one = tab("bar", "Barrel");

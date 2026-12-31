@@ -18,14 +18,14 @@ namespace KerbachEngineering.Design
         static readonly float[][] Real = {
             new[] { 7.7f, 79, 762, .0113f, .0003f, 1150, 10, .024f }, new[] { 11, 75, 800, .025f, .0007f, 900, 20, .07f }, new[] { 12.7f, 72, 866, .0459f, .0012f, 800, 29, .117f }, new[] { 13.2f, 72, 790, .051f, .0014f, 800, 31, .125f },
             new[] { 15, 82, 850, .07f, .003f, 700, 40, .165f }, new[] { 20, 80, 860, .13f, .0104f, 650, 48, .21f }, new[] { 23, 72, 905, .2f, .014f, 600, 66, .33f }, new[] { 30, 53, 780, .41f, .04f, 600, 68, .48f },
-            new[] { 37, 44, 590, .72f, .045f, 150, 96, .9f }, new[] { 40, 43, 585, 1.25f, .07f, 100, 134, 2 },
-            // BK 5 and Molins: from here on guns are very heavy (User, 2026-12-30: up to 60 mm, "very heavy", turrets that turn slowly)
-            new[] { 50, 60, 920, 2.06f, .17f, 45, 540, 4 }, new[] { 57, 50, 831, 3.2f, .45f, 55, 816, 6.3f } };
+            new[] { 37, 44, 590, .72f, .045f, 150, 96, .9f }, new[] { 40, 43, 585, 1.25f, .07f, 100, 134, 1.8f },
+            // BK 5 and Molins as bare guns; with drum or autoloader, beam and ammunition they are 540 and 816 kg (docs/research/aircraft-gun-and-turret-weights.md)
+            new[] { 50, 60, 920, 2.06f, .17f, 45, 350, 4.1f }, new[] { 57, 50, 831, 3.2f, .45f, 55, 487, 5.56f } };
         public static readonly string[] Eras = { "WWI", "Interwar", "Early WWII", "Late WWII", "Postwar" }, Muzzles = { "plain", "cone", "brake", "boost" }, Coolings = { "bare", "jacket", "fins", "heavy", "water" },
             Rounds = { "Ball", "AP", "API", "INC", "HE", "MINE" }, Feeds = { "belt", "drum" }, Mounts = { "fixed", "ring", "sock", "dome", "ball" }, Drives = { "hand", "elec", "hyd" };
         static readonly float[] Good = { 8, 10, 13.2f, 23, 45 };                                 // an era's guns are at their best up to this caliber
-        // heat it holds, heat it loses a second, extra weight, extra cost, spread
-        static readonly float[][] Cool = { new[] { .6f, 360, 0, 1, 1 }, new[] { 1, 300, .08f, 1.1f, 1 }, new[] { 1.1f, 380, .25f, 1.3f, 1 }, new[] { 2.2f, 200, .45f, 1.4f, .85f }, new[] { 2.6f, 520, .85f, 1.8f, 1 } };
+        // heat it holds, heat it loses a second, extra weight (water: see Extra), extra cost, spread
+        static readonly float[][] Cool = { new[] { .6f, 360, 0, 1, 1 }, new[] { 1, 300, .08f, 1.1f, 1 }, new[] { 1.1f, 380, .25f, 1.3f, 1 }, new[] { 2.2f, 200, .35f, 1.4f, .85f }, new[] { 2.6f, 520, .8f, 1.8f, 1 } };
         // spread, heat, fire rate, cost
         static readonly float[][] Muzzle = { new[] { 1, 1, 1, 0f }, new[] { .95f, 1.04f, 1, 8 }, new[] { .82f, 1.08f, 1, 25 }, new[] { 1.15f, 1.05f, 1.12f, 20 } };
         /// <summary>The largest ring and ball, m, and the most that a gunner can swing without a motor, kg. A tank's window brings its own.</summary>
@@ -155,16 +155,22 @@ namespace KerbachEngineering.Design
 
         // ---- figures
         float Large { get { return Mathf.Max(0, Mathf.Log(cal / Good[era])); } }
+        // the real big guns in the table are late WWII ones: only earlier technology makes a gun heavier than they were
+        float Heavier { get { return Mathf.Exp(.3f * (Large - Mathf.Max(0, Mathf.Log(cal / Mathf.Max(Good[era], Good[3]))))); } }
         float[] C { get { return Cool[Array.IndexOf(Coolings, cool)]; } }
         float[] Z { get { return Muzzle[Array.IndexOf(Muzzles, muz)]; } }
         float Longer { get { return bar / Between(1); } }
-        public float GunWeight { get { return Between(6) * Mathf.Exp(.3f * Large) * (.6f + .4f * Longer) * (1 + C[2]); } }
+        // a filled water jacket is 80 % of a rifle-caliber gun, but only 18 % of a 40 mm
+        float Extra { get { return cool == "water" ? Mathf.Lerp(C[2], .18f, (cal - 15) / 25) : C[2]; } }
+        float Plain { get { return Between(6) * Heavier * (.6f + .4f * Longer); } }
+        /// <summary>kg of one bare gun with its cooling and muzzle.</summary>
+        public float GunWeight { get { return Plain * (1 + Extra) + (muz == "brake" ? 2.1f * Mathf.Pow(cal / 20, 2.6f) : 0); } }
         public float Speed { get { return Between(2) * Mathf.Exp(-.4f * Large) * Mathf.Pow(Longer, .22f); } }
         /// <summary>BDArmory's maxDeviation, degrees.</summary>
         public float Deviation { get { return .18f * Mathf.Pow(Longer, -.5f) * Z[0] * C[4] * (cal > 28 ? 1.3f : 1); } }
 
         // compared with the finished 45 to 75 mm cannons
-        static float Price(float kg) { return kg < 100 ? 5 * kg : 50 * Mathf.Sqrt(kg); }
+        static float Price(float kg) { return kg < 100 ? 5 * kg : 500 * Mathf.Pow(kg / 100, .6f); }
 
         /// <summary>Rounds a minute of all barrels.</summary>
         public float Rate { get { return Between(5) * Mathf.Exp(-.6f * Large) * Z[2] * Guns; } }
@@ -174,17 +180,30 @@ namespace KerbachEngineering.Design
             var f = new GunFigures { rate = Rate };
             Times(f);
             f.spread = Mathf.Tan(Deviation * Mathf.Deg2Rad) * 1.285f * 300;
-            float guns = GunWeight * Guns, load = feed == "drum" ? drum * Between(7) * 1.2f : 0; f.up = Turns ? tilt : 0;
-            f.kg = guns + load * Guns + 4 + Guns; f.cost = Guns * (Price(GunWeight / (1 + C[2])) * C[3] + Z[3] + (feed == "drum" ? 10 + drum * cal * .02f : 0)) + 40;
+            float guns = GunWeight * Guns, load = feed == "drum" ? drum * Between(7) * 1.65f : 0; f.up = Turns ? tilt : 0;
+            f.kg = guns + load * Guns + 4 + Guns; f.cost = Guns * (Price(Plain) * C[3] + Z[3] + (feed == "drum" ? 10 + drum * cal * .02f : 0)) + 40;
             // a guess: a finished gun has 100, a heavier one more
             f.hits = Guns * 100 * Mathf.Clamp(Mathf.Pow(GunWeight / 29, .4f), .8f, 4);
             if (!Turns) return f;
-            if (!Closed) { float m = (mount == "ring" ? 18 * ring : 9) + guns * .35f; f.kg += m; f.cost += 40 + m * 3; f.turn = Mathf.Min(100, 90 * Mathf.Pow(50 / (guns + m), .35f)); return f; }
-            // checked against the finished turrets: weight, cost and turning speed within a fifth of five of them
-            float shell = (130 * Mathf.Pow(ring, 2.5f) * (inside ? 1 : .7f) + 1.6f * guns) * (drive == "hand" ? .65f : drive == "hyd" ? 1.08f : 1), inertia = (shell + guns) * ring * ring / 240;
-            f.kg += shell; f.cost += shell * 2.4f * (inside ? 1 : 1.4f); f.turn = (drive == "hand" ? 46 * Mathf.Pow(inertia, -.35f) : drive == "hyd" ? 62 * Mathf.Pow(inertia, -.07f) : 64 * Mathf.Pow(inertia, -.17f)) / (1 + Mathf.Pow(guns / (drive == "hand" ? 250 : drive == "hyd" ? 900 : 500), 1.2f)); f.turn = Mathf.Max(1, f.turn);
-            f.hits = (f.hits + 10 * Mathf.Pow(shell, .6f)) * (drive == "hyd" ? .7f : 1);     // hydraulic oil burns (User, 2026-12-30: fewer hit points)
-            f.rounds = feed == "drum" ? 0 : Mathf.RoundToInt(60 * ring * ring * (1 + Room) / Between(7) / 10) * 10; return f;
+            // hand-aimed: carriage and cradle by the guns' weight. How fast a gunner swings it is a guess
+            if (!Closed) { float m = mount == "ring" ? 8 * ring + .6f * guns : 2 + .3f * guns; f.kg += m; f.cost += 40 + m * 3; f.turn = Mathf.Min(100, 90 * Mathf.Pow(50 / (guns + m), .35f)); return f; }
+            f.rounds = feed == "drum" ? 0 : Mathf.RoundToInt(60 * ring * ring * (1 + Room) / Between(7) / 10) * 10;
+            // from 15 real turrets of .8 to 1.2 m, a fifth off at most times; above that size it is an extrapolation. A ball's seat and panels are armor plate
+            float shell = 70 * ring * ring + 1.5f * guns + (inside ? 70 : 0) + (mount == "ball" ? 90 * ring * ring : 0);
+            float turning = shell + guns + load * Guns + f.rounds * Between(7) * 1.1f + (inside ? 90 : 0), watts = drive == "hand" ? 100 : Mathf.Clamp(turning, 1000, LargestMotor);
+            shell += drive == "hand" ? -34 : drive == "hyd" ? 36 + 16 * (watts / 1000 - 1) : 45 * (watts / 1000 - 1);        // the figures above hold a motor of 1 kW
+            f.kg += shell; f.cost += shell * 2.4f * (inside ? 1 : 1.4f); f.turn = Turning(turning, watts);
+            // pipes full of oil from the engines' pumps: seven to thirteen times as often damaged as a turret with its own pump (User, 2026-12-30: fewer hit points)
+            f.hits = (f.hits + 10 * Mathf.Pow(shell, .6f)) * (drive == "hyd" ? .7f : 1); return f;
+        }
+
+        const float LargestMotor = 4000;            // W. With it two 60 mm guns turn about 20 degrees a second
+        /// <summary>Degrees a second: what the motor manages within a second against a wind of 300 mph on the barrels, at most what real makers allowed.</summary>
+        float Turning(float kg, float watts)
+        {
+            float inertia = kg * Mathf.Pow(.45f * ring, 2), outside = Mathf.Max(.1f, Length - ring), wind = Guns * .43f * 134 * 134 * 1.6f * cal / 1000 * outside * (ring + outside) / 2;
+            float w = (Mathf.Sqrt(wind * wind + 2.8f * inertia * watts) - wind) / (2 * inertia);
+            return Mathf.Clamp(w * Mathf.Rad2Deg, 1, drive == "hand" ? 20 : drive == "hyd" ? 70 : 45);
         }
     }
 }

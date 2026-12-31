@@ -75,7 +75,7 @@ namespace KerbachEngineering.Design
         public string Name { get { return (Guns == 1 ? "" : ny > 1 ? nx + " x " + ny + ", " : nx + " x ") + CaliberName(cal); } }
 
         /// <summary>For an era's guns above their best caliber: how much heavier, and how much slower the shell and the firing. 0, 0, 0 = none.</summary>
-        public float[] Strain { get { return new[] { Mathf.Exp(.3f * Large) - 1, 1 - Mathf.Exp(-.4f * Large), 1 - Mathf.Exp(-.6f * Large) }; } }
+        public float[] Strain { get { return new[] { Heavier - 1, 1 - Mathf.Exp(-.4f * Large), 1 - Mathf.Exp(-.6f * Large) }; } }
         public float BestCaliber { get { return Good[era]; } }
     }
 }
