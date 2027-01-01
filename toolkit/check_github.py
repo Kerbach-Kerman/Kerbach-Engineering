@@ -26,7 +26,7 @@ Dials/de.png Dials/uk.png Dials/uk_ww1.png PluginData/engines.cfg PluginData/spe
 koi/plan.md koi/wishlist-v8.md research/pusher-versions-19-engines.md mockup-source/build.py
 designer-round2-window.png designer-window-engine-3.png designer-window-gun-3.png designer-window-ksp.png designer-window-mockup-2.png
 designer-window-mockup-ready-made.png designer-window-mockup.html designer-window-mockup.png designer-windows-4.png designer-windows-5.png
-tank-window-mockup.html tank-designer/scope.md qa-turret-faults.jpg qa-turrets-in-ksp.jpg
+tank-window-mockup.html tank-designer/scope.md front-page_preview.jpg qa-turret-faults.jpg qa-turrets-in-ksp.jpg
 cockpit-kerbals_preview.jpg explosions-preview.jpg explosions-preview.mp4 jet-cockpits_preview.jpg r1820_match-dauntless_preview.jpg
 uniform_raf_preview.jpg uniforms_all_preview.jpg gun-window_categories_preview.jpg koi-1950s-jets_preview.jpg g4m_preview.jpg
 window-looks_preview.jpg b17g_chin-spot.jpg bomber_mosquito.jpg early_radials_over_drawings.jpg lancaster_turret-spot.jpg
