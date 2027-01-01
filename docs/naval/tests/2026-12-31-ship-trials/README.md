@@ -9,3 +9,13 @@ The `*_report.json` files are the test plugin's own reports; the pictures are cu
 | Stability | passed, 2 of 2: metacentric height within 0.01 m of her shape's; lean in the turn within 0.3 degrees of the simulation |
 | Hangar | failed: the parked Spitfire slid 30.2 m while the ship worked up to 16.1 m/s, so going below was not reached |
 | Fire | failed: two dropped bombs did not burst (the test's fault), the two on deck counted as 1 kg of TNT |
+
+## Second run of hangar and fire, 11:22 to 11:35 PM Pacific, commit 06cbf94
+The ship is still the one of 1bccc11 (no lashings); only the tests were corrected.
+
+| Trial | Result |
+|---|---|
+| Hangar | failed: slid 30.23 m again, then taken below and brought back in a turn with 5.9 degrees of list; all as it was but one damaged engine, which came back repaired. The count of craft was spoiled by asteroids that KSP found meanwhile (the test's fault) |
+| Fire | failed on the last bomb only: all five bombs known by name and kind and counted once, fire took 4,100 hit points in two minutes, burnt out, still there 90 s later; the bomb on the wreck then destroyed the part |
+
+Both causes are corrected in 5551885.
