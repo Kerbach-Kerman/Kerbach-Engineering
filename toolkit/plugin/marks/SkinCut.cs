@@ -8,7 +8,8 @@ namespace KerbachEngineering.Marks
     /// <summary>One mark's own triangles, in the axes of the mesh it lies on.</summary>
     public class Patch
     {
-        public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(); public readonly List<int> t = new List<int>();
+        /// <summary>up: a metre out of the skin, for marks that lie on other marks.</summary>
+        public readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(), up = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(); public readonly List<int> t = new List<int>();
     }
 
     /// <summary>A mesh kept ready for hits: copies of its lists, and a box round every triangle.</summary>
@@ -76,7 +77,7 @@ namespace KerbachEngineering.Marks
                 if (one.Count < 3) continue; int s = o.v.Count; if (o.t.Count > 3 * Most) return null;
                 foreach (Corner p in one)
                 {
-                    Vector3 w = p.n.normalized; o.v.Add(back.MultiplyPoint3x4(at + p.v + w * Lift)); o.n.Add(Turned(ref world, w).normalized);
+                    Vector3 w = p.n.normalized; o.v.Add(back.MultiplyPoint3x4(at + p.v + w * Lift)); o.up.Add(back.MultiplyVector(w)); o.n.Add(Turned(ref world, w).normalized);
                     o.uv.Add(new Vector2(uv.x + uv.width * (p.a / size + .5f), uv.y + uv.height * (p.b / size + .5f)));
                 }
                 for (int k = 2; k < one.Count; k++) { o.t.Add(s); o.t.Add(s + k - 1); o.t.Add(s + k); }
@@ -106,7 +107,7 @@ namespace KerbachEngineering.Marks
         public static Patch Flat(Matrix4x4 back, Matrix4x4 world, Vector3 at, Vector3 normal, Vector3 top, float size, Rect uv)
         {
             Vector3 right = Vector3.Cross(top, normal).normalized * size / 2, up = Vector3.Cross(normal, right.normalized) * size / 2; var o = new Patch(); at += normal * Lift; Vector3 n = Turned(ref world, normal).normalized;
-            foreach (Vector2 c in new[] { new Vector2(-1, -1), new Vector2(-1, 1), new Vector2(1, 1), new Vector2(1, -1) }) { o.v.Add(back.MultiplyPoint3x4(at + right * c.x + up * c.y)); o.n.Add(n); o.uv.Add(new Vector2(uv.x + uv.width * (c.x + 1) / 2, uv.y + uv.height * (c.y + 1) / 2)); }
+            foreach (Vector2 c in new[] { new Vector2(-1, -1), new Vector2(-1, 1), new Vector2(1, 1), new Vector2(1, -1) }) { o.v.Add(back.MultiplyPoint3x4(at + right * c.x + up * c.y)); o.up.Add(back.MultiplyVector(normal)); o.n.Add(n); o.uv.Add(new Vector2(uv.x + uv.width * (c.x + 1) / 2, uv.y + uv.height * (c.y + 1) / 2)); }
             o.t.AddRange(Mirrored(ref world) ? new[] { 0, 1, 2, 0, 2, 3 } : new[] { 0, 2, 1, 0, 3, 2 }); return o;
         }
     }
