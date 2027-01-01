@@ -398,7 +398,7 @@ namespace KerbachQA
             foreach (PartResource r in air.parts.SelectMany(p => p.Resources.Cast<PartResource>())) if (r.resourceName != "ElectricCharge") r.amount = Math.Floor(r.amount * .67);
             PartModule hurt = air.parts.Where(p => p != air.rootPart).Select(p => Reach.Module(p, "HitpointTracker")).FirstOrDefault(m => m != null); if (hurt != null) Reach.Set(hurt, "Hitpoints", Number(hurt, "Hitpoints") * .6f); else result.Notes.Add("test: no part with hit points, so damage was not tried");
             yield return Onto(air, ship, top, length * .1f, .15f, Vector3.zero, alive); yield return Stay(air, ship, top, count, 15, "parked, ship at rest", .5f, result, alive); if (result.Problems.Count > 0) yield break;
-            var before = (List<string>)Reach.Call(hangar, "Tally", air); float tons = (float)air.GetTotalMass(); int vessels = FlightGlobals.Vessels.Count;
+            var before = (List<string>)Reach.Call(hangar, "Tally", air); float tons = (float)air.GetTotalMass(); int vessels = FlightGlobals.VesselsLoaded.Count;      // only those nearby: KSP finds new asteroids while the test runs
             result.Notes.Add(string.Format("aircraft {0}: {1:0.00} t, {2} parts, crew {3}, {4} figures compared", air.GetName(), tons, count, string.Join(", ", air.GetVesselCrew().Select(c => c.name).ToArray()), before.Count));
 
             // she gets under way with it parked; then it goes below and comes back while she turns hard and leans
@@ -412,7 +412,7 @@ namespace KerbachQA
                 if (!(bool)Reach.Call(hangar, "Take", air)) { result.Fail(what + ": not taken below: " + Reach.Get(hangar, "Problem")); yield break; }
                 if (round == 1) Reach.Set(ship, "steer", 1f);
                 yield return Wait(v, round == 1 ? 45 : 5, what, result, alive); if (result.Problems.Count > 0) yield break;
-                if (air != null && air.state != Vessel.State.DEAD) result.Fail(what + ": the aircraft is still in the world"); if (FlightGlobals.Vessels.Count >= vessels) result.Fail(what + ": " + FlightGlobals.Vessels.Count + " craft in the world, one less than " + vessels + " expected");
+                if (air != null && air.state != Vessel.State.DEAD) result.Fail(what + ": the aircraft is still in the world"); if (FlightGlobals.VesselsLoaded.Count >= vessels) result.Fail(what + ": " + FlightGlobals.VesselsLoaded.Count + " craft nearby, one less than " + vessels + " expected");
                 if (Mathf.Abs((float)v.GetTotalMass() - ship0 - tons) > .5f) result.Fail(string.Format("{0}: the ship weighs {1:0.00} t more, not {2:0.00}", what, v.GetTotalMass() - ship0, tons));
                 foreach (string name in crew.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { ProtoCrewMember c = HighLogic.CurrentGame.CrewRoster[name]; if (c == null || c.rosterStatus != ProtoCrewMember.RosterStatus.Assigned) result.Fail(what + ": below deck " + name + " counts as " + (c == null ? "gone" : c.rosterStatus.ToString())); }
                 float list = Number(ship, "List"); var got = new List<Vessel>(); yield return Back(ship, hangar, before, tons, what, slide, got, result, alive); if (slid > .3f) late.Add(what + ": lashed, it slid " + slid.ToString("0.00") + " m"); if (got.Count == 0 || result.Problems.Count > 0) { yield return FlightTests.Screen(report, result, "ship_stowing"); yield break; }
