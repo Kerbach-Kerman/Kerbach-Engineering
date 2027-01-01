@@ -27,8 +27,9 @@ namespace KerbachEngineering.Design
         static Vector3 V(float x, float y, float z) { return new Vector3(x, y, z); }
 
         public static ShipModel Build(ShipDesign d) { return new ShipBuilder(d, d.Figures()).All(); }
-        public static ShipModel Build(ShipDesign d, ShipFigures r) { return new ShipBuilder(d, r).All(); }
-        ShipBuilder(ShipDesign d, ShipFigures r) { this.d = d; this.r = r; }
+        /// <summary>armed: with plain shapes of the guns on their places; they don't fire.</summary>
+        public static ShipModel Build(ShipDesign d, ShipFigures r, bool armed = false) { return new ShipBuilder(d, r) { armed = armed }.All(); }
+        bool armed; ShipBuilder(ShipDesign d, ShipFigures r) { this.d = d; this.r = r; }
 
         // ---- faces
         MeshKit Kit(string skin) { MeshKit k; if (!kits.TryGetValue(skin, out k)) kits[skin] = k = new MeshKit(); return k; }
@@ -68,7 +69,7 @@ namespace KerbachEngineering.Design
         ShipModel All()
         {
             m.form = f = new HullForm(d, r); fd = m.deck = F(d.hgt); half = F(r.fl) / 2; wide = F(d.fw) / 2; mid = -F(r.cut) / 2; floor = f.top; bow = f.End(f.top, true); stern = -f.End(f.top, false); body = d.ang > 0 ? Mathf.Min(F(d.bwl) * 1.05f, F(d.fw)) : F(d.fw);
-            Hull(); Hangar(); Deck(); Island(); Guns(); Stern(); Solids();
+            Hull(); Hangar(); Deck(); Island(); Guns(); if (armed) foreach (GunPlace g in m.guns) Gun(g); Stern(); Solids();
             foreach (var k in kits) { PartMesh q = k.Value.Ready(0, false, 32).paint; if (q != null && q.triangles.Count > 0) m.skins[k.Key] = q; } return m;
         }
 
@@ -211,6 +212,29 @@ namespace KerbachEngineering.Design
             for (int i = 0; i < d.bi; i++) { int way = i % 2 == 1 ? -1 : 1, k = i / 2; float foot = fd + (k > 0 ? 0 : 3.5f * q0), x = Edge - Way * (F(r.ring) * .6f + 1), z = Ix + way * (Il / 2 + 8 * q0 + k * 14 * q0); Prism("house", Oval(x, z, F(r.ring), F(r.ring), 20, 2), fd - .5f, foot + .05f, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(x, foot, z), way = way > 0 ? 0 : 180 }); }
             for (int i = 0; i < d.bs; i++) { int s = i % 2 == 1 ? 1 : -1; float z = -f.L / 2 * .35f - i / 2 * 11 * q0, y = Mathf.Max(f.T + 1, f.top - 1); m.guns.Add(new GunPlace { kind = "big", barrels = 1, at = V(s * f.Half(z, y), y, z), way = s * 90 }); }
         }
+        // ahead, to its right and up of a gun that looks its own way
+        void Gun(GunPlace g)
+        {
+            float w = g.way * Mathf.Deg2Rad, s = Mathf.Sin(w), c = Mathf.Cos(w), q = F(d.hc) / 127; Func<float, float, float, Vector3> p = (a, b, up) => V(g.at.x + s * a + c * b, g.at.y + up, g.at.z + c * a - s * b);
+            Action<string, float, float, float, float, float, float> box = (skin, a0, a1, b0, b1, y0, y1) => Prism(skin, new[] { p(a0, b0, 0), p(a0, b1, 0), p(a1, b1, 0), p(a1, b0, 0) }.Select(v => new Vector2(v.x, v.z)).ToArray(), g.at.y + y0, g.at.y + y1);
+            Action<float, float, float> post = (r, y0, y1) => Prism("house", Oval(g.at.x, g.at.z, r * 2, r * 2, 14, 2), g.at.y + y0, g.at.y + y1);
+            if (g.kind == "twin") { post(2 * q, 0, .4f); box("house", -2.4f * q, 2.3f * q, -2.1f * q, 2.1f * q, .3f, 3 * q); foreach (float b in new[] { -.45f, .45f }) Bar("steel", p(2 * q, b * q, 1.9f * q), p(6 * q, b * q, 2.4f * q), .26f * q, 8); }
+            else if (g.kind == "single") { post(.9f * q, 0, 1.2f * q); box("steel", -q, .9f * q, -q, q, 1.1f * q, 2 * q); Bar("steel", p(-q, 0, 1.7f * q), p(4.2f * q, 0, 2.3f * q), .3f * q, 8); }
+            else if (g.kind == "big")
+            {
+                q = F(d.bc) / 203; float wide = new[] { 0, 2.1f, 3.1f, 4.1f }[g.barrels]; post(2.5f * q, 0, .5f * q); box("house", -5 * q, 3.6f * q, -wide * q, wide * q, .4f * q, 3.6f * q);
+                for (int i = 0; i < g.barrels; i++) { float b = (i - (g.barrels - 1) / 2f) * (g.barrels == 2 ? 2 : 1.6f) * q; Bar("steel", p(3 * q, b, 2.3f * q), p(13.5f * q, b, 3 * q), .55f * q, 10, .36f * q); }
+            }
+            else
+            {
+                bool four = g.kind == "forty"; for (int i = 0; i < g.count; i++)
+                {
+                    float b = (i - (g.count - 1) / 2f) * (four ? 2.9f : 1.5f); if (!four) { Bar("house", p(0, b, 0), p(0, b, 1.1f), .3f, 4); Bar("steel", p(-.4f, b, 1.1f), p(1.3f, b, 1.5f), .1f, 4); continue; }
+                    Bar("house", p(0, b, 0), p(0, b, .9f), 1.6f, 8); box("steel", -.7f, .5f, b - 1, b + 1, .9f, 1.5f); foreach (float e in new[] { -.7f, -.45f, .45f, .7f }) Bar("steel", p(.4f, b + e, 1.3f), p(2.6f, b + e, 1.9f), .1f, 4);
+                }
+            }
+        }
+
         // a sponson: floor, a low wall round it, and a bracket down to the hull
         void Tub(float x, float y, float z, float w, float l, int s, float edge)
         {
@@ -218,10 +242,12 @@ namespace KerbachEngineering.Design
             float inner = Mathf.Min(edge - 1, F(d.bwl) * .485f - .5f); foreach (float e in new[] { -.3f, .3f }) { Vector3 a = V(x + s * w * .2f, y - .3f, z + e * l), b = V(s * inner, y - .3f, z + e * l), c = V(s * inner, y - 3.2f, z + e * l); Vector3 t = V(0, 0, .12f); Face("house", t, a + t, b + t, c + t); Face("house", -t, a - t, b - t, c - t); Face("house", V(s, -1, 0), a + t, a - t, c - t, c + t); }
         }
 
+        /// <summary>Metres across one propeller. Real ones of large ships: about 4.5 to 6.5.</summary>
+        public static float Screw(ShipDesign d, ShipFigures r) { return Mathf.Clamp(1.15f * Mathf.Pow(F(d.shp) / d.shafts, .135f), 2.2f, F(r.T) * .62f); }
+
         void Stern()
         {
-            // real screws of large ships: about 4.5 to 6.5 m across
-            float size = Mathf.Clamp(1.15f * Mathf.Pow(F(d.shp) / d.shafts, .135f), 2.2f, F(r.T) * .62f); float[] xs = d.shafts == 1 ? new[] { 0f } : d.shafts == 2 ? new[] { -.2f, .2f } : d.shafts == 3 ? new[] { -.24f, 0, .24f } : new[] { -.31f, -.13f, .13f, .31f };
+            float size = Screw(d, r); float[] xs = d.shafts == 1 ? new[] { 0f } : d.shafts == 2 ? new[] { -.2f, .2f } : d.shafts == 3 ? new[] { -.24f, 0, .24f } : new[] { -.31f, -.13f, .13f, .31f };
             foreach (float a in xs)
             {
                 float x = a * f.B, z = -f.L * (Mathf.Abs(a) > .25f ? .385f : Mathf.Abs(a) < .01f ? .445f : .42f), y = size * .5f + .3f, root = z + f.L * .05f; while (root < 0 && f.Half(root, y) < Mathf.Abs(x) + .3f) root += 1; Vector3 p = V(x, y, z); m.screws.Add(p); Bar("steel", p, V(x, y + .25f, root + 2), .65f, 8); Bar("bronze", V(x, y, z - .7f), V(x, y, z + .5f), .95f, 10, 1.1f);
