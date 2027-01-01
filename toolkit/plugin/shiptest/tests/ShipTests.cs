@@ -73,7 +73,7 @@ public static class ShipTests
         foreach (string set in (Environment.GetEnvironmentVariable("SET") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) typeof(WaterFigures).GetField(set.Split('=')[0]).SetValue(null, float.Parse(set.Split('=')[1], CultureInfo.InvariantCulture));      // SET=SideDrag=.5 tries other figures
         foreach (string end in new[] { "essex", "wide" }) if (a[0].EndsWith(end)) { size = end; load = Load.All[end == "wide" ? 1 : 0]; a[0] = a[0].Replace(end, ""); }
         if (a[0].EndsWith("330")) { big = true; size = "330"; a[0] = a[0].Replace("330", ""); }
-        float keel; ShipForm f; Sea s;
+        float keel; ShipForm f; Sea s; int named = 0, compared = 0;
         switch (a[0])
         {
             case "form":
@@ -113,6 +113,28 @@ public static class ShipTests
                 float leans = s.lists.Skip(450).Take(150).Average(), by = shifted / f.weight / Mathf.Sin(leans * Mathf.Deg2Rad); var roll = s.lists.Skip(600).ToList(); var cross = Enumerable.Range(1, roll.Count - 1).Where(i => roll[i - 1] * roll[i] < 0).ToList();
                 float period = cross.Count < 2 ? 0 : 2 * .2f * (cross[1] - cross[0]), formula = 2 * Mathf.PI * f.beam * .4f * Mathf.Sqrt(1.2f / (9.81f * over));
                 Check(Mathf.Abs(by - over) < .1f && Mathf.Abs(by - load.steady) < .2f && Mathf.Abs(period / formula - 1) < .25f, string.Format("{0}: {1:0} t x m lean her {2:0.00} degrees, so the metacentric height is {3:0.00} m (shape {4:0.00}, window {5:0.00}); rolls in {6:0} s, by the formula {7:0}", load.name, shifted, leans, by, over, load.steady, period, formula));
+                break;
+            case "fire":
+                // every bomb of the mod: weight and charge as in its .cfg (read by run.sh)
+                foreach (string row in (Environment.GetEnvironmentVariable("BOMBS") ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string[] w3 = row.Split(','); float tnt = float.Parse(w3[2], CultureInfo.InvariantCulture), kg = float.Parse(w3[1], CultureInfo.InvariantCulture) * 1000; bool steel = w3[0].EndsWith("type99") || w3[0].EndsWith("fritzx"), says = Bomb.Kind(0, tnt, kg) == BombKind.ArmorPiercing;
+                    if (says != steel) Check(false, w3[0] + ": charge " + (tnt / kg).ToString("0.00") + " of its weight, taken for " + (says ? "armor-piercing" : "high-explosive"));
+                    named++;
+                }
+                Check(named >= 20, named + " bombs of the mod told apart by weight: Type 99 and Fritz X pierce armor, the others don't");
+                Check(Bomb.Kind(120, 200, 500) == BombKind.ArmorPiercing && Bomb.Kind(45, 20, 500) == BombKind.HighExplosive && Bomb.Kind(0, 200, 0) == BombKind.HighExplosive, "what a bomb says of itself counts more than its weight; an unknown one is high-explosive");
+                // the window's own figures for its Essex (tests/window_fire.js): minutes | fire | hit points | share of 52 aircraft lost
+                Func<BombKind, float, BombHit> falls = (kind, along) => Bomb.Strike(kind, 0, kind == BombKind.ArmorPiercing ? 70 : 220, 0, 64, 38, along > -107 && along < 92, along > -70 && along < 20, Mathf.Abs(along) < 75, true, false);
+                foreach (string row in (Environment.GetEnvironmentVariable("WINDOW") ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    string[] c = row.Split(':'); var b = new Blaze(); foreach (char one in c[0]) b.Hit(falls(one == 'A' ? BombKind.ArmorPiercing : BombKind.HighExplosive, 0)); float now = 0, offFire = 0, offLeft = 0; string told = ""; compared++;
+                    foreach (string point in c[1].Split(' ')) { float[] q = point.Split('/').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray(); while (now < q[0] - .01f) { b.Step(.1f, 1); now += .1f; } offFire = Mathf.Max(offFire, Mathf.Abs(b.fire - q[1])); offLeft = Mathf.Max(offLeft, Mathf.Abs(b.left - q[2]) / b.full); told = string.Format("{0:0} hit points left after {1:0} minutes, the window {2:0}", b.left, q[0], q[2]); }
+                    Check(offFire < .03f && offLeft < .02f, string.Format("{0} ({1}): {2}; the fire differs by at most {3:0.000}", c[0].Replace("H", "high-explosive ").Replace("A", "armor-piercing ").Trim(), falls(c[0][0] == 'A' ? BombKind.ArmorPiercing : BombKind.HighExplosive, 0).where, told, offFire));
+                }
+                Check(compared == 4, compared + " fires compared with the window");
+                f = Form(out keel); Check(Mathf.Abs(f.Away(new Vector3(-8, 30, -22.2f), 21.6f) - .6f) < .01f && f.Away(new Vector3(0, 0, -18), 21.6f) == 0 && f.Away(new Vector3(30, 0, -22), 21.6f) > 14 && Mathf.Abs(f.Away(new Vector3(0, 0, -61.6f), 21.6f) - 40) < .01f, "a bomb on the flight deck or in the hangar counts as a hit, one in the sea beside her does not");
+                var doomed = new Blaze { left = 900, fire = 1 }; float lasts = 0; while (!doomed.BurntOut && lasts < 600) { doomed.Step(.1f, 0); lasts += .1f; } Check(doomed.BurntOut && doomed.left == 0 && lasts > 3 && lasts < 20, "with 900 hit points and a full fire she is burnt out after " + lasts.ToString("0") + " minutes, and never below nothing");
                 break;
             case "stow":
                 // a tail-wheel aircraft that stands across the deck of a leaning ship, nose up 11 degrees: written down, read back in a country that writes 1,5, and put elsewhere, nose ahead

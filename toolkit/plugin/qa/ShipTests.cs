@@ -452,6 +452,69 @@ namespace KerbachQA
             yield return Stay(air, ship, Number(ship, "deck"), count, 20, what + ", parked", 1, result, alive); if (air != null && air.state != Vessel.State.DEAD) got.Add(air);
         }
 
+        // ---- bombs and fire
+
+        // type = ship burning.  on, out as above; bomb = part | metres ahead of her middle | metres over the flight deck | armor-piercing or high-explosive. Higher than 2 m it hangs there and is dropped, lower it is made when its turn comes and set off: a blast would take all others with it.
+        // Each must be recognized and take hit points; then the fire takes them bit by bit, BDArmory's bar follows, and at no hit points the part is still there, without engines. One last bomb hits the wreck.
+        public static IEnumerator Burning(ConfigNode node, Report.Result result, Report report, Action alive)
+        {
+            int errors = report.ErrorCount; var bombs = node.GetValues("bomb").Select(l => l.Split('|').Select(w => w.Trim()).ToArray()).ToList(); const float Aside = -8;
+            PartModule plain = Reach.Module(Named(node.GetValue("on")).partPrefab, Module); float keel = Number(plain, "keel"), deck = Number(plain, "deck");
+            yield return Launch(node, Path.Combine(report.Folder, "ship_burning.craft"), craft =>
+            {
+                foreach (string[] b in bombs) if (Figure(b[2]) >= 2) Tests.Hang(craft, Named(b[0]), new Vector3(Aside, Figure(b[1]), keel - deck - Figure(b[2])), Quaternion.identity, null, null);
+            }, result, report, alive);
+            if (result.Problems.Count > 0) yield break;
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), fire = Reach.Module(ship.part, "KerbachTestFire"); Transform f = Frame(ship); if (fire == null) { result.Fail("the ship has no KerbachTestFire"); yield break; }
+            yield return Wait(v, 15, "afloat", result, alive); if (result.Problems.Count > 0) yield break; var bursts = (IList)Reach.Get(fire, "Bursts"); var strikes = (IList)Reach.Get(ship, "Strikes");
+            result.Notes.Add(string.Format("{0:0} hit points of her own; BDArmory's bar shows {1:0.0} %", Number(fire, "Left"), Number(fire, "BarShows") * 100)); string[] wreck = bombs[bombs.Count - 1];
+
+            foreach (string[] b in bombs)
+            {
+                string what = string.Join(" ", b); float y = Figure(b[1]), high = Figure(b[2]); int before = bursts.Count, struck = strikes.Count; float left = Number(fire, "Left");
+                if (b == wreck)
+                {
+                    // first the fire: an hour of its time, then nearly nothing left and all ablaze
+                    if (Number(fire, "Fire") <= 0) result.Fail("after the bombs nothing burns"); string track = ""; float last = Number(fire, "Left"), off = 0;
+                    for (int i = 0; i <= 4; i++)
+                    {
+                        float now = Number(fire, "Left"); track += string.Format("{0}{1} s: fire {2:0.00}, {3:0} hit points", i == 0 ? "" : " | ", i * 30, Number(fire, "Fire"), now); if (i > 0 && now >= last && Number(fire, "Fire") > 0) result.Fail("the fire takes no hit points"); last = now;
+                        if (i < 4) for (float from = Time.time; Time.time - from < 30;) { alive(); if (Lost(v, "burning", result)) yield break; off = Mathf.Max(off, Mathf.Abs(Number(fire, "BarShows") - Number(fire, "Share"))); yield return new WaitForFixedUpdate(); }
+                    }
+                    result.Notes.Add("burning: " + track + string.Format("; BDArmory's bar was off by at most {0:0.00} %", off * 100)); if (off > .005f) result.Fail("BDArmory's hit points do not follow the ship's"); yield return FlightTests.Screen(report, result, "ship_burning"); report.Write();
+                    Reach.Set(ship, "throttle", 1f); Reach.Call(fire, "Try", 900f, 1f); float began = Time.time; while (!(bool)Reach.Get(fire, "BurntOut") && Time.time - began < 120) { alive(); if (Lost(v, "burning out", result)) yield break; yield return new WaitForFixedUpdate(); }
+                    if (!(bool)Reach.Get(fire, "BurntOut")) { result.Fail("not burnt out after 120 s"); yield break; }
+                    began = Time.time - began; yield return Wait(v, 90, "burnt out", result, alive); if (result.Problems.Count > 0) yield break;
+                    result.Notes.Add(string.Format("burnt out {0:0} s after only 900 hit points were left; 90 s later the part is still there, BDArmory shows {1:0.0} %, engines at {2:0} %", began, Number(fire, "BarShows") * 100, Number(ship, "EnginesAt") * 100));
+                    if ((bool)Reach.Get(ship, "Power") || Number(ship, "EnginesAt") > .05f) result.Fail("burnt out, but the engines still run"); before = bursts.Count; struck = strikes.Count; left = 0;
+                }
+                Vector3 spot = new Vector3(Aside, y, -(deck + high)); Part bomb;
+                if (high >= 2) bomb = v.parts.Where(p => p != ship.part && p.partInfo == Named(b[0])).OrderBy(p => Vector3.Distance(p.transform.position, f.TransformPoint(spot))).FirstOrDefault();
+                else
+                {
+                    string file = Path.Combine(report.Folder, "bomb.craft"); Tests.OnePartCraft(Named(b[0]), Quaternion.identity).Save(file); var all = new List<Vessel> { v };
+                    yield return Crowd.Bring(file, v.latitude, v.longitude, 150, all, result, alive); if (Lost(v, what, result) || all.Count < 2) yield break; Vessel one = all[1]; bomb = one.rootPart;
+                    for (int i = 0; i < 5 && one != null; i++) { one.IgnoreGForces(20); one.SetPosition(f.TransformPoint(spot)); one.SetWorldVelocity((Vector3d)ship.part.rb.GetPointVelocity(f.TransformPoint(spot))); yield return new WaitForFixedUpdate(); }
+                    before = bursts.Count; struck = strikes.Count; if (b != wreck) left = Number(fire, "Left");
+                }
+                PartModule warhead = bomb == null ? null : Reach.Module(bomb, "BDExplosivePart");
+                if (warhead == null) { result.Fail(what + ": test: no such bomb, or one without BDExplosivePart"); continue; }
+                if (high < 2)
+                {
+                    Reach.Set(warhead, "Armed", true); string set = new[] { "DetonateIfPossible", "Detonate", "DetonateEvent" }.FirstOrDefault(n => warhead.GetType().GetMethod(n, Type.EmptyTypes) != null);
+                    if (set == null) { result.Fail(what + ": test: BDExplosivePart has none of the methods this test knows"); yield break; } Reach.Call(warhead, set);
+                }
+                else { PartModule launcher = Reach.Module(bomb, "MissileLauncher"); if (launcher == null) { result.Fail(what + ": test: no MissileLauncher"); continue; } Reach.Call(launcher, "FireMissile"); }
+                for (float from = Time.time; Time.time - from < (high < 2 ? 4 : 12);) { alive(); if (Lost(v, what, result)) yield break; yield return new WaitForFixedUpdate(); }
+                if (bursts.Count == before) { result.Fail(what + ": no bomb burst on her; BDArmory reported " + (strikes.Count - struck) + " explosions" + (bomb == null ? "" : ", the bomb is still there")); continue; }
+                for (int i = before; i < bursts.Count; i++) { object s = bursts[i]; result.Notes.Add(string.Format("{0}: {1}, {2}, known by {3}; {4:0} kg with {5:0} kg TNT, bursts in the {6} {7:0} m ahead, takes {8:0} hit points, fire {9:0.00}", what, Reach.Get(s, "Name"), Reach.Get(s, "Kind"), Reach.Get(s, "From"), Number(s, "Kilograms"), Number(s, "Tnt"), Reach.Get(s, "Where"), Number(s, "Along"), Number(s, "HitPoints"), Number(s, "Fire"))); }
+                object first = bursts[before]; if ((string)Reach.Get(first, "Kind") != b[3]) result.Fail(what + ": taken for " + Reach.Get(first, "Kind")); if ((string)Reach.Get(first, "Name") == "unknown") result.Fail(what + ": the bomb was not recognized"); if (bursts.Count - before > 1) result.Fail(what + ": counted " + (bursts.Count - before) + " times");
+                if (b != wreck && Number(fire, "Left") >= left) result.Fail(what + ": took no hit points"); if (Mathf.Abs(Number(fire, "BarShows") - Number(fire, "Share")) > .005f) result.Fail(what + string.Format(": BDArmory shows {0:0.0} %, the ship has {1:0.0} %", Number(fire, "BarShows") * 100, Number(fire, "Share") * 100)); report.Write();
+            }
+            yield return FlightTests.Screen(report, result, "ship_burnt_out"); Tests.LogProblems(report, errors, result);
+        }
+        static float Figure(string s) { return float.Parse(s, CultureInfo.InvariantCulture); }
+
         // ---- hits and sinking
 
         // type = ship hits.  on, out as above; charge = part with BDArmory's warhead | port or starboard | metres ahead of her middle | metres over the keel, each set off in turn;
