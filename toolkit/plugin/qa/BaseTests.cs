@@ -151,7 +151,8 @@ namespace KerbachQA
             Photo.Screen(Path.Combine(report.Folder, "bases_hangar.jpg"));
             result.Pictures.Add("bases_hangar.jpg");
 
-            if (ours != null) Reach.Call(ours, "MouseInput_Launch"); else EditorLogic.fetch.launchVessel(Runway);
+            bool pressed = ours != null;                                            // the button is gone after the change of scene, and then equals null
+            if (pressed) Reach.Call(ours, "MouseInput_Launch"); else EditorLogic.fetch.launchVessel(Runway);
             for (float from = Time.realtimeSinceStartup; !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null || FlightGlobals.ActiveVessel.packed;)
             {
                 if (Time.realtimeSinceStartup - from > 90) { result.Fail("no launch within 90 s of the button, scene " + HighLogic.LoadedScene); yield break; }
@@ -160,7 +161,7 @@ namespace KerbachQA
             yield return Wait(5, alive);
             Vessel v = FlightGlobals.ActiveVessel;
             Vector3 at = Root(Runway).InverseTransformPoint(v.transform.position);
-            result.Notes.Add(string.Format("launched with {0}: {1} of {2} parts, from {3}, {4:0.0} m beside the runway's middle, {5:0} m from its west end", ours != null ? "the list's own button" : "a call of ours", v.parts.Count, count, v.launchedFrom, at.x, at.z + 300));
+            result.Notes.Add(string.Format("launched with {0}: {1} of {2} parts, from {3}, {4:0.0} m beside the runway's middle, {5:0} m from its west end", pressed ? "the list's own button" : "a call of ours", v.parts.Count, count, v.launchedFrom, at.x, at.z + 300));
             if (v.parts.Count != count) result.Fail((count - v.parts.Count) + " parts lost at the launch");
             if (Mathf.Abs(at.x) > 3 || Mathf.Abs(at.z + 280) > 10) result.Fail("the craft is not at the start of our runway");
             yield return FlightTests.Screen(report, result, "bases_launched");

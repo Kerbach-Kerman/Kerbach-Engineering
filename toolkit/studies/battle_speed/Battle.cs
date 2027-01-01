@@ -47,30 +47,33 @@ namespace KerbachEngineering
         static readonly Answers<ModuleWeapon, Clear> own = new Answers<ModuleWeapon, Clear>();
         static bool patched, failed;
         static int every = 1;
-        static long step;
+        static long step, idle;
 
         public static string Told()
         {
-            return string.Format("patched {0}, every {1} steps; asked again / answered from before: looking {2} / {3}, friends {4} / {5}, own craft {6} / {7}",
-                patched, every, looks.Anew, looks.Again, friends.Anew, friends.Again, own.Anew, own.Again);
+            return string.Format("patched {0}, every {1} steps; asked again / answered from before: looking {2} / {3}, friends {4} / {5} and not asked {8} (gun not on target), own craft {6} / {7}",
+                patched, every, looks.Anew, looks.Again, friends.Anew, friends.Again, own.Anew, own.Again, idle);
         }
 
         void Start()
         {
             Forget();
             if (!patched && !failed) Patch();
-            GameEvents.OnGameSettingsApplied.Add(Forget);
+            GameEvents.OnGameSettingsApplied.Add(Applied);
         }
 
         void OnDestroy()
         {
-            GameEvents.OnGameSettingsApplied.Remove(Forget);
+            GameEvents.OnGameSettingsApplied.Remove(Applied);
             Forget();
         }
 
+        // not static: KSP's events fail with a method that belongs to no object
+        void Applied() { Forget(); }
+
         static void Forget()
         {
-            looks.Clear(); friends.Clear(); own.Clear();
+            looks.Clear(); friends.Clear(); own.Clear(); idle = 0;
             every = Wanted();
         }
 
@@ -162,6 +165,8 @@ namespace KerbachEngineering
         {
             __state = true;
             bool last;
+            // BDArmory asks for friends first and for the aim afterwards. A gun that isn't on its target won't fire, whoever is in the way.
+            if (every > 1 && __instance.targetCosAngle < __instance.targetAdjustedMaxCosAngle) { __result = true; __state = false; idle++; return false; }
             if (every <= 1 || !friends.Find(__instance, step, every, out last) || Flown(__instance)) return true;
             __result = last;
             __state = false;
