@@ -1,6 +1,6 @@
 # Naval assets: starter brief
 
-For anyone starting on ships, and their Claude. It covers naval work only; for every other kind of part start with `toolkit/README.md` and the skill `kerbach-build-part`. The mod's rules, decisions and lessons are in `docs/PRIMER.md`. Where ships stand in the whole mod is in `docs/PLAN.md` (draft).
+For anyone starting on ships, and their Claude. It covers naval work only; for every other kind of part start with `toolkit/README.md` and the skill `kerbach-build-part`. The mod's rules, decisions and lessons are in `docs/PRIMER.md`. Where ships stand in the whole mod is in `docs/PLAN.md`.
 
 Nothing naval is built yet except seaplane floats and small boat hulls. What comes first, how large ships get and how they should sink was decided on 31 December 2026, see below.
 

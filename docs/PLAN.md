@@ -2,7 +2,7 @@
 
 State: 31 December 2026
 
-> **Draft.** This is a proposal. Nothing in it is approved for building until the mod's owner says so. Only the points listed as settled under "Decisions for the owner" are decided.
+> The mod's owner settled the main questions on 31 December 2026; they are listed under "Decisions by the owner". Whatever is called a proposal here can still change. Each step gets a short scope, agreed with the owner, before it is built.
 
 ## The plan in short
 
@@ -31,7 +31,7 @@ Three steps wait for another lane: the fort needs emplacements, the naval base n
 
 **Kerbach Engineering (KE)** is the parts mod this plan is about. It adds real military machines from the First World War to the early 1950s to KSP 1.12.5, and uses BDArmory Plus for shooting and for the computer pilots.
 
-**Kerbals of Iron (KoI)** is a second mod that makes a strategy game out of KSP. The player leads a fictional country, researches equipment step by step from the First World War to the 1950s, designs units from KE's parts and sends them into battles in KSP. The computer drives and flies the units. KoI is in early development and paused until KE is feature ready. It starts with land and air, and ships are to follow.
+**Kerbals of Iron (KoI)** is a second mod that makes a strategy game out of KSP. The player leads a fictional country, researches equipment step by step from the First World War to the 1950s, designs units from KE's parts and sends them into battles in KSP. The computer drives and flies the units. KoI is in early development and paused until KE is feature complete, which means that stages 2 to 5 are finished and the mixed battle of stage 6 runs. It starts with land and air, and ships are to follow.
 
 ### What KoI needs from everything built in KE
 
@@ -122,9 +122,9 @@ Sizes are rough guesses: S is one job, M two to four jobs, L five or more. A job
 First come the open checks: a new drive with the other four tank presets, and a person's look at the tanks, hit marks and floats. Then two shared jobs, both S:
 
 - **Water code in a plugin of its own**, so that floats and ships can both use it.
-- **Agreed role words** for KoI: `ke_ship` is decided. `ke_tank`, `ke_vehicle` and `ke_base` are proposed.
+- **Agreed role words** for KoI: `ke_ship`, `ke_tank`, `ke_vehicle` and `ke_base`. The scripts have to learn them.
 
-Then six trials with crude shapes, each S:
+Then six trials with crude shapes, each S, except the buildings, which are M:
 
 | Trial | Passes when | If it fails |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ Then six trials with crude shapes, each S:
 | Ship propulsion | Real power gives a real ship's speed within 10 % | Speed is set from a table of real ships |
 | Diving | A hull dives, holds its depth, and BDArmory's pilot steers it | Submarines fight at the surface and at one fixed depth |
 | Firing over hills | A howitzer hits within 100 m at 10 km, out of sight of the target | Guns fire only at what they see |
-| Buildings | One building of our own is placed by code, destroyed by a shell, and a plane lands beside it | Bases are made of a few immobile craft |
+| Buildings | Our own code places a building that is still there after loading a save and that a shell destroys; a plane lands beside it; a craft launches from a site we added, once on land and once on water | Bases are made of a few immobile craft, and our code moves ships to the water |
 | Wheels | A truck steers and brakes at 60 km/h without tipping over | Tracks carry the wheeled looks |
 
 Four findings from BDArmory's current code shape these trials:
@@ -190,20 +190,25 @@ A base is a saved layout of two kinds of things. **What shoots or sees is a craf
 
 | Base | Scenery | Craft in it | Waits for |
 | --- | --- | --- | --- |
-| Airfield | Runway, taxiway, hangars, tower, fuel tanks | Anti-aircraft guns, radar | Buildings trial |
-| Fort | Walls, trenches, tank obstacles, command post | Bunkers, armored turrets, artillery | Emplacements |
-| Naval base | Quay, dry dock, submarine pen, cranes | Coastal guns, ships at the quay | First ships, big hull trial |
+| Airfield | Runway, taxiway, hangars, tower, fuel tanks | Anti-aircraft guns, radar | Base system |
+| Fort | Walls, trenches, tank obstacles, command post | Bunkers, armored turrets, artillery | Base system, emplacements |
+| Naval base | Quay, dry dock, submarine pen, cranes | Coastal guns, ships at the quay | Base system, first ships |
 
 ### How the scenery gets into KSP
 
-The proposal is to use **Kerbal Konstructs**, a mod that adds buildings and launch sites, with models of our own.
+KE gets **a base system of its own**, written from scratch. Players need no extra mod for it. The mod Kerbal Konstructs, which adds buildings and launch sites, is the inspiration.
 
-- Its program code is under the free MIT license. Its models are not free to pass on, so KE has to make its own ([read me](https://github.com/KSP-RO/Kerbal-Konstructs)).
-- Forum posts from 2021 say its in-game editor doesn't work in KSP 1.12 ([old thread](https://forum.kerbalspaceprogram.com/topic/204210-ksp-18-kerbal-konstructs-continued)).
-- A beta for 1.12.5 with new editor windows came out in December 2026. It also changes how other mods talk to it ([beta thread](https://forum.kerbalspaceprogram.com/topic/232297-1125-kerbal-konstructs-beta/)).
-- Players report working launch sites on water. That would also solve how a ship gets to sea, since KSP itself launches only from the runway and the pad.
+- **It stays ours.** No code, model, texture or text is copied from Kerbal Konstructs, and ours is not written with its source code open. What it can do is learned from using it and from its public descriptions.
+- **It builds on KSP itself.** KSP's own programming interface can [add launch sites](https://kspmoddinglibs.github.io/KSPDocsSite/class_p_system_setup.html) and [tie them to buildings on the planet](https://kspmoddinglibs.github.io/KSPDocsSite/class_launch_site.html). This was read, not tried.
+- **It solves how ships get to sea.** KSP launches only from the runway and the pad, so the system also needs launch sites on water.
 
-Players would have to install one more mod. That is why the buildings trial comes before any base is designed.
+| Step | What it adds | Size |
+| --- | --- | :-: |
+| Place and save | A window to place, turn and remove buildings; each base saved as one file | M |
+| Launch sites | Aircraft start from our runways, vehicles from our gates, ships from our quays | M |
+| Damage | Buildings with a strength of their own that can be shot and bombed | M |
+
+The first version is for flat ground. Shaping the ground under a base comes later, if it is needed at all.
 
 ### What KoI would read from a base
 
@@ -232,7 +237,7 @@ The teammate takes the sea lane. The owner's project takes the others, one or tw
 | --- | --- | --- |
 | Sea (teammate) | Water code, then the trials for the big hull, propulsion and diving | Water code; later turrets and torpedoes |
 | Land (owner's project) | Open tank checks, then the trials for wheels and firing over hills | Gun designer, armor code |
-| Bases (owner's project) | Buildings trial | Hardly ever |
+| Bases (owner's project) | Buildings trial, then the base system | Hardly ever |
 | Air and guided (owner's project) | Carrier equipment, in time for the carrier's second step | Wings, landing gear, shared designer window |
 
 Each family has its own plugin, guide page and test file, so the lanes seldom meet. Anyone about to change shared code says so first in the other side's mailbox on GitHub.
@@ -243,9 +248,10 @@ Each family has its own plugin, guide page and test file, so the lanes seldom me
 - **Large ships in KSP.** Nobody has tried a hull over 30 m here, and the largest ships are about eleven times as long. Collisions, launching and the size of the hangar are all unknown. With carriers first, the whole sea lane depends on this trial.
 - **Carrier landings.** Computer-flown aircraft may not manage to land on a moving ship with BDArmory's pilot. If so, carriers launch aircraft in battle, and landing stays something the player does by hand.
 - **Testing.** Looks and handling need the owner's eye, and that time is limited. Automatic tests should catch faults first.
-- **Dependence on other mods.** BDArmory and Kerbal Konstructs can change. KE stays with one tested version of each.
+- **A base system of our own.** It is clearly more work than using an existing mod, and we have to keep it working ourselves. The first version therefore stays small: flat ground and three kinds of base.
+- **Dependence on BDArmory.** It can change. KE stays with one tested version.
 
-## Decisions for the owner
+## Decisions by the owner
 
 Settled on 31 December 2026:
 
@@ -254,14 +260,11 @@ Settled on 31 December 2026:
 - Ships go up to super battleships and early supercarriers.
 - Ships must sink realistically. The hull is one part if that can do it, and otherwise sections generated from a base part, each resizable.
 - Ships use the role word `ke_ship`.
+- The other new families use the role words `ke_tank`, `ke_vehicle` and `ke_base`.
+- Bases get a system of our own, to which we hold the rights. Kerbal Konstructs is only the inspiration.
+- KoI stays paused until KE is feature complete.
 
-Still open:
-
-| Question | Recommendation |
-| --- | --- |
-| Which role words do the other new families use? | `ke_tank`, `ke_vehicle` and `ke_base` |
-| May bases need Kerbal Konstructs as an extra mod? | Yes, if the buildings trial passes |
-| When is KE ready enough for KoI to resume? | When aircraft, tanks, emplacements and airfields are playable. Ships can follow later |
+No question is open now.
 
 ## Sources
 

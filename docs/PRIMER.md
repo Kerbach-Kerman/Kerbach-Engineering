@@ -5,7 +5,7 @@ What the build guides don't say: the direction, the rules, what has been decided
 "The User" is the owner of the mod. The person you work for may be someone else. Marks used here: **[User]** = decided by the User, only the User changes it. **[Claude]** = chosen by a Claude while building; change it if you have a better reason, and say so. **[Unproven]** = not yet seen working in KSP.
 
 ## The mod in short
-Kerbach Engineering is a parts mod for KSP 1.12.5 for building and fighting with real aircraft, and lately tanks, from the First World War to the 1950s. It works with BDArmory Plus. A second mod, Kerbals of Iron, is a strategy game that will use these parts. It is paused until this mod's features are ready, but everything built here must fit it.
+Kerbach Engineering is a parts mod for KSP 1.12.5 for building and fighting with real aircraft, and lately tanks, from the First World War to the 1950s. It works with BDArmory Plus. A second mod, Kerbals of Iron, is a strategy game that will use these parts. It is paused until this mod is feature complete, but everything built here must fit it.
 
 The goal now is to get features working. There is no hurry to release. [User]
 
@@ -17,7 +17,7 @@ The goal now is to get features working. There is no hurry to release. [User]
 | A part the player designs in a window | skill `kerbach-designer-window` |
 | Automatic tests in the game | skill `kerbach-ksp-test` |
 | Ships, boats, submarines | `docs/naval/README.md` |
-| What is still to be built, in which order (draft) | `docs/PLAN.md` |
+| What is still to be built, in which order | `docs/PLAN.md` |
 | Real figures behind engines, guns, tanks | `docs/research/`, `toolkit/guide/engine_figures.md` |
 | Everything that exists | the parts list in `README.md` |
 
@@ -53,6 +53,8 @@ Looks are judged first and most strictly. Show pictures before installing.
 - **Turret**: the kerbal inside must be able to aim, so guns sit beside the sight or on both sides of it. A gun ring's seat faces up, also under a belly. Large calibers need a loader unless they have an autoloader.
 - **Anything that stands on the ground by itself** has its own power and control, and stands still without tipping or sliding.
 - **Ships** (decided, nothing built yet): carriers first, sizes up to super battleships and early supercarriers, realistic sinking as the goal, role tag `ke_ship`. Details: `docs/naval/README.md`.
+- **Bases** (decided, nothing built yet): a system of our own for placing buildings and launch sites, to which we hold the rights. Kerbal Konstructs is inspiration only: copy no code, models, textures or text from it, and don't open its source code while writing ours. Role tag `ke_base`. Details: stage 5 in `docs/PLAN.md`.
+- **Role tags** for the other new families (decided; no script knows them yet): `ke_tank` and `ke_vehicle`.
 - **Tank**: cast, welded and riveted armor look different. Hull, turret, engine and crew never share the same space. Each face has its own armor.
 - **Finished parts** keep their names, attachment points and muzzle positions forever.
 
