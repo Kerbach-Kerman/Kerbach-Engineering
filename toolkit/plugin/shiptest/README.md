@@ -87,7 +87,7 @@ Passed in KSP when, every time
 Without KSP: what is written down reads back the same, also on a PC that writes 1,5 for 1.5; a tail-wheel aircraft that stood askew on a leaning deck comes back at the same height and tilt, nose ahead; what is too large, tall or heavy is refused; the comparison finds changes. In the hard turn the deck's slope and the turn together pull at a parked aircraft like a slope of about 10 degrees.
 
 **The rest of it, making and removing craft, is KSP's own and was not run at all.** Look here first if it fails:
-- The names `teamString` (BDArmory's weapon manager) and `skipGroundPositioning` (KSP's saved craft) are from memory. A wrong one does no harm; the team is then not compared.
+- `teamString` (BDArmory's weapon manager) and `skipGroundPositioning` (KSP's saved craft) are the right names, checked in the real libraries; what they do here was not run.
 - The aircraft's weight sits at the ship's centre of mass, not in the hangar. At 3 t in 42,000 that can't be seen; with 90 aircraft it will matter.
 - Lift and hangar sizes are those of an Essex, about, and estimates. Folded wings don't exist in KSP craft.
 - Not tried: a craft with docking ports or BDArmory bombs on racks, two aircraft at once, a full hangar.
