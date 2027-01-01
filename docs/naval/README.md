@@ -1,6 +1,6 @@
 # Naval assets: starter brief
 
-For anyone starting on ships, and their Claude. It covers naval work only; for every other kind of part start with `toolkit/README.md` and the skill `kerbach-build-part`.
+For anyone starting on ships, and their Claude. It covers naval work only; for every other kind of part start with `toolkit/README.md` and the skill `kerbach-build-part`. The mod's rules, decisions and lessons are in `docs/PRIMER.md`.
 
 Nothing naval is built yet except seaplane floats and small boat hulls. Which ships or parts come first has NOT been decided.
 
