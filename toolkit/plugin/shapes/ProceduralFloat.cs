@@ -6,6 +6,8 @@ using KerbachEngineering.Shapes;
 using KerbachEngineering.Water;
 using UnityEngine;
 
+[assembly: KSPAssemblyDependency("KerbachWater", 1, 0)]       // KSP loads that plugin first
+
 namespace KerbachEngineering
 {
     public class KerbachProceduralFloat : PartModule, IPartMassModifier, IPartCostModifier, IWaterHull

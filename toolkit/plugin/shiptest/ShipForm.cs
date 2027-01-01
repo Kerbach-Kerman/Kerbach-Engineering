@@ -12,6 +12,9 @@ namespace KerbachShipTest
         public float full = 3;                                                   // fullness of the waterline; Solve finds the one that carries the weight
         public float deckLength = 262, deckWidth = 33, deckHeight = 21.6f, deckThick = .8f;     // flight deck: its top over the keel
 
+        /// <summary>The second test ship, 330 m: between Forrestal and the later supercarriers, no real ship. Figures chosen for the trial.</summary>
+        public static ShipForm Long() { return new ShipForm { length = 330, beam = 41, draft = 11.7f, depth = 22, weight = 97000, deckLength = 340, deckWidth = 48, deckHeight = 28 }; }
+
         /// <summary>Half the width at this place and height over the keel; 0 outside.</summary>
         public float Half(float y, float h)
         {
@@ -64,13 +67,21 @@ namespace KerbachShipTest
             if (six < 0) for (int i = 0; i < t.Count; i += 3) { int s = t[i]; t[i] = t[i + 1]; t[i + 1] = s; }
         }
 
-        public WaterHull Water(int strips) { var v = new List<Vector3>(); var t = new List<int>(); Mesh(48, 12, v, t); return WaterHull.From(v, t, strips); }
+        public WaterHull Water(int strips) { var v = new List<Vector3>(); var t = new List<int>(); Mesh(48, 12, v, t); WaterHull hull = WaterHull.From(v, t, strips); hull.ship = true; return hull; }
 
         /// <summary>Upright in still water of 1.025 t/m3 at this draft, leaning to starboard by so many degrees.</summary>
         public static WaterState Still(float draft, float lean)
         {
             float a = lean * Mathf.Deg2Rad;
             return new WaterState { up = new Vector3(-Mathf.Sin(a), 0, -Mathf.Cos(a)), height = -draft, gravity = 9.81f, density = 1.025f, step = .02f, mass = 1 };
+        }
+
+        /// <summary>How deep she lies, upright and empty, in water of this density. KSP's sea on Kerbin is lighter (1 t/m3) than the real one (1.025), so there she lies deeper.</summary>
+        public float Floats(WaterHull hull, float density)
+        {
+            float low = 0, high = depth; var push = new WaterForce();
+            for (int i = 0; i < 30; i++) { float d = (low + high) / 2; WaterState w = Still(d, 0); w.density = density; hull.Push(w, push); if (push.floating > weight * w.gravity) high = d; else low = d; }
+            return low;
         }
 
         /// <summary>Finds the fullness, and how high the centre of mass must lie for this metacentric height.</summary>

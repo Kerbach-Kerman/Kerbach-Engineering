@@ -1,5 +1,5 @@
 // A TRIAL, not part of the mod: one part as large as an Essex-class carrier that floats, drives, floods, lists and sinks.
-// KerbachWater (in KerbachShapes.dll) does the water outside; Flooding.cs the water inside; ShipHits.cs turns BDArmory's hits into holes.
+// KerbachWater (KerbachWater.dll) does the water outside; Flooding.cs the water inside; Drive.cs the engines; ShipHits.cs turns BDArmory's hits into holes.
 // The part's origin is its centre of mass; the child HullFrame stands on the keel amidships. Holes and water are not saved with the game.
 using System;
 using System.Collections.Generic;
@@ -14,21 +14,24 @@ using UnityEngine;
 [assembly: AssemblyTitle("KerbachShipTest")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: KSPAssemblyDependency("BDArmory", 1, 0)]
+[assembly: KSPAssemblyDependency("KerbachWater", 1, 0)]
 
 namespace KerbachShipTest
 {
     public class KerbachTestShip : PartModule, IPartMassModifier, IWaterHull
     {
         // as in tests/ShipTests.cs, which works out full and keel (the centre of mass over the keel) and prints them
-        [KSPField] public float length = 250, beam = 28.3f, draft = 8.4f, depth = 16.6f, weight = 36960, full = 3, keel = 8.8f;
+        [KSPField] public float length = 250, beam = 28.3f, draft = 8.4f, depth = 16.6f, weight = 36960, full = 3, keel = 8.8f, deck = 21.6f;       // deck: top of the flight deck over the keel
         [KSPField] public int bays = 16;
         [KSPField] public string walls = "-1,-.72,.72,1";
         [KSPField] public float armorDeck = 9.8f, doors = .004f, upper = .01f, pumps = .3f;
-        [KSPField] public float horsepower = 150000, good = .6f, rudder = 45;            // share of the power that becomes thrust (ESTIMATE); m2
+        [KSPField] public float horsepower = 150000, screw = 4.6f, rudder = 45;            // metres across a propeller; m2
+        [KSPField] public int shafts = 4;
 
         [KSPField(guiActive = true, guiName = "Flooding speed"), UI_FloatRange(minValue = 1, maxValue = 60, stepIncrement = 1)] public float hurry = 30;
         [KSPField(guiActive = true, guiName = "List")] public string listText = "";
         [KSPField(guiActive = true, guiName = "Water inside")] public string waterText = "";
+        [KSPField(guiActive = true, guiName = "Engines")] public string engineText = "";
         [KSPField(guiActive = true, guiName = "Last hit")] public string struck = "none";
 
         // for the tests; throttle and steer below -5: the player's own keys count
@@ -36,7 +39,7 @@ namespace KerbachShipTest
         public class Strike { public string Kind; public float Tnt, Away, Wide, Tall, Along, Height; public bool Starboard, UnderWater; public int Opened; }
         public readonly List<Strike> Strikes = new List<Strike>();
 
-        ShipForm form; WaterHull hull; Flooding flooding; Transform frame;
+        ShipForm form; WaterHull hull; Flooding flooding; Drive drive; Transform frame;
         bool listening; float inside, due, angle; Vector3 moment; double spent; int spentSteps;
         const float Every = .2f;                                                        // seconds of the game between two steps of the flooding
 
@@ -48,12 +51,15 @@ namespace KerbachShipTest
 
         public Flooding Inside { get { return flooding; } }
         public float WaterInside { get { return inside; } }                             // t
+        public float Thrust { get { return drive == null ? 0 : drive.thrust; } }         // kN
+        public float EnginesAt { get { return drive == null ? 0 : drive.now; } }         // share of full power, minus: astern
         public bool Power { get { return flooding.power; } }
         public double StepCost { get { return spentSteps == 0 ? 0 : spent / spentSteps; } }     // ms of our own code in a physics step, without KerbachWater
         Vector3 Up { get { return frame.InverseTransformDirection(FlightGlobals.getUpAxis(vessel.mainBody, frame.position)); } }
         float Height { get { return (float)FlightGlobals.getAltitudeAtPos((Vector3d)frame.position, vessel.mainBody); } }
         public float List { get { Vector3 u = Up; return Mathf.Atan2(-u.x, -u.z) * Mathf.Rad2Deg; } }              // plus: to starboard
         public float Trim { get { return -Mathf.Asin(Mathf.Clamp(Up.y, -1, 1)) * Mathf.Rad2Deg; } }                // plus: by the bow
+        public float DraftHere { get { return form.Floats(hull, (float)vessel.mainBody.oceanDensity); } }          // how deep she should lie in this planet's sea
         public float DraftNow { get { return -Height; } }
 
         public override void OnStart(StartState state)
@@ -61,6 +67,7 @@ namespace KerbachShipTest
             form = new ShipForm { length = length, beam = beam, draft = draft, depth = depth, weight = weight, full = full };
             hull = form.Water(24);
             flooding = new Flooding(form, bays, walls.Split(',').Select(w => float.Parse(w, CultureInfo.InvariantCulture)).ToArray(), armorDeck, doors, upper) { pumps = pumps };
+            drive = new Drive { horsepower = horsepower, shafts = shafts, wide = screw };
             frame = part.FindModelTransform("HullFrame");
             if (frame == null) { Debug.LogError("[KerbachShipTest] the model has no HullFrame"); hull = null; return; }
             if (!HighLogic.LoadedSceneIsFlight) return;
@@ -94,15 +101,9 @@ namespace KerbachShipTest
             }
             float ask = throttle > -5 ? throttle : vessel.ctrlState.mainThrottle, turn = steer > -5 ? steer : vessel.ctrlState.yaw;
             angle = Mathf.MoveTowards(angle, Mathf.Clamp(turn, -1, 1) * 35, 5 * step);
-            if (flooding.power && ask != 0)
-            {
-                var screws = new Vector3(0, -length * .45f, -draft * .3f);
-                if (Vector3.Dot(screws, up) + height < 0)
-                {
-                    float speed = Mathf.Abs(Vector3.Dot(frame.InverseTransformDirection(part.rb.velocity + Krakensbane.GetFrameVelocityV3f()), Vector3.up));
-                    part.AddForceAtPosition(frame.TransformDirection(Vector3.up) * (Mathf.Clamp(ask, -.4f, 1) * horsepower * .7457f * good / Mathf.Max(8, speed)), frame.TransformPoint(screws));
-                }
-            }
+            drive.Step(ask, flooding.power, step);
+            float speed = frame.InverseTransformDirection(part.rb.velocity + Krakensbane.GetFrameVelocityV3f()).y; Vector3 ahead = frame.TransformDirection(Vector3.up);
+            drive.Push(form, up, height, speed, (float)vessel.mainBody.oceanDensity, (at, push) => part.AddForceAtPosition(ahead * push, frame.TransformPoint(at)));
             spent += watch.Elapsed.TotalMilliseconds; spentSteps++;
         }
 
@@ -112,6 +113,7 @@ namespace KerbachShipTest
             float list = List, trim = Trim;
             listText = Mathf.Abs(list).ToString("0.0") + "° to " + (list >= 0 ? "starboard" : "port") + ", " + Mathf.Abs(trim).ToString("0.0") + "° by the " + (trim >= 0 ? "bow" : "stern");
             waterText = inside.ToString("N0") + " t, " + flooding.Holed + " compartments holed" + (flooding.power ? "" : ", no power");
+            engineText = (drive.now * 100).ToString("0") + " % of their power, thrust " + drive.thrust.ToString("N0") + " kN";
         }
 
         /// <summary>The nearest point of the hull, both as places in the world.</summary>

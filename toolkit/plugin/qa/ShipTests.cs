@@ -45,7 +45,7 @@ namespace KerbachQA
             result.Notes.Add("sea bed " + ground.ToString("0") + " m");
             if (ground > -40) { result.Fail("test: the sea is too shallow here, raise \"out\""); yield break; }
             // the keel a quarter of a metre higher than she should lie
-            float draft = Number(ship, "draft");
+            float draft = Number(ship, "DraftHere"); result.Notes.Add(string.Format("the sea weighs {0:0.000} t/m3 here, so she should lie {1:0.00} m deep", v.mainBody.oceanDensity, draft));
             for (int i = 0; i < 4 && Math.Abs(Number(ship, "DraftNow") - (draft - .25f)) > .03; i++)
             {
                 foreach (Part p in v.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.None;
@@ -88,7 +88,7 @@ namespace KerbachQA
             int errors = report.ErrorCount;
             yield return Launch(node, Path.Combine(report.Folder, "ship.craft"), null, result, report, alive);
             if (result.Problems.Count > 0) yield break;
-            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v); float draft = Number(ship, "draft");
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v); float draft = Number(ship, "DraftHere");
 
             // afloat: a minute by herself, the last 20 s count
             double high = double.MinValue, low = double.MaxValue; float began = Time.time, lean = 0, shake = 0;
@@ -104,7 +104,7 @@ namespace KerbachQA
             if (!v.Splashed) result.Fail("KSP does not count her as splashed");
             if (high - low > .05 || shake > .05f) result.Fail("does not lie still");
             if (lean > 3) result.Fail("lists " + lean.ToString("0.0") + " degrees undamaged");
-            if (Math.Abs(Number(ship, "DraftNow") - draft) > .2) result.Fail("lies " + (Number(ship, "DraftNow") - draft).ToString("0.00") + " m deeper than she should");
+            if (Math.Abs(Number(ship, "DraftNow") - draft) > .1) result.Fail("lies " + (Number(ship, "DraftNow") - draft).ToString("0.00") + " m deeper than she should");
             yield return FlightTests.Screen(report, result, "ship_afloat");
             yield return Pace(10, "afloat", result, alive);
             result.Notes.Add("the ship's own code without the outer water: " + Number(ship, "StepCost").ToString("0.000") + " ms a physics step");
@@ -119,7 +119,7 @@ namespace KerbachQA
                 yield return new WaitForFixedUpdate();
             }
             float off = Mathf.DeltaAngle(course, TankTests.Heading(v));
-            result.Notes.Add(string.Format("full power: {0}; {1:0.0} degrees off her course; outside KSP about 15.5 m/s after 5 minutes", track, off));
+            result.Notes.Add(string.Format("full power: {0}; {1:0.0} degrees off her course; outside KSP 16.3 m/s (250 m) and 15.6 (330 m) after 4 minutes", track, off));
             if (v.srfSpeed < 12 || v.srfSpeed > 19) result.Fail("makes " + v.srfSpeed.ToString("0.0") + " m/s after 4 minutes, 12 to 19 expected");
             if (Mathf.Abs(off) > 5) result.Fail("does not hold her course");
             yield return FlightTests.Screen(report, result, "ship_under_way");
@@ -130,6 +130,57 @@ namespace KerbachQA
             Weight(v, ship, "after the turn", result);
             if (turned < 5) result.Fail("does not turn to starboard");
             if (lean > 15) result.Fail("lists " + lean.ToString("0") + " degrees in a turn");
+            Tests.LogProblems(report, errors, result);
+        }
+
+        // ---- speed from real power
+
+        // type = ship speed.  on, out as above; expect = m/s at full power that the simulation outside KSP gives; real = m/s of real ships with that weight and power
+        public static IEnumerator Speed(ConfigNode node, Report.Result result, Report report, Action alive)
+        {
+            int errors = report.ErrorCount; float expect = FlightTests.Number(node, "expect", 17.4f), real = FlightTests.Number(node, "real", 16.6f);
+            yield return Launch(node, Path.Combine(report.Folder, "ship_speed.craft"), null, result, report, alive);
+            if (result.Problems.Count > 0) yield break;
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), water = Reach.Module(ship.part, "KerbachWater"); string home = water.GetType().Assembly.GetName().Name;
+            result.Notes.Add("water physics come from " + home + ".dll"); if (home != "KerbachWater") result.Fail("the water physics come from " + home + ".dll, not from a plugin of their own");
+            for (float from = Time.time; Time.time - from < 20;) { alive(); if (Lost(v, "afloat", result)) yield break; yield return new WaitForFixedUpdate(); }
+            Weight(v, ship, "afloat", result); float trim = Number(ship, "Trim"), course = TankTests.Heading(v);
+            if (Math.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .1) result.Fail("does not lie on her draft: " + How(ship)); result.Notes.Add("afloat: " + How(ship) + ", KSP says " + v.situation);
+
+            // full power until she gains less than 2 cm/s in 30 s
+            string track = ""; float began = Time.time, next = 0, last = -1, deep = 0; Reach.Set(ship, "throttle", 1f);
+            while (Time.time - began < 720)
+            {
+                alive(); if (Lost(v, "under way", result)) yield break;
+                deep = Mathf.Max(deep, Mathf.Abs(Number(ship, "Trim") - trim));
+                if (Time.time - began >= next)
+                {
+                    next += 30; float now = (float)v.srfSpeed; track += string.Format("{0}{1:0} s: {2:0.00}", track == "" ? "" : " | ", Time.time - began, now);
+                    if (Time.time - began > 200 && now - last < .02f) break; last = now;
+                }
+                yield return new WaitForFixedUpdate();
+            }
+            float top = (float)v.srfSpeed, off = Mathf.DeltaAngle(course, TankTests.Heading(v)); object push = Reach.Get(water, "Push");
+            result.Notes.Add(string.Format("full power, m/s: {0}", track));
+            result.Notes.Add(string.Format("top speed {0:0.00} m/s ({1:0.0} knots); outside KSP {2:0.0}, real ships {3:0.0}", top, top / .5144f, expect, real));
+            result.Notes.Add(string.Format("thrust {0:0} kN; the water's friction and shape {1:0} kN, waves {2:0} kN; the rest is air: {3:0} kN", Number(ship, "Thrust"), Number(push, "friction"), Number(push, "waves"), Number(ship, "Thrust") - Number(push, "friction") - Number(push, "waves")));
+            result.Notes.Add(string.Format("trim changed by at most {0:0.00} degrees, {1:0.0} degrees off her course; KSP says {2}", deep, off, v.situation));
+            if (Mathf.Abs(top / real - 1) > .1f) result.Fail(string.Format("{0:0.0} m/s is more than 10 % off the real ships' {1:0.0}", top, real));
+            if (Mathf.Abs(top / expect - 1) > .05f) result.Fail(string.Format("{0:0.0} m/s is more than 5 % off the {1:0.0} found outside KSP", top, expect));
+            if (Mathf.Abs(off) > 5) result.Fail("does not hold her course"); if (deep > 1) result.Fail("trims by " + deep.ToString("0.0") + " degrees under way");
+            yield return FlightTests.Screen(report, result, "ship_speed"); yield return Pace(10, "at full speed", result, alive); report.Write();
+
+            // full astern until she stops
+            double lat = v.latitude, lon = v.longitude; began = Time.time; Reach.Set(ship, "throttle", -1f); Transform f = Frame(ship); float stopped = -1;
+            while (Time.time - began < 500)
+            {
+                alive(); if (Lost(v, "stopping", result)) yield break;
+                if (f.InverseTransformDirection(v.GetSrfVelocity()).y <= 0) { stopped = Time.time - began; break; }
+                yield return new WaitForFixedUpdate();
+            }
+            Reach.Set(ship, "throttle", 0f); double a = (v.latitude - lat) * Math.PI / 180, b = (v.longitude - lon) * Math.PI / 180 * Math.Cos(lat * Math.PI / 180), ran = Math.Sqrt(a * a + b * b) * v.mainBody.Radius;
+            result.Notes.Add(stopped < 0 ? "full astern: still going ahead after 500 s" : string.Format("full astern: stopped after {0:0} s and {1:0} m, {2:0.0} ship's lengths", stopped, ran, ran / Number(ship, "length")));
+            if (stopped < 0) result.Fail("does not stop");
             Tests.LogProblems(report, errors, result);
         }
 
@@ -145,7 +196,7 @@ namespace KerbachQA
             for (float from = Time.time; Time.time - from < 15;) { alive(); yield return new WaitForFixedUpdate(); }
             float top = Top(ship), length = Number(ship, "length");
             result.Notes.Add("the deck's collision shape lies " + top.ToString("0.00") + " m over the keel");
-            if (Mathf.Abs(top - 21.6f) > .1f) { result.Fail("test: no flight deck where it should be"); yield break; }
+            if (Mathf.Abs(top - Number(ship, "deck")) > .1f) { result.Fail("test: no flight deck where it should be"); yield break; }
 
             var all = new List<Vessel> { v };
             yield return Crowd.Bring(plane, v.latitude, v.longitude, 120, all, result, alive);
@@ -314,7 +365,7 @@ namespace KerbachQA
                 under = Number(ship, "DraftNow") > deep && v.altitude < -15;
                 yield return new WaitForFixedUpdate();
             }
-            result.Notes.Add("sinking: " + track); result.Notes.Add(under ? "under after " + (Time.time - began).ToString("0") + " s (outside KSP about 150 s after five torpedoes to port)" : "still there after " + limit.ToString("0") + " s");
+            result.Notes.Add("sinking: " + track); result.Notes.Add(under ? "under after " + (Time.time - began).ToString("0") + " s (outside KSP 135 s after five torpedoes to port)" : "still there after " + limit.ToString("0") + " s");
             if (!under && v != null && v.state != Vessel.State.DEAD && way != "bow") result.Fail("does not sink");
             Tests.LogProblems(report, errors, result);
         }

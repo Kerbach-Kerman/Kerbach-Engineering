@@ -35,7 +35,7 @@ namespace KerbachQA
 
         // ---- hangar
 
-        static IEnumerator Hangar(ConfigNode node, string file, Action<float> tell, Report.Result result, Report report, Action alive)
+        internal static IEnumerator Hangar(ConfigNode node, string file, Action<float> tell, Report.Result result, Report report, Action alive)
         {
             yield return Scenes.Editor();
             int errors = report.ErrorCount;

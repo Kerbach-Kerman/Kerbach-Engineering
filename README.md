@@ -93,9 +93,9 @@ flowchart LR
   A --> B & C & D & E --> F
 ```
 
-**This is a draft.** The stages and their order are still open and can change. Stages 2 to 5 would run side by side. Only this is decided: carriers come first, ships go up to super battleships and early supercarriers, and they must sink realistically. The details are in [the full draft](docs/PLAN.md).
+Stages 2 to 5 run side by side, and details can still change. Carriers come first at sea, ships go up to super battleships and early supercarriers, and they must sink realistically. Bases get a building system of our own, so no extra mod is needed for them. The details are in [the full plan](docs/PLAN.md).
 
-The parts are also made to fit **Kerbals of Iron**, a strategy mod in early development, where research unlocks the options in the designer windows.
+The parts are also made to fit **Kerbals of Iron**, a strategy mod in early development, where research unlocks the options in the designer windows. It is paused until Kerbach Engineering is feature complete.
 
 ## All parts
 
@@ -538,7 +538,7 @@ In the editor, open the advanced part list (arrow at the top left) and choose th
 - `GameData/`: the mod itself
 - `toolkit/`: the scripts that build the models, textures and sounds
 - `previews/`: pictures of each part
-- `docs/`: the draft plan, this page's pictures, research notes and a [primer](docs/PRIMER.md) for anyone who wants to work on the mod
+- `docs/`: the plan, this page's pictures, research notes and a [primer](docs/PRIMER.md) for anyone who wants to work on the mod
 
 ## License
 - The mod (models, textures, sounds, configs and previews): [CC BY-NC-SA 4.0](LICENSE). Credit Kerbach-Kerman, no commercial use, and share changed versions under the same license.

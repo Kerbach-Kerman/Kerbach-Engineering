@@ -70,9 +70,10 @@ namespace KerbachQA
             yield return new WaitForSecondsRealtime(3);
         }
 
+        // site: the launch site, by KSP's name for it
         // seats: hire until so many kerbals are there; every: one in every seat, turrets too
         // Puts a craft file on the runway and returns as soon as physics has taken hold of it.
-        public static IEnumerator Runway(string craft, int seats = 0, bool every = false)
+        public static IEnumerator Runway(string craft, int seats = 0, bool every = false, string site = "Runway")
         {
             yield return FreshSave();
             // a new save has four kerbals; hire until every seat can be filled
@@ -88,7 +89,7 @@ namespace KerbachQA
                         ProtoCrewMember free = roster.Kerbals(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Available).FirstOrDefault(k => !crew.Contains(k));
                         if (free != null) part.AddCrewToSeat(free, i);
                     }
-            FlightDriver.StartWithNewLaunch(craft, "Squad/Flags/default", "Runway", crew);
+            FlightDriver.StartWithNewLaunch(craft, "Squad/Flags/default", site, crew);
             float began = Time.realtimeSinceStartup;
             while (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null
                    || FlightGlobals.ActiveVessel.packed)

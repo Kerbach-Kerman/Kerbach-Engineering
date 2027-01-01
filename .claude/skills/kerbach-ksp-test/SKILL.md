@@ -11,6 +11,8 @@ Test types, their settings and known traps: `toolkit/plugin/qa/README.md`. Searc
 `<KSP>` below is the folder that holds `KSP_x64.exe`. It differs on every PC, so ask once and remember it in your own notes, not in the repository.
 
 ## What you need
+No PC with KSP on your side? Write the test and its list, then hand them over as `docs/PRIMER.md` says under "Without KSP or local files". The rest of this page is for the side that runs it.
+
 - A way to run programs on the PC with KSP: Claude Code on that PC, or a cloud session connected to it. Without one, prepare the files and let the person start the test.
 - KSP 1.12.5 with the mod, Module Manager, BDArmory Plus and Textures Unlimited. Check the installed versions before blaming a part for a missing texture or weapon.
 - Mono's `mcs` for building. `build.sh` files are shell scripts: run them on Linux or macOS, in WSL or in a cloud session.

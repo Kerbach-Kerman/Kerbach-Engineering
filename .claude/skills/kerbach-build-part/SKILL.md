@@ -26,7 +26,7 @@ Nearly every new family is ONE base part with a window in which the player mixes
 3. Render a preview (the guide page names the script) and LOOK at it. Show the person a picture sheet before the first install: looks get changed most.
 4. Give the part a line in `PARTS` of `toolkit/strategy_tags.py`, then run `python3 toolkit/strategy_tags.py GameData/KerbachEngineering toolkit`. (`kerbachTest_three50` is a test part; its message is normal.)
 5. Run the checks below.
-6. Install in KSP, restart KSP, test (skill `kerbach-ksp-test`).
+6. Install in KSP, restart KSP, test (skill `kerbach-ksp-test`). Without KSP, leave this out and ask for the test as `docs/PRIMER.md` says under "Without KSP or local files".
 7. Write what you learned on the guide page of the part type, replacing old text instead of adding to it.
 8. Run `python3 toolkit/parts_list.py` (it rewrites the list in README.md), commit, push your branch, open the pull request.
 
