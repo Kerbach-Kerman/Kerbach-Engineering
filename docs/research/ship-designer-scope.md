@@ -6,11 +6,13 @@
 - Clickable mock-up: `python3 toolkit/plugin/shipdesign/mockup/build.py ship.html`, then open ship.html in a browser
 - All rules and figures: `toolkit/plugin/shipdesign/mockup/ship-rules.js`
 - Ten real carriers with sources: [carrier-figures.md](carrier-figures.md)
-- Trial of a one-part hull in KSP: [pull request 3](https://github.com/Kerbach-Kerman/Kerbach-Engineering/pull/3), not run yet
+- Trial of a one-part hull in KSP: [pull request 3](https://github.com/Kerbach-Kerman/Kerbach-Engineering/pull/3), first run on 1 January 2027
 
 Settled already: carriers first, real sizes up to super battleships and early supercarriers, realistic sinking, one hull part if that can do it, role tag `ke_ship`.
 
-## What waits for the trial in KSP
+## What the trial in KSP shows
+**First run: one part works, at 250 m.** It floated, drove, carried an aircraft that parked and landed on it, took torpedo hits and sank, at full game speed. So the first row below holds so far. The hull lay 1.35 m too deep, because BDArmory added armor weight by the size of the part's box. The correction waits for a second run, and a length of 330 m has not been tried.
+
 | If the trial shows | Then |
 | --- | --- |
 | One part floats, takes hits and sinks | One hull part. This page holds as written |
