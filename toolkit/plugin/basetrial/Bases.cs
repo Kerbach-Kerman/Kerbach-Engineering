@@ -61,7 +61,18 @@ namespace KerbachEngineering.BaseTrial
         public double Latitude, Longitude, Height;   // where it has to stand
         public PQSCity2 City;
 
-        // metres between where it stands and where it should
+        // metres beside its place on the ground. Ground and KSP's own buildings hang on the same planet, so this is what a player can see.
+        public double OnGround
+        {
+            get
+            {
+                var zero = default(Planetarium.CelestialFrame);
+                Planetarium.CelestialFrame.SetFrame(0, 0, 0, ref zero);
+                return (LatLon.GetSurfaceNVector(zero, Latitude, Longitude) * (City.sphere.radius + Height) - (Vector3d)City.transform.localPosition).magnitude;
+            }
+        }
+
+        // The same against KSP's exact sums. Differs from scene to scene: the planet's middle is 600 km away, where Unity's numbers go in steps of 6 cm.
         public double Off
         {
             get { return ((Vector3d)City.transform.position - City.celestialBody.GetWorldSurfacePosition(Latitude, Longitude, Height)).magnitude; }

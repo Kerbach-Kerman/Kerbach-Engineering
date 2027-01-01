@@ -25,12 +25,12 @@ namespace KerbachQA
             if (result.Problems.Count > 0) yield break;
             switch (check)
             {
-                case "hangar": yield return Hangar(result, report); break;
+                case "hangar": yield return Hangar(node, result, report, alive); break;
                 case "stand": yield return Stand(node, result, report, alive); break;
                 case "damage": yield return Damage(result, report, alive); break;
                 case "speed": yield return Speed(node, result, report, alive); break;
                 case "water": yield return Afloat(node, result, report, alive); break;
-                case "load": yield return Load(result, report, alive); break;
+                case "load": yield return Load(node, result, report, alive); break;
                 default: throw new Exception("no such check: " + check);
             }
             Tests.LogProblems(report, errors, result);
@@ -52,15 +52,19 @@ namespace KerbachQA
         // Everything within 10 cm of the place in the file. In flight only: elsewhere KSP moves the planet about.
         static void Places(string when, Report.Result result)
         {
-            var said = new List<string>();
+            var said = new List<string>(); var ground = new List<string>();
             foreach (object p in (IEnumerable)Reach.Static(Trial, "Places"))
             {
                 double off = (double)Reach.Get(p, "Off");
                 string name = ((string)Reach.Get(p, "Name")).Replace("KerbachTrial", "");
                 said.Add(name + " " + (off * 100).ToString("0.0"));
-                if (!(off < .1)) result.Fail(string.Format("{0}: {1} stands {2:0.00} m off its place", when, name, off));
+                double beside = (double)Reach.Get(p, "OnGround");
+                ground.Add(name + " " + (beside * 100).ToString("0.0"));
+                if (!(beside < .1)) result.Fail(string.Format("{0}: {1} stands {2:0.00} m off its place on the ground", when, name, beside));
             }
-            result.Notes.Add(when + ", cm off the place in the file: " + string.Join(", ", said.ToArray()));
+            result.Notes.Add(when + ", cm off the place on the ground: " + string.Join(", ", ground.ToArray()) + "; against KSP's exact sums: " + string.Join(", ", said.ToArray()));
+            CelestialBody home = FlightGlobals.GetHomeBody();
+            result.Notes.Add(when + ": KSP draws the whole planet " + (((Vector3d)home.pqsController.transform.position - home.position).magnitude * 100).ToString("0.0") + " cm off its exact place");
         }
 
         static Transform Root(string name)
@@ -107,34 +111,59 @@ namespace KerbachQA
 
         // ---- the hangar's launch list
 
-        static IEnumerator Hangar(Report.Result result, Report report)
+        // as a player does it: a craft in the hangar (without one KSP locks the launch button and hides the list), the list, its button for our runway
+        static IEnumerator Hangar(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             yield return Scenes.Editor();
-            // while KSP greets a new player it locks the launch button and hides the list
+            // KSP's greeting for a new player locks the button too
             ScenarioNewGameIntro intro = UnityEngine.Object.FindObjectOfType<ScenarioNewGameIntro>();
             if (intro != null) { intro.editorComplete = true; Reach.Call(intro, "CloseTutorialWindow"); }
             InputLockManager.RemoveControlLock("intro_Editor");
-            yield return new WaitForSecondsRealtime(1);
-            result.Notes.Add("KSP allows from this hangar: " + string.Join(", ", EditorDriver.ValidLaunchSites.ToArray()));
-            MonoBehaviour list = UnityEngine.Object.FindObjectsOfType<KSP.UI.UILaunchsiteController>().FirstOrDefault();
-            if (list == null) result.Fail("the hangar has no launch list");
-            var shown = new List<string>();
+            ConfigNode craft = ConfigNode.Load(Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), node.GetValue("craft")));
+            yield return ShapeTests.Again(craft, report, result);
+            if (result.Problems.Count > 0) yield break;
+            yield return ShapeTests.Settle(alive);
+            int count = EditorLogic.fetch.ship.parts.Count;
+            result.Notes.Add("KSP allows from this hangar: " + string.Join(", ", EditorDriver.ValidLaunchSites.ToArray()) + "; launch button locked: " + InputLockManager.IsLocked(ControlTypes.EDITOR_LAUNCH));
+            foreach (string site in new[] { Runway, Water }) if (!EditorDriver.ValidLaunchSites.Contains(site)) result.Fail("KSP does not allow a launch from " + site);
+
+            KSP.UI.UILaunchsiteController list = UnityEngine.Object.FindObjectsOfType<KSP.UI.UILaunchsiteController>().FirstOrDefault();
+            if (list == null)
+            {
+                list = Resources.FindObjectsOfTypeAll<KSP.UI.UILaunchsiteController>().FirstOrDefault(l => l.gameObject.scene.IsValid());
+                string way = "";
+                for (Transform t = list == null ? null : list.transform; t != null; t = t.parent) way += " < " + t.name + (t.gameObject.activeSelf ? "" : " (off)");
+                result.Fail("KSP does not show its launch list by itself: " + (list == null ? "there is none" : way));
+                for (Transform t = list == null ? null : list.transform; t != null && !t.gameObject.activeInHierarchy; t = t.parent) t.gameObject.SetActive(true);
+                yield return new WaitForSecondsRealtime(1);
+            }
+            MonoBehaviour ours = null;
             if (list != null)
             {
-                foreach (object item in (IEnumerable)Reach.Get(list, "launchPadItems")) shown.Add((string)Reach.Get(item, "siteName"));
+                var shown = new List<string>();
+                foreach (MonoBehaviour item in (IEnumerable)Reach.Get(list, "launchPadItems")) { string name = (string)Reach.Get(item, "siteName"); shown.Add(name); if (name == Runway) ours = item; }
                 result.Notes.Add("the launch list shows: " + string.Join(", ", shown.ToArray()));
-                ((KSP.UI.UILaunchsiteController)list).OnPointerEnter(null);
-            }
-            foreach (string site in new[] { Runway, Water })
-            {
-                if (!EditorDriver.ValidLaunchSites.Contains(site)) result.Fail("KSP does not allow a launch from " + site);
-                if (list != null && !shown.Contains(site)) result.Fail("the launch list does not show " + site);
+                foreach (string site in new[] { Runway, Water }) if (!shown.Contains(site)) result.Fail("the launch list does not show " + site);
+                list.OnPointerEnter(null);
             }
             yield return new WaitForSecondsRealtime(2);
             yield return new WaitForEndOfFrame();
             Photo.Screen(Path.Combine(report.Folder, "bases_hangar.jpg"));
             result.Pictures.Add("bases_hangar.jpg");
-            if (list != null) ((KSP.UI.UILaunchsiteController)list).OnPointerExit(null);
+
+            if (ours != null) Reach.Call(ours, "MouseInput_Launch"); else EditorLogic.fetch.launchVessel(Runway);
+            for (float from = Time.realtimeSinceStartup; !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || FlightGlobals.ActiveVessel == null || FlightGlobals.ActiveVessel.packed;)
+            {
+                if (Time.realtimeSinceStartup - from > 90) { result.Fail("no launch within 90 s of the button, scene " + HighLogic.LoadedScene); yield break; }
+                alive(); yield return null;
+            }
+            yield return Wait(5, alive);
+            Vessel v = FlightGlobals.ActiveVessel;
+            Vector3 at = Root(Runway).InverseTransformPoint(v.transform.position);
+            result.Notes.Add(string.Format("launched with {0}: {1} of {2} parts, from {3}, {4:0.0} m beside the runway's middle, {5:0} m from its west end", ours != null ? "the list's own button" : "a call of ours", v.parts.Count, count, v.launchedFrom, at.x, at.z + 300));
+            if (v.parts.Count != count) result.Fail((count - v.parts.Count) + " parts lost at the launch");
+            if (Mathf.Abs(at.x) > 3 || Mathf.Abs(at.z + 280) > 10) result.Fail("the craft is not at the start of our runway");
+            yield return FlightTests.Screen(report, result, "bases_launched");
         }
 
         // ---- a craft on our runway, the runway on the ground, twice with a change of scene in between
@@ -298,11 +327,16 @@ namespace KerbachQA
             Down("loaded save", result);
             Places("after loading the save", result);
 
-            yield return Scenes.Runway(file, 1, false, Runway);
-            yield return Wait(4, alive);
-            result.Notes.Add("damage BDArmory would have carried into the new game without our clearing: " + ((float)Reach.Static(Trial, "CarriedOver")).ToString("0.0"));
-            foreach (DestructibleBuilding b in new[] { weak, strong })
-                if (!b.IsIntact || b.FacilityDamageFraction > 0 || !b.CollapsibleObjects[0].collapseObject.activeInHierarchy) result.Fail("new game: " + b.name + " is not whole");
+            // the new game is checked in "load": KSP sets buildings back on the way through the main menu, which the tests' own new save skips
+            yield return Menu(alive);
+            result.Notes.Add("damage BDArmory would have carried on without our clearing: " + ((float)Reach.Static(Trial, "CarriedOver")).ToString("0.0"));
+        }
+
+        static IEnumerator Menu(Action alive)
+        {
+            HighLogic.LoadScene(GameScenes.MAINMENU);
+            while (HighLogic.LoadedScene != GameScenes.MAINMENU) { alive(); yield return null; }
+            yield return Wait(3, alive);
         }
 
         static void Hang(Vessel v, Vector3 at, Quaternion turned, bool fast)
@@ -372,7 +406,7 @@ namespace KerbachQA
 
         // ---- a new start of KSP: the kept save without the bases (not placed yet, or the plugin gone), then with them
 
-        static IEnumerator Load(Report.Result result, Report report, Action alive)
+        static IEnumerator Load(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             if (Trial != null && ((ICollection)Reach.Static(Trial, "Places")).Count > 0) result.Fail("test: the bases are placed already; places.cfg needs wait = True");
             yield return Back(result, alive);
@@ -390,9 +424,7 @@ namespace KerbachQA
                 late = System.Reflection.Assembly.LoadFrom(spare).GetType("KerbachEngineering.BaseTrial.Bases");
             }
 
-            HighLogic.LoadScene(GameScenes.MAINMENU);
-            while (HighLogic.LoadedScene != GameScenes.MAINMENU) { alive(); yield return null; }
-            yield return Wait(3, alive);
+            yield return Menu(alive);
             yield return (IEnumerator)Reach.CallStatic(Trial, "Put");
             yield return Placed(result, alive);
             if (result.Problems.Count > 0) yield break;
@@ -401,6 +433,17 @@ namespace KerbachQA
             Down("after a restart of KSP", result);
             Places("after a restart of KSP", result);
             yield return Shot(report, result, "bases_restart", Root(Runway), new Vector3(-90, 20, -200), new Vector3(0, 0, -80));
+
+            yield return Menu(alive);
+            yield return Scenes.Runway(Copy(node, report, "new.craft"), 1, false, Runway);
+            yield return Wait(4, alive);
+            foreach (DestructibleBuilding b in Bunkers.Take(2))
+            {
+                bool whole = b.IsIntact && b.FacilityDamageFraction == 0 && b.CollapsibleObjects[0].collapseObject.activeInHierarchy && !b.CollapsibleObjects[0].replacementObject.activeInHierarchy;
+                result.Notes.Add("new game: " + b.name + (whole ? " whole" : " NOT whole"));
+                if (!whole) result.Fail("new game: " + b.name + " is not whole");
+            }
+            Places("in a new game", result);
         }
 
         // ---- fifty bunkers in view, off and on by turns
