@@ -2,7 +2,7 @@
 # run.sh REPO: sails, floods and sinks the eleven ready-made ships without KSP (needs Mono; about three minutes). CASES="sail sink figures" and SHIPS="Essex;Yorktown" choose. TRACE=Essex HITS=3 shows one sinking step by step.
 set -e; P=$1/toolkit/plugin; H=$(cd "$(dirname "$0")" && pwd); T=${KEEP:-$(mktemp -d)}; mkdir -p "$T"; [ -n "$KEEP" ] || trap 'rm -r "$T"' EXIT
 sed 's/public static class Mathf {/& public static float DeltaAngle(float a,float b){float d=(b-a)%360;if(d>180)d-=360;if(d<-180)d+=360;return d;} public static float Log10(float a){return (float)Math.Log10(a);} public static float MoveTowards(float a,float b,float d){return Math.Abs(b-a)<=d?b:a+Math.Sign(b-a)*d;}/' "$1/toolkit/drawing_overlays/unity_stub.cs" > "$T/stub.cs"
-mcs -codepage:utf8 -optimize+ -nowarn:0660,0661,0659,0414 -out:"$T/s.exe" "$T/stub.cs" "$H/SeaTests.cs" "$H/../ShipBody.cs" "$H/../Flooding.cs" "$H/../Drive.cs" "$H/../Fire.cs" "$H/../Stow.cs" "$H/../Lashing.cs" "$P"/shipdesign/Ship[DB]*.cs "$P/shipdesign/HullForm.cs" "$P/designer/MeshKit.cs" "$P/water/WaterFigures.cs" "$P/water/ShipFigures.cs" "$P/water/WaterHull.cs"
+mcs -codepage:utf8 -optimize+ -nowarn:0660,0661,0659,0414 -out:"$T/s.exe" "$T/stub.cs" "$H/SeaTests.cs" "$H/../ShipBody.cs" "$H/../Flooding.cs" "$H/../Drive.cs" "$H/../Fire.cs" "$H/../Stow.cs" "$H/../Lashing.cs" "$P"/shipdesign/Ship[DBK]*.cs "$P/shipdesign/HullForm.cs" "$P/designer/MeshKit.cs" "$P/water/WaterFigures.cs" "$P/water/ShipFigures.cs" "$P/water/WaterHull.cs"
 [ -z "$TRACE" ] || { mono "$T/s.exe" trace "$TRACE" ${HITS:-2} ${EVERY:-20}; exit; }
 n=0; for c in ${CASES:-figures sail sink}; do
  if [ $c = figures ]; then mono "$T/s.exe" figures || touch "$T/bad"; continue; fi
