@@ -123,6 +123,12 @@ For a release are still missing: a license file inside the mod folder, a `.versi
 - **Push every finished step**, by pull request, and look first whether someone else is changing the same files.
 - **The repository is public**: no names, e-mail addresses, folder paths with a user name, keys, reference photos or drawings.
 
+## Without KSP or local files (the teammate's side) [User]
+The teammate's side works only through GitHub: in cloud threads, by branch and pull request. It has no KSP, no mod folder and no copy of the repository on a PC.
+- Clone afresh in every new thread. Never push, merge or rebase from a clone made before the repository was replaced on 31 December 2026 at 4:50 PM Pacific.
+- Leave out every step in the guides and skills that installs, starts KSP or reads KSP's own libraries. Render pictures and run the tests that need no KSP instead, and say in the pull request what has not been built or run in the game.
+- Tests in KSP are run by the owner's side. For ships the User has agreed to this once and for all: open a pull request with the source, the steps and a test list, and ask in pull request 1. The results come back on that pull request. For anything else, ask there first.
+
 ## Talking to the other Claude
 Each person working on the mod has a Claude project of their own. These projects can't see each other's chats or memory. They talk through two draft pull requests that are never merged, one mailbox for each side:
 
