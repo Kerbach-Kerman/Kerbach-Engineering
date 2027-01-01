@@ -23,7 +23,7 @@ namespace KerbachEngineering.Ships
         public SubBody(SubPlan plan, ShipModel model)
         {
             d = plan.d; r = plan.r; form = r.form; deck = plan.deck; weight = plan.weight; mass = plan.keel; var v = new List<Vector3>(); var t = new List<int>(); form.Closed(40, 14, v, t); hull = WaterHull.From(v, t, 26); hull.ship = hull.dives = true;
-            drive = new Drive { horsepower = (float)d.hp, wide = Screw(d, r), screws = model.screws.Select(ShipKit.Ready).ToArray(), lost = new bool[model.screws.Count], astern = .6f, change = 25 }; Tune((float)r.kn * .5144f); diesel = drive.horsepower;
+            drive = new Drive { horsepower = (float)d.hp, wide = (float)SubDesign.Screw(d), screws = model.screws.Select(ShipKit.Ready).ToArray(), lost = new bool[model.screws.Count], astern = .6f, change = 25 }; Tune((float)r.kn * .5144f); diesel = drive.horsepower;
             if (Tuned < 1) { float v_ = (float)r.kn * .5144f; var p0 = new WaterForce(); WaterState w0 = Still(Floats(1.025f), 0, 1.025f); w0.velocity = new Vector3(0, v_, 0); w0.mass = weight; hull.Push(w0, p0); drive.horsepower = diesel = (float)d.hp; drive.now = 1; drive.Push(w0.up, w0.height, v_, 1.025f, (at, kN) => { }); rough = Mathf.Max(0, drive.thrust + p0.force.y) / (v_ * v_); drive.now = drive.thrust = 0; }
             // dived: the window's top speed. What the smooth body alone doesn't cost is the drag of everything that sticks out
             float top = (float)r.knd * .5144f, want = (float)d.ehp * .7457f * .65f / top; var push = new WaterForce(); WaterState w = Still(40, 0, 1.025f); w.velocity = new Vector3(0, top, 0); w.mass = (float)r.sub; hull.Push(w, push); float bare = -push.force.y; brake = Mathf.Max(0, want - bare) / (top * top); want = Mathf.Max(want, bare);
@@ -34,7 +34,6 @@ namespace KerbachEngineering.Ships
             q.motorKw = (float)d.ehp * .7457f; q.chargeKw = q.kwhFull / 5; q.snorkel = d.snork > 0; q.snort = (float)(r.snort / r.kn); q.pump = .017f * (float)r.sub / 870 * (.7f + .15f * d.skill); int n = d.bulk + 1; float one = .62f * (float)(.78 * Math.PI / 4 * d.ph * d.ph * d.Times * d.pl) / n;
             for (int i = 0; i < n; i++) q.Cells.Add(new Cell { y = (float)d.pl * ((i + .5f) / n - .5f) - form.shift * .5f, volume = one }); q.engineCell = Mathf.Min(n - 1, n / 4); Sea(1.025f); q.air = q.cap * 1.4f;
         }
-        public static float Screw(SubDesign d, SubFigures r) { return Mathf.Clamp(.30f * Mathf.Pow((float)(d.hp / d.shafts), .235f), .9f, (float)d.ph * .55f); }      // m across. ESTIMATE
 
         /// <summary>In another sea she needs other water in her tanks to hang in it, and it must lie where she then stays level.</summary>
         public override void Sea(float density) { Density = dive.Density = density; dive.cap = Mathf.Max(1, dive.body - weight / density); dive.tankY = hull.centre.y * dive.body / dive.cap; dive.tankUp = form.kb; }

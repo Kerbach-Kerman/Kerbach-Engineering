@@ -135,7 +135,7 @@ namespace KerbachEngineering.Design
             double sum = r.shell + r.outer + r.diesels + r.motors + r.battery + r.outfit + r.fuel + r.torps + r.guns + r.hangar + r.crewT; r.lead = r.w - sum;
             // ---- shape, draft and steadiness
             r.high = High; var f = r.form = new SubForm((float)Body, (float)beam, (float)r.high, (float)r.body, (float)(r.w / 1.025), hull == "single" ? 2.1f : 2.35f); r.T = f.T; r.deck = r.high + (skin == "fair" ? .35 : .75);
-            r.tower = r.deck + Math.Min(5.6, 2.3 + .035 * len) * (skin == "fair" ? .95 : 1); r.peri = r.tower + Math.Min(7, 2.6 + .03 * len); double c = .25 + ph * Tall / 2, lead = Math.Max(0, r.lead);
+            r.tower = r.deck + Math.Min(5.4, 1.9 + .028 * len) * (skin == "fair" ? .95 : 1); r.peri = r.tower + Math.Min(7, 2.6 + .03 * len); double c = .25 + ph * Tall / 2, lead = Math.Max(0, r.lead);
             r.kg = (r.shell * c + r.outer * (c + .1 * ph) + r.diesels * (c - .12 * ph) + r.motors * (c - .12 * ph) + r.battery * (.25 + .2 * ph) + r.outfit * (c + .05 * ph) + r.fuel * (c - .12 * ph) + r.torps * c + r.guns * (r.deck + 1.6) + r.hangar * (r.deck + 2) + r.crewT * c + lead * .2) / (sum + lead);
             r.kgd = (r.w * r.kg + r.tanks * f.kb) / r.sub; r.gm = f.kbUp + f.bm - r.kg; r.bg = f.kb - r.kgd;
             // ---- speed. dived: half rho Cd S v3, with .65 of the motors' power doing work
@@ -160,6 +160,9 @@ namespace KerbachEngineering.Design
         }
         /// <summary>t of a deck gun with its mount and shells: 6 t for 88 mm, 20 t for 140 mm; 203 mm stands in a turret that keeps the water out, with two barrels. ESTIMATE</summary>
         public static double Gun(double mm) { return mm <= 0 ? 0 : 6 * Math.Pow(mm / 88, 2.6) * (mm > 150 ? 3.4 : 1); }
+
+        /// <summary>m across one screw. ESTIMATE</summary>
+        public static double Screw(SubDesign d) { return Clamp(.30 * Math.Pow(d.hp / d.shafts, .235), .9, d.ph * .55); }
 
         // ---- what is wrong with her
         public List<ShipFault> Faults(SubFigures r)
