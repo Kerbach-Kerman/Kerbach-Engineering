@@ -5,6 +5,7 @@
 |---|---|
 | ShipPart.cs | The part's module `KerbachShip`: shape, weight and price from the design; in flight engines, rudder, water inside, fire, saving |
 | ShipDesigner.cs | The window in the hangar, undo, own presets, the list of saved aircraft |
+| ShipAfloat.cs | What any kind of ship is at sea: the calls that ShipPart.cs makes. A kind inherits it and overrides what differs |
 | ShipBody.cs | A design turned into what floats: hull, rooms, pumps, engines, hit points. No calls into the game |
 | Flooding.cs, Drive.cs, Fire.cs, Stow.cs, Lashing.cs, CraftList.cs | Water in the rooms, engines and propellers, bombs and fire, an aircraft written down, lashings, a saved craft's size and weight. No calls into the game |
 | ShipHits.cs | BDArmory's explosions and shells become holes, fire and lost hit points |
@@ -12,6 +13,14 @@
 | ../../ship_designer_parts.py | Writes the model, its two gray pictures and the .cfg |
 | build.sh | KerbachShips.dll. Build ../water first: this needs its KerbachWater.dll, and BDArmory needs to be installed |
 | ../qa/run_ship_designed.cfg | Eight tests for KerbachQA: the window, floating, speed, aircraft on deck and below, bombs, torpedoes and sinking |
+
+## Several kinds of ship
+The part, its window and ShipPart.cs serve every kind. A saved design that begins with `kind:dd` or `kind:sub` belongs to that kind, one without is a carrier. A kind brings three classes, found by themselves when the plugin starts:
+1. `ShipKind` (../shipdesign/Kinds.cs): key, title, the window's `DesignFamily` (first tab called "real"), the first design.
+2. `ShipPlan` (../shipdesign/ShipPlan.cs): weight, centre of mass, cost, size and model of one design.
+3. `ShipAfloat`, with a constructor that takes its plan and a `ShipModel`. `Flood`, `Weigh`, `Push`, `Write` and `Read` are where a kind adds water, forces and saved text of its own.
+
+`build.sh` and `tests/compile.sh` take the folders destroyerdesign, destroyerpart, subdesign and subpart along when they exist. `../shipdesign/tests/kinds.sh` checks all kinds behind the one window.
 
 ## Checks without KSP
 - `tests/run.sh REPO`: the eleven ready-made ships on a simulated sea. They lie as deep, are as steady and run as fast as the window says; one torpedo doesn't sink any; enough of them do.

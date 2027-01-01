@@ -49,9 +49,15 @@ namespace KerbachEngineering
         }
         public override void OnStart(StartState state)
         {
-            ship = part.FindModuleImplementing<KerbachShip>(); Show(); if (!HighLogic.LoadedSceneIsFlight) return;
+            ship = part.FindModuleImplementing<KerbachShip>(); Show(); if (!HighLogic.LoadedSceneIsFlight) return; StartCoroutine(Quiet());
             // KSP finds these kerbals in no craft when it loads the game and would send them home, free to board another
             foreach (Below b in below) Aboard(b.Note, ProtoCrewMember.RosterStatus.Assigned);
+        }
+        // a ship without a flight deck shows none of this. A frame later: the ship's own module may start after this one
+        IEnumerator Quiet()
+        {
+            yield return null; if (ship == null || ship.Body == null || ship.FlightDeck) yield break;
+            foreach (string f in new[] { "shown", "nextText" }) Fields[f].guiActive = false; foreach (string e in new[] { "TakeEvent", "OtherEvent", "BringEvent" }) Events[e].guiActive = false;
         }
         static void Aboard(Stowed s, ProtoCrewMember.RosterStatus status)
         {
@@ -127,7 +133,7 @@ namespace KerbachEngineering
         // beside the lifts first, then any free place along the middle line from ahead to astern
         bool Spot(Stowed s, out Vector2 at)
         {
-            ShipBody b = ship.Body; foreach (Vector3 l in b.lifts.Where(l => b.Over(l.x, l.y))) { at = new Vector2(l.x, l.y); if (Free(s, at.x, at.y)) return true; }
+            var b = (ShipBody)ship.Body; foreach (Vector3 l in b.lifts.Where(l => b.Over(l.x, l.y))) { at = new Vector2(l.x, l.y); if (Free(s, at.x, at.y)) return true; }
             for (float y = ship.length * .38f; y > -ship.length * .42f; y -= 6) { at = new Vector2(0, y); if (b.Over(0, y) && Free(s, 0, y)) return true; } at = Vector2.zero; return false;
         }
 

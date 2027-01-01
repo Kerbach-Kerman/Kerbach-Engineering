@@ -15,10 +15,11 @@ namespace KerbachEngineering
         static Part target; static uint craftId; static float looked = -1, asked = -1; static ShipConstruct ship; static int since;
 
         public static readonly DesignerWindow Window = new DesignerWindow(0x4B455356, "KerbachShipDesigner") {
-            family = ShipFamily.One, now = () => { KerbachShip s = On(target); return s == null ? null : s.design; }, take = Take, stuck = (key, value) => null, locked = name => Research.Blocked(name), undo = Undo,
+            family = ShipKinds.One, now = () => { KerbachShip s = On(target); return s == null ? null : s.design; }, take = Take, stuck = (key, value) => null, locked = name => Research.Blocked(name), undo = Undo,
             presets = () => Presets().ConvertAll(p => p.Key), save = Save, delete = name => Save(name, null) };
 
-        static ShipDesigner() { ShipFamily.One.Own = Presets; ShipFamily.One.Hangared = () => Aircraft; }
+        // each kind sees only the presets of its own
+        static ShipDesigner() { foreach (ShipKind k in ShipKind.All) { string key = k.Key; k.Lists(() => Presets().FindAll(p => ShipKind.KeyOf(p.Value) == key), () => Aircraft); } }
 
         public static KerbachShip On(Part part) { return part == null ? null : part.Modules.GetModule<KerbachShip>(); }
         public static void Open(Part part)
@@ -40,7 +41,7 @@ namespace KerbachEngineering
             // the window comes up by itself once, when a new ship has been put down
             if (Time.frameCount - since > 10 && now - asked > .3f && editor != null && editor.ship != null && EditorLogic.SelectedPart == null && !Input.GetMouseButton(0))
             {
-                asked = now; Part fresh = editor.ship.parts.FirstOrDefault(p => { KerbachShip s = On(p); return s != null && !s.opened && s.Made != null; }); if (fresh != null) { On(fresh).opened = true; Open(fresh); }
+                asked = now; Part fresh = editor.ship.parts.FirstOrDefault(p => { KerbachShip s = On(p); return s != null && !s.opened && s.Plan != null; }); if (fresh != null) { On(fresh).opened = true; Open(fresh); }
             }
             if (!Window.open) return; if (now - looked > .5f) { looked = now; Find(); } Window.Update();
         }
