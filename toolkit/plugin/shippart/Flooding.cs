@@ -181,8 +181,8 @@ namespace KerbachEngineering.Ships
             }
             for (int u = 0; u < n; u++) if (machinery[u] > 0 && drowned[u] > .45f * machinery[u]) dead[u] = true;      // ESTIMATE
             if (wet == 0 || pumps * Power <= 0) return;
-            float each = pumps * Power * seconds / wet;
-            foreach (Room r in Rooms) if (r.water > 0 && r.hole <= 0) r.water = Mathf.Max(0, r.water - each);
+            float left = pumps * Power * seconds;                          // what a nearly dry room doesn't need goes to the others
+            foreach (Room r in Rooms.Where(r => r.water > 0 && r.hole <= 0).OrderBy(r => r.water)) { float take = Mathf.Min(r.water, left / wet--); r.water -= take; left -= take; }
         }
     }
 

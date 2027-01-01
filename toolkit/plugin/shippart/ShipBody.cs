@@ -29,8 +29,9 @@ namespace KerbachEngineering.Ships
             // side layers: three and more are a torpedo bulkhead; fewer only rooms at the side, and then a bulkhead down the middle line
             float side = Mathf.Max(.06f * (float)d.bwl, d.lay * (d.lay >= 3 ? 1.1f : .6f)), ease = Mathf.Clamp((float)r.ease, .7f, 1.05f); float[] stops = { 0, .15f, .42f, .6f };
             float leak = .0022f * (1 - stops[d.skill] * ease) / (1 - stops[2]), armor = Mathf.Min(form.T + 1.4f, (form.T + form.top) / 2), middle = -.1f * (float)d.lwl;
+            // pumps: m3 a second, more in a larger ship; ESTIMATE
             flooding = new Flooding(form, d.bulk + 1, side, d.lay < 3, armor, leak, leak * 2.5f, middle - (float)r.plant / 2, middle + (float)r.plant / 2, d.units > 0 ? 2 : 1, wall)
-                { ship = weight, pumps = new[] { .1f, .3f, .6f }[d.pump], through = d.lay >= 3 ? .0021f / d.lay * (1 - (float)d.tb / 200) : .6f - .15f * d.lay, stopping = new[] { 0, 6000, 3600, 2400 }[d.skill] / ease };
+                { ship = weight, pumps = new[] { .1f, .3f, .6f }[d.pump] * weight / 40000, through = d.lay >= 3 ? .0021f / d.lay * (1 - (float)d.tb / 200) : .6f - .15f * d.lay, stopping = new[] { 0, 6000, 3600, 2400 }[d.skill] / ease };
             // as the window's fire (ShipDamage.cs, Track)
             blaze = new Blaze { full = (float)r.hp, left = (float)r.hp, pumps = new[] { .5f, 1, 1.5f }[d.pump], fight = .046f * (float)r.eff,
                 feed = .030f * (d.sides == "closed" ? 1.35f : 1) * (.6f + .4f * Mathf.Min(2.5f, (float)(r.planes + .6 * r.stores) / 900)) };
