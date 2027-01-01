@@ -349,7 +349,7 @@ namespace KerbachEngineering
         {
             if (row.below == null) return y;
             Color was = GUI.color; GUI.color = new Color(.77f, .8f, .74f); y -= up;
-            foreach (string line in Lines(row.below, Mathf.FloorToInt(room / 6f))) { GUI.Label(new Rect(left, y, room, 20), Small(line)); y += 15; }
+            foreach (string line in Lines(row.below, Mathf.FloorToInt(room / 6.4f))) { GUI.Label(new Rect(left, y, room, 20), Small(line)); y += 15; }
             GUI.color = was; return y + 6;
         }
 
