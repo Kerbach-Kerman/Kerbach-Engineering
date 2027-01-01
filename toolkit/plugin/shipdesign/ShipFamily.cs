@@ -292,7 +292,7 @@ namespace KerbachEngineering.Design
                 dial("Hit points", r.hp, "", 0, 1), dial("Torpedoes", r.torps, "", 0, 1), dial("Crew works at", r.eff * 100, " %", 0, 1), dial("Attack warning", r.warn, " min", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
         }
 
-        static readonly string[] Loads = { "Hull", "Armor", "Machinery", "Fuel", "Guns", "Aircraft", "Ballast" };
+        static readonly string[] Loads = { "Hull", "Armor", "Engines", "Fuel", "Guns", "Aircraft", "Ballast" };
         static readonly int[] LoadColors = { 0xa9b5a0, 0xc9d0da, 0xa8533c, 0xd08a3a, 0xc9b84a, 0x6fb35a, 0x6b7fa0 };
         public override List<RoomBar> Bars(string design)
         {
