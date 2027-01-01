@@ -20,14 +20,14 @@ namespace KerbachEngineering.Ships
         public override float Long { get { return form.L; } } public override float Top { get { return form.top; } } public override float Draft { get { return form.T; } }
         public override float Half(float y, float h) { return form.Half(y, h); } public override float End(float h, bool ahead) { return form.End(h, ahead); }
         public override Vector3 RudderAt { get { return new Vector3(0, -Long * .465f, -Draft * .5f); } }
-        /// <summary>A destroyer's rudder is larger for her size than a carrier's; two of them stand in the water of a propeller each. ESTIMATE</summary>
-        public override float RudderArea { get { return (d.rud > 1 ? .031f : .024f) * Long * Draft; } }
+        /// <summary>What the rudder does, not its size: so that she turns in the circle that the window gives. A real one is about twice as large; the water's model, made for full hulls, lets a slender one swing too easily. ESTIMATE</summary>
+        public override float RudderArea { get { return (d.rud > 1 ? .0125f : .010f) * Long * Draft; } }
 
         public DestroyerBody(DestroyerShipPlan plan, ShipModel model)
         {
             d = plan.d; r = plan.r; form = model.form; deck = model.deck; weight = (float)r.t; mass = (float)r.kg;
             var v = new List<Vector3>(); var t = new List<int>(); ShipBody.Closed(form, 48, v, t); hull = WaterHull.From(v, t, 24); hull.ship = true; mass += Mathf.Clamp(Steady(1.025f) - (float)r.gm, -.3f, .3f);      // by decimetres, so that she is as steady as the window says
-            drive = new Drive { horsepower = (float)d.shp, wide = DestroyerBuilder.Screw(d, r), screws = model.screws.Select(ShipKit.Ready).ToArray(), lost = new bool[model.screws.Count], change = 30 }; Tune((float)r.kn * .5144f);
+            drive = new Drive { horsepower = (float)d.shp, wide = (float)d.Screw(r.T), screws = model.screws.Select(ShipKit.Ready).ToArray(), lost = new bool[model.screws.Count], change = 30 }; Tune((float)r.kn * .5144f);
             flooding = DestroyerTrial.Rooms(d, r, form); pumps = flooding.pumps; blaze = DestroyerTrial.Fire(d, r); units = d.units > 0 ? 2 : 1; DestroyerTrial.Engines(d, r, out aft, out fore);
         }
 
@@ -56,7 +56,7 @@ namespace KerbachEngineering.Ships
         public override void Read(string saved)
         {
             string[] half = (saved ?? "").Split('~'); share = 1; there = 0; Broke = false; float a, b; if (half.Length > 1) { string[] w = half[1].Split(';'); if (w.Length == 3 && float.TryParse(w[0], NumberStyles.Float, CultureInfo.InvariantCulture, out a) && float.TryParse(w[1], NumberStyles.Float, CultureInfo.InvariantCulture, out b)) { share = Mathf.Clamp01(a); there = Mathf.Max(0, b); if (w[2] == "1") { Broke = true; DestroyerTrial.Break(flooding, form, 0); } } }
-            flooding.Read(half[0]);      // after the break, whose holes are among the saved ones
+            foreach (Room o in flooding.Rooms) o.hole = o.leak = o.water = 0; flooding.Read(half[0]);      // the break's own holes are among the saved ones
         }
     }
 }

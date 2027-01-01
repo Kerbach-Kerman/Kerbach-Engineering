@@ -185,7 +185,7 @@ namespace KerbachEngineering.Design
         /// <summary>Most degrees of lean in a hard turn, as in ShipDesign.cs. 60: she rolls over.</summary>
         static double Lean(double pull, double gm, double bm) { if (gm <= 0) return 60; double a = 0, b = Math.Tan(Math.PI / 3); for (int i = 0; i < 40; i++) { double t = (a + b) / 2; if (t * gm + .5 * bm * t * t * t < pull) a = t; else b = t; } return Math.Atan(a) * 180 / Math.PI; }
 
-        double Pair(DestroyerFigures r) { DeckItem g = r.plan.items.FirstOrDefault(i => i.kind == "gun" && i.x != 0); return g == null ? 0 : 2 * g.w + 1.4; }
+        double Pair(DestroyerFigures r) { DeckItem g = r.plan.items.FirstOrDefault(i => i.kind == "gun" && i.x != 0); return g == null ? 0 : g.w + Math.Max(g.w, g.l) + 1; }
         static double Up(double v) { return Math.Ceiling(v * 10) / 10; }
         static string S(double v) { return v.ToString("0.#", Plain); }
         static string M1(double v) { return v.ToString("0.0", Plain) + " m"; }
