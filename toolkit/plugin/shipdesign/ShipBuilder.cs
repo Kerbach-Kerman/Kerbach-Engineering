@@ -95,24 +95,24 @@ namespace KerbachEngineering.Design
             Vector2[] o = Outline(); m.flat = o.Select(p => V(p.x, fd, p.y)).ToArray(); Prism("side", o, fd - 1, fd, "deck", true, 1, "house");
             // round-downs at both ends
             foreach (int way in new[] { -1, 1 }) { float w = way < 0 ? (d.ang > 0 ? body * .42f : wide * .78f) : d.ang > 0 ? body * .34f : wide * .66f, z = mid + way * half; for (int i = 0; i < 3; i++) { float a = i * 30 * Mathf.Deg2Rad, b = (i + 1) * 30 * Mathf.Deg2Rad; Face("deck", V(0, 1, way), V(-w, fd - 1.6f * (1 - Mathf.Cos(a)), z + way * 1.6f * Mathf.Sin(a)), V(w, fd - 1.6f * (1 - Mathf.Cos(a)), z + way * 1.6f * Mathf.Sin(a)), V(w, fd - 1.6f * (1 - Mathf.Cos(b)), z + way * 1.6f * Mathf.Sin(b)), V(-w, fd - 1.6f * (1 - Mathf.Cos(b)), z + way * 1.6f * Mathf.Sin(b))); } }
-            // markings lie 6 cm over the deck: closer, and far away both flicker through each other
+            // markings lie 6 cm over the deck: closer, and far away both flicker through each other. They have surfaces of their own, mark (white) and wire (dark), because the part fades them with distance (ShipPart.cs, Fade)
             const float Up = .06f; Action<string, Vector2, Vector2, float> stripe = (skin, a, b, w) => { Vector2 e = (b - a).normalized * w / 2; var n = new Vector2(-e.y, e.x); Face(skin, Vector3.up, V(a.x + n.x, fd + Up, a.y + n.y), V(b.x + n.x, fd + Up, b.y + n.y), V(b.x - n.x, fd + Up, b.y - n.y), V(a.x - n.x, fd + Up, a.y - n.y)); };
             float an = F(d.ang) * Mathf.Deg2Rad, l = F(d.lsz);
             if (d.ang > 0)
             {
                 Func<float, float, Vector2> p = (along, x) => { float z = -half * .95f + along * Mathf.Cos(an) + x * Mathf.Sin(an); return new Vector2(body * .16f - along * Mathf.Sin(an) + x * Mathf.Cos(an), z + mid); };
-                float len = half * 1.42f; foreach (float x in new[] { -11f, 11 }) stripe("line", p(0, x), p(len, x), .6f); for (float a = 4; a < len - 8; a += 14) stripe("line", p(a, 0), p(a + 8, 0), .6f);
-                for (int i = 0; i < d.wires; i++) { float a = half * .25f + i * half * .42f / Mathf.Max(1, d.wires); stripe("dark", p(a, -13), p(a, 13), .22f); }
+                float len = half * 1.42f; foreach (float x in new[] { -11f, 11 }) stripe("mark", p(0, x), p(len, x), .6f); for (float a = 4; a < len - 8; a += 14) stripe("mark", p(a, 0), p(a + 8, 0), .6f);
+                for (int i = 0; i < d.wires; i++) { float a = half * .25f + i * half * .42f / Mathf.Max(1, d.wires); stripe("wire", p(a, -13), p(a, 13), .22f); }
             }
             else
             {
-                for (float z = -half * .97f; z < half * .97f - 8; z += 14) stripe("line", new Vector2(0, z + mid), new Vector2(0, z + mid + 8), .5f); foreach (int s in new[] { -1, 1 }) stripe("line", new Vector2(s * wide * .5f, -half * .95f + mid), new Vector2(s * wide * .5f, half * .9f + mid), .35f);
-                for (int i = 0; i < d.wires; i++) { float z = -half * .86f + i * half * .78f / Mathf.Max(1, d.wires); stripe("dark", new Vector2(-wide * .85f, z + mid), new Vector2(wide * .85f, z + mid), .22f); }
-                for (int i = 0; i < d.barr * 3; i++) foreach (int s in new[] { -1, 1 }) { float z = half * (-.04f + i * .05f) + mid; Bar("dark", V(s * wide * .8f, fd, z), V(s * wide * .8f, fd + 1.3f, z), .35f); if (s > 0) stripe("dark", new Vector2(-wide * .8f, z), new Vector2(wide * .8f, z), .35f); }
+                for (float z = -half * .97f; z < half * .97f - 8; z += 14) stripe("mark", new Vector2(0, z + mid), new Vector2(0, z + mid + 8), .5f); foreach (int s in new[] { -1, 1 }) stripe("mark", new Vector2(s * wide * .5f, -half * .95f + mid), new Vector2(s * wide * .5f, half * .9f + mid), .35f);
+                for (int i = 0; i < d.wires; i++) { float z = -half * .86f + i * half * .78f / Mathf.Max(1, d.wires); stripe("wire", new Vector2(-wide * .85f, z + mid), new Vector2(wide * .85f, z + mid), .22f); }
+                for (int i = 0; i < d.barr * 3; i++) foreach (int s in new[] { -1, 1 }) { float z = half * (-.04f + i * .05f) + mid; Bar("dark", V(s * wide * .8f, fd, z), V(s * wide * .8f, fd + 1.3f, z), .35f); if (s > 0) stripe("wire", new Vector2(-wide * .8f, z), new Vector2(wide * .8f, z), .35f); }
             }
             // lifts in the middle: a frame round the plate; at the edge: a platform on brackets
             float[] at = new[] { new float[0], new[] { 0f }, new[] { .46f, -.5f }, new[] { .5f, .02f, -.52f }, new[] { .6f, .22f, -.18f, -.56f } }[d.lc];
-            foreach (float a in at) { float z = a * half + mid, w = l * .45f; m.lifts.Add(V(0, fd, z)); foreach (int s in new[] { -1, 1 }) { stripe("dark", new Vector2(s * w, z - l / 2), new Vector2(s * w, z + l / 2), .3f); stripe("dark", new Vector2(-w, z + s * l / 2), new Vector2(w, z + s * l / 2), .3f); } }
+            foreach (float a in at) { float z = a * half + mid, w = l * .45f; m.lifts.Add(V(0, fd, z)); foreach (int s in new[] { -1, 1 }) { stripe("wire", new Vector2(s * w, z - l / 2), new Vector2(s * w, z + l / 2), .3f); stripe("wire", new Vector2(-w, z + s * l / 2), new Vector2(w, z + s * l / 2), .3f); } }
             float[][] edges = d.ang > 0 ? new[] { new[] { .33f, 1f }, new[] { -.1f, 1f }, new[] { -.42f, 1f }, new[] { .44f, -1f } } : new[] { new[] { .05f, -1f }, new[] { -.35f, 1f }, new[] { .35f, 1f }, new[] { -.55f, -1f } };
             for (int i = 0; i < d.le; i++)
             {
@@ -120,7 +120,7 @@ namespace KerbachEngineering.Design
                 foreach (float e in new[] { -.42f, 0, .42f }) Bar("house", V(s * (x - 2), fd - 5.5f, z + e * l), V(s * (x + w * .85f), fd - .8f, z + e * l), .5f);
             }
             // catapults
-            for (int i = 0; i < d.nc; i++) { float x = i < 2 ? (d.nc < 2 ? -.3f : i > 0 ? .34f : -.34f) * Mathf.Min(wide, body / 2) : -(body / 2 + (i - 2) * 9 + 2), z = i < 2 ? half * .96f : half * .4f, len = d.cat == "steam" ? 76 : 30; if (i > 1) { z += mid; stripe("dark", new Vector2(x, z), new Vector2(x + len * Mathf.Sin(an) * .9f, z - len), .5f); } else stripe("dark", new Vector2(x, z + mid), new Vector2(x, z + mid - len), .5f); }
+            for (int i = 0; i < d.nc; i++) { float x = i < 2 ? (d.nc < 2 ? -.3f : i > 0 ? .34f : -.34f) * Mathf.Min(wide, body / 2) : -(body / 2 + (i - 2) * 9 + 2), z = i < 2 ? half * .96f : half * .4f, len = d.cat == "steam" ? 76 : 30; if (i > 1) { z += mid; stripe("wire", new Vector2(x, z), new Vector2(x + len * Mathf.Sin(an) * .9f, z - len), .5f); } else stripe("wire", new Vector2(x, z + mid), new Vector2(x, z + mid - len), .5f); }
         }
 
         float Ix { get { float il = Il; return Mathf.Min(F(d.lwl) * .06f, half + mid - il / 2 - 4); } }

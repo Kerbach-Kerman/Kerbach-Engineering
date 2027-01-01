@@ -75,6 +75,8 @@ namespace KerbachEngineering
         public float Share { get { return body == null ? 1 : Mathf.Clamp(body.blaze.left / body.blaze.full, Least, 1); } }
         public float BarShows { get { return Tracker.Hitpoints / Tracker.GetMaxHitpoints(); } }
         public void Try(float hitPointsLeft, float burning) { body.blaze.left = hitPointsLeft; body.blaze.fire = burning; }
+        /// <summary>How fast she makes way, m/s, minus: astern.</summary>
+        public float Ahead { get { return ahead; } }
         Vector3 Up { get { return frame.InverseTransformDirection(FlightGlobals.getUpAxis(vessel.mainBody, frame.position)); } }
         float Height { get { return (float)FlightGlobals.getAltitudeAtPos((Vector3d)frame.position, vessel.mainBody); } }
         public float List { get { Vector3 u = Up; return Mathf.Atan2(-u.x, -u.z) * Mathf.Rad2Deg; } }              // plus: to starboard
@@ -105,7 +107,7 @@ namespace KerbachEngineering
             body = ShipAfloat.Of(plan, model); part.CoMOffset = new Vector3(0, 0, plan.keel - body.mass);      // z points down
             if (vessel != null && vessel.mainBody != null && vessel.mainBody.ocean) body.Sea((float)vessel.mainBody.oceanDensity);
             if (left >= 0) { body.blaze.left = Mathf.Min(left, body.blaze.full); body.blaze.fire = fire; body.blaze.lost = lost; } body.Read(rooms); for (int i = 0; i < screwsLost.Length && i < body.drive.lost.Length; i++) body.drive.lost[i] = screwsLost[i] == '1';
-            inside = body.Weigh(out moment); StartCoroutine(DragCube()); TimingManager.FixedUpdateAdd(TimingManager.TimingStage.FashionablyLate, Sail); listening = true;
+            inside = body.Weigh(out moment); StartCoroutine(DragCube()); TimingManager.FixedUpdateAdd(TimingManager.TimingStage.FashionablyLate, Sail); listening = true; ShipEffects.Of(this);
         }
         IEnumerator Late() { yield return null; yield return null; Undo.Remember(); }
 
@@ -236,8 +238,31 @@ namespace KerbachEngineering
             spent += watch.Elapsed.TotalMilliseconds; spentSteps++;
         }
 
+        // flight only: the thin lines on deck, by the camera's distance
+        void Fade()
+        {
+            Camera eye = FlightCamera.fetch == null ? null : FlightCamera.fetch.mainCamera; if (eye == null || !FlightDeck) return; Vector3 at = frame.InverseTransformPoint(eye.transform.position), near = new Vector3(Mathf.Clamp(at.x, -beam / 2, beam / 2), Mathf.Clamp(at.y, -length / 2, length / 2), -deck), way = near - at; float far = Mathf.Max(1, way.magnitude);
+            float dots = eye.pixelHeight / (2 * Mathf.Tan(eye.fieldOfView * Mathf.Deg2Rad / 2)) / far;
+            foreach (string skin in ShipPaint.Skins)
+            {
+                if (ShipPaint.Thin(skin) <= 0) continue; float show = ShipPaint.Shown(skin, way / far, dots), was; if (shows.TryGetValue(skin, out was) && Mathf.Abs(was - show) < .01f && (show > 0) == (was > 0)) continue; shows[skin] = show;
+                string name = "KerbachShip_" + skin; Material coat = coats.FirstOrDefault(c => c.name == name); if (coat != null) coat.color = Color.Lerp(ShipPaint.LikeDeck(paint), ShipPaint.Of(paint, skin), show); var look = One("Ship_" + skin).GetComponent<Renderer>(); if (look != null) look.enabled = show > 0;
+            }
+        }
+        readonly Dictionary<string, float> shows = new Dictionary<string, float>();
+
+        // KSP goes on calling her "on the launch pad" until she has moved, and other mods and the map believe it. Once she has floated freely for three seconds she counts as splashed down; KSP keeps that by itself
+        void Afloat()
+        {
+            if (vessel.situation != Vessel.Situations.PRELAUNCH || vessel.packed || !vessel.Splashed || Height >= 0) { afloat = 0; return; }
+            if (Mathf.Abs(DraftNow - DraftHere) > 1.5f || Mathf.Abs((float)vessel.verticalSpeed) > 1) { afloat = 0; return; } afloat += Time.deltaTime; if (afloat < 3) return;
+            Vessel.Situations was = vessel.situation; vessel.situation = Vessel.Situations.SPLASHED; GameEvents.onVesselSituationChange.Fire(new GameEvents.HostedFromToAction<Vessel, Vessel.Situations>(vessel, was, Vessel.Situations.SPLASHED)); Debug.Log("[KerbachShips] " + vessel.vesselName + " floats: no longer before launch");
+        }
+        float afloat;
+
         void Update()
         {
+            if (listening && frame != null && body != null && vessel != null && vessel.mainBody != null) { Afloat(); if (Time.frameCount % 3 == 0) Fade(); }
             if (!listening || frame == null || vessel == null || vessel.mainBody == null || Time.frameCount % 15 != 0) return; float list = List, trim = Trim; Blaze b = body.blaze;
             listText = Mathf.Abs(list).ToString("0.0") + "° to " + (list >= 0 ? "starboard" : "port") + ", " + Mathf.Abs(trim).ToString("0.0") + "° by the " + (trim >= 0 ? "bow" : "stern");
             waterText = inside.ToString("N0") + " t, " + body.Holed + " compartments holed"; engineText = Power <= 0 ? "none" : (Mathf.Abs(body.drive.now) * 100).ToString("0") + " % " + (body.drive.now < 0 ? "astern" : "ahead") + (Power < 1 ? ", half the machinery is out" : "") + (body.drive.Left < body.drive.screws.Length ? ", " + body.drive.Left + " propellers left" : "");
@@ -288,7 +313,7 @@ namespace KerbachEngineering
     /// <summary>The surfaces of the model, and their colors. Real paints, mixed by eye; no paint chips were measured. ESTIMATE.</summary>
     public static class ShipPaint
     {
-        public static readonly string[] Skins = { "bottom", "band", "side", "house", "deck", "dark", "steel", "line", "bronze" }, Names = { "Haze gray", "Navy blue", "Light gray", "Arctic camouflage" };
+        public static readonly string[] Skins = { "bottom", "band", "side", "house", "deck", "dark", "steel", "line", "mark", "wire", "bronze" }, Names = { "Haze gray", "Navy blue", "Light gray", "Arctic camouflage" };
         public const string Folder = "KerbachEngineering/Parts/";
         static bool Camouflaged(string paint, string skin) { return paint == "Arctic camouflage" && (skin == "side" || skin == "house" || skin == "deck" || skin == "steel"); }
         /// <summary>A surface's picture and how many metres it shows; the sizes are those of SKINS in ship_designer_parts.py.</summary>
@@ -296,10 +321,20 @@ namespace KerbachEngineering
         {
             bool camo = Camouflaged(paint, skin); name = camo ? "kerbach_ship_arctic" : skin == "deck" ? "kerbach_ship_deck" : "kerbach_ship_plate"; size = camo ? 128 : skin == "house" || skin == "deck" || skin == "steel" ? 12 : 24;
         }
+        // the lines on a flight deck are thinner than a dot of the screen from a few hundred metres, and then only dots here and there hit them: they sparkle. So they fade into the deck before that
+        /// <summary>How wide the stripes of this surface are, in metres; 0 if it isn't one that fades.</summary>
+        public static float Thin(string skin) { return skin == "mark" ? .45f : skin == "wire" ? .25f : 0; }
+        /// <summary>1: the stripe shows in full, 0: not at all. way: from the eye to the deck, in the hull's axes, length 1; dots: of the screen for a metre at that distance.</summary>
+        public static float Shown(string skin, Vector3 way, float dots)
+        {
+            float run = skin == "mark" ? way.y : way.x, wide = Thin(skin) * Mathf.Abs(way.z) / Mathf.Sqrt(Mathf.Max(1e-4f, 1 - run * run)) * dots; return Mathf.Clamp01((wide - .25f) / .75f);
+        }
+        /// <summary>The color a stripe needs to look like the deck round it: its own picture is a little lighter than the deck's. Measured as the mean of each picture.</summary>
+        public static Color LikeDeck(string paint) { Color c = Of(paint, "deck"); return Camouflaged(paint, "deck") ? new Color(c.r * .65f, c.g * .70f, c.b * .73f) : new Color(c.r * .94f, c.g * .94f, c.b * .94f); }
         static Color C(int r, int g, int b) { return new Color(r / 255f, g / 255f, b / 255f); }
         public static Color Of(string paint, string skin)
         {
-            switch (skin) { case "bottom": return C(118, 46, 38); case "band": return C(36, 38, 40); case "dark": return C(30, 32, 34); case "line": return C(228, 228, 218); case "bronze": return C(176, 130, 68); }
+            switch (skin) { case "bottom": return C(118, 46, 38); case "band": return C(36, 38, 40); case "dark": case "wire": return C(30, 32, 34); case "line": case "mark": return C(228, 228, 218); case "bronze": return C(176, 130, 68); }
             if (Camouflaged(paint, skin)) return skin == "deck" ? C(176, 182, 190) : skin == "steel" ? C(208, 212, 218) : Color.white;      // over a picture with colors: darker on deck, so that the lines show
             if (skin == "deck") return paint == "Light gray" ? C(150, 128, 98) : C(88, 96, 106);      // stained wood, or plain in peacetime
             Color side = paint == "Navy blue" ? C(66, 78, 98) : paint == "Light gray" ? C(176, 182, 186) : C(124, 133, 140); return skin == "steel" ? side * .78f + new Color(0, 0, 0, .22f) : skin == "house" ? side * 1.06f - new Color(0, 0, 0, .06f) : side;

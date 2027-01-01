@@ -20,6 +20,7 @@ KSP launches from the runway and the pad only. Getting a ship onto the water tak
 | Ready-made | 11 | 12 | 13 |
 | Real figures | [scope page](../../docs/research/ship-designer-scope.md) | [figures](../../docs/research/destroyer-figures.md) | [figures](../../docs/research/submarine-figures.md) |
 | Saved line begins with | no kind | `kind:dd` | `kind:sub` |
+| How she looks in flight: lines, foam, fire | `qa/run_ship_looks.cfg` | the same | the same |
 | KSP run | `qa/run_ship_designed.cfg` | `qa/run_destroyers.cfg` | `qa/run_submarines.cfg` |
 
 Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesigner.cs`), flooding, fire and engines (`shippart/`), the drawing tools (`shipdesign/ShipKit.cs`), and the water ([water](../plugin/water/README.md)). `toolkit/ship_designer_parts.py` writes the model frame, the paint and the .cfg; never edit `designed_ships.cfg` by hand.
@@ -29,9 +30,10 @@ Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesign
 - A line of a kind that this version doesn't know stays as it is; a carrier stands in for her.
 - Weight, draft and steadiness of the drawn ship, the floating ship and the window are the same figures. A change to one is checked against the others.
 - Countries and styles are looks. They change no figure.
+- Fire, smoke and foam are only for the eye (`shippart/ShipEffects.cs`, `Wake.cs`). They follow the ship's own fire and speed and change nothing.
 - Flooding runs at 60 times real speed in the KSP tests, or a sinking takes hours.
 
 ## Checks without KSP, for all kinds together
 `shipdesign/tests/kinds.sh`, `shippart/tests/compile.sh`, then each kind's own scripts, listed on its page.
 
-NOT BUILT YET: guns, torpedo tubes and depth charges that work (they are shapes and weight), crew seats, fuel use, options locked by research, wakes and spray, engine sound.
+NOT BUILT YET: guns, torpedo tubes and depth charges that work (they are shapes and weight), crew seats, fuel use, options locked by research, spray, funnel smoke, engine sound.

@@ -130,6 +130,7 @@ namespace KerbachQA
                 result.Notes.Add(string.Format("{0}: {1:0} t, costs {2:0}, {3:0} x {4:0} x {5:0} m, {6} collision shapes, built in {7:0} ms", line, p.mass, cost, box.size.x, box.size.y, box.size.z, p.FindModelComponents<Collider>().Count(), took * 1000));
                 if ((string)Reach.Get(ship(), "design") != text) result.Fail(line + ": she has another design"); if (Mathf.Abs(p.mass / should - 1) > .01f) result.Fail(string.Format("{0}: weighs {1:0} t instead of {2:0}", line, p.mass, should)); if (Mathf.Abs(cost / price - 1) > .02f) result.Fail(string.Format("{0}: costs {1:0} instead of {2:0}", line, cost, price));
                 if (Mathf.Max(box.size.x, box.size.z) < Number(ship(), "length") * .95f) result.Fail(line + ": shorter than her design"); yield return WindowTests.Shoot(report, result, "ship_design_" + ++n, errors); errors = report.ErrorCount;
+                Views(p, Path.Combine(report.Folder, "ship_views_" + n + ".jpg"));
             }
             string last = (string)Reach.Get(ship(), "design"); if (last != before)
             {
@@ -137,7 +138,21 @@ namespace KerbachQA
                 if (ship() == null || (string)Reach.Get(ship(), "design") != before) result.Fail("one undo does not give the design before"); else { Reach.Call(ship(), "Take", last, (string)Reach.Get(ship(), "paint")); yield return ShapeTests.Settle(alive); }
             }
             if (ship() != null) { EditorLogic.fetch.ship.SaveShip().Save(file); EditorLogic.LoadShipFromFile(file); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive); if (ship() == null || (string)Reach.Get(ship(), "design") != last) result.Fail("saved and loaded, she has another design"); else result.Notes.Add("saved and loaded: the same design"); }
+            // paint = a paint; each in turn, for a look by eye
+            foreach (string coat in node.GetValues("paint"))
+            {
+                alive(); if (ship() == null) break; Reach.Call(ship(), "Take", (string)Reach.Get(ship(), "design"), coat); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive);
+                if (ship() == null || (string)Reach.Get(ship(), "paint") != coat) { result.Fail(coat + ": she has another paint"); break; }
+                Views(root(), Path.Combine(report.Folder, "ship_paint_" + coat.Replace(' ', '_') + ".jpg")); result.Notes.Add("painted: " + coat);
+            }
             Tests.LogProblems(report, errors, result);
+        }
+
+        // from ahead, a quarter, abeam, above; then the island from near by, twice, a little apart
+        static void Views(Part p, string file)
+        {
+            var near = new Vector3(14, 0, -24); Photo.Views(new List<Part> { p }, file, new List<Photo.View> { new Photo.View { From = new Vector3(0, 1, -.12f) }, new Photo.View { From = new Vector3(.8f, .7f, -.45f) }, new Photo.View { From = new Vector3(1, 0, -.1f) }, new Photo.View { From = new Vector3(0, .01f, -1) },
+                new Photo.View { From = new Vector3(1, .6f, -.4f), At = near, Distance = 70 }, new Photo.View { From = new Vector3(1, .62f, -.4f), At = near, Distance = 72 } });
         }
 
         // ---- floats and drives
@@ -161,7 +176,7 @@ namespace KerbachQA
             }
             result.Notes.Add(string.Format("afloat: {0}, bobs {1:0.0} cm, turns at most {2:0.000} degrees/s, listed at most {3:0.0}, situation {4}, drifts {5:0.00} m/s", How(ship), (high - low) * 100, shake, lean, v.situation, v.srfSpeed));
             Weight(v, ship, "afloat", result);
-            if (!v.Splashed) result.Fail("KSP does not count her as splashed");
+            if (!v.Splashed || v.situation != Vessel.Situations.SPLASHED) result.Fail("KSP does not count her as splashed");
             if (high - low > .05 || shake > .05f) result.Fail("does not lie still");
             if (lean > 3) result.Fail("lists " + lean.ToString("0.0") + " degrees undamaged");
             if (Math.Abs(Number(ship, "DraftNow") - draft) > .1) result.Fail("lies " + (Number(ship, "DraftNow") - draft).ToString("0.00") + " m deeper than she should");
@@ -317,6 +332,38 @@ namespace KerbachQA
         static IEnumerator Wait(Vessel v, float seconds, string when, Report.Result result, Action alive)
         {
             for (float from = Time.time; Time.time - from < seconds;) { alive(); if (Lost(v, when, result)) yield break; yield return new WaitForFixedUpdate(); }
+        }
+
+        // ---- what one sees of her
+
+        // heading and pitch: degrees, as KSP's free camera counts them, heading from her own course; far: metres
+        static IEnumerator Shot(Report report, Report.Result result, string name, Vessel v, float heading, float pitch, float far)
+        {
+            FlightCamera c = FlightCamera.fetch; FlightCamera.SetMode(FlightCamera.Modes.FREE); c.SetDistanceImmediate(far); c.camHdg = (TankTests.Heading(v) + heading) * Mathf.Deg2Rad; c.camPitch = pitch * Mathf.Deg2Rad; GameEvents.onHideUI.Fire();
+            for (int i = 0; i < 40; i++) yield return null; yield return new WaitForEndOfFrame(); Photo.Screen(Path.Combine(report.Folder, name + ".jpg")); result.Pictures.Add(name + ".jpg"); GameEvents.onShowUI.Fire();
+        }
+
+        // type = ship looks.  on, out, design as above. The lines on deck from near and far, KSP's word for her, the foam at full speed and in a turn, flames, smoke, and the smoke of a burnt-out wreck. Most of it is for the eye: look at the pictures
+        public static IEnumerator Looks(ConfigNode node, Report.Result result, Report report, Action alive)
+        {
+            int errors = report.ErrorCount; string name = "looks_" + new string(node.GetValue("name").Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()) + "_"; yield return Launch(node, Path.Combine(report.Folder, "ship_looks.craft"), null, result, report, alive); if (result.Problems.Count > 0) yield break;
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v); float from = Time.time, size = Number(ship, "length"); while (v.situation != Vessel.Situations.SPLASHED && Time.time - from < 40) { alive(); if (Lost(v, "afloat", result)) yield break; yield return new WaitForFixedUpdate(); }
+            result.Notes.Add(string.Format("KSP says {0} {1:0} s after she was let go", v.situation, Time.time - from)); if (v.situation != Vessel.Situations.SPLASHED) result.Fail("afloat at rest, KSP says " + v.situation); yield return Wait(v, 5, "afloat", result, alive); if (v.situation != Vessel.Situations.SPLASHED) result.Fail("KSP went back to " + v.situation);
+            Component show = ship.GetComponent("ShipEffects"); if (show == null) { result.Fail("she has no ShipEffects"); yield break; } if (Number(show, "Foam") > 0) result.Fail("foam round a ship at rest"); if (Number(show, "Burning") + Number(show, "Smoking") > 0) result.Fail("smoke from a sound ship");
+            foreach (float far in new[] { .8f, 1.6f, 3.5f, 8 }) yield return Shot(report, result, name + "deck_" + (size * far).ToString("0") + "m", v, 60, 14, size * far);
+
+            Reach.Set(ship, "throttle", 1f); yield return Wait(v, 150, "under way", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add(string.Format("at {0:0.0} m/s: {1:0} triangles of foam", v.srfSpeed, Number(show, "Foam"))); if (Number(show, "Foam") < 50) result.Fail("no foam at speed");
+            yield return Shot(report, result, name + "wake_quarter", v, 50, 18, size * 1.5f); yield return Shot(report, result, name + "wake_astern", v, 10, 25, size * 2.5f); yield return Shot(report, result, name + "wake_low", v, 130, 5, size * .9f); yield return Pace(8, "with foam", result, alive);
+            Reach.Set(ship, "steer", 1f); yield return Wait(v, 45, "turning", result, alive); if (result.Problems.Count > 0) yield break; yield return Shot(report, result, name + "wake_turn", v, 10, 45, size * 3.5f); Reach.Set(ship, "steer", 0f);
+
+            foreach (float fire in new[] { .2f, .9f })
+            {
+                Reach.Call(ship, "Try", Number(ship, "Left"), fire); yield return Wait(v, 20, "burning", result, alive); if (result.Problems.Count > 0) yield break; int places = (int)Number(show, "Burning"); result.Notes.Add(string.Format("fire {0:0.00}: burns in {1} places", Number(ship, "Fire"), places)); if (places < 1) result.Fail("a fire of " + fire + " doesn't show");
+                yield return Shot(report, result, name + "fire_" + (fire * 100).ToString("0"), v, 70, 8, size * 1.6f);
+            }
+            yield return Pace(8, "with foam, flames and smoke", result, alive); Reach.Call(ship, "Try", 0f, 0f); Reach.Set(ship, "throttle", 0f); yield return Wait(v, 25, "burnt out", result, alive); if (result.Problems.Count > 0) yield break;
+            if (Number(show, "Burning") > 0 || Number(show, "Smoking") < 1) result.Fail("burnt out she should smoke without flames"); yield return Shot(report, result, name + "wreck", v, 70, 8, size * 1.6f);
+            Reach.Call(ship, "Mend"); yield return Wait(v, 3, "mended", result, alive); if (Number(show, "Smoking") > 0) result.Fail("mended she still smokes"); Tests.LogProblems(report, errors, result);
         }
 
         // ---- submarines

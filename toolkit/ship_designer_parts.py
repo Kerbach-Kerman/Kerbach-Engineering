@@ -1,6 +1,6 @@
 """The part behind the ship designer (plugin/shippart): one hull that is a whole ship.
 
-python ship_designer_parts.py GameData/KerbachEngineering     writes Parts/ship_hull.mu, Parts/kerbach_ship_plate.png, Parts/kerbach_ship_deck.png, Parts/kerbach_ship_arctic.png and Parts/designed_ships.cfg
+python ship_designer_parts.py GameData/KerbachEngineering     writes Parts/ship_hull.mu, Parts/kerbach_ship_plate.png, Parts/kerbach_ship_deck.png, Parts/kerbach_ship_arctic.png, Parts/kerbach_ship_foam.png and Parts/designed_ships.cfg
 The .mu is only a frame: named objects that the plugin fills (ShipPart.cs). Axes: nose +y, right +x, roof -z; the part's origin is the ship's centre of mass, HullFrame stands on the keel amidships.
 The pictures are gray: the plugin colors each surface (ShipPaint). Only the arctic camouflage has its own colors; the plugin puts it on by itself. They repeat every 24 m, the camouflage every 128, because the corners carry their place on the picture in metres.
 NEVER "armor" in the part's name: BDArmory then takes it for a plate."""
@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 import yj93_mufile as mu
 # each surface: picture, its size in metres, shine
-SKINS = dict(bottom=(0, 24, .1), band=(0, 24, .15), side=(0, 24, .2), house=(0, 12, .2), deck=(1, 12, .05), dark=(0, 24, .05), steel=(0, 12, .15), line=(0, 24, .05), bronze=(0, 24, .5))
+SKINS = dict(bottom=(0, 24, .1), band=(0, 24, .15), side=(0, 24, .2), house=(0, 12, .2), deck=(1, 12, .05), dark=(0, 24, .05), steel=(0, 12, .15), line=(0, 24, .05), mark=(0, 24, .05), wire=(0, 24, .05), bronze=(0, 24, .5))
 TEXTURES = [('kerbach_ship_plate', 0), ('kerbach_ship_deck', 0)]
 
 
@@ -42,7 +42,11 @@ def pictures(out):
         # rolled by 66 m, so that a hull's height above the keel meets mostly the light fields
         a, b = 6.4, 2; r = (y//b).astype(int); shifted = (x+(r % 2)*a/2) % size; k = rng.uniform(.95, 1, (64, 20))[r % 64, (shifted//a).astype(int) % 20]; k = np.where(np.minimum(y % b, shifted % a) < 1/px, .87, k)
         im = np.clip(np.array([(203, 209, 212), (146, 164, 178), (88, 104, 120)], float)[tone[who]]*k[..., None], 0, 255).astype('u1'); Image.fromarray(np.roll(im, int(66*px), 0)).quantize(48, dither=0).save(f'{out}/{name}.png', optimize=True); print(name, os.path.getsize(f'{out}/{name}.png')//1024, 'KB')
-    arctic('kerbach_ship_arctic'); plates('kerbach_ship_plate', 24, (6, 2), .84, .07, .008); plates('kerbach_ship_deck', 12, (6, .1875), .8, .16, .012)
+    def foam(name, n=256, rng=np.random.default_rng(5)):
+        # white all over; what shows is the alpha: torn streaks and bubbles, closed on all sides. Only for the wake (plugin/shippart/Wake.cs)
+        def cloud(k): a = np.fft.fftfreq(n)[:, None]*n; b = np.fft.fftfreq(n)[None]*n; c = np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n)))*np.exp(-(a*a+b*b)/(2*k*k))).real; return c/c.std()
+        a = np.clip(.5+.20*cloud(5)+.26*np.abs(cloud(14))-.22*np.abs(cloud(9))+.14*cloud(40), 0, 1)**1.3; Image.fromarray(np.dstack([np.full((n, n, 3), 255, 'u1'), (a*255).astype('u1')])).save(f'{out}/{name}.png', optimize=True); print(name, os.path.getsize(f'{out}/{name}.png')//1024, 'KB')
+    foam('kerbach_ship_foam'); arctic('kerbach_ship_arctic'); plates('kerbach_ship_plate', 24, (6, 2), .84, .07, .008); plates('kerbach_ship_deck', 12, (6, .1875), .8, .16, .012)
 
 
 def cfg():

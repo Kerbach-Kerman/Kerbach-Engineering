@@ -70,6 +70,7 @@ namespace KerbachQA
                 case "ship floats": return ShipTests.Floats(node, result, report, alive);
                 case "ship stability": return ShipTests.Stability(node, result, report, alive);
                 case "ship stowing": return ShipTests.Stowing(node, result, report, alive);
+                case "ship looks": return ShipTests.Looks(node, result, report, alive);
                 case "ship burning": return ShipTests.Burning(node, result, report, alive);
                 case "ship speed": return ShipTests.Speed(node, result, report, alive);
                 case "ship deck": return ShipTests.Deck(node, result, report, alive);

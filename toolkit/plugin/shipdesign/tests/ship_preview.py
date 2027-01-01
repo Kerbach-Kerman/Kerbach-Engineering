@@ -16,12 +16,12 @@ def plates(name, base, seam, size, step, mottle, rng=np.random.default_rng(2)):
     n = 1024; px = n/size; y, x = np.mgrid[0:n, 0:n]/px; a, b = step; r = (y//b).astype(int); c = ((x+(r % 2)*a/2) % size//a).astype(int); k = rng.uniform(1-mottle, 1+mottle, (64, 64))[r % 64, c % 64]
     e = np.minimum(y % b, (x+(r % 2)*a/2) % a); k = np.where(e < 1.6/px, seam, k); im = np.clip(np.array(base)[None, None]*k[..., None]*rng.normal(1, .012, (n, n, 1)), 0, 255).astype('u1'); f = f'{TMP}/{name}.png'; Image.fromarray(im).save(f); return f, size
 PAINT = {'bottom': plates('bottom', (112, 44, 36), .86, 24, (6, 2), .05), 'band': plates('band', (34, 36, 38), .9, 24, (6, 2), .04), 'side': plates('side', (118, 127, 134), .88, 24, (6, 2), .035), 'house': plates('house', (128, 137, 144), .9, 12, (3, 2.4), .03),
-         'deck': plates('deck', (84, 92, 101), .8, 12, (6, .1875*2), .07), 'dark': plates('dark', (28, 30, 32), .9, 8, (4, 4), .05), 'steel': plates('steel', (92, 98, 104), .9, 12, (3, 3), .04), 'line': plates('line', (222, 222, 212), 1, 8, (4, 4), .03), 'bronze': plates('bronze', (168, 122, 62), .95, 4, (4, 4), .05)}
+         'deck': plates('deck', (84, 92, 101), .8, 12, (6, .1875*2), .07), 'dark': plates('dark', (28, 30, 32), .9, 8, (4, 4), .05), 'steel': plates('steel', (92, 98, 104), .9, 12, (3, 3), .04), 'line': plates('line', (222, 222, 212), 1, 8, (4, 4), .03), 'mark': plates('mark', (222, 222, 212), 1, 8, (4, 4), .03), 'wire': plates('wire', (28, 30, 32), .9, 8, (4, 4), .05), 'bronze': plates('bronze', (168, 122, 62), .95, 4, (4, 4), .05)}
 
 # the part's own pictures with the colors of ShipPaint (../../shippart/ShipPart.cs); change both together
 COAT = os.environ.get('COAT')
 if COAT:
-    parts = os.path.join(HERE, '../../../../GameData/KerbachEngineering/Parts/'); side = {'Navy blue': (66, 78, 98), 'Light gray': (176, 182, 186)}.get(COAT, (124, 133, 140)); fixed = {'bottom': (118, 46, 38), 'band': (36, 38, 40), 'dark': (30, 32, 34), 'line': (228, 228, 218), 'bronze': (176, 130, 68), 'deck': (150, 128, 98) if COAT == 'Light gray' else (88, 96, 106)}
+    parts = os.path.join(HERE, '../../../../GameData/KerbachEngineering/Parts/'); side = {'Navy blue': (66, 78, 98), 'Light gray': (176, 182, 186)}.get(COAT, (124, 133, 140)); fixed = {'bottom': (118, 46, 38), 'band': (36, 38, 40), 'dark': (30, 32, 34), 'line': (228, 228, 218), 'mark': (228, 228, 218), 'wire': (30, 32, 34), 'bronze': (176, 130, 68), 'deck': (150, 128, 98) if COAT == 'Light gray' else (88, 96, 106)}
     for k in PAINT:
         size = 12 if k in ('house', 'deck', 'steel') else 24; picture = 'kerbach_ship_deck' if k == 'deck' else 'kerbach_ship_plate'; c = fixed.get(k, [v*{'steel': .78, 'house': 1.06}.get(k, 1) for v in side])
         if COAT == 'Arctic camouflage' and k in ('side', 'house', 'deck', 'steel'): size = 128; picture = 'kerbach_ship_arctic'; c = {'deck': (176, 182, 190), 'steel': (208, 212, 218)}.get(k, (255, 255, 255))

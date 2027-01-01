@@ -37,7 +37,8 @@ Each step is cheap to put right before the next one.
 ## 3D shapes
 Axes while building: x starboard, y up from the keel, z ahead of amidships, in metres. `ShipKit.Ready` turns a place into the part's axes (x starboard, y ahead, z down).
 
-- Nine surfaces, each with its own paint: `bottom`, `band` (waterline, funnel tops), `side`, `house` (superstructure), `deck`, `dark` (openings, glass), `steel` (bare decks, masts, railings), `line` (markings, lamps), `bronze` (screws). Don't add a tenth for one detail.
+- Eleven surfaces, each with its own paint: `bottom`, `band` (waterline, funnel tops), `side`, `house` (superstructure), `deck`, `dark` (openings, glass), `steel` (bare decks, masts, railings), `line` (lamps, white bands), `mark` and `wire` (white and dark stripes flat on a flight deck), `bronze` (screws). Don't add another for one detail.
+- Stripes under a metre wide on a large flat face belong to `mark` or `wire`. From a few hundred metres they are thinner than a dot of the screen and sparkle; the part fades these two with distance (`Fade` in ShipPart.cs).
 - Start with the silhouette. At 2 km only that tells a ship, so get length, height, funnels and masts right against real proportions. Never exaggerate to tell two countries apart.
 - Then the small things, from `ShipKit`: windows with posts between the panes, doors 2 m high, portholes, ladders, railings 1 m high, rafts, searchlights, rangefinders, aerials, pipes and a walk on each funnel. They give the eye the scale. A bare box looks like a toy.
 - Look up what the real ship carried and where. Write into the README what was found and what is your own guess.
