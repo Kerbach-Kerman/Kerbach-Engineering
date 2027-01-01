@@ -1,0 +1,21 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2026-12-31T23:05:08",
+ "written": "2026-12-31T23:10:13",
+ "loadSeconds": 21,
+ "passed": 0,
+ "failed": 1,
+ "results": [
+  {"name": "bombs, fire and a burnt-out wreck", "ok": false, "seconds": 286.4, "problems": ["kerbachBomb_gp500 80 40 high-explosive: no bomb burst on her; BDArmory reported 0 explosions", "kerbachBomb_type99 -80 40 armor-piercing: no bomb burst on her; BDArmory reported 0 explosions", "kerbachBomb_anm65 30 0.6 high-explosive: taken for armor-piercing", "after the bombs nothing burns"], "notes": ["42004 t in 3 part(s), 172 x 35 x 226 m as KSP sees her", "held 160 m up", "sea bed -891 m", "the sea weighs 1.000 t/m3 here, so she should lie 9.73 m deep", "held 2 m up", "30800 hit points of her own; BDArmory's bar shows 100.0 %", "kerbachBomb_anm65 30 0.6 high-explosive: AN-M65 1000 lb Bomb, armor-piercing, known by the part itself; 472 kg with 1 kg TNT, bursts in the hull 30 m ahead, takes 75 hit points, fire 0.00", "kerbachBomb_type99 -30 0.6 armor-piercing: Type 99 800 kg Armor-Piercing Bomb, armor-piercing, known by the part itself; 780 kg with 1 kg TNT, bursts in the hull -30 m ahead, takes 75 hit points, fire 0.00", "burning: 0 s: fire 0.00, 30649 hit points | 30 s: fire 0.00, 30649 hit points | 60 s: fire 0.00, 30649 hit points | 90 s: fire 0.00, 30649 hit points | 120 s: fire 0.00, 30649 hit points; BDArmory's bar was off by at most 0.00 %"], "pictures": ["ship_burning.jpg"]}
+ ],
+ "log": [
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"},
+  {"times": 2, "text": "[Error] Exception handling event onPartDie in class MissileLauncher:System.NullReferenceException: Object reference not set to an instance of an object\u000d\u000a  at BDArmory.Weapons.BDExplosivePart.DetonateIfPossible () [0x000c3] in <ca4729408eaa4644aacefe9b36296e96>:0 \u000d\u000a  at BDArmory.Weapons.Missiles.MissileLauncher.Detonate () [0x00165] in <ca4729408eaa4644aacefe9b36296e96>:0 \u000d\u000a  at BDArmory.Weapons.Missiles.MissileLauncher.PartDie (Part p) [0x00016] in <ca4729408eaa4644aacefe9b36296e96>:0 \u000d\u000a  at EventData`1[T].Fire (T data) [0x00083] in <064af0b53cf94d2cbd73fa4cd1292207>:0 "},
+  {"times": 2, "text": "[Exception] NullReferenceException: Object reference not set to an instance of an object | BDArmory.Weapons.BDExplosivePart.DetonateIfPossible () (at <ca4729408eaa4644aacefe9b36296e96>:0)"}
+ ]
+}
