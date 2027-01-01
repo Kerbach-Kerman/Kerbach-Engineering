@@ -195,7 +195,6 @@ namespace KerbachQA
             yield return Launch(node, Path.Combine(report.Folder, "ship_stability.craft"), null, result, report, alive);
             if (result.Problems.Count > 0) yield break;
             Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v); Rigidbody body = ship.part.rb; Transform f = Frame(ship); int falls = -1;
-            Vector3 inertia = body.inertiaTensor; result.Notes.Add(string.Format("KSP's turning inertia, as a radius over the beam: {0:0.00}; the simulation outside KSP takes 0.44", Mathf.Sqrt(Mathf.Min(inertia.x, inertia.y, inertia.z) / body.mass) / Number(ship, "beam")));
 
             foreach (int load in loads)
             {
@@ -203,6 +202,8 @@ namespace KerbachQA
                 if (window < 0) { falls = load; continue; }
                 yield return Wait(v, 40, name, result, alive); if (result.Problems.Count > 0) yield break;
                 float mass = -f.InverseTransformPoint(body.worldCenterOfMass).z; Weight(v, ship, name, result);
+                // not earlier: right after the launch her turning was still frozen, and it read 0 (probably that was why)
+                if (load == loads[0]) { Vector3 inertia = body.inertiaTensor; result.Notes.Add(string.Format("KSP's turning inertia, as a radius over the beam: {0:0.00}; the simulation outside KSP takes 0.44", Mathf.Sqrt(Mathf.Min(inertia.x, inertia.y, inertia.z) / body.mass) / Number(ship, "beam"))); }
                 if (Mathf.Abs(mass - Number(ship, "Mass")) > .05f) result.Fail(string.Format("{0}: her centre of mass lies {1:0.00} m over the keel instead of {2:0.00}", name, mass, Number(ship, "Mass")));
                 float tons = (float)v.GetTotalMass(), moment = tons * steady * Mathf.Sin(2 * Mathf.Deg2Rad), level = Number(ship, "List"), sum = 0; int count = 0;
                 Reach.Set(ship, "shifted", moment);

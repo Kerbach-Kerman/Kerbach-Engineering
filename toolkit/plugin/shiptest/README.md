@@ -43,7 +43,9 @@ To run it:
 | Full astern from full speed | stops after 176 s and 1,780 m; 223 s and 2,120 m | she stops within 500 s. No real figure found |
 | Rudder hard over | turned about after 700 and 1,040 m. In the version of this trial's own pull request circles of 1,900 and 2,800 m, far too wide | turns to starboard |
 
-What only KSP can show: that it loads the two plugins in the right order, that the floats still swim, KSP's own air drag on such a hull, and that 330 m and 97,000 t stay calm.
+**Passed in KSP (1 January 2027), 7 of 7.** Top speed 16.76 and 16.45 m/s, stopped after 176 s and 1,770 m, 223 s and 2,110 m, draft 8.53 and 11.89 m. The sea weighs 1.000 t/m3. Air takes about 1 % of the thrust. 100 pictures a second, trim within 0.01 degrees. An aircraft landed on the 330 m hull; the floats swim as before.
+
+What only KSP could show: that it loads the two plugins in the right order, that the floats still swim, KSP's own air drag on such a hull, and that 330 m and 97,000 t stay calm.
 
 ## Third question: steadiness from the editor
 **Does the same hull with more beam, ballast or heavy turrets lean and roll as the ship designer's window says?** Two hulls, 28.3 and 32.3 m wide, 250 m long, watertight up to the hangar deck 19 m over the keel. One part each; a load changes its weight and its centre of mass (`part.CoMOffset`), as the designer will do it. Weights and centres of mass are copied from the window into Loads.cs.
@@ -65,7 +67,19 @@ Passed in KSP when the metacentric height is within 0.25 m of the window, the mo
 - **The window's lean in a turn is too much**, by a third to a half. It takes 70 % of full speed on the steady circle; here she slows to half. With 56 % the window would give 7.2, 2.6, 2.9 and 17.8 degrees. To be changed there when KSP agrees.
 - Turning: a hull is pushed harder at the bow than at the stern and wants to turn broadside. That was missing and is in `ShipFigures.Steering` now, with the propellers' jet on the rudder (`Wash`). Three figures are set so that the Essex turns about in the 700 m at 30 knots that are given for her: `SideDrag`, `RudderMost`, `Straight`. The 330 m hull has no real figure to compare with.
 
-What only KSP can show: that a moved centre of mass and a changed weight reach KSP's physics, its turning inertia, and that she rolls over without the game breaking.
+**Passed in KSP (1 January 2027).** One build with the other trials, KSP 1.12.5, BDArmory Plus 1.13.1.0:
+
+| Load | Metacentric height | Most lean in a turn | Roll | Turned about after |
+| --- | --- | --- | --- | --- |
+| Essex | 1.08 m | 6.9° | 23 s | 759 m |
+| 4 m wider | 3.07 m | 2.8° | 13 s | 715 m |
+| Ballast | 1.88 m | 2.9° | 16 s | 779 m |
+| 4 twin 203 mm | 0.46 m | 12.9° | 40 s | 785 m |
+| 2 triple 356 mm | | past 45° after 81 s | | |
+
+The window's lean is corrected accordingly in pull request 4: 56 % of full speed on the circle, and sides that push back harder the further she leans. It now gives 6.9, 2.6, 2.9 and 12.9 degrees. Rolls are 10 to 25 % quicker than in the simulation, so KSP gives her less turning inertia than the 0.44 of the beam assumed there. The test read that inertia as 0.00, probably because it asked while she was still held; it asks later now, and that was not run again.
+
+What only KSP could show: that a moved centre of mass and a changed weight reach KSP's physics, its turning inertia, and that she rolls over without the game breaking.
 
 ## Tested so far (1 January 2027)
 **First run in KSP 1.12.5 with BDArmory Plus 1.13.1.0: one part works as a whole ship.** It floated level and still, drove at 15 m/s, turned, carried an aircraft that parked and landed on it, took two torpedo warheads and sank after five more. 99 pictures a second at full game speed; the ship's own code took 0.006 ms a step.
