@@ -66,6 +66,7 @@ namespace KerbachQA
                 case "marks": return MarksTests.Run(node, result, report, alive);
                 case "floats": return FloatTests.Run(node, result, report, alive);
                 case "ship floats": return ShipTests.Floats(node, result, report, alive);
+                case "ship speed": return ShipTests.Speed(node, result, report, alive);
                 case "ship deck": return ShipTests.Deck(node, result, report, alive);
                 case "ship hits": return ShipTests.Hits(node, result, report, alive);
                 case "spinner ring": return DesignerTests.Rings(node, result, report, alive);

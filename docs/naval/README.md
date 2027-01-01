@@ -34,17 +34,17 @@ The floats passed one automatic run in KSP on 31 December 2026: afloat at the ri
 
 ## Not there yet
 - Waves on the sea, spray, a wake to see.
-- Propellers in water: thrust, and how it falls off out of the water.
+- Propellers in water: the thrust is there (`ShipFigures.Thrust`), tried only outside KSP. Nothing to see or hear yet.
 - Flooding and sinking; ballast and diving for submarines.
-- Hulls longer than 30 m. How a ship-sized part behaves in KSP (joints, collisions, frame time) is untested.
+- Hulls longer than 30 m. One part of 250 m has floated, driven, carried aircraft and sunk in KSP at full game speed (`toolkit/plugin/shiptest/README.md`); 330 m is next.
 - Getting onto the water: KSP launches only from the runway and the pad. Vessel Mover or KSP's own set-position cheat does it.
 - The role `ke_ship` in the code. `strategy_tags.py` doesn't know it yet, and the parts tab would list a hull as an airframe.
 
 ## Traps to know before writing code
-- `KerbachWater` and `IWaterHull` are compiled into KerbachShapes.dll. A ship plugin that compiles its own copy would bring a second module of the same name, and the first wouldn't recognize the ship's hull. Either build the ship plugin against KerbachShapes.dll, or move the water code into a plugin of its own. (Read from the code, not tried.) Settle this first, in a pull request of its own, because the floats depend on it.
+- `KerbachWater` and `IWaterHull` live in a plugin of their own, KerbachWater.dll. Compile a ship plugin against it and name it in a `KSPAssemblyDependency`; never compile the water sources into a second plugin, or KSP has two modules of the same name. (Not yet run in KSP.)
 - Only parts with `KerbachWater` get the real physics. Every other part of the craft keeps KSP's own water, so turrets and superstructure that dip in behave differently.
 - KSP breaks a part when it hits the water too hard: when the larger of its sinking speed and a tenth of its speed is over 1.2 times its `crashTolerance`.
-- Some water figures are estimates, marked ESTIMATE in `WaterFigures.cs`. Wave drag at low speed is one of them, and that is what decides a ship's top speed. Check it against real ships' power and speed.
+- Some water figures are estimates, marked ESTIMATE in `WaterFigures.cs` and `ShipFigures.cs`. A hull with `ship = true` gets a real ship's wave drag, checked against twelve figures for real carriers.
 - BDArmory's surface pilot (`bdShipAI`) is the one that drives our tanks. It is also meant for boats; that hasn't been tried with our hulls.
 
 ## Suggested first steps (Claude's suggestion, not a decision)

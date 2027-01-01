@@ -3,7 +3,12 @@
 // KSP's own water (PartBuoyancy) stays on, because it tells the vessel that it is splashed, makes the splash and breaks what hits too hard. But its lift is
 // set to nothing (buoyancy = 0), and its drag and what KSP's aerodynamics make of a part under water are taken back each step, before they are used.
 using KerbachEngineering.Water;
+using System.Reflection;
 using UnityEngine;
+
+[assembly: AssemblyTitle("KerbachWater")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: KSPAssembly("KerbachWater", 1, 0)]                // a plugin of its own: what uses it names it in a KSPAssemblyDependency, so that KSP loads it first
 
 namespace KerbachEngineering
 {
@@ -35,7 +40,7 @@ namespace KerbachEngineering
         {
             foreach (PartModule module in part.Modules) if (module is IWaterHull) source = (IWaterHull)module;
             part.buoyancy = 0;
-            if (source == null) { Debug.LogError("[KerbachShapes] " + part.name + " has water physics but no hull"); return; }
+            if (source == null) { Debug.LogError("[KerbachWater] " + part.name + " has water physics but no hull"); return; }
             if (!HighLogic.LoadedSceneIsFlight) return;
             // before KSP's FlightIntegrator, which uses what is set here
             TimingManager.FixedUpdateAdd(TimingManager.TimingStage.FashionablyLate, Swim);
