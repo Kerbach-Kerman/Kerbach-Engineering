@@ -1,0 +1,184 @@
+// A TRIAL, not part of the mod: takes an aircraft that stands on deck below, as lines in the ship's own saved data, and brings it back onto the moving, leaning deck.
+// It is written down the way KSP writes a craft into a saved game. Below deck it costs no parts and no physics; the ship carries its weight.
+// NOT TRIED IN KSP. What could go wrong is listed in README.md.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+namespace KerbachShipTest
+{
+    public class KerbachTestHangar : PartModule, IPartMassModifier
+    {
+        // the lift and the hangar of an Essex, about; metres and tonnes. ESTIMATE
+        [KSPField] public float liftWide = 14.6f, liftLong = 13.4f, tall = 5.3f, liftTons = 12.7f;
+        [KSPField] public int room = 20;
+        [KSPField(guiActive = true, guiName = "Below deck")] public string shown = "empty";
+
+        class Below { public Stowed Note; public ConfigNode Craft; }
+        readonly List<Below> below = new List<Below>();
+        KerbachTestShip ship;
+
+        // for the tests
+        public int Count { get { return below.Count; } }
+        public string Problem = "";                                     // why the last order was not carried out
+        public bool Busy; public Vessel Brought; public float Woke, Ran;   // seconds until KSP had hold of it; metres the ship ran meanwhile
+        public float Stored { get { return below.Sum(b => b.Note.tons); } }
+
+        public float GetModuleMass(float defaultMass, ModifierStagingSituation sit) { return Stored; }
+        public ModifierChangeWhen GetModuleMassChangeWhen() { return ModifierChangeWhen.CONSTANTLY; }
+
+        public override void OnSave(ConfigNode node)
+        {
+            foreach (Below b in below)
+            {
+                ConfigNode n = node.AddNode("STOWED"); foreach (var line in b.Note.Write()) n.AddValue(line.Key, line.Value);
+                n.AddNode("VESSEL", b.Craft.CreateCopy());
+            }
+        }
+        public override void OnLoad(ConfigNode node)
+        {
+            if (!HighLogic.LoadedSceneIsFlight && !node.HasNode("STOWED")) return;
+            below.Clear(); foreach (ConfigNode n in node.GetNodes("STOWED")) { ConfigNode n0 = n; below.Add(new Below { Note = Stowed.Read(w => n0.GetValue(w)), Craft = n.GetNode("VESSEL").CreateCopy() }); }
+        }
+        public override void OnStart(StartState state)
+        {
+            ship = part.FindModuleImplementing<KerbachTestShip>(); Show(); if (!HighLogic.LoadedSceneIsFlight) return;
+            // KSP finds these kerbals in no craft when it loads the game and would send them home, free to board another
+            foreach (Below b in below) Aboard(b.Note, ProtoCrewMember.RosterStatus.Assigned);
+        }
+        static void Aboard(Stowed s, ProtoCrewMember.RosterStatus status)
+        {
+            foreach (string name in s.crew.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { ProtoCrewMember c = HighLogic.CurrentGame.CrewRoster[name]; if (c != null) c.rosterStatus = status; }
+        }
+        void Show() { shown = below.Count == 0 ? "empty" : below.Count + " aircraft, " + Stored.ToString("0.0", CultureInfo.InvariantCulture) + " t: " + string.Join(", ", below.Select(b => b.Note.name).ToArray()); }
+
+        // ---- taking it below
+
+        [KSPEvent(guiActive = true, guiName = "Take the nearest aircraft on deck below")]
+        public void TakeEvent()
+        {
+            Vessel v = FlightGlobals.Vessels.Where(x => x != null && x != vessel && x.loaded && !x.packed && OnDeck(x)).OrderBy(x => (x.CoM - ship.HullFrame.position).magnitude).FirstOrDefault();
+            if (v == null) Problem = "no aircraft stands on deck"; else Take(v);
+            if (Problem != "") ScreenMessages.PostScreenMessage("Can't take it below: " + Problem, 5, ScreenMessageStyle.UPPER_CENTER);
+        }
+
+        bool OnDeck(Vessel v) { Vector3 p = ship.HullFrame.InverseTransformPoint(v.CoM); return Mathf.Abs(p.x) < 20 && Mathf.Abs(p.y) < ship.length / 2 + 6 && -p.z > ship.deck && -p.z < ship.deck + 10; }
+
+        /// <summary>Writes the craft down and takes it out of the world. False: nothing was changed, and Problem says why.</summary>
+        public bool Take(Vessel v)
+        {
+            Problem = ""; Transform f = ship.HullFrame;
+            if (Busy) Problem = "the lift is busy";
+            else if (v == null || !v.loaded || v.packed || !OnDeck(v)) Problem = "it is not on deck";
+            else if ((v.rootPart.rb.velocity - part.rb.GetPointVelocity(v.CoM)).magnitude > .5f) Problem = "it is still moving";
+            if (Problem != "") return false;
+            var s = new Stowed { name = v.vesselName, tons = v.GetTotalMass(), crew = string.Join(",", v.GetVesselCrew().Select(c => c.name).ToArray()) };
+            s.Stands(f.InverseTransformPoint(v.vesselTransform.position), f.InverseTransformDirection(v.vesselTransform.up), f.InverseTransformDirection(v.vesselTransform.forward), ship.deck);
+            s.size = Size(v); Problem = Stowed.Refused(s.size, s.tons, below.Count, room, liftWide, liftLong, tall, liftTons) ?? ""; if (Problem != "") return false;
+            // the player looks at it: the view goes to the ship first
+            if (FlightGlobals.ActiveVessel == v) FlightGlobals.ForceSetActiveVessel(vessel);
+            var node = new ConfigNode("VESSEL"); v.BackupVessel().Save(node);
+            if (node.GetNodes("PART").Length != v.parts.Count) { Problem = "KSP wrote down " + node.GetNodes("PART").Length + " of its " + v.parts.Count + " parts"; return false; }
+            below.Add(new Below { Note = s, Craft = node });
+            // out of their seats before the craft goes, or KSP would count them as killed
+            foreach (Part p in v.parts) foreach (ProtoCrewMember c in p.protoModuleCrew.ToList()) p.RemoveCrewmember(c);
+            Aboard(s, ProtoCrewMember.RosterStatus.Assigned); v.Die(); Show();
+            Debug.Log("[KerbachShipTest] " + s.name + " taken below, " + s.tons.ToString("0.00") + " t"); return true;
+        }
+
+        // the box round its collision shapes along its own axes, as it stands
+        static Vector3 Size(Vessel v)
+        {
+            Transform t = v.ReferenceTransform; Vector3 low = new Vector3(999, 999, 999), high = new Vector3(-999, -999, -999);
+            foreach (Collider c in v.parts.SelectMany(p => p.GetComponentsInChildren<Collider>()))
+            {
+                if (!c.enabled || c.isTrigger) continue; var mesh = c as MeshCollider; Bounds b = mesh != null && mesh.sharedMesh != null ? mesh.sharedMesh.bounds : c.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)), p = t.InverseTransformPoint(mesh != null && mesh.sharedMesh != null ? c.transform.TransformPoint(corner) : corner);
+                    low = Vector3.Min(low, p); high = Vector3.Max(high, p);
+                }
+            }
+            return high - low;
+        }
+
+        // ---- bringing it back
+
+        [KSPEvent(guiActive = true, guiName = "Bring the last aircraft on deck")]
+        public void BringEvent() { Bring(below.Count - 1, 0, ship.length * .1f); if (Problem != "") ScreenMessages.PostScreenMessage("Can't bring it up: " + Problem, 5, ScreenMessageStyle.UPPER_CENTER); }
+
+        /// <summary>Puts number i on this place of the deck, metres to starboard and ahead of her middle. Busy is true until it stands by itself; Brought is the craft.</summary>
+        public bool Bring(int i, float x, float y)
+        {
+            Problem = ""; Brought = null;
+            if (Busy) Problem = "the lift is busy"; else if (i < 0 || i >= below.Count) Problem = "nothing is below"; else if (!Free(below[i].Note, x, y)) Problem = "something stands there";
+            if (Problem != "") return false;
+            Busy = true; StartCoroutine(Up(below[i], x, y)); return true;
+        }
+
+        bool Free(Stowed s, float x, float y)
+        {
+            Transform f = ship.HullFrame; var half = new Vector3(s.size.x / 2, s.size.y / 2, s.size.z / 2 - .15f);
+            return !Physics.OverlapBox(f.TransformPoint(new Vector3(x, y, -(ship.deck + .3f + half.z))), half, f.rotation).Any(c => !c.isTrigger && c.GetComponentInParent<Part>() != part);
+        }
+
+        const int Held = 25;                                    // physics steps it is held on its place, half a second, while joints and wheels settle. ESTIMATE
+        const float Clear = .03f, Above = 60;                   // m over the deck when let go; m over the deck while KSP makes it, where nothing is in the way
+
+        IEnumerator Up(Below b, float x, float y)
+        {
+            Transform f = ship.HullFrame; CelestialBody body = vessel.mainBody; Vector3 place = b.Note.Place(x, y, ship.deck, Clear), high = place + new Vector3(0, 0, -Above); float began = Time.time;
+            ConfigNode node = b.Craft.CreateCopy(); Vector3d at = f.TransformPoint(high); Quaternion turn = Lies(f, b.Note);
+            // as BDArmory's spawner makes a craft: written down as landed at a place in the air, and told right after that it is not, before KSP sets it on the ground
+            node.SetValue("sit", "LANDED", true); node.SetValue("landed", "True", true); node.SetValue("splashed", "False", true); node.SetValue("skipGroundPositioning", "True", true);
+            node.SetValue("lat", body.GetLatitude(at).ToString("R", CultureInfo.InvariantCulture), true); node.SetValue("lon", body.GetLongitude(at).ToString("R", CultureInfo.InvariantCulture), true); node.SetValue("alt", body.GetAltitude(at).ToString("R", CultureInfo.InvariantCulture), true);
+            Quaternion own = Quaternion.Inverse(body.bodyTransform.rotation) * turn; node.SetValue("rot", KSPUtil.WriteQuaternion(own), true);
+            Vessel v = null;
+            try { ProtoVessel made = HighLogic.CurrentGame.AddVessel(node); v = made == null ? null : made.vesselRef; } catch (Exception e) { Debug.LogException(e); }
+            if (v == null) { Problem = "KSP could not make it"; Aboard(b.Note, ProtoCrewMember.RosterStatus.Assigned); Busy = false; yield break; }
+            v.Landed = false; Vector3d from = body.GetRelSurfacePosition(f.position);
+            while (v != null && (!v.loaded || v.packed || v.parts.Count == 0))
+            {
+                // given up: it is still below, so what KSP made of it goes again, and its crew with it back into the hangar
+                if (Time.time - began > 20) { Problem = "KSP did not wake it in 20 s"; foreach (Part p in v.parts) foreach (ProtoCrewMember c in p.protoModuleCrew.ToList()) p.RemoveCrewmember(c); v.Die(); Aboard(b.Note, ProtoCrewMember.RosterStatus.Assigned); Busy = false; yield break; }
+                yield return new WaitForFixedUpdate();
+            }
+            if (v == null) { Problem = "it vanished while KSP made it"; Aboard(b.Note, ProtoCrewMember.RosterStatus.Assigned); Busy = false; yield break; }
+            Woke = Time.time - began; Ran = (float)(body.GetRelSurfacePosition(f.position) - from).magnitude;
+            below.Remove(b); Show();                            // from here on it is a craft again and no longer the ship's weight
+            v.ActionGroups.SetGroup(KSPActionGroup.Brakes, true);
+            for (int i = 0; i < Held && v != null && v.state != Vessel.State.DEAD; i++)
+            {
+                v.IgnoreGForces(20); v.SetRotation(Lies(f, b.Note)); v.SetPosition(f.TransformPoint(place));
+                v.SetWorldVelocity(part.rb.GetPointVelocity(f.TransformPoint(place)));
+                foreach (Part p in v.parts) if (p.rb != null) { p.rb.angularVelocity = part.rb.angularVelocity; p.rb.velocity = part.rb.GetPointVelocity(p.rb.worldCenterOfMass); }
+                yield return new WaitForFixedUpdate();
+            }
+            Brought = v; Busy = false; if (v == null) Problem = "it was lost on deck";
+        }
+
+        static Quaternion Lies(Transform f, Stowed s) { return Quaternion.LookRotation(f.TransformDirection(s.roof), f.TransformDirection(s.nose)); }
+
+        public static List<string> Compare(List<string> before, Vessel v) { return Stowed.Differ(before, Tally(v)); }
+
+        /// <summary>All that must come back as it was: parts, what is in their tanks and belts, hit points, side, crew.</summary>
+        public static List<string> Tally(Vessel v)
+        {
+            var all = new List<string> { "parts = " + v.parts.Count, "crew = " + string.Join(",", v.GetVesselCrew().Select(c => c.name).OrderBy(n => n).ToArray()) };
+            for (int i = 0; i < v.parts.Count; i++)
+            {
+                Part p = v.parts[i]; string who = p.partInfo.name + " " + p.craftID;
+                foreach (PartResource r in p.Resources) if (r.resourceName != "ElectricCharge") all.Add(who + " " + r.resourceName + " = " + r.amount.ToString("R", CultureInfo.InvariantCulture));
+                foreach (PartModule m in p.Modules)
+                {
+                    if (m.moduleName == "HitpointTracker") all.Add(who + " hit points = " + Convert.ToSingle(m.Fields.GetValue("Hitpoints")).ToString("R", CultureInfo.InvariantCulture));
+                    if (m.moduleName == "MissileFire") all.Add(who + " team = " + m.Fields.GetValue("teamString"));
+                }
+            }
+            return all;
+        }
+    }
+}
