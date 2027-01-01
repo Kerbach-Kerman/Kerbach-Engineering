@@ -354,18 +354,25 @@ namespace KerbachQA
             return low;
         }
 
+        // The aircraft's centre of mass in the hull's axes, both as physics has them at this moment. Vessel.CoM is worked out before the physics step and the ship's place read after it: at 16 m/s that
+        // alone moved a lashed aircraft .32 m astern (third run, 2027-01-01: .34 m measured)
+        static Vector3 Over(PartModule ship, Vessel air)
+        {
+            Vector3 sum = Vector3.zero; float mass = 0; foreach (Part p in air.parts) if (p != null && p.rb != null) { sum += p.rb.worldCenterOfMass * p.rb.mass; mass += p.rb.mass; }
+            Rigidbody hull = ship.part.rb; if (mass <= 0 || hull == null) return Frame(ship).InverseTransformPoint(air.CoM);
+            return Frame(ship).InverseTransformPoint(ship.part.transform.TransformPoint(Quaternion.Inverse(hull.rotation) * (sum / mass - hull.position)));
+        }
         static float slid;                                   // metres over the deck in the last Stay
         static IEnumerator Stay(Vessel air, PartModule ship, float top, int count, float seconds, string what, float may, Report.Result result, Action alive)
         {
-            Transform f = Frame(ship);
             for (float from = Time.time; Time.time - from < 4;) { alive(); yield return new WaitForFixedUpdate(); }        // it settles on its wheels
             if (air == null || air.state == Vessel.State.DEAD) { result.Fail(what + ": the aircraft was destroyed"); yield break; }
-            Vector3 stood = f.InverseTransformPoint(air.CoM); Vector3 gone = Vector3.zero; float jump = 0, far = 0; slid = 0;
+            Vector3 stood = Over(ship, air); Vector3 gone = Vector3.zero; float jump = 0, far = 0; slid = 0;
             for (float from = Time.time; Time.time - from < seconds;)
             {
                 alive(); if (Lost(ship.vessel, what, result)) yield break;
                 if (air == null || air.state == Vessel.State.DEAD) { result.Fail(what + ": the aircraft was destroyed"); yield break; }
-                Vector3 now = f.InverseTransformPoint(air.CoM) - stood; jump = Mathf.Max(jump, Mathf.Abs(now.z)); far = Mathf.Max(far, new Vector2(now.x, now.y).magnitude); gone = now;
+                Vector3 now = Over(ship, air) - stood; jump = Mathf.Max(jump, Mathf.Abs(now.z)); far = Mathf.Max(far, new Vector2(now.x, now.y).magnitude); gone = now;
                 yield return new WaitForFixedUpdate();
             }
             result.Notes.Add(string.Format("{0} for {1:0} s: slid {2:0.00} m (at the end {8:0.00} to starboard, {9:0.00} ahead), rose or sank {3:0.00} m, {4} of {5} parts left, ship at {6:0.0} m/s, aircraft counts as {7}", what, seconds, far, jump, air.parts.Count, count, ship.vessel.srfSpeed, air.situation, gone.x, gone.y)); slid = far;
