@@ -101,7 +101,7 @@ The parts are also made to fit **Kerbals of Iron**, a strategy mod in early deve
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**283 parts** so far. Click a heading to open its list.
+**284 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -167,6 +167,15 @@ The parts are also made to fit **Kerbals of Iron**, a strategy mod in early deve
 | Designed Tank |  | WWI | A tank of your own design. |
 | Designed Tank Track |  | WWI | One track of a designed tank, with its wheels and springs. |
 | Designed Tank Turret |  | WWI | The turret or casemate of a designed tank, with its gun and ammunition. |
+
+</details>
+
+<details>
+<summary><b>Ship designer</b> (1)</summary>
+
+| Part | Country | Era | About |
+| --- | --- | --- | --- |
+| Designed Ship |  | WWI | An aircraft carrier of your own design, in one part. |
 
 </details>
 

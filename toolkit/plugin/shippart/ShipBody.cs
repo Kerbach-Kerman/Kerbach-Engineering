@@ -14,6 +14,7 @@ namespace KerbachEngineering.Ships
     {
         public readonly ShipDesign d; public readonly ShipFigures r; public readonly HullForm form; public readonly WaterHull hull; public readonly Flooding flooding; public readonly Drive drive; public readonly Blaze blaze;
         public readonly float deck, weight, mass;                // top of the flight deck over the keel; t; centre of mass over the keel
+        public readonly float wall;                              // metres of tight plating above the hangar deck: round closed hangars, and round the lower of two, which lies inside the hull
         public readonly Vector2[] flat; public readonly Vector3[] lifts; readonly Vector2 low, high;      // the flight deck from above: outline, the box round it
 
         public ShipBody(ShipDesign design, ShipFigures figures, ShipModel model)
@@ -21,15 +22,15 @@ namespace KerbachEngineering.Ships
             d = design; r = figures; form = model.form; deck = model.deck; weight = (float)r.t; mass = (float)r.kg;
             flat = model.flat.Select(ShipBuilder.Ready).Select(p => new Vector2(p.x, p.y)).ToArray(); lifts = model.lifts.Select(ShipBuilder.Ready).ToArray();
             low = new Vector2(flat.Min(p => p.x), flat.Min(p => p.y)); high = new Vector2(flat.Max(p => p.x), flat.Max(p => p.y));
-            var v = new List<Vector3>(); var t = new List<int>(); Closed(form, 48, v, t); hull = WaterHull.From(v, t, 24); hull.ship = true; mass += Mathf.Clamp(Steady(1.025f) - (float)r.gm, -.6f, .6f);      // by decimetres, so that she is as steady as the window says
+            var v = new List<Vector3>(); var t = new List<int>(); wall = d.sides == "closed" || d.lev > 1 ? (float)d.hh * .6f : 0; Closed(form, 48, v, t, wall); hull = WaterHull.From(v, t, 24); hull.ship = true; mass += Mathf.Clamp(Steady(1.025f) - (float)r.gm, -.6f, .6f);      // by decimetres, so that she is as steady as the window says
             drive = new Drive { horsepower = (float)d.shp, wide = ShipBuilder.Screw(d, r), screws = model.screws.Select(ShipBuilder.Ready).ToArray(), lost = new bool[model.screws.Count] }; Tune((float)r.kn * .5144f);
 
+            // A torpedo lets some 700 t in through torn seams behind the bulkhead of an Essex before the crew has stopped them, as in the window (ShipDamage.cs).
             // side layers: three and more are a torpedo bulkhead; fewer only rooms at the side, and then a bulkhead down the middle line
-            float half = (float)d.bwl / 2, side = Mathf.Clamp(Mathf.Max(.12f * half, d.lay * (d.lay >= 3 ? 1.1f : .6f)) / half, .1f, .6f), ease = Mathf.Clamp((float)r.ease, .7f, 1.05f);
-            float[] walls = d.lay >= 3 ? new[] { -1, side - 1, 1 - side, 1 } : new[] { -1, side - 1, 0, 1 - side, 1 }, stops = { 0, .15f, .42f, .6f };
-            float leak = .004f * (1 - stops[d.skill] * ease) / (1 - stops[2]), armor = Mathf.Min(form.T + 1.4f, (form.T + form.top) / 2), middle = -.1f * (float)d.lwl;
-            flooding = new Flooding(form, d.bulk + 1, walls, armor, leak, leak * 2.5f, middle - (float)r.plant / 2, middle + (float)r.plant / 2, d.units > 0 ? 2 : 1)
-                { pumps = new[] { .1f, .3f, .6f }[d.pump], through = d.lay >= 3 ? .2f / d.lay * (1 - (float)d.tb / 200) : .6f - .15f * d.lay };
+            float side = Mathf.Max(.06f * (float)d.bwl, d.lay * (d.lay >= 3 ? 1.1f : .6f)), ease = Mathf.Clamp((float)r.ease, .7f, 1.05f); float[] stops = { 0, .15f, .42f, .6f };
+            float leak = .0022f * (1 - stops[d.skill] * ease) / (1 - stops[2]), armor = Mathf.Min(form.T + 1.4f, (form.T + form.top) / 2), middle = -.1f * (float)d.lwl;
+            flooding = new Flooding(form, d.bulk + 1, side, d.lay < 3, armor, leak, leak * 2.5f, middle - (float)r.plant / 2, middle + (float)r.plant / 2, d.units > 0 ? 2 : 1, wall)
+                { ship = weight, pumps = new[] { .1f, .3f, .6f }[d.pump], through = d.lay >= 3 ? .0021f / d.lay * (1 - (float)d.tb / 200) : .6f - .15f * d.lay, stopping = new[] { 0, 6000, 3600, 2400 }[d.skill] / ease };
             // as the window's fire (ShipDamage.cs, Track)
             blaze = new Blaze { full = (float)r.hp, left = (float)r.hp, pumps = new[] { .5f, 1, 1.5f }[d.pump], fight = .046f * (float)r.eff,
                 feed = .030f * (d.sides == "closed" ? 1.35f : 1) * (.6f + .4f * Mathf.Min(2.5f, (float)(r.planes + .6 * r.stores) / 900)) };
@@ -46,12 +47,12 @@ namespace KerbachEngineering.Ships
         public float Tuned { get; private set; }
 
         /// <summary>The closed watertight hull up to the hangar deck, wound outwards (by the right-hand rule in these axes, as WaterHull wants it).</summary>
-        public static void Closed(HullForm f, int stations, List<Vector3> v, List<int> t)
+        public static void Closed(HullForm f, int stations, List<Vector3> v, List<int> t, float wall = 0)
         {
-            v.Clear(); t.Clear(); List<float> h = f.Levels(); float[] s = HullForm.Stations(stations); int levels = h.Count - 1, ring = 2 * (levels + 1);
+            v.Clear(); t.Clear(); List<float> h = f.Levels(); if (wall > 0) h.Add(f.top + wall); float[] s = HullForm.Stations(stations); int levels = h.Count - 1, ring = 2 * (levels + 1);
             foreach (float u in s)
             {
-                int from = v.Count; for (int k = 0; k <= levels; k++) { Vector3 p = ShipBuilder.Ready(f.On(u, h[k], 1)); v.Add(new Vector3(Mathf.Max(.05f, p.x), p.y, p.z)); }
+                int from = v.Count; for (int k = 0; k <= levels; k++) { Vector3 p = ShipBuilder.Ready(f.On(u, Mathf.Min(h[k], f.top), 1)); v.Add(new Vector3(Mathf.Max(.05f, p.x), p.y, -h[k])); }
                 for (int k = levels; k >= 0; k--) { Vector3 p = v[from + k]; v.Add(new Vector3(-p.x, p.y, p.z)); }
             }
             for (int i = 0; i < stations; i++) for (int k = 0; k < ring; k++) { int a = i * ring + k, b = i * ring + (k + 1) % ring, c = a + ring, e = b + ring; t.AddRange(new[] { a, b, c, b, e, c }); }

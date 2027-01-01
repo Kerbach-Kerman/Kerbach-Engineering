@@ -22,6 +22,7 @@ public static class SeaTests
 
     class Sea { public float list, trim, sunk, water, speed, mostList, turned, tactical, before, heading, goneAt, out_, power; public bool gone; public string track = ""; public double ms; }
 
+    static Action<Sea, ShipBody> watching;
     static Vector3 Turn(Vector3[] R, Vector3 v) { return new Vector3(Vector3.Dot(R[0], v), Vector3.Dot(R[1], v), Vector3.Dot(R[2], v)); }
     static Vector3 Back(Vector3[] R, Vector3 v) { return R[0] * v.x + R[1] * v.y + R[2] * v.z; }
 
@@ -44,7 +45,8 @@ public static class SeaTests
             R[0] = new Vector3(ax.x, ay.x, az.x); R[1] = new Vector3(ax.y, ay.y, az.y); R[2] = new Vector3(ax.z, ay.z, az.z);
             Vector3 u = Back(R, new Vector3(0, 0, -1)); s.list = Mathf.Atan2(-u.x, -u.z) * Mathf.Rad2Deg; s.trim = -Mathf.Asin(Mathf.Clamp(u.y, -1, 1)) * Mathf.Rad2Deg; s.mostList = Mathf.Max(s.mostList, Mathf.Abs(s.list)); s.sunk = at.z; s.water = water; s.speed = move.magnitude; s.power = b.flooding.Power;
             float h = Mathf.Atan2(ay.x, ay.y) * Mathf.Rad2Deg, d = h - s.heading; if (d > 180) d -= 360; if (d < -180) d += 360; if (n * dt < turnAt) s.before = at.x; else if (s.turned < 180 && s.turned + d >= 180) s.tactical = at.x - s.before; s.turned += d; s.heading = h;
-            if (n * dt < turnAt) s.out_ = s.speed; if (n % Math.Max(1, steps / 5) == 0) s.track += F("  {0:0} s {1:0.0}° {2:0} t", n * dt, s.list, water);
+            if (n * dt < turnAt) s.out_ = s.speed; if (n % Math.Max(1, steps / 5) == 0) s.track += F("  {0:0} s {1:0.0}° {2:0} t", n * dt, s.list, water) + (b.flooding.Power < 1 ? " (power " + b.flooding.Power.ToString("0.0") + ")" : "");
+            if (watching != null) watching(s, b);
             if (float.IsNaN(s.list) || at.z > b.form.top + 12) { s.gone = true; s.goneAt = n * dt; break; }
         }
         s.ms = watch.Elapsed.TotalMilliseconds / steps; return s;
@@ -64,6 +66,12 @@ public static class SeaTests
             Check(steady, F("{0}: draft {1:0.00} m, metacentric height {2:0.00} m; the window {3:0.00} and {4:0.00}", name, draft, gm, b.r.T, b.r.gm));
             Check(fast, F("{0}: {1:0.0} knots at full power, the window {2:0.0}; trim {3:0.00}; propellers at {4:0.00} of their usual work", name, kn, b.r.kn, s.trim, b.Tuned));
             Check(turns, F("{0}: turns about in {1:0} m, the window {2:0}; leans out at most {3:0.0}°, the window {4:0.0}; {5:0.00} ms a step", name, s.tactical, b.r.turn, s.mostList, b.r.lean, s.ms));
+        }
+        // SeaTests.exe trace "SHIP" 2 30 1200: 1200 s with that many torpedoes (0: the five of ../../qa/ShipTests.cs), every 30 game seconds her state and how much is where
+        if (a[0] == "trace")
+        {
+            float[] where = { 0, .35f, -.35f, .6f, -.6f, .15f, -.15f, .45f, -.45f, .25f, -.25f, .7f }; int m = int.Parse(a[2]); if (m == 0) { m = 5; where = new[] { -.48f, -.2f, .08f, .36f, .6f }; } float next = 0, now = 0; Console.WriteLine(F("{0} rooms; T {1:0.0}, top {2:0.0}, hangar floor {3:0.0} over the water, {4:0} t", b.flooding.Rooms.Count, b.form.T, b.form.top, b.r.floor, b.weight)); watching = (z, x) => { now += .02f; if (now < next) return; next += float.Parse(a[3], CultureInfo.InvariantCulture); var R = x.flooding.Rooms; Console.WriteLine(F("{0,5:0} s  list {1,5:0.0}  trim {2,5:0.0}  {3,6:0} t | below: struck {4:0}, others {5:0}; above: struck {6:0}, others {7:0}", now, z.list, z.trim, z.water, R.Where(r => r.deck == 0 && r.hole > 0).Sum(r => r.water), R.Where(r => r.deck == 0 && r.hole <= 0).Sum(r => r.water), R.Where(r => r.deck == 1 && r.hole > 0).Sum(r => r.water), R.Where(r => r.deck == 1 && r.hole <= 0).Sum(r => r.water))); };
+            Sail(b, a.Length > 4 ? float.Parse(a[4], CultureInfo.InvariantCulture) : 1200, 60, x => { for (int i = 0; i < m; i++) Hit(x, true, where[i] * x.form.L / 2); }, 0, 0, 1e9f); return 0;
         }
         if (a[0] == "sink")
         {

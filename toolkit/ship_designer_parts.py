@@ -1,0 +1,130 @@
+"""The part behind the ship designer (plugin/shippart): one hull that is a whole ship.
+
+python ship_designer_parts.py GameData/KerbachEngineering     writes Parts/ship_hull.mu, Parts/kerbach_ship_plate.png, Parts/kerbach_ship_deck.png and Parts/designed_ships.cfg
+The .mu is only a frame: named objects that the plugin fills (ShipPart.cs). Axes: nose +y, right +x, roof -z; the part's origin is the ship's centre of mass, HullFrame stands on the keel amidships.
+The pictures are gray: the plugin colors each surface (ShipPaint). They repeat every 24 m, because the corners carry their place on the picture in metres.
+NEVER "armor" in the part's name: BDArmory then takes it for a plate."""
+import math, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import numpy as np
+from PIL import Image
+import yj93_mufile as mu
+# each surface: picture, its size in metres, shine
+SKINS = dict(bottom=(0, 24, .1), band=(0, 24, .15), side=(0, 24, .2), house=(0, 12, .2), deck=(1, 12, .05), dark=(0, 24, .05), steel=(0, 12, .15), line=(0, 24, .05), bronze=(0, 24, .5))
+TEXTURES = [('kerbach_ship_plate', 0), ('kerbach_ship_deck', 0)]
+
+
+def node(name, *children, **more): return dict(name=name, children=list(children), **more)
+
+
+def lump(size=.05):
+    """A small four-sided body: something to see until the plugin has filled the object."""
+    v = [(0, size, 0), (size, -size, -size), (-size, -size, -size), (0, -size, size)]; f = [(0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)]
+    return dict(verts=v, normals=[tuple(c/math.sqrt(sum(x*x for x in p)) for c in p) for p in v], uv=[(.5, .5)]*4, tangents=[(1, 0, 0, 1)]*4, tris=f)
+
+
+def model(out):
+    children = [node('Ship_'+s, mesh=lump(), materials=[i]) for i, s in enumerate(SKINS)]+[node('Hull', collider=lump(.1))]
+    materials = [dict(name='kerbach_ship_'+s, shader='KSP/Specular', props=[('_Color', 0, (.5, .54, .57, 1)), ('_SpecColor', 0, (shine, shine, shine, 1)), ('_Shininess', 3, .3), ('_MainTex', 4, (picture, 1/size))]) for s, (picture, size, shine) in SKINS.items()]
+    root = node('ship_hull', node('HullFrame', *children, pos=(0, 0, 11))); f = f'{out}/ship_hull.mu'; mu.write(f, 'ship_hull', root, materials, TEXTURES); back = mu.read(f)
+    assert not back['leftover'] and [n['name'] for n, _ in mu.walk(back['root'])] == [n['name'] for n, _ in mu.walk(root)]; print('ship_hull:', len(SKINS), 'surfaces')
+
+
+def pictures(out):
+    rng = np.random.default_rng(2); n = 1024
+    def plates(name, size, step, seam, mottle, grain):
+        px = n/size; y, x = np.mgrid[0:n, 0:n]/px; a, b = step; r = (y//b).astype(int); shifted = (x+(r % 2)*a/2) % size; c = (shifted//a).astype(int); k = rng.uniform(1-mottle, 1, (128, 64))[r % 128, c % 64]
+        k = np.where(np.minimum(y % b, shifted % a) < 1.3/px, seam, k)*(1-abs(rng.normal(0, grain, (n, n)))); im = np.clip(k*255, 0, 255).astype('u1'); Image.fromarray(np.dstack([im]*3)).quantize(64).save(f'{out}/{name}.png', optimize=True); print(name, os.path.getsize(f'{out}/{name}.png')//1024, 'KB')
+    plates('kerbach_ship_plate', 24, (6, 2), .84, .07, .008); plates('kerbach_ship_deck', 12, (6, .1875), .8, .16, .012)
+
+
+def cfg():
+    return '''// Written by toolkit/ship_designer_parts.py. Needs BDArmory Plus and Module Manager; skipped without them. The plugins are KerbachShips.dll and KerbachWater.dll.
+// One part is the whole ship. Its window sets everything; the figures here are only what KSP shows before that.
+PART:NEEDS[BDArmory]
+{
+	name = kerbachShipDesign_hull
+	module = Part
+	author = Kerbach Engineering
+	MODEL
+	{
+		model = KerbachEngineering/Parts/ship_hull
+	}
+	rescaleFactor = 1
+	node_attach = 0.0, 0.0, -14.0, 0.0, 0.0, -1.0, 1
+	// she begins a craft; other parts stand on her
+	attachRules = 0,0,1,1,0
+	TechRequired = advancedMotors
+	entryCost = 20000
+	cost = 100000
+	category = Pods
+	subcategory = 0
+	bulkheadProfiles = srf
+	title = Designed Ship
+	manufacturer = Kerbach Engineering
+	description = An aircraft carrier of your own design, in one part. Its window sets hull, hangar, flight deck, island, armor, engines and aircraft, starting from eleven real carriers. She floats, steams, floods room by room, lists, burns and sinks. Guns are only shapes so far.
+	tags = ship carrier aircraft designer custom naval navy hull boat vessel sea warship essex kerbach
+	mass = 36960
+	vesselType = Ship
+	dragModelType = default
+	maximum_drag = 0.2
+	minimum_drag = 0.2
+	angularDrag = 2
+	buoyancy = 0
+	crashTolerance = 2000
+	breakingForce = 1E+09
+	breakingTorque = 1E+09
+	maxTemp = 3600
+	maxPressure = 100000
+	gTolerance = 1000
+	fuelCrossFeed = True
+	MODULE
+	{
+		name = ModuleCommand
+		minimumCrew = 0
+	}
+	MODULE
+	{
+		name = KerbachShip
+		paint = Haze gray
+	}
+	// in KerbachWater.dll; takes its hull from the module above
+	MODULE
+	{
+		name = KerbachWater
+	}
+	MODULE
+	{
+		name = KerbachShipHangar
+	}
+	MODULE
+	{
+		name = KerbachShipParking
+	}
+	// the ship counts her own hit points; BDArmory's bar only shows their share
+	MODULE
+	{
+		name = HitpointTracker
+		maxHitPoints = 500000
+		ArmorThickness = 25
+		maxSupportedArmor = 500
+		SelectedArmorType = Mild Steel
+		ExplodeMode = Never
+	}
+	RESOURCE
+	{
+		name = ElectricCharge
+		amount = 100000
+		maxAmount = 100000
+	}
+}
+// Its own window sets its size. TweakScale gives a slider to every part that has none, and the two would fight.
+@PART[kerbachShipDesign_hull]:BEFORE[TweakScale]:NEEDS[TweakScale]
+{
+	%tweakscale_ignore = true
+}
+'''
+
+
+if __name__ == '__main__':
+    from strategy_tags import tagged; root = sys.argv[1]; model(root+'/Parts'); pictures(root+'/Parts'); open(root+'/Parts/designed_ships.cfg', 'w', encoding='utf-8', newline='\n').write(tagged(cfg()))

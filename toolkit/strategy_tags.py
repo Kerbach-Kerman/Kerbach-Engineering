@@ -77,6 +77,8 @@ PARTS = {name: (era, country, role) for role, table in dict(
     missile='''
         kerbachMissile_fritzx ww2late de; kerbachMissile_azon ww2late us; kerbachMissile_wasserfall ww2late de; kerbachMissile_wasserfall_stand ww2late de; kerbachMissile_lark postwar us; kerbachMissile_lark_stand postwar us; kerbachSight_lotfe7 ww2early de''',
     # the tank designer's parts: one set for every era, because the design says which it is
+    ship='''
+        kerbachShipDesign_hull ww1''',
     tank='''
         kerbachTankDesign_hull ww1; kerbachTankDesign_turret ww1; kerbachTankDesign_track ww1''',
     ammo='''

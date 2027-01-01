@@ -1,0 +1,294 @@
+// A designed ship as one part in KSP: her shape, weight and price from the design, and in flight her water, engines, holes and fire. Rules and shapes: ../shipdesign; what needs no game: ShipBody.cs.
+// KerbachWater (KerbachWater.dll) does the water outside. The part: toolkit/ship_designer_parts.py. The part's origin is her centre of mass; its child HullFrame stands on the keel amidships.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using BDArmory.Damage;
+using KerbachEngineering.Design;
+using KerbachEngineering.Ships;
+using KerbachEngineering.Water;
+using UnityEngine;
+using ShipFigures = KerbachEngineering.Design.ShipFigures;
+
+[assembly: AssemblyTitle("KerbachShips")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: KSPAssemblyDependency("BDArmory", 1, 0)]             // without BDArmory KSP doesn't load this plugin, and Module Manager drops the part
+[assembly: KSPAssemblyDependency("KerbachWater", 1, 0)]
+
+namespace KerbachEngineering
+{
+    public class KerbachShip : PartModule, IPartMassModifier, IPartCostModifier, IWaterHull
+    {
+        [KSPField(isPersistant = true)] public string design = "";          // ShipDesign.ToString
+        [KSPField(isPersistant = true)] public string paint = "Haze gray";
+        [KSPField(isPersistant = true)] public bool opened;                 // the window has come up by itself once
+        // plain figures for strategy mods, which read them from the craft file
+        [KSPField(isPersistant = true)] public float tonnes, horsepower, caliber, meters;
+        // in flight: what is left of her, the fire, the share of aircraft it took, and the water in her rooms
+        [KSPField(isPersistant = true)] public float left = -1, fire = 0, lost = 0; [KSPField(isPersistant = true)] public string rooms = "", screwsLost = "";
+
+        [KSPField(guiActiveEditor = true, guiName = "Design")] public string shown = "";
+        [KSPField(guiActiveEditor = true, guiName = "Paint"), UI_ChooseOption(scene = UI_Scene.Editor)] public string color = "Haze gray";
+        [KSPField(isPersistant = true, guiActive = true, guiName = "Flooding and fire, times real speed"), UI_FloatRange(minValue = 1, maxValue = 60, stepIncrement = 1)] public float hurry = 30;
+        [KSPField(isPersistant = true, guiActive = true, guiName = "Engines"), UI_Toggle(enabledText = "Astern", disabledText = "Ahead")] public bool astern;
+        [KSPField(guiActive = true, guiName = "List")] public string listText = "";
+        [KSPField(guiActive = true, guiName = "Water inside")] public string waterText = "";
+        [KSPField(guiActive = true, guiName = "Power")] public string engineText = "";
+        [KSPField(guiActive = true, guiName = "Hit points")] public string leftText = "";
+        [KSPField(guiActive = true, guiName = "Fire")] public string fireText = "";
+        [KSPField(guiActive = true, guiName = "Last hit")] public string struck = "none";
+
+        // for the tests; throttle and steer below -5: the player's own keys count
+        public float throttle = -10, steer = -10;
+        public readonly List<ShipBody.Strike> Strikes = new List<ShipBody.Strike>();
+        public class Burst { public string Name, Kind, Where, From; public float Tnt, Kilograms, Along, HitPoints, Fire; }      // From: how the bomb was recognized
+        public readonly List<Burst> Bursts = new List<Burst>();
+
+        ShipDesign made; ShipFigures figures; ShipModel model; ShipBody body; Transform frame; readonly Dictionary<string, Mesh> filled = new Dictionary<string, Mesh>(); readonly List<Material> coats = new List<Material>();
+        bool listening, settling, ready; float settleTime, ahead, inside, due, angle; Vector3 moment; double spent; int spentSteps; HitpointTracker tracker; bool looked; UndoStep undoStep;
+        const float Every = .2f, Least = .01f;                              // seconds between two steps of flooding and fire; share of BDArmory's hit points that always stays
+
+        internal UndoStep Undo { get { return undoStep ?? (undoStep = new UndoStep(part)); } }
+        public static string First { get { return ShipDesign.Of("Essex").ToString(); } }
+        public ShipDesign Made { get { return made; } } public ShipFigures Figures { get { return figures; } } public ShipBody Body { get { return body; } }
+        HitpointTracker Tracker { get { if (!looked) { looked = true; tracker = part.FindModuleImplementing<HitpointTracker>(); } return tracker; } }
+
+        // ---- the water outside
+        public WaterHull Hull { get { return body == null ? null : body.hull; } }
+        public Transform HullFrame { get { return frame; } }
+        public Vector3 RudderAt { get { return body.RudderAt; } }
+        public float RudderArea { get { return body.RudderArea * body.drive.Wash(ahead, body.flooding.Density); } }
+        public float RudderAngle { get { return angle; } }
+
+        // ---- her state, also for the tests
+        public float WaterInside { get { return inside; } }                             // t
+        public float Thrust { get { return body.drive.thrust; } }                       // kN
+        public float EnginesAt { get { return body.drive.now; } }                       // share of full power, minus: astern
+        public float Power { get { return body.flooding.Power; } }
+        public double StepCost { get { return spentSteps == 0 ? 0 : spent / spentSteps; } }     // ms of our own code in a physics step, without KerbachWater
+        public float Fire { get { return body.blaze.fire; } } public float Left { get { return body.blaze.left; } } public bool BurntOut { get { return body.blaze.BurntOut; } }
+        public float Share { get { return body == null ? 1 : Mathf.Clamp(body.blaze.left / body.blaze.full, Least, 1); } }
+        public float BarShows { get { return Tracker.Hitpoints / Tracker.GetMaxHitpoints(); } }
+        public void Try(float hitPointsLeft, float burning) { body.blaze.left = hitPointsLeft; body.blaze.fire = burning; }
+        Vector3 Up { get { return frame.InverseTransformDirection(FlightGlobals.getUpAxis(vessel.mainBody, frame.position)); } }
+        float Height { get { return (float)FlightGlobals.getAltitudeAtPos((Vector3d)frame.position, vessel.mainBody); } }
+        public float List { get { Vector3 u = Up; return Mathf.Atan2(-u.x, -u.z) * Mathf.Rad2Deg; } }              // plus: to starboard
+        public float Trim { get { return -Mathf.Asin(Mathf.Clamp(Up.y, -1, 1)) * Mathf.Rad2Deg; } }                // plus: by the bow
+        public float DraftHere { get { return body.Floats((float)vessel.mainBody.oceanDensity); } }                // how deep she should lie in this planet's sea
+        public float DraftNow { get { return -Height; } }
+        public float SteadyHere { get { return body.Steady((float)vessel.mainBody.oceanDensity); } }
+        public float length { get { return (float)made.lwl; } } public float weight { get { return (float)figures.t; } } public float deck { get { return (float)made.hgt; } } public float beam { get { return (float)made.bwl; } } public float depth { get { return model.form.top; } } public float keel { get { return (float)figures.kg; } }
+
+        // ---- the design
+
+        [KSPEvent(guiActive = false, guiActiveEditor = true, guiName = "Design ship")]
+        public void DesignShip() { ShipDesigner.Open(part); }
+
+        // while the game loads: the copy in the parts list gets its shape too, for its picture
+        public override void OnLoad(ConfigNode node)
+        {
+            if (HighLogic.LoadedScene != GameScenes.LOADING) return;
+            try { Rebuild(); } catch (Exception e) { Debug.LogError("[KerbachShips] " + part.name + ": " + e); }
+        }
+
+        public override void OnStart(StartState state)
+        {
+            Rebuild(); color = paint; StartCoroutine(Toughen());
+            var choose = Fields["color"].uiControlEditor as UI_ChooseOption; if (choose != null) { choose.options = choose.display = ShipPaint.Names; choose.onFieldChanged = (f, o) => { if (color != paint) Take(design, color); }; }
+            if (HighLogic.LoadedSceneIsEditor) StartCoroutine(Late());
+            if (!HighLogic.LoadedSceneIsFlight) return;
+            body = new ShipBody(made, figures, model); part.CoMOffset = new Vector3(0, 0, (float)figures.kg - body.mass);      // z points down
+            if (vessel != null && vessel.mainBody != null && vessel.mainBody.ocean) body.flooding.Density = (float)vessel.mainBody.oceanDensity;
+            if (left >= 0) { body.blaze.left = Mathf.Min(left, body.blaze.full); body.blaze.fire = fire; body.blaze.lost = lost; } body.flooding.Read(rooms); for (int i = 0; i < screwsLost.Length && i < body.drive.lost.Length; i++) body.drive.lost[i] = screwsLost[i] == '1';
+            inside = body.flooding.Weigh(out moment); StartCoroutine(DragCube()); TimingManager.FixedUpdateAdd(TimingManager.TimingStage.FashionablyLate, Sail); listening = true;
+        }
+        IEnumerator Late() { yield return null; yield return null; Undo.Remember(); }
+
+        public override void OnSave(ConfigNode node)
+        {
+            if (body == null || !HighLogic.LoadedSceneIsFlight) return; Note();
+            foreach (var one in new Dictionary<string, string> { { "left", F(left) }, { "fire", F(fire) }, { "lost", F(lost) }, { "rooms", rooms }, { "screwsLost", screwsLost } }) node.SetValue(one.Key, one.Value, true);
+        }
+        static string F(float x) { return x.ToString("R", CultureInfo.InvariantCulture); }
+        void Note() { left = body.blaze.left; fire = body.blaze.fire; lost = body.blaze.lost; rooms = body.flooding.Write(); screwsLost = string.Join("", body.drive.lost.Select(x => x ? "1" : "0").ToArray()); }
+
+        void OnDestroy()
+        {
+            if (listening) TimingManager.FixedUpdateRemove(TimingManager.TimingStage.FashionablyLate, Sail);
+            foreach (Mesh one in filled.Values) if (one != null) Destroy(one); foreach (Material one in coats) if (one != null) Destroy(one);
+        }
+
+        /// <summary>From the window or the menu: another design or paint.</summary>
+        public void Take(string wanted, string coat)
+        {
+            Undo.Begin(); float was = (float)(made.hgt - figures.kg); design = wanted; paint = color = coat; Rebuild(); Shift((float)(made.hgt - figures.kg) - was); Undo.Remember();
+            settleTime = .3f; if (!settling) StartCoroutine(Settle());
+        }
+        // what stands on her deck moves with it: the part's origin is her centre of mass
+        void Shift(float higher)
+        {
+            if (Mathf.Abs(higher) < 1e-4f) return; var move = new Vector3(0, 0, -higher);
+            foreach (Part child in part.children) { child.attPos0 += move; child.transform.position += part.transform.TransformDirection(move); }
+        }
+        IEnumerator Settle()
+        {
+            settling = true; while (settleTime > 0 || Input.GetMouseButton(0)) { settleTime -= Time.unscaledDeltaTime; yield return null; }     // one drag is one step to undo
+            settling = false; part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver); Undo.End();
+        }
+
+        void Rebuild()
+        {
+            made = ShipDesign.Parse(design == "" ? First : design); design = made.ToString(); figures = made.Figures(); model = ShipBuilder.Build(made, figures, true);
+            frame = One("HullFrame"); frame.localPosition = new Vector3(0, 0, (float)figures.kg);
+            foreach (string skin in ShipPaint.Skins) { PartMesh data; model.skins.TryGetValue(skin, out data); Transform t = One("Ship_" + skin); Mesh m = Shape(skin, data); t.GetComponent<MeshFilter>().sharedMesh = m; t.gameObject.SetActive(m.vertexCount > 0); }
+            List<Transform> solids = Copies("Hull", model.solids.Count); for (int i = 0; i < solids.Count; i++) Solid(solids[i], i, model.solids[i].Select(ShipBuilder.Ready).ToArray());
+            Dress(); part.ResetModelRenderersCache(); shown = ShipFamily.One.Name(design); tonnes = Mathf.Round((float)figures.t); horsepower = (float)made.shp; caliber = (float)Math.Max(made.bc, made.hc); meters = (float)made.lwl; ready = true;
+            if (HighLogic.LoadedScene != GameScenes.LOADING) part.UpdateMass();
+        }
+
+        Transform One(string name) { Transform t = part.FindModelTransform(name); if (t == null) throw new Exception(part.name + " has nothing called " + name); return t; }
+        // one mesh for each part: the model's own is shared by all copies
+        Mesh Fresh(string key) { Mesh to; if (!filled.TryGetValue(key, out to) || to == null) filled[key] = to = new Mesh { name = "KerbachShip_" + key }; to.Clear(); return to; }
+        Mesh Shape(string key, PartMesh data)
+        {
+            Mesh to = Fresh(key); if (data == null || data.triangles.Count == 0) return to;
+            to.SetVertices(data.vertices); to.SetNormals(data.normals); to.SetUVs(0, data.uv); to.SetTriangles(data.triangles, 0); to.RecalculateBounds(); return to;
+        }
+        List<Transform> Copies(string name, int count)
+        {
+            List<Transform> all = part.FindModelTransforms(name).ToList(); if (all.Count == 0) throw new Exception(part.name + " has nothing called " + name);
+            while (all.Count < count) { GameObject copy = Instantiate(all[0].gameObject, all[0].parent, false); copy.name = name; all.Add(copy.transform); }
+            while (all.Count > count) { Transform last = all[all.Count - 1]; all.RemoveAt(all.Count - 1); last.name = "gone"; last.SetParent(null, false); last.gameObject.SetActive(false); Destroy(last.gameObject); } return all;
+        }
+        void Solid(Transform t, int i, Vector3[] corners)
+        {
+            var c = t.GetComponent<MeshCollider>(); if (c == null) throw new Exception(t.name + " has no collision shape"); Mesh to = Fresh("Hull" + i);
+            to.vertices = corners; to.triangles = Enumerable.Range(0, corners.Length - 2).SelectMany(k => new[] { k, k + 1, k + 2 }).ToArray(); to.RecalculateBounds();     // Unity makes the convex shape from the corners alone
+            if (i > 0) c.isTrigger = false;                                 // KSP makes a part's first one a trigger until its modules have started; a copy would stay one
+            c.sharedMesh = null; c.convex = true; c.sharedMesh = to;
+        }
+
+        void Dress()
+        {
+            foreach (string skin in ShipPaint.Skins)
+            {
+                var look = One("Ship_" + skin).GetComponent<Renderer>(); if (look == null) continue; string name = "KerbachShip_" + skin; Material coat = coats.FirstOrDefault(c => c.name == name);
+                if (coat == null) coats.Add(coat = new Material(look.sharedMaterial) { name = name }); coat.color = ShipPaint.Of(paint, skin); look.sharedMaterial = coat;
+            }
+        }
+
+        // Before a launch KSP asks how low every part reaches. It has measured the shapes from the parts list, before this design was built. KSP calls this by its name (as in LandingGear.cs)
+        public void OnPutToGround(PartHeightQuery query)
+        {
+            if (!ready) Rebuild(); query.lowestOnParts[part] = model.solids.SelectMany(s => s).Min(c => frame.TransformPoint(ShipBuilder.Ready(c)).y); query.lowestPoint = query.lowestOnParts.Values.Min();
+        }
+
+        IEnumerator DragCube()
+        {
+            yield return null; while (!FlightGlobals.ready) yield return null;
+            DragCube cube = DragCubeSystem.Instance.RenderProceduralDragCube(part); part.DragCubes.ClearCubes(); part.DragCubes.Cubes.Add(cube); part.DragCubes.ResetCubeWeights();
+        }
+
+        // ---- weight and price. Her armor is in her weight already, so what BDArmory adds by the part's box is taken off again. KSP adds the water at her centre of mass; Sail turns her to where it really is
+
+        float Extra(bool cost) { HitpointTracker t = Tracker; return t == null ? 0 : cost ? t.armorCost + t.HullCostAdjust : t.armorMass + t.HullMassAdjust; }
+        public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return figures == null ? 0 : (float)figures.t - defaultMass - Extra(false) + inside; }
+        public ModifierChangeWhen GetModuleMassChangeWhen() { return ModifierChangeWhen.CONSTANTLY; }
+        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return figures == null ? 0 : (float)figures.cost - defaultCost - Extra(true); }
+        public ModifierChangeWhen GetModuleCostChangeWhen() { return ModifierChangeWhen.CONSTANTLY; }
+
+        IEnumerator Toughen()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                yield return i == 0 ? null : new WaitForSeconds(1); HitpointTracker t = Tracker; if (t == null) yield break;
+                // her plates are set in our window
+                foreach (string name in new[] { "Armor", "ArmorTypeNum", "HullTypeNum", "guiArmorTypeString", "guiHullTypeString", "armorMass", "armorCost" }) { BaseField f = t.Fields[name]; if (f != null) f.guiActive = f.guiActiveEditor = false; }
+            }
+        }
+
+        // ---- at sea
+
+        void Sail()
+        {
+            if (part == null || part.rb == null || vessel == null || vessel.packed || !vessel.loaded || frame == null || body == null || !vessel.mainBody.ocean) return;
+            var watch = System.Diagnostics.Stopwatch.StartNew(); float step = TimeWarp.fixedDeltaTime; Vector3 up = Up; float height = Height; Flooding flooding = body.flooding;
+            due += step;
+            if (due >= Every)
+            {
+                flooding.Step(up, height, due * hurry); body.blaze.Step(due * hurry / 60, flooding.Power); due = 0; lost = body.blaze.lost; if (body.blaze.BurntOut) flooding.Stop();      // burnt out: no engines, no pumps, and she drifts as a wreck
+                Keep();
+            }
+            inside = flooding.Weigh(out moment); float g = (float)FlightGlobals.getGeeForceAtPosition(frame.position).magnitude;
+            if (inside > 0) part.AddTorque(frame.TransformDirection(Vector3.Cross(moment / inside - frame.InverseTransformPoint(part.rb.worldCenterOfMass), up * (-inside * g))));
+            float ask = throttle > -5 ? throttle : vessel.ctrlState.mainThrottle * (astern ? -1 : 1), turn = steer > -5 ? steer : vessel.ctrlState.yaw; angle = Mathf.MoveTowards(angle, Mathf.Clamp(turn, -1, 1) * 35, 5 * step);
+            body.drive.Step(ask, flooding.Power, step); ahead = frame.InverseTransformDirection(part.rb.velocity + Krakensbane.GetFrameVelocityV3f()).y; Vector3 bow = frame.TransformDirection(Vector3.up);
+            body.drive.Push(up, height, ahead, (float)vessel.mainBody.oceanDensity, (at, push) => part.AddForceAtPosition(bow * push, frame.TransformPoint(at)));
+            spent += watch.Elapsed.TotalMilliseconds; spentSteps++;
+        }
+
+        void Update()
+        {
+            if (!listening || frame == null || vessel == null || vessel.mainBody == null || Time.frameCount % 15 != 0) return; float list = List, trim = Trim; Blaze b = body.blaze;
+            listText = Mathf.Abs(list).ToString("0.0") + "° to " + (list >= 0 ? "starboard" : "port") + ", " + Mathf.Abs(trim).ToString("0.0") + "° by the " + (trim >= 0 ? "bow" : "stern");
+            waterText = inside.ToString("N0") + " t, " + body.flooding.Holed + " compartments holed"; engineText = Power <= 0 ? "none" : (Mathf.Abs(body.drive.now) * 100).ToString("0") + " % " + (body.drive.now < 0 ? "astern" : "ahead") + (Power < 1 ? ", half the machinery is out" : "") + (body.drive.Left < body.drive.screws.Length ? ", " + body.drive.Left + " propellers left" : "");
+            leftText = b.left.ToString("N0") + " of " + b.full.ToString("N0") + (b.BurntOut ? ", burnt out" : ""); fireText = b.fire <= 0 ? "none" : (b.fire * 100).ToString("0") + " %";
+        }
+
+        // ---- hits (ShipHits.cs)
+
+        /// <summary>BDArmory's bar shows what is left of the ship.</summary>
+        public void Keep() { if (Tracker != null) Tracker.Hitpoints = Tracker.GetMaxHitpoints() * Share; }
+        public Vector3 Nearest(Vector3 point) { return body == null ? point : frame.TransformPoint(body.Nearest(frame.InverseTransformPoint(point))); }
+        public float Away(Vector3 point) { return body == null ? 999 : body.Away(frame.InverseTransformPoint(point)); }
+        public bool Within(Vector3 point) { return body != null && body.Within(frame.InverseTransformPoint(point)); }
+        /// <summary>Stands it on the flight deck?</summary>
+        public bool OnDeck(Vessel v) { if (body == null || v == null) return false; Vector3 p = frame.InverseTransformPoint(v.CoM); return -p.z > body.deck && -p.z < body.deck + 12 && body.Over(p.x, p.y, 1); }
+
+        /// <summary>An explosion or a shot at this point of the world. away: metres between the charge and the hull; tnt: kg. caliber, pierces: mm, for a shot that only makes a small hole.</summary>
+        public ShipBody.Strike Struck(string kind, Vector3 point, float tnt, float away, float caliber, float pierces = 0)
+        {
+            if (body == null) return null; ShipBody.Strike s = body.Struck(kind, frame.InverseTransformPoint(point), tnt, away, caliber, pierces, FlightGlobals.getAltitudeAtPos((Vector3d)point, vessel.mainBody) < 0);
+            if (Strikes.Count < 500) { Strikes.Add(s); Debug.Log("[KerbachShips] " + s.Told + string.Format(" ({0:0} kg TNT, {1:0.0} m away)", tnt, away)); } struck = s.Told; return s;
+        }
+
+        /// <summary>An explosion on or in her, above water. y: metres ahead of her middle; info: the bomb's part, if it is known.</summary>
+        public void Explodes(AvailablePart info, string from, float tnt, float y)
+        {
+            float kilograms = 0, pierces = 0, own = Charge(info);
+            if (info != null) { if (info.partPrefab != null) kilograms = info.partPrefab.mass * 1000; if (info.partConfig != null && info.partConfig.HasValue("kerbachPierces")) float.TryParse(info.partConfig.GetValue("kerbachPierces"), NumberStyles.Float, CultureInfo.InvariantCulture, out pierces); }
+            BombKind kind = Bomb.Kind(pierces, own > 0 ? own : tnt, kilograms); var lashed = part.FindModuleImplementing<KerbachShipParking>(); BombHit h = body.Bombed(kind, pierces, tnt, y, lashed != null && lashed.Count > 0);
+            // not Keep() yet: BDArmory takes its own damage after this, and with 1 % on the bar that destroyed the burnt-out wreck. ShipHits.After does it
+            var b = new Burst { Name = info == null ? "unknown" : info.title, Kind = kind == BombKind.ArmorPiercing ? "armor-piercing" : "high-explosive", Where = h.where, From = from, Tnt = tnt, Kilograms = kilograms, Along = y, HitPoints = h.hitPoints, Fire = h.fire }; if (Bursts.Count >= 500) return; Bursts.Add(b);
+            Debug.Log(string.Format("[KerbachShips] {0} ({1}, known by {2}, {3:0} kg with {4:0} kg TNT) bursts in the {5} {6:0} m ahead: {7:0} hit points, fire {8:0.00}", b.Name, b.Kind, from, kilograms, tnt, b.Where, y, b.HitPoints, b.Fire));
+        }
+        /// <summary>kg of TNT in the bomb's own .cfg, 0 if unknown. What kind it is must not depend on the blast BDArmory reports: a 500 kg bomb that burst with 1 kg was taken for armor-piercing.</summary>
+        static float Charge(AvailablePart info)
+        {
+            if (info == null || info.partPrefab == null) return 0;
+            foreach (PartModule m in info.partPrefab.Modules) if (m.moduleName == "BDExplosivePart") { object tnt = m.Fields.GetValue("tntMass"); if (tnt is float) return (float)tnt; }
+            return 0;
+        }
+        public void Torpedoed(float tnt) { body.Torpedoed(tnt); }
+
+        /// <summary>Without a weapon, for the tests: a torpedo at this place of the side.</summary>
+        public void Torpedo(bool starboard, float y) { Struck("Torpedo", frame.TransformPoint(body.Side(starboard, y)), 300, 0, 0); Torpedoed(300); }
+        public void Mend() { body.flooding.Mend(); body.blaze.left = body.blaze.full; body.blaze.fire = body.blaze.lost = 0; for (int i = 0; i < body.drive.lost.Length; i++) body.drive.lost[i] = false; struck = "none"; }
+    }
+
+    /// <summary>The surfaces of the model, and their colors. Real paints, mixed by eye; no paint chips were measured. ESTIMATE.</summary>
+    public static class ShipPaint
+    {
+        public static readonly string[] Skins = { "bottom", "band", "side", "house", "deck", "dark", "steel", "line", "bronze" }, Names = { "Haze gray", "Navy blue", "Light gray", "White" };
+        static Color C(int r, int g, int b) { return new Color(r / 255f, g / 255f, b / 255f); }
+        public static Color Of(string paint, string skin)
+        {
+            switch (skin) { case "bottom": return C(118, 46, 38); case "band": return C(36, 38, 40); case "dark": return C(30, 32, 34); case "line": return C(228, 228, 218); case "bronze": return C(176, 130, 68); }
+            if (paint == "White") return Color.white; if (skin == "deck") return paint == "Light gray" ? C(150, 128, 98) : C(88, 96, 106);      // stained wood, or plain in peacetime
+            Color side = paint == "Navy blue" ? C(66, 78, 98) : paint == "Light gray" ? C(176, 182, 186) : C(124, 133, 140); return skin == "steel" ? side * .78f + new Color(0, 0, 0, .22f) : skin == "house" ? side * 1.06f - new Color(0, 0, 0, .06f) : side;
+        }
+    }
+}
