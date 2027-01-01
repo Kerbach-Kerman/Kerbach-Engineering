@@ -31,19 +31,19 @@ The part, its window and ShipPart.cs serve every kind. A saved design that begin
 
 | Ship | Survives here | The window says | One more: gone after, at 60 times real speed |
 |---|---|---|---|
-| Casablanca | 2 | 0 | 31 s |
-| Independence | 2 | 1 | 259 s |
-| Ark Royal | 3 | 2 | 362 s |
-| Yorktown | 4 | 3 | 906 s |
-| Illustrious | 5 | 7 | 1022 s |
-| Shōkaku | 2 | 3 | 360 s |
-| Essex | 4 | 4 | 571 s |
-| Lexington | 7 | 5 | 752 s |
-| Shinano | 6 | 7 | 725 s |
-| Midway | 3 | 7 | 979 s |
-| Forrestal | 5 | 12 | 796 s |
+| Casablanca | 1 | 0 | 121 s |
+| Independence | 2 | 1 | 128 s |
+| Ark Royal | 3 | 2 | 344 s |
+| Yorktown | 4 | 3 | 634 s |
+| Illustrious | 5 | 7 | 479 s |
+| Shōkaku | 2 | 3 | 402 s |
+| Essex | 4 | 4 | 789 s |
+| Lexington | 7 | 5 | 1107 s |
+| Shinano (with the earlier, weaker pumps) | 6 | 7 | 725 s |
+| Midway | 5 | 7 | 881 s |
+| Forrestal | 8 | 12 | 838 s |
 
-Flooding is tuned by two numbers in ShipBody.cs, `leak` and `through`. The rule in the window is simpler. It promises too much for Midway and Forrestal; still to be brought together.
+Flooding is tuned by three numbers in ShipBody.cs: `leak`, `through` and the pumps, which grow with the ship's weight. The rule in the window is simpler. It still promises too much for Midway and Forrestal.
 
 ## Not built yet
 Guns are plain shapes and don't fire; no crew seats; the engines use no fuel; no research locks. Three paints are plain color on two gray pictures; the arctic camouflage is a third picture, 128 m wide, that the part puts on by itself.

@@ -17,7 +17,7 @@ Look for open pull requests on ships first. Until they are merged, the newest sh
 
 ## How a type plugs in
 - The saved design is one line of text. It begins with the kind, `kind:dd` or `kind:sub`; a line without a kind is a carrier. Words in it are never renamed, because saved craft hold them.
-- Each kind has a folder of its own for rules, window family, sketch and builder (`shipdesign/`, `destroyerdesign/`, `subdesign/`), and one for its behavior at sea if the carrier's doesn't fit.
+- Each kind has a folder of its own for rules, window family, sketch and builder (`shipdesign/`, `destroyerdesign/`, `subdesign/`), and one for its behavior at sea if the carrier's doesn't fit. It brings three classes, `ShipKind`, `ShipPlan` and `ShipAfloat`, that the part finds by itself: see "Several kinds of ship" in `shippart/README.md`.
 - Shared, and changed only in a small pull request of its own: `ShipKit.cs` (drawing tools), `HullForm.cs`, `designer/`, `water/`, and in `shippart/` the part module, flooding, fire and drive. Reuse them unchanged; if something is missing, add it there for everyone instead of copying the file.
 
 ## Order of work
@@ -69,6 +69,7 @@ Run all that fit before asking for a run, and give the numbers in the pull reque
 | Same figures as the mock-up, text there and back, nonsense designs | `shipdesign/tests/rules.sh` |
 | Each ship displaces her weight within 1 %, is as steady as the rules say, no face turned inwards, styles clear of lifts and guns | `shipdesign/tests/ships.sh - test` |
 | Every button pressed, hundreds of mixed designs | `shipdesign/tests/window.sh FOLDER - test ""` after `designer/tests/stand_in.sh FOLDER` |
+| One window for all kinds, and carriers unchanged | `shipdesign/tests/kinds.sh` |
 | Floats, steams, turns, burns and sinks as the window says | `shippart/tests/run.sh REPO` |
 | Compiles against Unity's real interface | `shippart/tests/compile.sh REPO UNITY HARMONY_DLL` |
 | Pictures in the part's own paint | `shipdesign/tests/ship_preview.py` with `COAT="Haze gray"` |
