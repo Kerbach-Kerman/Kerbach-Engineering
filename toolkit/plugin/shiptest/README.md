@@ -9,10 +9,11 @@
 | TestShip.cs | The part's module. The water outside is the mod's own `KerbachWater`, from KerbachWater.dll |
 | Drive.cs | Engines and propellers: power that builds up over a minute, astern turbines, less thrust when a propeller comes out of the water |
 | ShipHits.cs | BDArmory's hits become holes; the part's hit points are filled up around every hit |
-| parts.py | Writes ship.mu and ship330.mu from the shapes that tests/run.sh works out, and compares hull.cfg and hull330.cfg with them |
-| tests/ | run.sh REPO: the ship on a simulated sea, without KSP, about a minute. compile.sh REPO: compiles everything against the empty stand-ins in stubs/; never use what comes out |
+| Loads.cs | The stability trial: weight and centre of mass of five loads as the ship designer gives them, and what it says of each |
+| parts.py | Writes the four models from the shapes that tests/run.sh works out, and compares the four hull .cfg files with them |
+| tests/ | run.sh REPO: the ship on a simulated sea, without KSP, about two minutes. compile.sh REPO: compiles everything against the empty stand-ins in stubs/; never use what comes out |
 | ../qa/ShipTests.cs, ../qa/run_naval.cfg | Three tests for KerbachQA |
-| ../qa/run_ship_speed.cfg | The propulsion trial |
+| ../qa/run_ship_speed.cfg, ../qa/run_ship_stability.cfg | The propulsion and the stability trial |
 
 ## To run it
 1. `build.sh MANAGED BDARMORY_DLL HARMONY_DLL OUTDIR`, then `../qa/build.sh MANAGED OUTDIR`.
@@ -40,9 +41,31 @@ To run it:
 | 330 m, full power | 16.5 m/s, 32.1 knots | 15.7 to 17.3 m/s. 33 knots are assumed for a real one |
 | A quarter of the power | 11.4 and 11.7 m/s | not run |
 | Full astern from full speed | stops after 176 s and 1,780 m; 223 s and 2,120 m | she stops within 500 s. No real figure found |
-| Rudder hard over | circles of 1,900 and 2,800 m | turns to starboard. **Too wide**: the ship designer shows 750 m for Essex. Belongs to the stability trial |
+| Rudder hard over | turned about after 700 and 1,040 m. In the version of this trial's own pull request circles of 1,900 and 2,800 m, far too wide | turns to starboard |
 
 What only KSP can show: that it loads the two plugins in the right order, that the floats still swim, KSP's own air drag on such a hull, and that 330 m and 97,000 t stay calm.
+
+## Third question: steadiness from the editor
+**Does the same hull with more beam, ballast or heavy turrets lean and roll as the ship designer's window says?** Two hulls, 28.3 and 32.3 m wide, 250 m long, watertight up to the hangar deck 19 m over the keel. One part each; a load changes its weight and its centre of mass (`part.CoMOffset`), as the designer will do it. Weights and centres of mass are copied from the window into Loads.cs.
+
+To run it: build as for the second question, then run ../qa/run_ship_stability.cfg (about an hour). The test leans her 2 degrees by a known moment, lets go and times the rolls, does that for every load, then turns hard to starboard at full speed with every load, and last gives her the load that should roll her over.
+
+| Load | Metacentric height: window | her shape, without KSP | Most lean in a turn: window | without KSP | Roll, there and back |
+| --- | --- | --- | --- | --- | --- |
+| Essex, 42,003 t | 1.10 m | 1.08 m | 11.2° | 7.1° | 26 s |
+| 4 m wider, 47,257 t | 3.23 m | 3.07 m | 4.0° | 2.8° | 17 s |
+| Ballast, 47,282 t | 1.92 m | 1.88 m | 4.6° | 2.9° | 19 s |
+| 4 twin 203 mm beside the island, 43,462 t | 0.46 m | 0.45 m | 26.7° | 13.2° | 44 s |
+| 2 triple 356 mm beside the island, 49,833 t | -0.97 m | -1.03 m | rolls over | rolls over | |
+
+Passed in KSP when the metacentric height is within 0.25 m of the window, the most lean in the turn within 20 % (or 1 degree) of the column "without KSP", the Essex turns about in 700 m within 15 %, and the last load rolls her over. Roll times are written down only: the window gives none, and KSP works out the turning inertia from the collision shapes.
+
+**What this already shows**
+- The window's metacentric height holds: five loads, all within 0.2 m. The hull needed V-shaped ends for it (`vee` in ShipForm.cs, 1.74, chosen so that the Essex gets the window's 1.10 m; the other four loads then follow by themselves).
+- **The window's lean in a turn is too much**, by a third to a half. It takes 70 % of full speed on the steady circle; here she slows to half. With 56 % the window would give 7.2, 2.6, 2.9 and 17.8 degrees. To be changed there when KSP agrees.
+- Turning: a hull is pushed harder at the bow than at the stern and wants to turn broadside. That was missing and is in `ShipFigures.Steering` now, with the propellers' jet on the rudder (`Wash`). Three figures are set so that the Essex turns about in the 700 m at 30 knots that are given for her: `SideDrag`, `RudderMost`, `Straight`. The 330 m hull has no real figure to compare with.
+
+What only KSP can show: that a moved centre of mass and a changed weight reach KSP's physics, its turning inertia, and that she rolls over without the game breaking.
 
 ## Tested so far (1 January 2027)
 **First run in KSP 1.12.5 with BDArmory Plus 1.13.1.0: one part works as a whole ship.** It floated level and still, drove at 15 m/s, turned, carried an aircraft that parked and landed on it, took two torpedo warheads and sank after five more. 99 pictures a second at full game speed; the ship's own code took 0.006 ms a step.
@@ -57,7 +80,7 @@ Outside KSP: floating, driving, turning and four kinds of damage on the simulate
 
 ## Look here first if a test fails
 - If the floats or ships lie dead in the water, look in KSP.log for KerbachWater: both plugins name it in a KSPAssemblyDependency, which should make KSP load it first. That is read from how other mods do it, not tried.
-- The collision shapes stand out past the drawn hull by up to 1 m near the ends, because KSP makes each of the ten pieces convex.
+- The collision shapes stand out past the drawn hull by up to 1 m near the ends, 2.4 m on the two stability hulls, because KSP makes each of the ten pieces convex.
 - The part's box for KSP's own water and air is 250 m long. KerbachWater takes KSP's water back; air drag was not looked at.
 - Holes and water are not saved with the game.
 - To change a hull: ShipForm.cs, then tests/run.sh, the figures it prints into hull.cfg or hull330.cfg, and parts.py.

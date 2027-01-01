@@ -184,6 +184,80 @@ namespace KerbachQA
             Tests.LogProblems(report, errors, result);
         }
 
+        // ---- steadiness from weights and beam
+
+        // type = ship stability.  on, out as above; loads = lines of ../shiptest/Loads.cs that this hull carries, the last may roll over; turn = metres she needs to turn about, 0: unknown
+        // Each load: leaned 2 degrees by a known moment (that gives the metacentric height), let go, rolls timed; then each in a turn at full speed. Loads that roll over by themselves come last.
+        public static IEnumerator Stability(ConfigNode node, Report.Result result, Report report, Action alive)
+        {
+            int errors = report.ErrorCount; float real = FlightTests.Number(node, "turn", 0);
+            int[] loads = node.GetValue("loads").Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+            yield return Launch(node, Path.Combine(report.Folder, "ship_stability.craft"), null, result, report, alive);
+            if (result.Problems.Count > 0) yield break;
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v); Rigidbody body = ship.part.rb; Transform f = Frame(ship); int falls = -1;
+            Vector3 inertia = body.inertiaTensor; result.Notes.Add(string.Format("KSP's turning inertia, as a radius over the beam: {0:0.00}; the simulation outside KSP takes 0.44", Mathf.Sqrt(Mathf.Min(inertia.x, inertia.y, inertia.z) / body.mass) / Number(ship, "beam")));
+
+            foreach (int load in loads)
+            {
+                Reach.Call(ship, "Carry", load); string name = (string)Reach.Get(ship, "LoadName"); float steady = Number(ship, "SteadyHere"), window = Number(ship, "WindowSteady");
+                if (window < 0) { falls = load; continue; }
+                yield return Wait(v, 40, name, result, alive); if (result.Problems.Count > 0) yield break;
+                float mass = -f.InverseTransformPoint(body.worldCenterOfMass).z; Weight(v, ship, name, result);
+                if (Mathf.Abs(mass - Number(ship, "Mass")) > .05f) result.Fail(string.Format("{0}: her centre of mass lies {1:0.00} m over the keel instead of {2:0.00}", name, mass, Number(ship, "Mass")));
+                float tons = (float)v.GetTotalMass(), moment = tons * steady * Mathf.Sin(2 * Mathf.Deg2Rad), level = Number(ship, "List"), sum = 0; int count = 0;
+                Reach.Set(ship, "shifted", moment);
+                for (float from = Time.time; Time.time - from < 120;) { alive(); if (Lost(v, name, result)) yield break; if (Time.time - from > 90) { sum += Number(ship, "List"); count++; } yield return new WaitForFixedUpdate(); }
+                float leans = sum / count - level, found = moment / tons / Mathf.Sin(leans * Mathf.Deg2Rad); Reach.Set(ship, "shifted", 0f);
+                float last = Number(ship, "List") - level, first = -1, second = -1;
+                for (float from = Time.time; Time.time - from < 90 && second < 0;) { alive(); if (Lost(v, name, result)) yield break; float now = Number(ship, "List") - level; if (now * last < 0) { if (first < 0) first = Time.time; else second = Time.time; } last = now; yield return new WaitForFixedUpdate(); }
+                result.Notes.Add(string.Format("{0}: {1:0} t x m lean her {2:0.00} degrees, metacentric height {3:0.00} m (her shape {4:0.00}, the designer {5:0.00}); {6}; draft {7:0.00} m", name, moment, leans, found, steady, window, second < 0 ? "no whole roll timed" : string.Format("rolls in {0:0} s", 2 * (second - first)), Number(ship, "DraftNow")));
+                if (leans <= 0 || Mathf.Abs(found - window) > .25f) result.Fail(name + ": metacentric height " + found.ToString("0.00") + " m, the designer says " + window.ToString("0.00"));
+                report.Write();
+            }
+
+            // the same loads in a turn at full speed
+            foreach (int load in loads)
+            {
+                if (load == falls) continue;
+                Reach.Call(ship, "Carry", load); string name = (string)Reach.Get(ship, "LoadName"); float outside = Number(ship, "FoundLean"), window = Number(ship, "WindowLean");
+                Reach.Set(ship, "steer", 0f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 400, name + ", gaining speed", result, alive); if (result.Problems.Count > 0) yield break;
+                float speed = (float)v.srfSpeed, course = TankTests.Heading(v), last = course, turned = 0, most = 0, aside = 0; double lat = v.latitude, lon = v.longitude; Reach.Set(ship, "steer", 1f);
+                for (float from = Time.time; Time.time - from < 300;)
+                {
+                    alive(); if (Lost(v, name + ", turning", result)) yield break;
+                    float now = TankTests.Heading(v); turned += Mathf.DeltaAngle(last, now); last = now; most = Mathf.Max(most, -Number(ship, "List"));
+                    if (aside == 0 && turned >= 180) { double north = (v.latitude - lat) * Math.PI / 180 * v.mainBody.Radius, east = (v.longitude - lon) * Math.PI / 180 * Math.Cos(lat * Math.PI / 180) * v.mainBody.Radius; aside = (float)(east * Math.Cos(course * Math.PI / 180) - north * Math.Sin(course * Math.PI / 180)); }
+                    yield return new WaitForFixedUpdate();
+                }
+                if (load == loads[0]) yield return FlightTests.Screen(report, result, "ship_turning");
+                result.Notes.Add(string.Format("{0}: rudder hard to starboard at {1:0.0} m/s: leans at most {2:0.0} degrees to port, {3:0.0} at the end at {4:0.0} m/s; outside KSP {5:0.0}, the designer {6:0.0}; turned about {7}", name, speed, most, -Number(ship, "List"), v.srfSpeed, outside, window, aside == 0 ? "not in 300 s" : "after " + aside.ToString("0") + " m sideways"));
+                if (Mathf.Abs(most - outside) > Mathf.Max(1, outside * .2f)) result.Fail(name + ": leans " + most.ToString("0.0") + " degrees in the turn, outside KSP " + outside.ToString("0.0"));
+                if (load == loads[0] && real > 0 && Mathf.Abs(aside / real - 1) > .15f) result.Fail("turns about in " + aside.ToString("0") + " m, " + real.ToString("0") + " expected");
+                report.Write();
+            }
+
+            if (falls >= 0)
+            {
+                Reach.Set(ship, "steer", 0f); Reach.Set(ship, "throttle", 0f); yield return Wait(v, 120, "slowing down", result, alive); if (result.Problems.Count > 0) yield break;
+                Reach.Call(ship, "Carry", falls); string name = (string)Reach.Get(ship, "LoadName"); float began = Time.time, over = -1, most = 0; bool sunk = false;
+                while (Time.time - began < 600)
+                {
+                    alive(); if (v == null || v.state == Vessel.State.DEAD || Ship(v) == null) { sunk = true; break; }
+                    most = Mathf.Max(most, Mathf.Abs(Number(ship, "List"))); if (most > 45) { over = Time.time - began; break; }
+                    yield return new WaitForFixedUpdate();
+                }
+                result.Notes.Add(string.Format("{0}: {1}", name, sunk ? "the ship was lost at a list of " + most.ToString("0") + " degrees" : over < 0 ? "after 600 s still at a list of " + most.ToString("0.0") + " degrees" : "leaned past 45 degrees after " + over.ToString("0") + " s"));
+                if (most <= 45) result.Fail(name + ": does not roll over, the designer says she would");
+                if (!sunk) yield return FlightTests.Screen(report, result, "ship_rolled_over");
+            }
+            Tests.LogProblems(report, errors, result);
+        }
+
+        static IEnumerator Wait(Vessel v, float seconds, string when, Report.Result result, Action alive)
+        {
+            for (float from = Time.time; Time.time - from < seconds;) { alive(); if (Lost(v, when, result)) yield break; yield return new WaitForFixedUpdate(); }
+        }
+
         // ---- aircraft on the deck
 
         // type = ship deck.  on, out as above; craft = path of an aircraft (only read); speed = m/s over the deck when it lands (25)

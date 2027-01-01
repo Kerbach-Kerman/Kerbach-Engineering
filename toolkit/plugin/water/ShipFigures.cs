@@ -87,6 +87,32 @@ namespace KerbachEngineering.Water
             return c17 * Math.Exp(m3 * Math.Pow(froude, -.9) + m4 * Crests(s, froude));
         }
 
+        /// <summary>What the water does to a hull that drifts and turns while it goes ahead: kN to starboard amidships, and kNm that turn the bow to starboard. ahead, drift: m/s
+        /// forward and to starboard; turn: radians a second to starboard. Clarke, Gedling and Hine's fit to model tests (1983), as textbooks give it; the paper itself was not read.
+        /// The bow is pushed harder than the stern, so a hull wants to turn broadside: that is why ships turn in three to four lengths with a small rudder.</summary>
+        public static void Steering(ShipShape s, double ahead, double drift, double turn, double density, out double side, out double yaw)
+        {
+            double l = s.length, t = s.draft / l, b = s.beam / l, flat = s.beam / s.draft, block = s.prismatic * s.middle, k = -Math.PI * t * t * .5 * density * l * l * Math.Abs(ahead);
+            double way = ahead < 0 ? -1 : 1;             // going astern, the stern is the end that is pushed harder
+            side = k * ((1 + .40 * block * flat) * drift + way * (-.5 + 2.2 * b - .080 * flat) * turn * l);
+            yaw = k * l * (way * (.5 + 2.4 * t) * drift + (.25 + .039 * flat - .56 * b) * turn * l);
+        }
+
+        // drag of a ship's side pushed square through the water: less than a float's flat side, because a ship's bottom is round. Published values lie between 0.3 and 0.9; this
+        // one and the rudder's highest lift are set so that Essex turns as she really did, in 700 m at 30 knots. ESTIMATE
+        public static double SideDrag = .3, RudderMost = 1.3;
+
+        // the hull and the propellers ahead of a rudder straighten the water: of the sideways flow as the stern swings out, the rudder feels only this share. Ship handling
+        // models use 0.3 to 0.6. ESTIMATE
+        public static double Straight = .3;
+
+        /// <summary>How much harder the water strikes a rudder that stands behind a propeller, against one in open water.</summary>
+        public static double Wash(double thrust, double speed, double area, double density)
+        {
+            // the jet behind the disc is faster: speed squared + 2 x thrust / (density x area). It covers most of the blade: .7 of it, ESTIMATE
+            double v = Math.Max(1, speed * speed); return thrust <= 0 || speed < 0 || area <= 0 ? 1 : 1 + .7 * Math.Min(8, 2 * thrust / (density * area) / v);
+        }
+
         /// <summary>Thrust of propellers that pass this power on, kN. area: of all their discs together, m2. A propeller that pushes much water slowly loses less, and it still
         /// pulls when the ship stands still. speed: of the ship, along its way.</summary>
         public static double Thrust(double kilowatts, double speed, double area, double density)

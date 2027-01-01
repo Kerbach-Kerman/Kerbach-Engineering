@@ -1,4 +1,4 @@
-"""The model of the plain test ship: python parts.py REPO SHAPE_JSON OUTDIR [330]   (ship.mu or ship330.mu, and one white picture)
+"""The model of the plain test ship: python parts.py REPO SHAPE_JSON OUTDIR [330|essex|wide]   (ship.mu, ship330.mu and so on, and one white picture)
 SHAPE_JSON comes from tests/run.sh. Axes as in KSP: nose +y, right +x, roof -z; the part's origin is the centre of mass, HullFrame stands on the keel.
 The first mesh is the whole hull, because BDArmory takes a part's size from it."""
 import json, math, os, sys
@@ -45,5 +45,6 @@ mu.write(f'{OUT}/ship{SIZE}.mu', 'ship', dict(name='ship', children=children), [
 r = mu.R(open(f'{OUT}/ship{SIZE}.mu', 'rb').read()); r.i(2); r.s(); back = mu.r_node(r, dict(version=5, materials=[], textures=[])); assert len(back['children']) == len(children)
 print(f'ok     ship{SIZE}.mu:', sum(len(c['mesh']['tris']) for c in children if 'mesh' in c), 'triangles,', sum('collider' in c for c in children), 'collision shapes, at most', max(len(c['collider']['tris']) for c in children if 'collider' in c), 'faces; read back whole')
 cfg = open(f'{OUT}/hull{SIZE}.cfg').read(); own = {k: float(cfg.split(f'\t\t{k} = ')[1].split('\n')[0]) for k in ('length', 'beam', 'weight', 'full', 'keel', 'depth', 'draft', 'deck')}; s['deck'] = H
+if '\t\tvee = ' in cfg: own['vee'] = float(cfg.split('\t\tvee = ')[1].split('\n')[0])
 wrong = {k: (v, s[k]) for k, v in own.items() if abs(v - s[k]) > .001}; assert not wrong, f'hull.cfg and ShipForm.cs differ: {wrong}'
 print(f'ok     hull{SIZE}.cfg has the figures of ShipForm.cs')

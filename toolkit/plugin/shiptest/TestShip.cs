@@ -34,19 +34,22 @@ namespace KerbachShipTest
         [KSPField(guiActive = true, guiName = "Engines")] public string engineText = "";
         [KSPField(guiActive = true, guiName = "Last hit")] public string struck = "none";
 
+        // the stability trial (Loads.cs): which load she carries, -1: none of them; and a weight shifted to starboard, t x m, to see how far she leans
+        [KSPField] public int load = -1; [KSPField] public float vee = .8f; public float shifted; float added; public float Mass { get { return load < 0 ? keel : Load.All[load].mass; } }
+
         // for the tests; throttle and steer below -5: the player's own keys count
         public float throttle = -10, steer = -10;
         public class Strike { public string Kind; public float Tnt, Away, Wide, Tall, Along, Height; public bool Starboard, UnderWater; public int Opened; }
         public readonly List<Strike> Strikes = new List<Strike>();
 
         ShipForm form; WaterHull hull; Flooding flooding; Drive drive; Transform frame;
-        bool listening; float inside, due, angle; Vector3 moment; double spent; int spentSteps;
+        bool listening; float ahead, inside, due, angle; Vector3 moment; double spent; int spentSteps;
         const float Every = .2f;                                                        // seconds of the game between two steps of the flooding
 
         public WaterHull Hull { get { return hull; } }
         public Transform HullFrame { get { return frame; } }
         public Vector3 RudderAt { get { return new Vector3(0, -length * .46f, -draft * .45f); } }
-        public float RudderArea { get { return rudder; } }
+        public float RudderArea { get { return rudder * (drive == null ? 1 : drive.Wash(ahead, 1.025f)); } }
         public float RudderAngle { get { return angle; } }
 
         public Flooding Inside { get { return flooding; } }
@@ -64,7 +67,8 @@ namespace KerbachShipTest
 
         public override void OnStart(StartState state)
         {
-            form = new ShipForm { length = length, beam = beam, draft = draft, depth = depth, weight = weight, full = full };
+            form = new ShipForm { length = length, beam = beam, draft = draft, depth = depth, weight = weight, full = full, vee = vee };
+            if (load >= 0) Carry(load);
             hull = form.Water(24);
             flooding = new Flooding(form, bays, walls.Split(',').Select(w => float.Parse(w, CultureInfo.InvariantCulture)).ToArray(), armorDeck, doors, upper) { pumps = pumps };
             drive = new Drive { horsepower = horsepower, shafts = shafts, wide = screw };
@@ -81,10 +85,23 @@ namespace KerbachShipTest
         public float GetModuleMass(float defaultMass, ModifierStagingSituation sit)
         {
             if (tracker == null) tracker = part.FindModuleImplementing<HitpointTracker>();
-            return inside - (tracker == null ? 0 : tracker.armorMass + tracker.HullMassAdjust);
+            return inside + added - (tracker == null ? 0 : tracker.armorMass + tracker.HullMassAdjust);
         }
         HitpointTracker tracker;
         public ModifierChangeWhen GetModuleMassChangeWhen() { return ModifierChangeWhen.CONSTANTLY; }
+
+        /// <summary>Loads her as Loads.cs says; the hull stays as it is, so only loads for her own beam are right.</summary>
+        public void Carry(int which)
+        {
+            Load l = Load.All[which]; if (load < 0 || Mathf.Abs(l.beam - beam) > .1f) { Debug.LogError("[KerbachShipTest] this hull can't carry \"" + l.name + "\""); return; }
+            load = which; added += l.weight - weight; weight = form.weight = l.weight; part.CoMOffset = new Vector3(0, 0, keel - l.mass);      // z points down, the part's origin lies at "keel"
+        }
+        public string LoadName { get { return load < 0 ? "" : Load.All[load].name; } }
+        public float WindowSteady { get { return Load.All[load].steady; } }
+        public float WindowLean { get { return Load.All[load].lean; } }
+        public float FoundLean { get { return Load.All[load].found; } }
+        /// <summary>Metacentric height by the hull's own shape in this planet's sea, m.</summary>
+        public float SteadyHere { get { return form.Steady(hull, (float)vessel.mainBody.oceanDensity, Mass); } }
 
         void Sail()
         {
@@ -99,11 +116,12 @@ namespace KerbachShipTest
                 Vector3 arm = moment / inside - frame.InverseTransformPoint(part.rb.worldCenterOfMass);
                 part.AddTorque(frame.TransformDirection(Vector3.Cross(arm, up * (-inside * g))));
             }
+            if (shifted != 0) part.AddTorque(frame.TransformDirection(Vector3.Cross(Vector3.right * shifted, up * -g)));
             float ask = throttle > -5 ? throttle : vessel.ctrlState.mainThrottle, turn = steer > -5 ? steer : vessel.ctrlState.yaw;
             angle = Mathf.MoveTowards(angle, Mathf.Clamp(turn, -1, 1) * 35, 5 * step);
             drive.Step(ask, flooding.power, step);
-            float speed = frame.InverseTransformDirection(part.rb.velocity + Krakensbane.GetFrameVelocityV3f()).y; Vector3 ahead = frame.TransformDirection(Vector3.up);
-            drive.Push(form, up, height, speed, (float)vessel.mainBody.oceanDensity, (at, push) => part.AddForceAtPosition(ahead * push, frame.TransformPoint(at)));
+            float speed = frame.InverseTransformDirection(part.rb.velocity + Krakensbane.GetFrameVelocityV3f()).y; Vector3 bow = frame.TransformDirection(Vector3.up); ahead = speed;
+            drive.Push(form, up, height, speed, (float)vessel.mainBody.oceanDensity, (at, push) => part.AddForceAtPosition(bow * push, frame.TransformPoint(at)));
             spent += watch.Elapsed.TotalMilliseconds; spentSteps++;
         }
 
