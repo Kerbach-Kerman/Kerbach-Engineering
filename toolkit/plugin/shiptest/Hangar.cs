@@ -155,7 +155,19 @@ namespace KerbachShipTest
                 foreach (Part p in v.parts) if (p.rb != null) { p.rb.angularVelocity = part.rb.angularVelocity; p.rb.velocity = part.rb.GetPointVelocity(p.rb.worldCenterOfMass); }
                 yield return new WaitForFixedUpdate();
             }
+            if (v != null) Damaged(v, b.Craft);
             Brought = v; Busy = false; if (v == null) Problem = "it was lost on deck";
+        }
+
+        // BDArmory gives every part its full hit points whenever KSP makes a craft (HitpointTracker.SetupPrefab), so the hangar would repair it for nothing. Seen 2026-12-31: an engine went below with 615 and came back with 1025
+        static void Damaged(Vessel v, ConfigNode craft)
+        {
+            ConfigNode[] parts = craft.GetNodes("PART"); if (parts.Length != v.parts.Count) return;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var tracker = v.parts[i].FindModuleImplementing<BDArmory.Damage.HitpointTracker>(); ConfigNode saved = parts[i].GetNodes("MODULE").FirstOrDefault(m => m.GetValue("name") == "HitpointTracker"); float left;
+                if (tracker != null && saved != null && float.TryParse(saved.GetValue("Hitpoints"), NumberStyles.Float, CultureInfo.InvariantCulture, out left) && left > 0) tracker.Hitpoints = Mathf.Min(left, tracker.GetMaxHitpoints());
+            }
         }
 
         static Quaternion Lies(Transform f, Stowed s) { return Quaternion.LookRotation(f.TransformDirection(s.roof), f.TransformDirection(s.nose)); }
