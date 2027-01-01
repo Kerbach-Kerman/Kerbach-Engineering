@@ -169,7 +169,7 @@ namespace KerbachEngineering.Design
         }
 
         float Ix { get { float il = Il; return Mathf.Min(F(d.lwl) * .06f, half + mid - il / 2 - 4); } }
-        float Il { get { return Mathf.Min(F(d.il), F(r.fl) * .3f); } }
+        float Il { get { return F(d.IslandLength(r.fl)); } }
         float Way { get { return d.side == "port" ? -1 : 1; } }
         float Edge { get { return Way * (d.ang > 0 ? wide - 4 * Way : wide); } }
 
@@ -177,7 +177,7 @@ namespace KerbachEngineering.Design
         readonly List<Vector3> busy = new List<Vector3>();
 
         // The island in the style of a country (ShipDesign.Styles says after which ships). Looks only: island length and funnel place decide weight, height and room, whatever the style.
-        // Every style stands on the same piece of deck, l by w; the funnel is in the island, by itself behind a short island, or at the deck's side.
+        // A style has its own length for the same island size (Style.size) and its own height, on a strip of deck w wide; the funnel is in the island, by itself behind a short island, or at the deck's side.
         void Island()
         {
             if (d.fun == "side") SideFunnels(); if (d.side == "none") return;
@@ -187,47 +187,47 @@ namespace KerbachEngineering.Design
             if (d.sty == "uk")
             {
                 // long and low with round ends, the bridge at its front, a round funnel with a cap in the middle, clear on both sides; two masts, the front one with a homing beacon's lantern
-                Prism("house", Oval(x, z, w, l, 24, 2.7f), y, y + 3.2f, "steel", false); Prism("house", Oval(x, z + l * .03f, w * .88f, l * .88f, 24, 2.7f), y + 3.2f, y + 5.6f, "steel", false);
+                w *= .88f; Prism("house", Oval(x, z, w, l, 24, 2.7f), y, y + 3.2f, "steel", false); Prism("house", Oval(x, z + l * .03f, w * .88f, l * .88f, 24, 2.7f), y + 3.2f, y + 5.6f, "steel", false);
                 float bz = z + l * .27f, bl = Mathf.Max(5, l * .3f); Rooms(x, bz, w * .92f, bl, y + 5.6f, 2, 2.3f, 1.12f); float top = y + 5.6f + 2 * 2.3f; Director(x, bz + bl * .1f, top, 1.4f); Director(x, z - l * .38f, y + 5.6f, 1.1f);
-                if (stack) Funnel(x, z - l * .09f, w, Mathf.Max(4, l * .15f), y + 5.6f, y); mz = bz - bl * .62f; foot = y + 5.6f; Mast(x, mz, foot, y + 21, y + 27, foot); Prism("steel", Oval(x, mz, 2.2f, 2.2f, 10, 2), y + 21, y + 21.3f); Bar("house", V(x, y + 27, mz), V(x, y + 28.8f, mz), 1.5f, 10);
-                Bar("house", V(x, y + 5.6f, z - l * .26f), V(x, y + 21, z - l * .26f), .55f, 6, .25f); Yard(x, y + 16.5f, z - l * .26f, 2.6f); hz = z - l * .3f; hy = y + 5.6f;
+                if (stack) Funnel(x, z - l * .09f, w, Mathf.Max(3.6f, l * .125f), y + 5.6f, y); mz = bz - bl * .62f; foot = y + 5.6f; Mast(x, mz, foot, y + 24, y + 30, foot); Prism("steel", Oval(x, mz, 2.2f, 2.2f, 10, 2), y + 24, y + 24.3f); Bar("house", V(x, y + 30, mz), V(x, y + 31.8f, mz), 1.5f, 10);
+                Bar("house", V(x, y + 5.6f, z - l * .26f), V(x, y + 25, z - l * .26f), .55f, 6, .25f); Yard(x, y + 20.5f, z - l * .26f, 2.6f); hz = z - l * .3f; hy = y + 5.6f;
             }
             else if (d.sty == "jp")
             {
                 // a short, tall tower of many floors with a walk round each; the funnel leans out over the side
-                float tl = apart || !stack ? l * .9f : l * .46f, tz = z + l / 2 - tl / 2; Prism("house", Oval(x, z, w, l, 20, 5), y, y + 2.7f, "steel", false);
-                for (int i = 0; i < 4; i++) { float a = y + 2.7f + i * 2.6f, k = 1 - .07f * i; Floor(x, tz + i * .25f, w * .86f * k, tl * .86f * k, a, 2.6f, i > 1, 4, 1.3f - .04f * i); } float top = y + 2.7f + 4 * 2.6f;
-                Bar("house", V(x, top, tz + tl * .12f), V(x, top + 1.3f, tz + tl * .12f), 2.2f, 12); Box("house", x - 1.5f, x + 1.5f, top + 1.3f, top + 2.7f, tz + tl * .12f - 1.1f, tz + tl * .12f + 1.1f); Bar("house", V(x - 3, top + 2, tz + tl * .12f), V(x + 3, top + 2, tz + tl * .12f), .8f, 8);
-                if (stack) Funnel(x, z - l * .2f, w, Mathf.Max(4, l * .34f), y + 2.7f, y); mz = tz - tl * .3f; foot = top; Mast(x, mz, foot, y + 20, y + 26, y + 2.7f); hz = z - l * .44f; hy = y + 2.7f;
+                float tl = apart || !stack ? l * .9f : l * .5f, tz = z + l / 2 - tl / 2; Prism("house", Oval(x, z, w, l, 20, 5), y, y + 2.7f, "steel", false);
+                for (int i = 0; i < 6; i++) { float a = y + 2.7f + i * 2.7f, k = 1 - .075f * i; Floor(x, tz + i * .3f, w * .84f * k, tl * .84f * k, a, 2.7f, i > 2, 4, i % 2 > 0 ? 1.42f : 1.2f); } float top = y + 2.7f + 6 * 2.7f;
+                Bar("house", V(x, top, tz + tl * .12f), V(x, top + 1.3f, tz + tl * .12f), 2.2f, 12); Box("house", x - 1.5f, x + 1.5f, top + 1.3f, top + 2.7f, tz + tl * .12f - 1.1f, tz + tl * .12f + 1.1f); Bar("house", V(x - 3.6f, top + 2, tz + tl * .12f), V(x + 3.6f, top + 2, tz + tl * .12f), .9f, 8);
+                if (stack) Funnel(x, z - l * .24f, w, Mathf.Max(4, l * .42f), y + 2.7f, y); mz = tz - tl * .3f; foot = top; Mast(x, mz, foot, y + 24, y + 29, y + 2.7f); hz = z - l * .44f; hy = y + 2.7f;
             }
             else if (d.sty == "de")
             {
                 // very long and low with flat sides; a square tower ahead, directors under round hoods at both ends, a broad funnel with a cap bent aft
                 Prism("house", Oval(x, z, w, l, 20, 8), y, y + 2.9f, "steel", false); Prism("house", Oval(x, z, w * .9f, l * .94f, 20, 8), y + 2.9f, y + 5.6f, "steel", false); for (int i = 0; i < 2; i++) Prism("house", Oval(x, z + l * (i > 0 ? -.3f : .02f), w * 1.12f, Mathf.Max(3, l * .14f), 14, 4), y + 5.2f, y + 5.6f, "steel");
-                float tl = Mathf.Max(5, l * .22f), tz = z + l * .28f; Rooms(x, tz, w * .84f, tl, y + 5.6f, 2, 3, 1.14f, 7); float top = y + 11.6f; Hood(x, tz + tl * .2f, top, 1.9f); Hood(x, z + l * .44f, y + 5.6f, 1.5f); Hood(x, z - l * .44f, y + 5.6f, 1.7f);
-                if (stack) Funnel(x, z - l * .08f, w, Mathf.Max(4, l * .26f), y + 5.6f, y); mz = tz - tl * .3f; foot = top; Bar("house", V(x, foot, mz), V(x, y + 21, mz), 1.1f, 8, .7f); Bar("house", V(x, y + 21, mz), V(x, y + 28, mz), .45f, 6, .2f); Yard(x, y + 18, mz, 3.6f); Yard(x, y + 23, mz, 2.4f); hz = z - l * .27f; hy = y + 5.6f;
+                float tl = Mathf.Max(5, l * .17f), tz = z + l * .24f; Rooms(x, tz, w * .84f, tl, y + 5.6f, 2, 3, 1.14f, 7); float top = y + 11.6f, big = Mathf.Min(1, l / 24); Hood(x, tz + tl * .16f, top, 2.3f * big); Hood(x, z + l * .42f, y + 5.6f, 2.3f * big); Hood(x, z - l * .32f, y + 5.6f, 2 * big); Hood(x, z - l * .44f, y + 5.6f, 2.3f * big);
+                if (stack) Funnel(x, z - l * .07f, w, Mathf.Max(4, l * .23f), y + 5.6f, y); mz = tz - tl * .3f; foot = top; Bar("house", V(x, foot, mz), V(x, y + 21, mz), 1.1f, 8, .7f); Bar("house", V(x, y + 21, mz), V(x, y + 28, mz), .45f, 6, .2f); Yard(x, y + 18, mz, 3.6f); Yard(x, y + 23, mz, 2.4f); hz = z - l * .27f; hy = y + 5.6f;
             }
             else if (d.sty == "fr")
             {
                 // set outwards on a chamber at the ship's side that mixes air into the smoke; the funnel is the island's own back, wide below and narrow above; two directors over each other on a round tower, two side by side aft
                 x += Way * w * .45f; m.island = V(x, y, z); Chamber(x, z - l * .05f, w, l * .8f); Prism("house", Oval(x, z, w, l, 24, 3.4f), y, y + 3.6f, "steel", false, 1, "house");
                 float tl = Mathf.Min(w * .95f, l * .4f), tz = z + l / 2 - tl * .62f; Prism("house", Oval(x, tz, w * 1.1f, tl * 1.15f, 20, 2.6f), y + 3.6f, y + 6.2f, "steel", false); Rooms(x, tz, w * .8f, tl * .84f, y + 6.2f, 2, 2.5f, 1.25f, 2); float top = y + 11.2f; Director(x, tz, top, .9f, 1.12f); Director(x, tz - .2f, top + 2.3f, .8f, .9f);
-                if (stack) Funnel(x, z - l * .12f, w, Mathf.Max(4.5f, l * .44f), y + 3.6f, y); foreach (int s in new[] { -1, 1 }) { Bar("house", V(x + s * w * .25f, y + 3.6f, z - l * .42f), V(x + s * w * .25f, y + 5, z - l * .42f), 1.5f, 10); Box("house", x + s * w * .25f - .9f, x + s * w * .25f + .9f, y + 5, y + 6.2f, z - l * .42f - .9f, z - l * .42f + .9f); }
+                if (stack) Funnel(x, z - l * .13f, w, Mathf.Max(4.5f, l * .54f), y + 3.6f, y); foreach (int s in new[] { -1, 1 }) { Bar("house", V(x + s * w * .25f, y + 3.6f, z - l * .42f), V(x + s * w * .25f, y + 5, z - l * .42f), 1.5f, 10); Box("house", x + s * w * .25f - .9f, x + s * w * .25f + .9f, y + 5, y + 6.2f, z - l * .42f - .9f, z - l * .42f + .9f); }
                 mz = tz - tl * .55f; foot = y + 6.2f; Mast(x, mz, foot, y + 18, y + 25, y + 3.6f); hz = z - l * .4f; hy = y + 3.6f;
             }
             else if (d.sty == "ru")
             {
                 // after the cruisers: a tower like a slim cone with a big director on top, two slender funnels raked aft, the mast between them
                 Prism("house", Oval(x, z, w, l, 20, 3.6f), y, y + 2.8f, "steel", false); float tl = Mathf.Min(w * 1.05f, l * .42f), tz = z + l / 2 - tl * .62f; Prism("house", Oval(x, tz, w * .98f, tl, 20, 2), y + 2.8f, y + 8, null, false, .74f); Prism("house", Oval(x, tz, w * 1.05f, tl * 1.05f, 20, 2), y + 5, y + 5.5f, "steel");
-                Floor(x, tz, w * .78f, tl * .78f, y + 8, 2.3f, true, 2, 1.18f); Prism("house", Oval(x, tz, w * .66f, tl * .66f, 20, 2), y + 10.3f, y + 14, null, false, .72f); Floor(x, tz, w * .56f, tl * .56f, y + 14, 1.8f, true, 2, 1.25f); Bar("house", V(x, y + 15.8f, tz), V(x, y + 16.5f, tz), 1.6f, 12); Hood(x, tz, y + 16.4f, 1.5f); Bar("house", V(x - 2.4f, y + 17, tz), V(x + 2.4f, y + 17, tz), .6f, 8); Director(x, z - l * .44f, y + 2.8f, 1.1f);
-                mz = z - l * .1f; if (stack) { float n = Mathf.Max(2.6f, l * .15f); Funnel(x, z + l * .03f, w, n, y + 2.8f, y); Funnel(x, z - l * .23f, w, n, y + 2.8f, y); } else mz = tz - tl * .75f; foot = y + 2.8f; Mast(x, mz, foot, y + 20, y + 26, foot, stack ? .35f : 1); hz = z - l * .36f; hy = y + 2.8f;
+                Floor(x, tz, w * .78f, tl * .78f, y + 8, 2.3f, true, 2, 1.18f); Prism("house", Oval(x, tz, w * .66f, tl * .66f, 20, 2), y + 10.3f, y + 18, null, false, .66f); Prism("house", Oval(x, tz, w * .78f, tl * .78f, 20, 2), y + 13.8f, y + 14.3f, "steel"); Floor(x, tz, w * .56f, tl * .56f, y + 18, 2, true, 2, 1.45f); Bar("house", V(x, y + 20, tz), V(x, y + 20.7f, tz), 1.8f, 12); Hood(x, tz, y + 20.6f, 1.9f); Bar("house", V(x - 3, y + 21.6f, tz), V(x + 3, y + 21.6f, tz), .7f, 8); Director(x, z - l * .44f, y + 2.8f, 1.1f);
+                mz = z - l * .1f; if (stack) { float n = Mathf.Max(2.6f, l * .15f); Funnel(x, z + l * .05f, w, n, y + 2.8f, y); Funnel(x, z - l * .25f, w, n, y + 2.8f, y); } else mz = tz - tl * .75f; foot = y + 2.8f; Mast(x, mz, foot, y + 20, y + 26, foot, stack ? .35f : 1); hz = z - l * .36f; hy = y + 2.8f;
             }
             else if (d.sty == "it")
             {
                 // a tall round tower, as thick above as below, with a walk at every second floor; then a gap, and one large upright round funnel. No mast of its own, only a pole behind the tower
-                Prism("house", Oval(x, z, w, l, 24, 3), y, y + 2.8f, "steel", false); float tl = Mathf.Min(w * .9f, l * .36f), tz = z + l / 2 - tl * .7f; for (int i = 0; i < 4; i++) Floor(x, tz, w * .78f, tl * .9f, y + 2.8f + i * 2.9f, 2.9f, i == 1 || i == 3, 2, i % 2 > 0 ? 1.34f : 1.02f); float top = y + 14.4f;
+                Prism("house", Oval(x, z, w, l, 24, 3), y, y + 2.8f, "steel", false); float tl = Mathf.Min(w * .9f, l * .36f), tz = z + l / 2 - tl * .7f; for (int i = 0; i < 6; i++) Floor(x, tz, w * .72f, w * .72f, y + 2.8f + i * 2.7f, 2.7f, i % 2 > 0, 2, i % 2 > 0 ? 1.5f : 1.02f); float top = y + 19;
                 Bar("house", V(x, top, tz), V(x, top + 1, tz), 2.4f, 12); Prism("house", Oval(x, tz, 3.4f, 3.4f, 16, 2), top + 1, top + 2.6f, null, true, .8f); Bar("house", V(x - 3.2f, top + 1.8f, tz), V(x + 3.2f, top + 1.8f, tz), .75f, 8); Director(x, z - l * .44f, y + 2.8f, 1);
-                if (stack) Funnel(x, z - l * .17f, w, Mathf.Max(4.5f, l * .25f), y + 2.8f, y); mz = tz - tl * .52f; foot = y + 8; Bar("house", V(x, foot, mz), V(x, y + 24, mz), .5f, 6, .2f); Yard(x, y + 20, mz, 2.4f); hz = z - l * .36f; hy = y + 2.8f;
+                if (stack) Funnel(x, z - l * .2f, w, Mathf.Max(4.5f, l * .36f), y + 2.8f, y); mz = tz - tl * .52f; foot = y + 8; Bar("house", V(x, foot, mz), V(x, y + 27, mz), .5f, 6, .2f); Yard(x, y + 20, mz, 2.4f); hz = z - l * .36f; hy = y + 2.8f;
             }
             else
             {
@@ -238,7 +238,7 @@ namespace KerbachEngineering.Design
                 Prism("house", Oval(x, bz, w * 1.1f, bl, 20, 4), y + 8.9f, y + 9.9f, "steel"); Prism("house", Oval(x, bz, w * .74f, bl * .7f, 16, 4), y + 9.9f, y + 10.7f, null, false); Prism("dark", Oval(x, bz, w * .72f, bl * .68f, 16, 4), y + 10.7f, y + 11.4f, null, false); Prism("house", Oval(x, bz, w * .84f, bl * .78f, 16, 4), y + 11.4f, y + 12, "steel");
                 // gun directors
                 Bar("house", V(x, y + 12, bz + bl * .18f), V(x, y + 13.4f, bz + bl * .18f), 2.6f, 12); Box("house", x - 1.7f, x + 1.7f, y + 13.4f, y + 15, bz + bl * .18f - 1.2f, bz + bl * .18f + 1.2f); Bar("house", V(x, y + 6, z - l * .46f), V(x, y + 8.4f, z - l * .46f), 2.4f, 12); Box("house", x - 1.6f, x + 1.6f, y + 8.4f, y + 9.9f, z - l * .46f - 1.1f, z - l * .46f + 1.1f);
-                if (stack) Funnel(x, z - l * .27f, w, Mathf.Max(4, l * .28f), y + 6, y); mz = bz - bl * .34f; Mast(x, mz, foot, y + 20, y + 29, y + 6); Yard(x, y + 24, mz, 2.4f);
+                if (stack) Funnel(x, z - l * .27f, w, Mathf.Max(4, l * .32f), y + 6, y); mz = bz - bl * .34f; Mast(x, mz, foot, y + 20, y + 29, y + 6); Yard(x, y + 24, mz, 2.4f);
             }
             if (d.radar > 0) Net(x, y + 22.4f, mz + 1, 5.2f, 2.6f, y + 20); if (d.radar > 1) { Net(x, y + 16.6f, hz, 3, 4.6f, hy); Net(x, y + 27, mz + .8f, 7, 2, y + 25.5f); }
         }
@@ -273,8 +273,8 @@ namespace KerbachEngineering.Design
         void Funnel(float x, float z, float w, float l, float foot, float y)
         {
             bool apart = d.fun == "apart"; float high = y + (apart ? 16.5f : 14.4f), lean = 0, rake = 0, wide = .82f, power = 3.4f, grow = 1, cap = 1.05f, band = 1.4f;
-            if (d.sty == "uk") { wide = .8f; power = 2; if (!apart) high += 2.6f; cap = 1.18f; band = .9f; } else if (d.sty == "jp") { lean = (high - foot) * .488f; wide = .72f; power = 2.6f; cap = 1.04f; band = 2.2f; }      // .488: 26 degrees, as on Taiho
-            else if (d.sty == "de") { wide = .84f; power = 2.6f; high -= 1.6f; rake = -.6f; } else if (d.sty == "fr") { wide = .8f; power = 4; grow = .62f; } else if (d.sty == "ru") { wide = .58f; power = 2; rake = -(high - foot) * .2f; cap = 1.08f; band = 1.7f; } else if (d.sty == "it") { wide = .9f; power = 2; high += .4f; cap = 1.02f; band = 2.6f; }
+            if (d.sty == "uk") { wide = .84f; power = 2; if (!apart) high += 6; cap = 1.18f; band = .9f; } else if (d.sty == "jp") { if (!apart) high += 1.2f; lean = (high - foot) * .488f; wide = .72f; power = 2.6f; cap = 1.04f; band = 2.2f; }      // .488: 26 degrees, as on Taiho
+            else if (d.sty == "de") { wide = .84f; power = 2.6f; high -= 1.6f; rake = -.6f; } else if (d.sty == "fr") { wide = .84f; power = 4; grow = .5f; if (!apart) high += 1.6f; } else if (d.sty == "ru") { wide = .58f; power = 2; rake = -(high - foot) * .27f; cap = 1.08f; band = 1.7f; } else if (d.sty == "it") { wide = .94f; power = 2; high += .4f; cap = 1.02f; band = 2.6f; }
             float u = high - band, t = (u - foot) / (high - foot); Func<float, float, Vector2[]> at = (k, size) => { float g = Mathf.Lerp(1, grow, k); return Oval(x + Way * lean * k, z + rake * k, w * wide * size * (grow < 1 ? Mathf.Lerp(1.05f, .92f, k) : 1), l * size * g, 24, power); };
             Slant("house", at(0, 1), foot, at(t, 1), u, false); Prism("band", at(t, cap), u - .05f, u, "band"); Slant("band", at(t, cap), u, at(1, cap), high, true, "band"); Prism("dark", at(1, .8f), high, high + .1f, null, false);
             if (d.sty == "de") { float b = z + rake; Slant("band", Oval(x, b, w * wide * 1.05f, l * 1.05f, 24, power), high, Oval(x, b - 1.1f, w * wide * 1.05f, l * .98f, 24, power), high + 1.5f, false); Slant("band", Oval(x, b - 1.1f, w * wide * 1.05f, l * .98f, 24, power), high + 1.5f, Oval(x, b - 2.7f, w * wide * .95f, l * .7f, 24, power), high + 2.4f, true, "dark"); }      // the cap bends the smoke aft

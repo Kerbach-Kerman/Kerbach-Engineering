@@ -60,6 +60,7 @@ for d in D:
         if SEA and not below and view != 'side':
             m = bpy.data.materials.new('sea'); m.use_nodes = True; N, K = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; b.inputs['Base Color'].default_value = (.018, .05, .075, 1); b.inputs['Roughness'].default_value = .12; n, u = N.new('ShaderNodeTexNoise'), N.new('ShaderNodeBump'); n.inputs['Scale'].default_value = .25; n.inputs['Detail'].default_value = 6; c = N.new('ShaderNodeTexCoord'); K.new(c.outputs['Object'], n.inputs['Vector']); u.inputs['Strength'].default_value = .35; u.inputs['Distance'].default_value = .6; K.new(n.outputs[0], u.inputs['Height']); K.new(u.outputs[0], b.inputs['Normal']); q = 6000; mesh('sea', [(-q, -q, d['T']), (q, -q, d['T']), (q, q, d['T']), (-q, q, d['T'])], [(0, 1, 2, 3)], m)
         if part: P = P[abs(P[:, 0]-part[0]*L/2) < part[1]*L/2]
+        if view == 'isle': top = -min(q[2] for q in d['skins']['deck']['v']); P = np.vstack([P[P[:, 2] < top+24], [[part[0]*L/2, 0, top+27]]])      # the same scale with a tall island, a low one or none
         cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = lens; cam.data.clip_end = 20000; z = V(way_).normalized(); x = V((0, 0, 1)).cross(z).normalized(); 
         if view == 'top': x = V((1, 0, 0))
         if view == 'side': z = V((0, -1, .02)).normalized(); x = V((0, 0, 1)).cross(z).normalized()

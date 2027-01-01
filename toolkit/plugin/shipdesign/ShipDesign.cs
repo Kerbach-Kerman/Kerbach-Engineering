@@ -110,11 +110,12 @@ namespace KerbachEngineering.Design
         static Plane P(string key, string title, double span, double fold, double len, double high, double t, double run) { return new Plane { key = key, title = title, span = span, fold = fold, len = len, high = high, t = t, run = run }; }
 
         /// <summary>The island's look, country by country; after: the ships or designs it follows. "ours" marks what no source shows and we made up.</summary>
-        public class Style { public string key, title, country, after, ours; }
-        static Style L(string key, string title, string country, string after, string ours) { return new Style { key = key, title = title, country = country, after = after, ours = ours }; }
+        public class Style { public string key, title, country, after, ours; /* its length for the same island size: a German one is long and low, a Japanese one short and tall */ public double size; }
+        static Style L(string key, string title, string country, double size, string after, string ours) { return new Style { key = key, title = title, country = country, size = size, after = after, ours = ours }; }
         public static readonly Style[] Styles = {
-            L("us", "American", "USA", "Essex, 1942", ""), L("uk", "British", "UK", "Illustrious, 1940", ""), L("jp", "Japanese", "Japan", "Taiho, 1944", ""), L("de", "German", "Germany", "Graf Zeppelin, launched 1938, never finished", "the sizes of its parts"),
-            L("fr", "French", "France", "Béarn, 1927, and the Joffre design", "how the two are put together"), L("ru", "Russian", "USSR", "Chapayev-class cruisers, which the unbuilt Project 71 carrier was to follow", "most of it: no source we found shows that island"), L("it", "Italian", "Italy", "Aquila, never finished", "the walks round the tower and the sizes") };
+            L("us", "American", "USA", 1, "Essex, 1942", ""), L("uk", "British", "UK", 1.2, "Illustrious, 1940", ""), L("jp", "Japanese", "Japan", .72, "Taiho, 1944", ""), L("de", "German", "Germany", 1.4, "Graf Zeppelin, launched 1938, never finished", "the sizes of its parts"),
+            L("fr", "French", "France", 1, "Béarn, 1927, and the Joffre design", "how the two are put together"), L("ru", "Russian", "USSR", .95, "Chapayev-class cruisers, which the unbuilt Project 71 carrier was to follow", "most of it: no source we found shows that island"), L("it", "Italian", "Italy", .85, "Aquila, never finished", "the walks round the tower and the sizes") };
+        public double IslandLength(double deck) { return Math.Min(il * StyleOf(sty).size, deck * .3); }
         public static Style StyleOf(string key) { return Styles.FirstOrDefault(s => s.key == key) ?? Styles[0]; }
 
         public class Ready { public string title, country, set; public int year, era; public double[] real; }
