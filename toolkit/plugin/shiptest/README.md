@@ -10,6 +10,7 @@
 | Drive.cs | Engines and propellers: power that builds up over a minute, astern turbines, less thrust when a propeller comes out of the water |
 | ShipHits.cs | BDArmory's hits become holes; the part's hit points are filled up around every hit |
 | Loads.cs | The stability trial: weight and centre of mass of five loads as the ship designer gives them, and what it says of each |
+| Parking.cs, Lashing.cs | Lashes down what stands on deck with its brakes on. Lashing.cs is the part without calls into the game |
 | Hangar.cs, Stow.cs | The hangar trial: takes an aircraft below deck and brings it back. Stow.cs is the part without calls into the game |
 | parts.py | Writes the four models from the shapes that tests/run.sh works out, and compares the four hull .cfg files with them |
 | tests/ | run.sh REPO: the ship on a simulated sea, without KSP, about two minutes. compile.sh REPO: compiles everything against the empty stand-ins in stubs/; never use what comes out |
@@ -79,9 +80,11 @@ To run it: build as for the third question, set `craft` in ../qa/run_ship_stowin
 
 Passed in KSP when, every time
 - parts, fuel, shells, hit points, team and crew are as before (within a thousandth)
-- it rises or sinks less than 0.3 m when let go, then slides less than 1 m in 20 s, and loses no part
+- it rises or sinks less than 0.3 m when let go, then slides less than 0.3 m in 20 s, and loses no part
 - while it is below, the ship weighs more by its weight, the world holds one craft less, and its pilot counts as on duty
 - after the quickload it is still below and comes back
+
+**First run in KSP (1 January 2027): failed before the hangar was reached.** At rest the Spitfire didn't move, but with its brakes on it slid 30 m in five minutes while the ship went to 16 m/s. Why is not known for sure: probably a wheel's grip in the game grows with its slip, so any steady push makes it creep. Real carriers chock and lash their aircraft, and now ours does: `KerbachTestParking` holds every craft that has stood still on deck for a second with its brakes on. Brakes off frees it; a push of more than 6 m/s2 tears it loose. Outside KSP a lashed aircraft moves 3 cm where a loose one creeps 34 m. In the next run more than 0.3 m of sliding while lashed fails, but only at the end, so that the hangar is tried in any case. The test also leaves it loose for a minute and writes down where it creeps.
 
 Without KSP: what is written down reads back the same, also on a PC that writes 1,5 for 1.5; a tail-wheel aircraft that stood askew on a leaning deck comes back at the same height and tilt, nose ahead; what is too large, tall or heavy is refused; the comparison finds changes. In the hard turn the deck's slope and the turn together pull at a parked aircraft like a slope of about 10 degrees.
 

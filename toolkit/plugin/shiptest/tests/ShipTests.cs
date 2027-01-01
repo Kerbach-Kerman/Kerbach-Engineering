@@ -114,6 +114,12 @@ public static class ShipTests
                 float period = cross.Count < 2 ? 0 : 2 * .2f * (cross[1] - cross[0]), formula = 2 * Mathf.PI * f.beam * .4f * Mathf.Sqrt(1.2f / (9.81f * over));
                 Check(Mathf.Abs(by - over) < .1f && Mathf.Abs(by - load.steady) < .2f && Mathf.Abs(period / formula - 1) < .25f, string.Format("{0}: {1:0} t x m lean her {2:0.00} degrees, so the metacentric height is {3:0.00} m (shape {4:0.00}, window {5:0.00}); rolls in {6:0} s, by the formula {7:0}", load.name, shifted, leans, by, over, load.steady, period, formula));
                 break;
+            case "lashed":
+                // 2.7 t on a deck that leans 13 degrees, in a turn and in the wind; its tires give way like KSP's did, .1 m/s under a steady pull of .3 m/s2. Loose, then lashed, then a push that must part the lashings
+                Func<float, bool, float, Vector3> parked = (pull, lash, time) => { Vector3 x = Vector3.zero, u = Vector3.zero; for (float n = 0; n < time; n += .02f) { Vector3 push = new Vector3(pull, -.15f, 0) - u * 3 + (lash && !Lashing.Parted(x) ? Lashing.Pull(x, u) : Vector3.zero); u += push * .02f; x += u * .02f; } return x; };
+                float slope = 9.81f * Mathf.Sin(13 * Mathf.Deg2Rad) + .6f; Vector3 loose = parked(.3f, false, 300), tied = parked(slope, true, 300), torn = parked(8, true, 10);
+                Check(loose.magnitude > 20 && tied.magnitude < .05f && torn.magnitude > 1, string.Format("a parked aircraft creeps {0:0} m in 5 minutes when loose; lashed it moves {1:0.0} cm, leaning 13 degrees in a turn; pushed with 8 m/s2 it tears loose", loose.magnitude, tied.magnitude * 100));
+                break;
             case "stow":
                 // a tail-wheel aircraft that stands across the deck of a leaning ship, nose up 11 degrees: written down, read back in a country that writes 1,5, and put elsewhere, nose ahead
                 float up11 = 11 * Mathf.Deg2Rad, way = 70 * Mathf.Deg2Rad; var ahead0 = new Vector3(Mathf.Sin(way) * Mathf.Cos(up11), Mathf.Cos(way) * Mathf.Cos(up11), -Mathf.Sin(up11)); var roof0 = new Vector3(Mathf.Sin(way) * Mathf.Sin(up11), Mathf.Cos(way) * Mathf.Sin(up11), Mathf.Cos(up11));

@@ -136,6 +136,7 @@ namespace KerbachShipTest
 
         /// <summary>The nearest point of the hull, both as places in the world.</summary>
         public Vector3 Nearest(Vector3 point) { return form == null || frame == null ? point : frame.TransformPoint(form.Nearest(frame.InverseTransformPoint(point))); }
+        public bool OnDeck(Vessel v) { Vector3 p = frame.InverseTransformPoint(v.CoM); return Mathf.Abs(p.x) < 20 && Mathf.Abs(p.y) < length / 2 + 6 && -p.z > deck && -p.z < deck + 10; }
         public bool Within(Vector3 point) { if (form == null || frame == null) return false; Vector3 p = frame.InverseTransformPoint(point); return Mathf.Abs(p.x) < form.Half(p.y, -p.z); }
 
         /// <summary>An explosion or a shot at this point of the world. away: metres between the charge and the hull. tnt: kg; caliber: mm, for a shot that only makes a small hole.</summary>

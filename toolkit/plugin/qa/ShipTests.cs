@@ -353,20 +353,21 @@ namespace KerbachQA
             return low;
         }
 
+        static float slid;                                   // metres over the deck in the last Stay
         static IEnumerator Stay(Vessel air, PartModule ship, float top, int count, float seconds, string what, float may, Report.Result result, Action alive)
         {
             Transform f = Frame(ship);
             for (float from = Time.time; Time.time - from < 4;) { alive(); yield return new WaitForFixedUpdate(); }        // it settles on its wheels
             if (air == null || air.state == Vessel.State.DEAD) { result.Fail(what + ": the aircraft was destroyed"); yield break; }
-            Vector3 stood = f.InverseTransformPoint(air.CoM); float jump = 0, far = 0;
+            Vector3 stood = f.InverseTransformPoint(air.CoM); Vector3 gone = Vector3.zero; float jump = 0, far = 0; slid = 0;
             for (float from = Time.time; Time.time - from < seconds;)
             {
                 alive(); if (Lost(ship.vessel, what, result)) yield break;
                 if (air == null || air.state == Vessel.State.DEAD) { result.Fail(what + ": the aircraft was destroyed"); yield break; }
-                Vector3 now = f.InverseTransformPoint(air.CoM) - stood; jump = Mathf.Max(jump, Mathf.Abs(now.z)); far = Mathf.Max(far, new Vector2(now.x, now.y).magnitude);
+                Vector3 now = f.InverseTransformPoint(air.CoM) - stood; jump = Mathf.Max(jump, Mathf.Abs(now.z)); far = Mathf.Max(far, new Vector2(now.x, now.y).magnitude); gone = now;
                 yield return new WaitForFixedUpdate();
             }
-            result.Notes.Add(string.Format("{0} for {1:0} s: slid {2:0.00} m, rose or sank {3:0.00} m, {4} of {5} parts left, ship at {6:0.0} m/s, aircraft counts as {7}", what, seconds, far, jump, air.parts.Count, count, ship.vessel.srfSpeed, air.situation));
+            result.Notes.Add(string.Format("{0} for {1:0} s: slid {2:0.00} m (at the end {8:0.00} to starboard, {9:0.00} ahead), rose or sank {3:0.00} m, {4} of {5} parts left, ship at {6:0.0} m/s, aircraft counts as {7}", what, seconds, far, jump, air.parts.Count, count, ship.vessel.srfSpeed, air.situation, gone.x, gone.y)); slid = far;
             if (far > may) result.Fail(what + ": slid " + far.ToString("0.0") + " m over the deck");
             if (jump > .5f) result.Fail(what + ": jumps on the deck or sinks into it");
             if (air.parts.Count < count) result.Fail(what + ": the aircraft lost parts");
@@ -375,14 +376,14 @@ namespace KerbachQA
         // ---- an aircraft below deck and back
 
         // type = ship stowing.  on, out as above; craft = path of an aircraft (only read), with a kerbal if it has a seat; times = how often it goes below and comes back while she turns (5);
-        // slide = metres it may slide on deck while she moves, for a run that is about the hangar only (left out: 2 on the way to full speed, 1 after coming back). It is put back on its place before it goes below.
+        // slide = metres it may slide before the test stops (60). Over .3 m while it is lashed fails too, but only at the end, so that one run shows everything. For a minute at full speed it also stands loose, to see where it creeps.
         // Marked first: a third of its fuel and shells gone, one part at 60 % of its hit points. Everything must come back as it was, also after a quicksave and quickload with it below.
         public static IEnumerator Stowing(ConfigNode node, Report.Result result, Report report, Action alive)
         {
-            int errors = report.ErrorCount, times = (int)FlightTests.Number(node, "times", 5); float slide = FlightTests.Number(node, "slide", -1); string plane = Crowd.Copies(node, report)[0];
+            int errors = report.ErrorCount, times = (int)FlightTests.Number(node, "times", 5); float slide = FlightTests.Number(node, "slide", 60); string plane = Crowd.Copies(node, report)[0];
             yield return Launch(node, Path.Combine(report.Folder, "ship_stowing.craft"), null, result, report, alive);
             if (result.Problems.Count > 0) yield break;
-            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), hangar = Reach.Module(ship.part, "KerbachTestHangar"); if (hangar == null) { result.Fail("the ship has no KerbachTestHangar"); yield break; }
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), hangar = Reach.Module(ship.part, "KerbachTestHangar"), parking = Reach.Module(ship.part, "KerbachTestParking"); if (hangar == null || parking == null) { result.Fail("the ship has no KerbachTestHangar or no KerbachTestParking"); yield break; } var late = new List<string>();
             yield return Wait(v, 15, "afloat", result, alive); if (result.Problems.Count > 0) yield break;
             float top = Top(ship), length = Number(ship, "length"); if (Mathf.Abs(top - Number(ship, "deck")) > .1f) { result.Fail("test: no flight deck where it should be"); yield break; }
             var all = new List<Vessel> { v }; yield return Crowd.Bring(plane, v.latitude, v.longitude, 120, all, result, alive); if (result.Problems.Count > 0) yield break;
@@ -399,8 +400,10 @@ namespace KerbachQA
             result.Notes.Add(string.Format("aircraft {0}: {1:0.00} t, {2} parts, crew {3}, {4} figures compared", air.GetName(), tons, count, string.Join(", ", air.GetVesselCrew().Select(c => c.name).ToArray()), before.Count));
 
             // she gets under way with it parked; then it goes below and comes back while she turns hard and leans
-            Reach.Set(ship, "throttle", 1f); yield return Stay(air, ship, top, count, 300, "parked, ship to full speed", slide > 0 ? slide : 2, result, alive); if (result.Problems.Count > 0) yield break;
-            if (slide > 0) { yield return Onto(air, ship, top, length * .1f, .15f, Vector3.zero, alive); yield return Stay(air, ship, top, count, 2, "put back on its place", slide, result, alive); if (result.Problems.Count > 0) yield break; }
+            Reach.Set(ship, "throttle", 1f); yield return Stay(air, ship, top, count, 300, "parked and lashed, ship to full speed", slide, result, alive); if (result.Problems.Count > 0) yield break;
+            if (!(bool)Reach.Call(parking, "Holds", air)) late.Add("parked with its brakes on, the aircraft is not lashed"); if (slid > .3f) late.Add("lashed, it slid " + slid.ToString("0.00") + " m while the ship gained speed");
+            Reach.Set(parking, "off", true); yield return Stay(air, ship, top, count, 60, "loose, at full speed", slide, result, alive); Reach.Set(parking, "off", false); if (result.Problems.Count > 0) yield break;
+            { yield return Onto(air, ship, top, length * .1f, .15f, Vector3.zero, alive); yield return Stay(air, ship, top, count, 2, "put back on its place", slide, result, alive); if (result.Problems.Count > 0) yield break; }
             for (int round = 1; round <= times; round++)
             {
                 string what = "round " + round; float ship0 = (float)v.GetTotalMass(); string crew = string.Join(",", air.GetVesselCrew().Select(c => c.name).ToArray());
@@ -410,7 +413,7 @@ namespace KerbachQA
                 if (air != null && air.state != Vessel.State.DEAD) result.Fail(what + ": the aircraft is still in the world"); if (FlightGlobals.Vessels.Count >= vessels) result.Fail(what + ": " + FlightGlobals.Vessels.Count + " craft in the world, one less than " + vessels + " expected");
                 if (Mathf.Abs((float)v.GetTotalMass() - ship0 - tons) > .5f) result.Fail(string.Format("{0}: the ship weighs {1:0.00} t more, not {2:0.00}", what, v.GetTotalMass() - ship0, tons));
                 foreach (string name in crew.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { ProtoCrewMember c = HighLogic.CurrentGame.CrewRoster[name]; if (c == null || c.rosterStatus != ProtoCrewMember.RosterStatus.Assigned) result.Fail(what + ": below deck " + name + " counts as " + (c == null ? "gone" : c.rosterStatus.ToString())); }
-                float list = Number(ship, "List"); var got = new List<Vessel>(); yield return Back(ship, hangar, before, tons, what, slide > 0 ? slide : 1, got, result, alive); if (got.Count == 0 || result.Problems.Count > 0) { yield return FlightTests.Screen(report, result, "ship_stowing"); yield break; }
+                float list = Number(ship, "List"); var got = new List<Vessel>(); yield return Back(ship, hangar, before, tons, what, slide, got, result, alive); if (slid > .3f) late.Add(what + ": lashed, it slid " + slid.ToString("0.00") + " m"); if (got.Count == 0 || result.Problems.Count > 0) { yield return FlightTests.Screen(report, result, "ship_stowing"); yield break; }
                 air = got[0]; if (round == 1 && Mathf.Abs(list) < 3) result.Fail("test: she leans only " + list.ToString("0.0") + " degrees"); if (round == 1) yield return FlightTests.Screen(report, result, "ship_stowing"); report.Write();
             }
 
@@ -430,7 +433,7 @@ namespace KerbachQA
             v = FlightGlobals.ActiveVessel; ship = Ship(v); if (v.id != id || ship == null) { result.Fail("after the quickload the view is not on the ship"); yield break; }
             hangar = Reach.Module(ship.part, "KerbachTestHangar"); yield return Wait(v, 20, "after the quickload", result, alive); if (result.Problems.Count > 0) yield break;
             result.Notes.Add("after the quickload: " + How(ship) + ", below deck " + Reach.Get(hangar, "Count") + ", KSP says " + v.situation); if ((int)Reach.Get(hangar, "Count") != 1) { result.Fail("after the quickload the hangar holds " + Reach.Get(hangar, "Count") + " aircraft, not 1"); yield break; }
-            var last = new List<Vessel>(); yield return Back(ship, hangar, before, tons, "after the quickload", slide > 0 ? slide : 1, last, result, alive);
+            var last = new List<Vessel>(); yield return Back(ship, hangar, before, tons, "after the quickload", slide, last, result, alive); if (last.Count > 0 && slid > .3f) late.Add("after the quickload: lashed, it slid " + slid.ToString("0.00") + " m"); foreach (string l in late) result.Fail(l);
             Tests.LogProblems(report, errors, result);
         }
 
