@@ -292,14 +292,14 @@ namespace KerbachEngineering
             Color was = GUI.color;
             foreach (RoomBar b in bars)
             {
-                double used = b.Used, most = Math.Max(b.room, Math.Max(used, .01)); bool over = b.mark < 0 && used > b.room * 1.001; var place = new Rect(Pad + 48, y + 4, Inner - 48 - 142, 13);
-                GUI.Label(new Rect(Pad + 2, y - 2, 48, 24), b.title); GUI.color = new Color(.1f, .11f, .09f); GUI.DrawTexture(place, Texture2D.whiteTexture);
+                double used = b.Used, most = Math.Max(b.room, Math.Max(used, .01)); bool over = b.mark < 0 && used > b.room * 1.001; var place = new Rect(Pad + 56, y + 4, Inner - 56 - 142, 13);
+                GUI.Label(new Rect(Pad + 2, y - 2, 56, 24), b.title); GUI.color = new Color(.1f, .11f, .09f); GUI.DrawTexture(place, Texture2D.whiteTexture);
                 float x = place.x; for (int i = 0; i < b.use.Length; i++) { float wide = (float)(b.use[i] / most) * place.width; GUI.color = WindowStyle.Hex(b.colors[i]); GUI.DrawTexture(new Rect(x, place.y, wide, place.height), Texture2D.whiteTexture); x += wide; }
                 if (over) { GUI.color = new Color(1, .6f, .33f); GUI.DrawTexture(new Rect(place.x + (float)(b.room / most) * place.width - 1, place.y - 2, 3, place.height + 4), Texture2D.whiteTexture); }
                 if (b.mark >= 0) { GUI.color = Color.white; GUI.DrawTexture(new Rect(place.x + (float)Math.Min(1, b.mark) * place.width - 1.5f, place.y - 3, 3, place.height + 6), Texture2D.whiteTexture); }
                 GUI.color = was; string say = b.say != null ? b.say : over ? (used - b.room).ToString("0.0", Plain) + " m³ too much" : (b.room - used).ToString("0.0", Plain) + " of " + b.room.ToString("0.0", Plain) + " m³ free"; GUI.Label(new Rect(place.xMax + 8, y - 2, 134, 24), over ? Warned(say) : say); y += BarHigh;
             }
-            float at = Pad + 48; RoomBar first = bars[0];
+            float at = Pad + 56; RoomBar first = bars[0];
             for (int i = 0; i < first.use.Length; i++) { if (first.use[i] < .05) continue; string say = first.uses[i] + " " + first.use[i].ToString(first.form, Plain); GUI.color = WindowStyle.Hex(first.colors[i]); GUI.DrawTexture(new Rect(at, y + 6, 8, 8), Texture2D.whiteTexture); GUI.color = was; GUI.Label(new Rect(at + 11, y - 2, 110, 22), Small(say)); at += 22 + say.Length * 6.5f; }
             y += 22;
         }
