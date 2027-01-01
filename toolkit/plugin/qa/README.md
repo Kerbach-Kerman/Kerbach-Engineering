@@ -37,6 +37,8 @@ Not part of the mod. Never put it in a release: it lives in GameData/KerbachQA, 
 
 `type = ship floats`, `type = ship deck` and `type = ship hits` (ShipTests.cs) are the trial of ../shiptest: a carrier-sized hull of one part afloat and under way, with an aircraft on its deck, and hit by torpedoes until it sinks. Ready in run_naval.cfg; the part is not in the mod, see ../shiptest/README.md.
 
+`type = bases` (BaseTests.cs) is the trial of our own bases, ../basetrial: `check = hangar` (launch list), `stand`, `damage` (tank gun against two bunkers, then the save and a new game), `speed` (fifty bunkers off and on), `water`, `load` (after a restart of KSP). `site` in a `flight` test names another launch site.
+
 Files: Runner.cs (start, time limits, closing), Scenes.cs (save and scenes), Tests.cs, SetDownTests.cs (and Crowd, many craft at once), CrowdTests.cs (and Meter), FairingTests.cs, GuidedTests.cs, SamTests.cs, FlightTests.cs, MountTests.cs, SeatTests.cs, FlapTests.cs, GunTests.cs, GunDesignTests.cs, TurretDesignTests.cs, ClimbTests.cs, TankTests.cs, EngineWindowTests.cs, FireTests.cs, RadarTests.cs, WindowTests.cs, ModuleTests.cs (and Reach, for other mods' classes by name), CowlTests.cs, ShapeTests.cs, SolidTests.cs, PilotTests.cs, BayTests.cs, SteadyTests.cs (both with Aloft.cs, which hangs a craft in the air), TurretTests.cs, FittingTests.cs, ReadyTests.cs, DesignerTests.cs, CamouflageTests.cs, UnitTests.cs and DialTests.cs (the tests; a new kind is one case and one coroutine), Photo.cs (pictures), Report.cs (report.json and the log).
 
 Build: `build.sh MANAGED OUTDIR`. Install: KerbachQA.dll to GameData/KerbachQA/Plugins (never while KSP runs), run.cfg to KerbachQA, the .bat beside KSP_x64.exe.

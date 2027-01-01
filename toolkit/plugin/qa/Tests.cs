@@ -19,6 +19,7 @@ namespace KerbachQA
             switch (node.GetValue("type"))
             {
                 case "parts": return Parts(node, result, report, alive);
+                case "bases": return BaseTests.Run(node, result, report, alive);
                 case "stand": return FlightTests.Stand(node, result, report, alive);
                 case "engines": return FlightTests.Engines(node, result, report, alive);
                 case "mount": return MountTests.Run(node, result, report, alive);

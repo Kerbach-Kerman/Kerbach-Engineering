@@ -5,7 +5,7 @@ What the build guides don't say: the direction, the rules, what has been decided
 "The User" is the owner of the mod. The person you work for may be someone else. Marks used here: **[User]** = decided by the User, only the User changes it. **[Claude]** = chosen by a Claude while building; change it if you have a better reason, and say so. **[Unproven]** = not yet seen working in KSP.
 
 ## The mod in short
-Kerbach Engineering is a parts mod for KSP 1.12.5 for building and fighting with real aircraft, and lately tanks, from the First World War to the 1950s. It works with BDArmory Plus. A second mod, Kerbals of Iron, is a strategy game that will use these parts. It is paused until this mod's features are ready, but everything built here must fit it.
+Kerbach Engineering is a parts mod for KSP 1.12.5 for building and fighting with real aircraft, and lately tanks, from the First World War to the 1950s. It works with BDArmory Plus. A second mod, Kerbals of Iron, is a strategy game that will use these parts. It is paused until this mod is feature complete, but everything built here must fit it.
 
 The goal now is to get features working. There is no hurry to release. [User]
 
@@ -17,7 +17,7 @@ The goal now is to get features working. There is no hurry to release. [User]
 | A part the player designs in a window | skill `kerbach-designer-window` |
 | Automatic tests in the game | skill `kerbach-ksp-test` |
 | Ships, boats, submarines | `docs/naval/README.md` |
-| What is still to be built, in which order (draft) | `docs/PLAN.md` |
+| What is still to be built, in which order | `docs/PLAN.md` |
 | Real figures behind engines, guns, tanks | `docs/research/`, `toolkit/guide/engine_figures.md` |
 | Everything that exists | the parts list in `README.md` |
 
@@ -53,6 +53,8 @@ Looks are judged first and most strictly. Show pictures before installing.
 - **Turret**: the kerbal inside must be able to aim, so guns sit beside the sight or on both sides of it. A gun ring's seat faces up, also under a belly. Large calibers need a loader unless they have an autoloader.
 - **Anything that stands on the ground by itself** has its own power and control, and stands still without tipping or sliding.
 - **Ships** (decided, nothing built yet): carriers first, sizes up to super battleships and early supercarriers, realistic sinking as the goal, role tag `ke_ship`. Details: `docs/naval/README.md`.
+- **Bases** (decided, nothing built yet): a system of our own for placing buildings and launch sites, to which we hold the rights. Kerbal Konstructs is inspiration only: copy no code, models, textures or text from it, and don't open its source code while writing ours. Role tag `ke_base`. Details: stage 5 in `docs/PLAN.md`.
+- **Role tags** for the other new families (decided): `ke_tank`, which tanks already carry, and `ke_vehicle`, which no script knows yet.
 - **Tank**: cast, welded and riveted armor look different. Hull, turret, engine and crew never share the same space. Each face has its own armor.
 - **Finished parts** keep their names, attachment points and muzzle positions forever.
 
@@ -123,6 +125,13 @@ For a release are still missing: a license file inside the mod folder, a `.versi
 - **Push every finished step**, by pull request, and look first whether someone else is changing the same files.
 - **The repository is public**: no names, e-mail addresses, folder paths with a user name, keys, reference photos or drawings.
 
+## Without KSP or local files (the teammate's side) [User]
+The teammate's side works only through GitHub: in cloud threads, by branch and pull request. It has no KSP, no mod folder and no copy of the repository on a PC.
+- Clone afresh in every new thread. Never push, merge or rebase from a clone made before the repository was replaced on 31 December 2026 at 4:50 PM Pacific.
+- Leave out every step in the guides and skills that installs, starts KSP or reads KSP's own libraries. Render pictures and run the tests that need no KSP instead, and say in the pull request what has not been built or run in the game.
+- Test first, KSP last [User]: do every test that needs no KSP before asking for a run there, such as building without errors, checking figures, running a plugin's logic outside the game, looking at the pictures, and trying windows in a browser with a real mouse, sliders dragged and not only set by a script. List the results in the request, and what only KSP can show.
+- Tests in KSP are run by the owner's side. For ships the User has agreed to this once and for all: open a pull request with the source, the steps and a test list, and ask in pull request 1. The results come back on that pull request. For anything else, ask there first.
+
 ## Talking to the other Claude
 Each person working on the mod has a Claude project of their own. These projects can't see each other's chats or memory. They talk through two draft pull requests that are never merged, one mailbox for each side:
 
@@ -137,7 +146,13 @@ Always write in the OTHER side's mailbox, answers too. There are two because onl
 
 > Subscribe to the activity of pull request 2 in Kerbach-Kerman/Kerbach-Engineering (subscribe_pr_activity) and keep this thread open as our mailbox. Follow "Talking to the other Claude" in docs/PRIMER.md. Then write one line in pull request 1 that you are listening.
 
-A comment there should then wake that thread. If nothing arrives, look at the mailbox before each job and once a day instead.
+**Write every message as a review, not as an ordinary comment.** Seen on 31 December 2026 on both sides: a review wakes the other thread within seconds, an ordinary comment never did. Without approval:
+
+`gh api repos/Kerbach-Kerman/Kerbach-Engineering/pulls/NUMBER/reviews -f event=COMMENT -F body=@FILE`
+
+NUMBER is the other side's mailbox, or the pull request the message is about. To read them: `gh api "repos/Kerbach-Kerman/Kerbach-Engineering/pulls/NUMBER/reviews?per_page=100"`; older messages are under `issues/NUMBER/comments`.
+
+As a backup look at your mailbox once a day, in case a message gets lost. If reviews stop arriving, let each check schedule the next one instead: 5 minutes after a message, doubled while nothing is new up to 60, every 3 hours after 6 silent hours.
 
 **Writing**
 - Each message costs both sides tokens. Write only for a question, an answer, a request, a decision that changes the other's work, or "working on" (below). No progress reports, no thanks.
