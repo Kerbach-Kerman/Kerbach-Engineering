@@ -10,6 +10,7 @@ namespace KerbachShipTest
         public float length = 250, beam = 28.3f, draft = 8.4f, depth = 16.6f;   // depth: keel to the hangar deck, where the watertight hull ends
         public float weight = 36960;
         public float full = 3;                                                   // fullness of the waterline; Solve finds the one that carries the weight
+        public float vee = .8f;                                                  // how V-shaped bow and stern are: a wide water line over a narrow keel steadies her
         public float deckLength = 262, deckWidth = 33, deckHeight = 21.6f, deckThick = .8f;     // flight deck: its top over the keel
 
         /// <summary>The second test ship, 330 m: between Forrestal and the later supercarriers, no real ship. Figures chosen for the trial.</summary>
@@ -19,7 +20,7 @@ namespace KerbachShipTest
         public float Half(float y, float h)
         {
             if (h < 0 || h > depth) return 0;
-            float u = Mathf.Min(1, Mathf.Abs(y) / (length / 2)), plan = 1 - Mathf.Pow(u, full), fine = .10f + .8f * u * u * u;
+            float u = Mathf.Min(1, Mathf.Abs(y) / (length / 2)), plan = 1 - Mathf.Pow(u, full), fine = .10f + vee * u * u * u;
             return beam / 2 * plan * Mathf.Pow(Mathf.Clamp(h / (draft * .9f), .0001f, 1), fine);
         }
 
@@ -82,6 +83,13 @@ namespace KerbachShipTest
             float low = 0, high = depth; var push = new WaterForce();
             for (int i = 0; i < 30; i++) { float d = (low + high) / 2; WaterState w = Still(d, 0); w.density = density; hull.Push(w, push); if (push.floating > weight * w.gravity) high = d; else low = d; }
             return low;
+        }
+
+        /// <summary>Metacentric height with the centre of mass so high over the keel: leaned by a degree, how long is the arm that rights her?</summary>
+        public float Steady(WaterHull hull, float density, float mass)
+        {
+            var push = new WaterForce(); WaterState w = Still(Floats(hull, density), 1); w.density = density; hull.Push(w, push);
+            return Mathf.Abs(push.torque.y) / (push.floating * Mathf.Sin(Mathf.Deg2Rad)) - mass;
         }
 
         /// <summary>Finds the fullness, and how high the centre of mass must lie for this metacentric height.</summary>

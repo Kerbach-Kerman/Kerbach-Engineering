@@ -16,18 +16,19 @@ public static class ShipTests
     // the same as in GameData/KerbachShipTest/hull.cfg; parts.py compares them
     const float Salt = 1;                                    // t/m3: the sea on Kerbin, by CelestialBody.oceanDensity. ESTIMATE from the second KSP run, where she lay 8.54 m deep
     static bool big;                                         // the ship of 330 m (cases that end with 330)
-    static ShipForm Form(out float keel) { var f = big ? ShipForm.Long() : new ShipForm(); keel = f.Solve(big ? 3.5f : 2.6f); return f; }
+    static string size = ""; static Load load; static ShipForm Form(out float keel) { if (load != null) { ShipForm l = Load.Form(load.beam); l.weight = load.weight; keel = load.mass; return l; } var f = big ? ShipForm.Long() : new ShipForm(); keel = f.Solve(big ? 3.5f : 2.6f); return f; }
     static Flooding Inside(ShipForm f) { return new Flooding(f, big ? 20 : 16, new[] { -1f, -.72f, .72f, 1f }, big ? 13 : 9.8f, .004f, .01f); }
     static Drive Engines() { return big ? new Drive { horsepower = 280000, wide = 6.4f } : new Drive(); }
 
     class Sea
     {
-        public float list, trim, sunk, water, speed, mostList, heading, rocking; public bool power = true, gone; public float goneAt; public string track = "", speeds = ""; public float stopped, ran, turned, circle;
-        public double ms;
+        public float list, trim, sunk, water, speed, mostList, heading, rocking; public bool power = true, gone; public float goneAt; public string track = "", speeds = ""; public float stopped, ran, turned, circle, tactical, before;
+        public double ms; public List<float> lists = new List<float>();        // one every 0.2 s
     }
+    static float shifted, until;                             // t x m to starboard until this second: an inclining test
 
     // hurry: seconds of flooding in one of the game; order: shot into it after one second; push: throttle; turn: rudder in degrees
-    static Sea Sail(float seconds, float hurry, Action<Flooding> order, float throttle, float turn, float drop, float reverseAt = 1e9f)
+    static Sea Sail(float seconds, float hurry, Action<Flooding> order, float throttle, float turn, float drop, float reverseAt = 1e9f, float turnAt = 0)
     {
         float keel; ShipForm f = Form(out keel); WaterHull hull = f.Water(24); Flooding inside = Inside(f); Drive drive = Engines(); float area = big ? 70 : 45; Vector3 from = Vector3.zero; var push = new WaterForce(); var s = new Sea(); var G = new Vector3(0, 0, -keel);
         // rows: world x, y, and z down, of the hull's axes; the place is that of the centre of mass
@@ -41,16 +42,18 @@ public static class ShipTests
             hull.Push(new WaterState { up = up, height = height, velocity = v + Vector3.Cross(spin, -G), spin = spin, gravity = 9.81f, density = Salt, step = dt, mass = mass }, push); watch.Stop();
             Vector3 force = push.force + up * (-mass * 9.81f), torque = push.torque - Vector3.Cross(G, push.force);
             if (water > 0) torque += Vector3.Cross(moment / water - G, up * (-water * 9.81f));
+            if (shifted != 0 && n * dt < until) torque += Vector3.Cross(Vector3.right * shifted, up * -9.81f);
             drive.Step(n * dt < reverseAt ? throttle : -1, inside.power, dt);
             drive.Push(f, up, height, v.y, Salt, (place, kN) => { force += Vector3.up * kN; torque += Vector3.Cross(place - G, Vector3.up * kN); });
-            if (turn != 0) { Vector3 r = new Vector3(0, -f.length * .46f, -f.draft * .45f), flow = v + Vector3.Cross(spin, r - G), t = WaterFigures.Rudder(flow, Mathf.Clamp(n * dt * 5, 0, 1e9f) < Mathf.Abs(turn) ? Mathf.Sign(turn) * n * dt * 5 : turn, area, Salt); force += t; torque += Vector3.Cross(r - G, t); }
+            if (turn != 0 && n * dt >= turnAt) { float since = n * dt - turnAt; Vector3 r = new Vector3(0, -f.length * .46f, -f.draft * .45f), flow = v + Vector3.Cross(spin, r - G), t; flow.x *= (float)ShipFigures.Straight; t = WaterFigures.Rudder(flow, since * 5 < Mathf.Abs(turn) ? Mathf.Sign(turn) * since * 5 : turn, area * drive.Wash(v.y, Salt), Salt, (float)ShipFigures.RudderMost); force += t; torque += Vector3.Cross(r - G, t); }
             move += Turn(R, force) * (dt / mass); at += move * dt;
             var I = new Vector3(kx * kx * mass, ky * ky * 1.2f * mass, kx * kx * mass); torque -= Vector3.Cross(spin, new Vector3(spin.x * I.x, spin.y * I.y, spin.z * I.z));
             spin += new Vector3(torque.x / I.x, torque.y / I.y, torque.z / I.z) * dt;
             Vector3 ax = new Vector3(R[0].x, R[1].x, R[2].x), ay = new Vector3(R[0].y, R[1].y, R[2].y), ws = Turn(R, spin); ax += Vector3.Cross(ws, ax) * dt; ay += Vector3.Cross(ws, ay) * dt; ay = ay.normalized; ax = (ax - ay * Vector3.Dot(ax, ay)).normalized; Vector3 az = Vector3.Cross(ax, ay);
             R[0] = new Vector3(ax.x, ay.x, az.x); R[1] = new Vector3(ax.y, ay.y, az.y); R[2] = new Vector3(ax.z, ay.z, az.z);
             Vector3 u = Back(R, new Vector3(0, 0, -1)); s.list = Mathf.Atan2(-u.x, -u.z) * Mathf.Rad2Deg; s.trim = -Mathf.Asin(Mathf.Clamp(u.y, -1, 1)) * Mathf.Rad2Deg; s.mostList = Mathf.Max(s.mostList, Mathf.Abs(s.list));
-            s.sunk = at.z; s.water = water; s.speed = move.magnitude; { float h = Mathf.Atan2(ay.x, ay.y) * Mathf.Rad2Deg, d = h - s.heading; if (d > 180) d -= 360; if (d < -180) d += 360; s.turned += d; s.heading = h; } if (Mathf.Abs(ws.z) > 1e-4f) s.circle = 2 * s.speed / Mathf.Abs(ws.z); s.power = inside.power; if (n * dt > seconds - 10) s.rocking = Mathf.Max(s.rocking, spin.magnitude * Mathf.Rad2Deg);
+            if (n % 10 == 0) s.lists.Add(s.list);
+            s.sunk = at.z; s.water = water; s.speed = move.magnitude; { float h = Mathf.Atan2(ay.x, ay.y) * Mathf.Rad2Deg, d = h - s.heading; if (d > 180) d -= 360; if (d < -180) d += 360; if (n * dt < turnAt) s.before = at.x; else if (s.turned < 180 && s.turned + d >= 180) s.tactical = at.x - s.before; s.turned += d; s.heading = h; } if (Mathf.Abs(ws.z) > 1e-4f) s.circle = 2 * s.speed / Mathf.Abs(ws.z); s.power = inside.power; if (n * dt > seconds - 10) s.rocking = Mathf.Max(s.rocking, spin.magnitude * Mathf.Rad2Deg);
             if (n % (steps / 8) == 0) s.track += string.Format(CultureInfo.InvariantCulture, "\n         {0,5:0} s  list {1,6:0.0}  trim {2,5:0.0}  water {3,6:0} t  {4:0.0} m/s", n * dt, s.list, s.trim, water, s.speed);
             if (n % 3000 == 0) s.speeds += (n == 0 ? "" : ", ") + s.speed.ToString("0.0", CultureInfo.InvariantCulture);
             if (n * dt < reverseAt) from = at; else if (s.stopped == 0 && Vector3.Dot(move, new Vector3(ay.x, ay.y, 0)) <= 0) { s.stopped = n * dt - reverseAt; s.ran = (at - from).magnitude; }
@@ -66,7 +69,10 @@ public static class ShipTests
 
     public static int Main(string[] a)
     {
-        if (a[0].EndsWith("330")) { big = true; a[0] = a[0].Replace("330", ""); }
+        if (Environment.GetEnvironmentVariable("SHIP") != null) foreach (string set in Environment.GetEnvironmentVariable("SHIP").Split(',')) typeof(ShipFigures).GetField(set.Split('=')[0]).SetValue(null, double.Parse(set.Split('=')[1], CultureInfo.InvariantCulture));
+        foreach (string set in (Environment.GetEnvironmentVariable("SET") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) typeof(WaterFigures).GetField(set.Split('=')[0]).SetValue(null, float.Parse(set.Split('=')[1], CultureInfo.InvariantCulture));      // SET=SideDrag=.5 tries other figures
+        foreach (string end in new[] { "essex", "wide" }) if (a[0].EndsWith(end)) { size = end; load = Load.All[end == "wide" ? 1 : 0]; a[0] = a[0].Replace(end, ""); }
+        if (a[0].EndsWith("330")) { big = true; size = "330"; a[0] = a[0].Replace("330", ""); }
         float keel; ShipForm f; Sea s;
         switch (a[0])
         {
@@ -82,8 +88,8 @@ public static class ShipTests
                     float front = f.length * (.5f - i / (float)Pieces), rear = front - f.length / Pieces, middle = (front + rear) / 2;
                     for (float one = 0; one <= f.depth; one += .4f) for (float two = 0; two <= f.depth; two += .4f) proud = Mathf.Max(proud, (f.Half(front, one) + f.Half(rear, two)) / 2 - f.Half(middle, (one + two) / 2));
                 }
-                Check(proud < 1.5f, string.Format("{0} collision pieces; made convex, they stand out past the real side by at most {1:0.0} m", Pieces, proud));
-                if (a.Length > 1) File.WriteAllText(a[1] + "/shape" + (big ? "330" : "") + ".json", "{\"length\":" + F(f.length) + ",\"beam\":" + F(f.beam) + ",\"weight\":" + F(f.weight) + ",\"full\":" + F(f.full) + ",\"keel\":" + F(keel) + ",\"depth\":" + F(f.depth) + ",\"draft\":" + F(f.draft) + ",\"deckLength\":" + F(f.deckLength) + ",\"deckWidth\":" + F(f.deckWidth) + ",\"deckHeight\":" + F(f.deckHeight) + ",\"deckThick\":" + F(f.deckThick) + ",\"hull\":" + hull + ",\"solid\":[" + string.Join(",", parts.ToArray()) + "]}");
+                Check(proud < (load == null ? 1.5f : 2.5f), string.Format("{0} collision pieces; made convex, they stand out past the real side by at most {1:0.0} m", Pieces, proud));
+                if (a.Length > 1) File.WriteAllText(a[1] + "/shape" + size + ".json", "{\"length\":" + F(f.length) + ",\"beam\":" + F(f.beam) + ",\"weight\":" + F(f.weight) + ",\"full\":" + F(f.full) + ",\"vee\":" + F(f.vee) + ",\"keel\":" + F(keel) + ",\"depth\":" + F(f.depth) + ",\"draft\":" + F(f.draft) + ",\"deckLength\":" + F(f.deckLength) + ",\"deckWidth\":" + F(f.deckWidth) + ",\"deckHeight\":" + F(f.deckHeight) + ",\"deckThick\":" + F(f.deckThick) + ",\"hull\":" + hull + ",\"solid\":[" + string.Join(",", parts.ToArray()) + "]}");
                 break;
             case "float": s = Sail(120, 30, null, 0, 0, .5f); f = Form(out keel); float lies = f.Floats(f.Water(24), Salt); Check(Mathf.Abs(s.sunk - (lies - keel)) < .1f && s.mostList < .5f && s.rocking < .05f, string.Format("draft {4:0.00} m, in KSP's lighter water {5:0.00}; dropped from half a metre it lies {0:0.00} m off that after 2 minutes, list at most {1:0.0}, turning {2:0.000} degrees/s; {3:0.00} ms a step", s.sunk - (lies - keel), s.mostList, s.rocking, s.ms, f.draft, lies)); break;
             case "drive":
@@ -92,7 +98,22 @@ public static class ShipTests
                 s = Sail(600, 30, null, 1, 0, 0); Check(Mathf.Abs(s.speed / real - 1) < .1f && Mathf.Abs(s.heading) < 1 && Mathf.Abs(s.trim) < .6f, string.Format("{0}: {1:0.0} m/s ({2:0.0} knots) after 10 minutes of full power, real ships about {3:0}; trim {4:0.00}, {5:0.0} degrees off her course; every minute {6}", name, s.speed, s.speed / .5144f, real / .5144f, s.trim, s.heading, s.speeds));
                 break;
             case "slow": s = Sail(900, 30, null, .25f, 0, 0); f = Form(out keel); Check(s.speed > (big ? 10 : 9.5f) && s.speed < 13, string.Format("a quarter of the power: {0:0.0} m/s ({1:0} knots)", s.speed, s.speed / .5144f)); break;
-            case "turn": s = Sail(700, 30, null, 1, 35, 0); Check(s.turned > 180 && Mathf.Abs(s.mostList) < 15, string.Format("rudder hard to starboard from a start at rest: {0:0} degrees in 700 s, listed at most {1:0.0}, {2:0.0} m/s, circle {3:0} m across", s.turned, s.mostList, s.speed, s.circle)); break;
+            case "turn": s = Sail(1000, 30, null, 1, 35, 0, 1e9f, 400); Check(s.turned > 180 && s.mostList < 20 && (big || Mathf.Abs(s.tactical / 700 - 1) < .1f), string.Format("rudder hard to starboard at full speed: turned about after {0:0} m sideways, {1:0.0} ship's lengths{2}; then circles of {3:0} m at {4:0.0} m/s; listed at most {5:0.0}", s.tactical, s.tactical / Form(out keel).length, big ? "" : " (Essex: 700 m at 30 knots)", s.circle, s.speed, s.mostList)); break;
+            case "load0": case "load1": case "load2": case "load3": case "load4":
+                // the same loads as in the designer's window: does the hull's shape give the steadiness the window's rule gives? And how far does she lean when she turns at full speed?
+                load = Load.All[a[0][4] - '0']; f = Form(out keel); WaterHull water = f.Water(24); float over = f.Steady(water, 1.025f, keel);
+                Check(Mathf.Abs(over - load.steady) < .12f, string.Format("{0}: {1:0} t, draft {2:0.00} m, metacentric height {3:0.00} m by her shape, {4:0.00} by the window", load.name, load.weight, f.Floats(water, 1.025f), over, load.steady));
+                s = Sail(700, 30, null, 1, 35, 0, 1e9f, 400);
+                if (load.steady < 0) Check(s.gone || s.mostList > 45, "       rolls over by herself, as the window says: list " + s.mostList.ToString("0"));
+                else Check(!s.gone && s.list < 0 && Mathf.Abs(s.mostList / load.found - 1) < .1f, string.Format("       leans outward in the turn, at most {0:0.0} degrees and {1:0.0} at the end at {2:0.0} m/s; the window says {3:0.0}", s.mostList, -s.list, s.speed, load.lean));
+                break;
+            case "incline0": case "incline1": case "incline2": case "incline3":
+                // the same steps as the KSP test "ship stability": lean her by a known moment, then let go and time her rolls
+                load = Load.All[a[0][7] - '0']; f = Form(out keel); over = f.Steady(f.Water(24), Salt, keel); shifted = f.weight * over * Mathf.Sin(2 * Mathf.Deg2Rad); until = 120; s = Sail(240, 30, null, 0, 0, 0);
+                float leans = s.lists.Skip(450).Take(150).Average(), by = shifted / f.weight / Mathf.Sin(leans * Mathf.Deg2Rad); var roll = s.lists.Skip(600).ToList(); var cross = Enumerable.Range(1, roll.Count - 1).Where(i => roll[i - 1] * roll[i] < 0).ToList();
+                float period = cross.Count < 2 ? 0 : 2 * .2f * (cross[1] - cross[0]), formula = 2 * Mathf.PI * f.beam * .4f * Mathf.Sqrt(1.2f / (9.81f * over));
+                Check(Mathf.Abs(by - over) < .1f && Mathf.Abs(by - load.steady) < .2f && Mathf.Abs(period / formula - 1) < .25f, string.Format("{0}: {1:0} t x m lean her {2:0.00} degrees, so the metacentric height is {3:0.00} m (shape {4:0.00}, window {5:0.00}); rolls in {6:0} s, by the formula {7:0}", load.name, shifted, leans, by, over, load.steady, period, formula));
+                break;
             case "stop": s = Sail(1100, 30, null, 1, 0, 0, 500); Check(s.stopped > 60 && s.stopped < 560, string.Format("full astern from full speed: stops after {0:0} s and {1:0} m, {2:0.0} ship's lengths", s.stopped, s.ran, s.ran / Form(out keel).length)); break;
             case "one": s = Sail(1200, 30, i => i.Hit(true, 0, 4.2f, 12, 9, 0), 0, 0, 0); Check(!s.gone && s.list > 1 && s.list < 12, "one torpedo to starboard: afloat after 10 hours of flooding" + s.track); break;
             case "port": s = Sail(600, 60, i => { foreach (float y in new[] { -60f, -25f, 10f, 45f, 75f }) i.Hit(false, y, 4.2f, 12, 9, 1); }, 0, 0, 0); Check(s.gone && s.mostList > 8, "five torpedoes to port: " + (s.gone ? "gone after " + s.goneAt.ToString("0") + " s" : "still afloat") + s.track); break;

@@ -43,12 +43,12 @@ namespace KerbachEngineering.Water
         public static float RudderLift = 2.6f, RudderMost = .9f;
 
         /// <summary>Force on a rudder blade. flow: how the blade moves through the water; degrees: how far it is turned, plus = trailing edge to +x.</summary>
-        public static UnityEngine.Vector3 Rudder(UnityEngine.Vector3 flow, float degrees, float area, float density)
+        public static UnityEngine.Vector3 Rudder(UnityEngine.Vector3 flow, float degrees, float area, float density, float most = 0)
         {
             float a = degrees * UnityEngine.Mathf.Deg2Rad, speed = new UnityEngine.Vector2(flow.x, flow.y).magnitude;
             if (speed < .01f) return UnityEngine.Vector3.zero;
             var square = new UnityEngine.Vector3(UnityEngine.Mathf.Cos(a), UnityEngine.Mathf.Sin(a), 0);         // the way its face looks
-            float slant = UnityEngine.Vector3.Dot(flow, square) / speed, push = UnityEngine.Mathf.Clamp(slant * RudderLift, -RudderMost, RudderMost);
+            float slant = UnityEngine.Vector3.Dot(flow, square) / speed, push = UnityEngine.Mathf.Clamp(slant * RudderLift, -(most > 0 ? most : RudderMost), most > 0 ? most : RudderMost);
             return square * (-.5f * density * speed * speed * area * push);
         }
     }

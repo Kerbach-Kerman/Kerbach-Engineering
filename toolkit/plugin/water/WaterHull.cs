@@ -270,7 +270,7 @@ namespace KerbachEngineering.Water
                 // sideways
                 var across = new Vector3(up.y, 0, -up.x);
                 float drift = Vector3.Dot(past, across);
-                result.Add(across * (-.5f * rho * WaterFigures.SideDrag * s.low * s.wide * drift * Mathf.Abs(drift)), mid);
+                result.Add(across * (-.5f * rho * (ship ? (float)ShipFigures.SideDrag : WaterFigures.SideDrag) * s.low * s.wide * drift * Mathf.Abs(drift)), mid);
                 deepSide = Mathf.Max(deepSide, s.low); sideArea += s.low * s.wide; sideCentre += mid * (s.low * s.wide);
             }
 
@@ -278,7 +278,13 @@ namespace KerbachEngineering.Water
             {
                 sideCentre /= sideArea;
                 var across = new Vector3(up.y, 0, -up.x);
-                float drift = Vector3.Dot(w.velocity + Vector3.Cross(w.spin, sideCentre), across);
+                if (ship)
+                {
+                    double side, yaw; Vector3 starboard = -across, turning = new Vector3(up.x, 0, up.y);
+                    ShipFigures.Steering(shape, ahead, Vector3.Dot(w.velocity + Vector3.Cross(w.spin, new Vector3(sideCentre.x, 0, sideCentre.z)), starboard), Vector3.Dot(w.spin, turning), rho, out side, out yaw);
+                    result.Add(starboard * (float)side, new Vector3(sideCentre.x, 0, sideCentre.z)); result.torque += turning * (float)yaw;
+                }
+                float drift = ship ? 0 : Vector3.Dot(w.velocity + Vector3.Cross(w.spin, sideCentre), across);
                 result.Add(across * (-WaterFigures.SideLift * rho * Mathf.PI / 2 * deepSide * deepSide * Mathf.Abs(ahead) * drift), sideCentre);
             }
 

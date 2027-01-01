@@ -86,7 +86,8 @@ namespace KerbachEngineering
             Vector3 at = source.RudderAt;
             if (FlightGlobals.getAltitudeAtPos((Vector3d)t.TransformPoint(at), body) > vessel.waterOffset) return;
             Vector3 flow = t.InverseTransformDirection(part.rb.GetPointVelocity(t.TransformPoint(at)) + Krakensbane.GetFrameVelocityV3f());
-            push.Add(WaterFigures.Rudder(flow, source.RudderAngle, source.RudderArea, (float)body.oceanDensity), at);
+            if (source.Hull.ship) flow.x *= (float)ShipFigures.Straight;
+            push.Add(WaterFigures.Rudder(flow, source.RudderAngle, source.RudderArea, (float)body.oceanDensity, source.Hull.ship ? (float)ShipFigures.RudderMost : 0), at);
         }
 
         void Update()

@@ -34,6 +34,9 @@ namespace KerbachShipTest
             }
         }
 
+        /// <summary>How much more the rudder gets from the water that the propellers throw at it.</summary>
+        public float Wash(float speed, float density) { return (float)ShipFigures.Wash(thrust, speed, shafts * Mathf.PI / 4 * wide * wide, density); }
+
         public Vector3 At(ShipForm form, int i) { return new Vector3(shafts == 1 ? 0 : form.beam * .3f * (2f * i / (shafts - 1) - 1), -form.length * .45f, -form.draft * .3f); }
     }
 }
