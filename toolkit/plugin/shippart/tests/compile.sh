@@ -6,5 +6,6 @@ H=$(cd "$(dirname "$0")"; pwd); P=$1/toolkit/plugin; O=$(mktemp -d); trap 'rm -r
 set -- "$2" "$3"; A=$2; U=; for l in "$1"/UnityEngine*.dll; do U="$U -r:$l"; done
 mcs $N $U -out:"$O/Assembly-CSharp.dll" "$H/stubs/Ksp.cs"; mcs $N $U -r:"$O/Assembly-CSharp.dll" -out:"$O/BDArmory.dll" "$P/shiptest/tests/stubs/BDArmory.cs"
 mcs $N $U -r:"$O/Assembly-CSharp.dll" -r:"$A" -out:"$O/KerbachWater.dll" "$P"/water/*.cs; echo "ok     KerbachWater.dll"
-mcs $N $U -r:"$O/Assembly-CSharp.dll" -r:"$O/BDArmory.dll" -r:"$A" -r:"$O/KerbachWater.dll" -out:"$O/KerbachShips.dll" "$P"/shippart/*.cs "$P"/shipdesign/*.cs "$P"/designer/DesignFamily.cs "$P"/designer/DesignerWindow.cs "$P"/designer/MeshKit.cs "$P"/designer/Research.cs "$P"/designer/Sketch.cs "$P"/catalog/Catalog.cs "$P"/catalog/Choices.cs "$P"/ui/*.cs "$P"/undo/UndoStep.cs; echo "ok     KerbachShips.dll"
+set --; for f in "$P"/destroyerdesign/*.cs "$P"/destroyerpart/*.cs "$P"/subdesign/*.cs "$P"/subpart/*.cs; do [ ! -e "$f" ] || set -- "$@" "$f"; done      # the other kinds of ship
+mcs $N $U -r:"$O/Assembly-CSharp.dll" -r:"$O/BDArmory.dll" -r:"$A" -r:"$O/KerbachWater.dll" -out:"$O/KerbachShips.dll" "$@" "$P"/shippart/*.cs "$P"/shipdesign/*.cs "$P"/designer/DesignFamily.cs "$P"/designer/DesignerWindow.cs "$P"/designer/MeshKit.cs "$P"/designer/Research.cs "$P"/designer/Sketch.cs "$P"/catalog/Catalog.cs "$P"/catalog/Choices.cs "$P"/ui/*.cs "$P"/undo/UndoStep.cs; echo "ok     KerbachShips.dll"
 [ -z "$KEEP" ] || cp "$O"/*.dll "$KEEP"

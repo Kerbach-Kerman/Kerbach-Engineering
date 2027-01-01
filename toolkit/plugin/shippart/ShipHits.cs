@@ -73,7 +73,7 @@ namespace KerbachEngineering
                 // BDArmory looks from the charge towards the part's middle, which on a long hull meets the side far from the charge: so the nearest point counts
                 Vector3 at = (Vector3)point; float away = 0;
                 if (from is Vector3) { at = __state.Nearest((Vector3)from); away = Vector3.Distance((Vector3)from, at); if (__state.Within((Vector3)from)) away = 0; }
-                ShipBody.Strike s = __state.Struck("Explosion", at, Convert.ToSingle(power), away, 0);
+                ShipAfloat.Strike s = __state.Struck("Explosion", at, Convert.ToSingle(power), away, 0);
                 if (s == null || !(from is Vector3)) return;
                 if (__state.Away((Vector3)from) > 4) return;                      // a near miss; its water or splinters are not worked out
                 if (s.UnderWater) { __state.Torpedoed(s.Tnt); return; }

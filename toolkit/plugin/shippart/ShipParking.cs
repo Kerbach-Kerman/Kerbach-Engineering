@@ -1,4 +1,5 @@
 // Every craft that stands still on the flight deck with its brakes on is lashed down (Lashing.cs). Brakes off, and it is free at once.
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using KerbachEngineering.Ships;
@@ -17,7 +18,8 @@ namespace KerbachEngineering
 
         public int Count { get { return spots.Values.Count(s => s.Held); } }
         public bool Holds(Vessel v) { Spot s; return v != null && spots.TryGetValue(v, out s) && s.Held; }
-        public override void OnStart(StartState state) { ship = part.FindModuleImplementing<KerbachShip>(); }
+        public override void OnStart(StartState state) { ship = part.FindModuleImplementing<KerbachShip>(); if (HighLogic.LoadedSceneIsFlight) StartCoroutine(Quiet()); }
+        IEnumerator Quiet() { yield return null; if (ship != null && ship.Body != null && !ship.FlightDeck) Fields["shown"].guiActive = enabled = false; }      // no flight deck, nothing to lash
         public void Free(Vessel v) { spots.Remove(v); }
 
         void FixedUpdate()
