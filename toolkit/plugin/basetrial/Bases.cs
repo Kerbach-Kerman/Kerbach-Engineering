@@ -18,10 +18,23 @@ namespace KerbachEngineering.BaseTrial
         {
             DontDestroyOnLoad(gameObject);
             GameEvents.onLevelWasLoaded.Add(Loaded);
+            GameEvents.OnVesselRollout.Add(Rollout);
             if (Bases.File_().GetValue("wait") != "True") Put();
         }
 
-        void OnDestroy() { GameEvents.onLevelWasLoaded.Remove(Loaded); }
+        void OnDestroy() { GameEvents.onLevelWasLoaded.Remove(Loaded); GameEvents.OnVesselRollout.Remove(Rollout); }
+
+        // KSP sets every new craft on solid ground before physics starts, and at sea that is the sea bed: run 1 went down 291 m and broke up.
+        // These three are what KSP sets itself for a craft that starts in the water.
+        void Rollout(ShipConstruct ship)
+        {
+            Vessel v = FlightGlobals.ActiveVessel;
+            if (v == null || v.launchedFrom != Bases.Water || !v.packed) return;
+            v.Landed = false;
+            v.Splashed = true;
+            v.skipGroundPositioning = true;
+            Debug.Log("[KerbachBaseTrial] " + v.vesselName + " starts on the water");
+        }
 
         public void Put() { StartCoroutine(Bases.Put()); }
 

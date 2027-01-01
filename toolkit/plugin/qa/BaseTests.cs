@@ -11,7 +11,8 @@ namespace KerbachQA
     public static class BaseTests
     {
         const string Runway = "KerbachTrialRunway", Water = "KerbachTrialWater", Save = "KerbachQA";
-        static Type Trial { get { return AssemblyLoader.loadedAssemblies.Select(a => a.assembly.GetType("KerbachEngineering.BaseTrial.Bases")).FirstOrDefault(t => t != null); } }
+        static Type late;                                // the plugin, if the test loaded it by itself
+        static Type Trial { get { return late ?? AssemblyLoader.loadedAssemblies.Select(a => a.assembly.GetType("KerbachEngineering.BaseTrial.Bases")).FirstOrDefault(t => t != null); } }
         static string Home { get { return Path.Combine(Path.GetFullPath(KSPUtil.ApplicationRootPath), "KerbachQA"); } }
         static List<DestructibleBuilding> Bunkers { get { return (List<DestructibleBuilding>)Reach.Static(Trial, "Bunkers"); } }
 
@@ -109,6 +110,11 @@ namespace KerbachQA
         static IEnumerator Hangar(Report.Result result, Report report)
         {
             yield return Scenes.Editor();
+            // while KSP greets a new player it locks the launch button and hides the list
+            ScenarioNewGameIntro intro = UnityEngine.Object.FindObjectOfType<ScenarioNewGameIntro>();
+            if (intro != null) { intro.editorComplete = true; Reach.Call(intro, "CloseTutorialWindow"); }
+            InputLockManager.RemoveControlLock("intro_Editor");
+            yield return new WaitForSecondsRealtime(1);
             result.Notes.Add("KSP allows from this hangar: " + string.Join(", ", EditorDriver.ValidLaunchSites.ToArray()));
             MonoBehaviour list = UnityEngine.Object.FindObjectsOfType<KSP.UI.UILaunchsiteController>().FirstOrDefault();
             if (list == null) result.Fail("the hangar has no launch list");
@@ -189,19 +195,22 @@ namespace KerbachQA
 
         static IEnumerator Damage(Report.Result result, Report report, Action alive)
         {
-            ConfigNode craft = Tests.OnePartCraft(Named("kerbachShape_procedural_fuselage"), Quaternion.AngleAxis(90, Vector3.right));
+            ConfigNode craft = Tests.OnePartCraft(Named("kerbachCockpit_spitfire"), Quaternion.AngleAxis(90, Vector3.right));      // with a pilot: BDArmory switches the guns of a craft without control off
             Tests.Hang(craft, Named("kerbachTank_kwk36"), new Vector3(0, 0, -1.5f), Quaternion.LookRotation(Vector3.down, Vector3.back), null, null);
             Tests.Hang(craft, Named("missileController"), new Vector3(0, -1, -1.2f), Quaternion.FromToRotation(Vector3.up, Vector3.back), null, null);
             string file = Path.Combine(report.Folder, "bunkers.craft");
             craft.Save(file);
-            yield return Scenes.Runway(file, 0, false, Runway);
+            yield return Scenes.Runway(file, 1, false, Runway);
             Vessel own = FlightGlobals.ActiveVessel;
+            Quaternion stood = own.transform.rotation;      // at once: a cockpit with a gun on its back falls over
+            foreach (Part p in own.parts) if (p.rb != null) p.rb.constraints = RigidbodyConstraints.FreezeAll;
             yield return Wait(4, alive);
             PartModule gun = own.parts.Select(p => Reach.Module(p, "ModuleWeapon")).FirstOrDefault(m => m != null);
-            if (gun == null) { result.Fail("test: the gun is missing"); yield break; }
+            PartModule turret = own.parts.Select(p => Reach.Module(p, "ModuleTurret")).FirstOrDefault(m => m != null);
+            if (gun == null || turret == null) { result.Fail("test: the gun is missing"); yield break; }
+            if (!own.IsControllable) { result.Fail("test: nobody controls the craft, so the gun stays off"); yield break; }
             DestructibleBuilding weak = Bunkers[0], strong = Bunkers[1];
             foreach (DestructibleBuilding b in new[] { weak, strong }) if (!b.gameObject.activeInHierarchy || !b.IsIntact) { result.Fail(b.name + " is not there or not whole at the start"); yield break; }
-            Quaternion stood = own.transform.rotation;
             Transform way = Root(Runway);
             Vector3 spot = way.InverseTransformPoint(own.transform.position);
             Hang(own, way.TransformPoint(spot + Vector3.up * 3), stood, true);
@@ -213,16 +222,17 @@ namespace KerbachQA
             Reach.Call(gun, "SetupAmmo", null, null, false);
 
             var needed = new int[2];
+            bool explosive = false;
             for (int i = 0; i < 2; i++)
             {
                 DestructibleBuilding b = i == 0 ? weak : strong;
                 Transform whole = b.CollapsibleObjects[0].collapseObject.transform, muzzle = ((Transform[])Reach.Get(gun, "fireTransforms"))[0];
-                for (int k = 0; k < 3; k++)
-                {
-                    own.SetRotation(Quaternion.FromToRotation(muzzle.forward, whole.position + whole.up - muzzle.position) * own.transform.rotation);
-                    for (int f = 0; f < 5; f++) yield return new WaitForFixedUpdate();
-                }
+                // the gun turns itself, 6 degrees a second; the craft hangs fast
+                for (float from = Time.time; Time.time - from < 45 && Vector3.Angle(muzzle.forward, whole.position + whole.up - muzzle.position) > .15f;)
+                { alive(); Reach.Call(turret, "AimToTarget", whole.position + whole.up); yield return new WaitForFixedUpdate(); }
+                if (Vector3.Angle(muzzle.forward, whole.position + whole.up - muzzle.position) > .5f) result.Fail("test: the gun does not come round to " + b.name);
                 result.Notes.Add(string.Format("{0}: strength {1:0}, falls above {2:0}, {3:0} m away, the barrel {4:0.0} degrees off it", b.name, b.impactMomentumThreshold, b.impactMomentumThreshold * 2, Vector3.Distance(muzzle.position, whole.position), Vector3.Angle(muzzle.forward, whole.position + whole.up - muzzle.position)));
+                if (result.Problems.Count > 0) yield break;
                 if (i == 0) yield return Shot(report, result, "bases_bunker_before", b.transform, new Vector3(14, 8, -18), new Vector3(0, 1, 0));
                 var steps = new List<string>();
                 int shots = 0, hits = 0;
@@ -234,7 +244,7 @@ namespace KerbachQA
                     Reach.Set(gun, "agHoldFiring", true);
                     for (float from = Time.time; Time.time - from < 20 && rounds.amount > had - .5;) { alive(); yield return null; }
                     Reach.Set(gun, "agHoldFiring", false);
-                    if (rounds.amount > had - .5) { result.Fail(b.name + ": the gun did not fire at shot " + (shots + 1)); yield break; }
+                    if (rounds.amount > had - .5) { result.Fail(b.name + ": the gun did not fire at shot " + (shots + 1) + "; " + string.Join(", ", new[] { "weaponState", "pointingAtSelf", "isReloading", "isOverheated", "ammoCount" }.Select(n => n + " " + Reach.Get(gun, n)).ToArray()) + ", controllable " + own.IsControllable + ", packed " + own.packed); yield break; }
                     shots++;
                     yield return new WaitForSeconds(1);
                     if (!b.IsIntact || b.FacilityDamageFraction > before + .01f) hits++;
@@ -242,7 +252,15 @@ namespace KerbachQA
                     if (shots == 1)
                     {
                         float after = b.FacilityDamageFraction;
-                        if (after <= 0) { result.Fail(b.name + ": the first shell did no damage"); yield return Shot(report, result, "bases_miss", b.transform, new Vector3(14, 8, -18), new Vector3(0, 1, 0)); yield break; }
+                        if (after <= 0 && b.IsIntact && !explosive)
+                        {
+                            explosive = true; shots = 0; steps.Clear();
+                            result.Notes.Add(b.name + ": the armor-piercing shell did no damage, high explosive from here on");
+                            gun.Fields["AmmoTypeNum"].SetValue(2f, gun);
+                            Reach.Call(gun, "SetupAmmo", null, null, false);
+                            continue;
+                        }
+                        if (after <= 0 && b.IsIntact) { result.Fail(b.name + ": the first shell did no damage"); yield return Shot(report, result, "bases_miss", b.transform, new Vector3(14, 8, -18), new Vector3(0, 1, 0)); yield break; }
                         yield return new WaitForSeconds(12);
                         result.Notes.Add(string.Format("{0}: damage {1:0.0} after the first hit, {2:0.0} twelve seconds later; KSP's own damage {3:0.0}", b.name, after, b.FacilityDamageFraction, b.Damage));
                         if (b.FacilityDamageFraction < after - .01f) result.Notes.Add(b.name + " HEALS by itself");
@@ -280,7 +298,7 @@ namespace KerbachQA
             Down("loaded save", result);
             Places("after loading the save", result);
 
-            yield return Scenes.Runway(file, 0, false, Runway);
+            yield return Scenes.Runway(file, 1, false, Runway);
             yield return Wait(4, alive);
             result.Notes.Add("damage BDArmory would have carried into the new game without our clearing: " + ((float)Reach.Static(Trial, "CarriedOver")).ToString("0.0"));
             foreach (DestructibleBuilding b in new[] { weak, strong })
@@ -365,7 +383,12 @@ namespace KerbachQA
             GamePersistence.SaveGame("persistent", Save, SaveMode.OVERWRITE);
             result.Notes.Add("saved again without them, the fallen bunker is still noted: " + File.ReadAllText(Persistent).Contains("KerbachBaseTrial/weak"));
             yield return FlightTests.Screen(report, result, "bases_without");
-            if (Trial == null) yield break;
+            if (Trial == null)
+            {
+                string spare = Path.Combine(Home, "KerbachBaseTrial.dll");          // kept outside GameData, so that KSP itself never saw it
+                if (!File.Exists(spare)) yield break;
+                late = System.Reflection.Assembly.LoadFrom(spare).GetType("KerbachEngineering.BaseTrial.Bases");
+            }
 
             HighLogic.LoadScene(GameScenes.MAINMENU);
             while (HighLogic.LoadedScene != GameScenes.MAINMENU) { alive(); yield return null; }

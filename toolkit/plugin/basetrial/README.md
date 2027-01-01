@@ -3,7 +3,8 @@ A test plugin, never part of the mod. It asks: can our own code put buildings an
 
 - `Bases.cs`: two bunkers, fifty more that stay switched off, a runway of 600 x 30 m with a launch site, and a launch site on the sea. On the first start it looks for flat ground near the space center and writes what it found to `PluginData/places.cfg`; later starts read that file.
 - `build.sh MANAGED OUTDIR`. Install as `GameData/KerbachBaseTrial/Plugins/KerbachBaseTrial.dll`, only in a copy of KSP.
-- Checks: `../qa/BaseTests.cs`, run with `../qa/run_bases.cfg`, then `../qa/run_bases_restart.cfg` after a new start of KSP (`places.cfg` then needs `wait = True`).
+- Checks: `../qa/BaseTests.cs`, run with `../qa/run_bases.cfg`, then `../qa/run_bases_2.cfg`, then `../qa/run_bases_restart.cfg` with `KerbachBaseTrial.dll` moved out of GameData into the `KerbachQA` folder.
+- Seen in the first run: KSP sets every new craft on solid ground before physics starts, at sea on the sea bed. A site on the water must mark the craft as splashed at rollout (`Starter.Rollout`).
 
 Read in KSP's code:
 - A launch site whose `BundleName` is null is left out of the list and of the launch without a word; it must be "". Its spawn point must have the same name as the site.
