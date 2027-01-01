@@ -77,7 +77,17 @@ Forrestal's deck is angled (W). The 10.5 degrees in the preset are E.
 - **Essex, 1942**: the navy weighed guns of 152 and 203 mm and refused them, because they would have harmed everything else. She got 127 mm twins beside the island and single mounts along the port edge (W).
 - **Forrestal, 1955**: guns on platforms at bow and stern were too wet to use and came off after a few years (W).
 
+- **Midway study**: 203 mm guns were considered and dropped ([12]).
+
+The largest turret the window knows from a source is the triple 406 mm of Iowa: 1,728 to 1,735 t, a shell of 1,225 kg, 299 kg of powder, about 130 rounds for each gun ([11]).
+
 Akagi in the window's gun examples, with twin turrets forward and single guns in the hull's side, is from memory: ESTIMATE.
+
+## Hangars
+- **Illustrious**: an armored box round the hangar, about 1,500 t over 62 % of the deck. The second hangar of Ark Royal was left out to stay steady, and the flight deck came to lie about 6.7 m lower. Lifts 13.7 x 6.7 m for 6.1 t ([3]).
+- **Essex**: the hangar deck is the strong deck, and hangar and flight deck are a light structure on top of it. In Illustrious the hangar is inside the hull's strength ([12]). Hangar 5.3 m high.
+
+So a hangar adds weight, by its floor, sides and height. A figure for a plain hangar on its own wasn't found.
 
 Aviation fuel: Yorktown 674,000 l, Essex 877,000 l (W), Lexington 520,500 l in 1942 (N).
 
@@ -97,3 +107,5 @@ Only Ark Royal's is from a source: 20.1 m (W). All others are ESTIMATES: Casabla
 - [8] [midwaysailor.com](https://www.midwaysailor.com/midway/specifications.html)
 - [9] [NavWeaps, 8"/55 Mark 9](https://navweaps.com/Weapons/WNUS_8-55_mk9.php)
 - [10] [Flight deck cruiser](https://en.wikipedia.org/wiki/Flight_deck_cruiser)
+- [11] [NavWeaps, 16"/50 Mark 7](http://www.navweaps.com/Weapons/WNUS_16-50_mk7.php)
+- [12] [NavWeaps, armored flight decks](http://www.navweaps.com/index_tech/tech-030.php)
