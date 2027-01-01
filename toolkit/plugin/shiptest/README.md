@@ -10,10 +10,11 @@
 | Drive.cs | Engines and propellers: power that builds up over a minute, astern turbines, less thrust when a propeller comes out of the water |
 | ShipHits.cs | BDArmory's hits become holes; the part's hit points are filled up around every hit |
 | Loads.cs | The stability trial: weight and centre of mass of five loads as the ship designer gives them, and what it says of each |
+| Hangar.cs, Stow.cs | The hangar trial: takes an aircraft below deck and brings it back. Stow.cs is the part without calls into the game |
 | parts.py | Writes the four models from the shapes that tests/run.sh works out, and compares the four hull .cfg files with them |
 | tests/ | run.sh REPO: the ship on a simulated sea, without KSP, about two minutes. compile.sh REPO: compiles everything against the empty stand-ins in stubs/; never use what comes out |
 | ../qa/ShipTests.cs, ../qa/run_naval.cfg | Three tests for KerbachQA |
-| ../qa/run_ship_speed.cfg, ../qa/run_ship_stability.cfg | The propulsion and the stability trial |
+| ../qa/run_ship_speed.cfg, ../qa/run_ship_stability.cfg, ../qa/run_ship_stowing.cfg | The propulsion, stability and hangar trials |
 
 ## To run it
 1. `build.sh MANAGED BDARMORY_DLL HARMONY_DLL OUTDIR`, then `../qa/build.sh MANAGED OUTDIR`.
@@ -66,6 +67,29 @@ Passed in KSP when the metacentric height is within 0.25 m of the window, the mo
 - Turning: a hull is pushed harder at the bow than at the stern and wants to turn broadside. That was missing and is in `ShipFigures.Steering` now, with the propellers' jet on the rudder (`Wash`). Three figures are set so that the Essex turns about in the 700 m at 30 knots that are given for her: `SideDrag`, `RudderMost`, `Straight`. The 330 m hull has no real figure to compare with.
 
 What only KSP can show: that a moved centre of mass and a changed weight reach KSP's physics, its turning inertia, and that she rolls over without the game breaking.
+
+## Fourth question: an aircraft below deck and back
+**Can an aircraft be taken out of the world and come back whole onto a deck that moves, turns and leans?** Below deck it is then only lines in the ship's saved data, which cost no parts and no physics.
+
+How it works (`KerbachTestHangar` on the 28.3 m stability hull):
+1. **Take.** The aircraft stands still on deck and fits the lift and the hangar. KSP writes it down as for a saved game. The kerbals leave their seats and stay marked as on duty, so that they don't count as killed and can't board another craft. Then it goes, and the ship gets its weight.
+2. **Bring.** KSP makes the craft 60 m above the deck, where nothing is in the way. Once KSP has hold of it, it is set on its place as it stood before, 3 cm up, at the speed and turn of the deck there, held for half a second, and let go with its brakes on. If anything goes wrong before that, it stays below.
+
+To run it: build as for the third question, set `craft` in ../qa/run_ship_stowing.cfg, run it (about 15 minutes). The aircraft first loses a third of its fuel and shells, and one part 40 % of its hit points. It goes below and comes back five times while she turns hard, then once over a quicksave and quickload.
+
+Passed in KSP when, every time
+- parts, fuel, shells, hit points, team and crew are as before (within a thousandth)
+- it rises or sinks less than 0.3 m when let go, then slides less than 1 m in 20 s, and loses no part
+- while it is below, the ship weighs more by its weight, the world holds one craft less, and its pilot counts as on duty
+- after the quickload it is still below and comes back
+
+Without KSP: what is written down reads back the same, also on a PC that writes 1,5 for 1.5; a tail-wheel aircraft that stood askew on a leaning deck comes back at the same height and tilt, nose ahead; what is too large, tall or heavy is refused; the comparison finds changes. In the hard turn the deck's slope and the turn together pull at a parked aircraft like a slope of about 10 degrees.
+
+**The rest of it, making and removing craft, is KSP's own and was not run at all.** Look here first if it fails:
+- The names `teamString` (BDArmory's weapon manager) and `skipGroundPositioning` (KSP's saved craft) are from memory. A wrong one does no harm; the team is then not compared.
+- The aircraft's weight sits at the ship's centre of mass, not in the hangar. At 3 t in 42,000 that can't be seen; with 90 aircraft it will matter.
+- Lift and hangar sizes are those of an Essex, about, and estimates. Folded wings don't exist in KSP craft.
+- Not tried: a craft with docking ports or BDArmory bombs on racks, two aircraft at once, a full hangar.
 
 ## Tested so far (1 January 2027)
 **First run in KSP 1.12.5 with BDArmory Plus 1.13.1.0: one part works as a whole ship.** It floated level and still, drove at 15 m/s, turned, carried an aircraft that parked and landed on it, took two torpedo warheads and sank after five more. 99 pictures a second at full game speed; the ship's own code took 0.006 ms a step.
