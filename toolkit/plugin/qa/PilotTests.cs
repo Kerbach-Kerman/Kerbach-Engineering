@@ -11,6 +11,7 @@ namespace KerbachQA
     public static class PilotTests
     {
         // craft = path from KSP's folder (a copy is flown, the file is only read)
+        // site = launch site, KSP's runway if left out
         // without = part taken out of the copy first, such as a second weapon manager or AI pilot
         // airborne = seconds allowed from switching the pilot on to 10 m above the ground, seconds = length of the whole flight, fire = height at which the guns fire
         public static IEnumerator Fly(ConfigNode node, Report.Result result, Report report, Action alive)
@@ -22,7 +23,7 @@ namespace KerbachQA
             string file = Path.Combine(report.Folder, "flight.craft");
             craft.Save(file);
             int errors = report.ErrorCount, count = craft.GetNodes("PART").Length;
-            yield return Scenes.Runway(file, 1);
+            yield return Scenes.Runway(file, 1, false, node.GetValue("site") ?? "Runway");
             Vessel vessel = FlightGlobals.ActiveVessel;
             result.Notes.Add(vessel.parts.Count + " parts, " + vessel.GetTotalMass().ToString("0.00") + " t");
             if (vessel.parts.Count != count) { result.Fail("only " + vessel.parts.Count + " of " + count + " parts are there"); yield break; }

@@ -35,6 +35,8 @@ Not part of the mod. Never put it in a release: it lives in GameData/KerbachQA, 
 
 `type = tank armor` and `type = tank tracks` are the two trials of ../tanktest: the first turns a box side by side to a tank gun and compares the thickness in BDArmory's log with the plate that was hit; the second drives a hull on two of our tracks with set throttle and steering, then with BDArmory's ground pilot. Ready in run_tanks.cfg.
 
+`type = bases` (BaseTests.cs) is the trial of our own bases, ../basetrial: `check = hangar` (launch list), `stand`, `damage` (tank gun against two bunkers, then the save and a new game), `speed` (fifty bunkers off and on), `water`, `load` (after a restart of KSP). `site` in a `flight` test names another launch site.
+
 Files: Runner.cs (start, time limits, closing), Scenes.cs (save and scenes), Tests.cs, SetDownTests.cs (and Crowd, many craft at once), CrowdTests.cs (and Meter), FairingTests.cs, GuidedTests.cs, SamTests.cs, FlightTests.cs, MountTests.cs, SeatTests.cs, FlapTests.cs, GunTests.cs, GunDesignTests.cs, TurretDesignTests.cs, ClimbTests.cs, TankTests.cs, EngineWindowTests.cs, FireTests.cs, RadarTests.cs, WindowTests.cs, ModuleTests.cs (and Reach, for other mods' classes by name), CowlTests.cs, ShapeTests.cs, SolidTests.cs, PilotTests.cs, BayTests.cs, SteadyTests.cs (both with Aloft.cs, which hangs a craft in the air), TurretTests.cs, FittingTests.cs, ReadyTests.cs, DesignerTests.cs, CamouflageTests.cs, UnitTests.cs and DialTests.cs (the tests; a new kind is one case and one coroutine), Photo.cs (pictures), Report.cs (report.json and the log).
 
 Build: `build.sh MANAGED OUTDIR`. Install: KerbachQA.dll to GameData/KerbachQA/Plugins (never while KSP runs), run.cfg to KerbachQA, the .bat beside KSP_x64.exe.
