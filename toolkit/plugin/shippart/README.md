@@ -22,6 +22,8 @@ The part, its window and ShipPart.cs serve every kind. A saved design that begin
 
 `build.sh` and `tests/compile.sh` take the folders destroyerdesign, destroyerpart, subdesign and subpart along when they exist. `../shipdesign/tests/kinds.sh` checks all kinds behind the one window.
 
+Made so far: destroyers ([../destroyerdesign](../destroyerdesign/README.md)).
+
 ## Checks without KSP
 - `tests/run.sh REPO`: the eleven ready-made ships on a simulated sea. They lie as deep, are as steady and run as fast as the window says; one torpedo doesn't sink any; enough of them do.
 - `tests/compile.sh REPO UNITY HARMONY_DLL`: compiles against Unity's real interface and hand-written stand-ins for KSP and BDArmory. The real build can still find more.

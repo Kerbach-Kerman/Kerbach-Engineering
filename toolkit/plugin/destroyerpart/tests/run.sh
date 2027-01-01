@@ -1,0 +1,9 @@
+#!/bin/sh
+# run.sh: sails, bombs and sinks the twelve ready-made destroyers without KSP (needs Mono). CASES="sail hits sink" and SHIPS="Fletcher;Fubuki" choose.
+H=$(cd "$(dirname "$0")" && pwd); P=$H/../..; T=$(mktemp -d); trap 'rm -r "$T"' EXIT
+sed 's/public static class Mathf {/& public static float DeltaAngle(float a,float b){float d=(b-a)%360;if(d>180)d-=360;if(d<-180)d+=360;return d;} public static float Log10(float a){return (float)Math.Log10(a);} public static float MoveTowards(float a,float b,float d){return Math.Abs(b-a)<=d?b:a+Math.Sign(b-a)*d;}/' "$P/../drawing_overlays/unity_stub.cs" > "$T/stub.cs"; : > "$T/list"
+mcs -codepage:utf8 -optimize+ -nowarn:0660,0661,0659,0414 -main:SeaTests+Destroyers -out:"$T/d.exe" "$T/stub.cs" "$H/DestroyerSeaTests.cs" "$H/../DestroyerBody.cs" "$P/shippart/tests/SeaTests.cs" "$P"/shippart/Ship[AB]*.cs "$P/shippart/Flooding.cs" "$P/shippart/Drive.cs" "$P/shippart/Fire.cs" "$P/shippart/Stow.cs" "$P/shippart/Lashing.cs" "$P"/destroyerdesign/Destroyer[DPBT]*.cs "$P"/destroyerdesign/DestroyerShipPlan.cs "$P"/destroyerdesign/Antisub.cs \
+ "$P"/shipdesign/Ship[DBK]*.cs "$P"/shipdesign/HullForm.cs "$P"/shipdesign/ShipPlan.cs "$P"/designer/MeshKit.cs "$P"/water/WaterFigures.cs "$P"/water/ShipFigures.cs "$P"/water/WaterHull.cs || exit 1
+for c in ${CASES:-sail hits sink}; do echo "${SHIPS:-V class;Clemson;Fubuki;Le Fantasque;Gnevny;Soldati;Tribal;Hunt II;Z23;Fletcher;Akizuki;Gearing}" | tr ';' '\n' | while read -r s; do printf '%s\t%s\n' $c "$s"; done; done > "$T/list"
+n=0; while IFS='	' read -r c s; do n=$((n+1)); { mono "$T/d.exe" $c "$s" > "$T/$n.log" 2>&1 < /dev/null || touch "$T/bad"; } & [ $((n%4)) != 0 ] || wait; done < "$T/list"; wait
+i=1; while [ $i -le $(wc -l < "$T/list") ]; do cat "$T/$i.log"; i=$((i+1)); done; [ ! -e "$T/bad" ]
