@@ -12,7 +12,7 @@ using UnityEngine;
 using Sea_ = KerbachEngineering.Water.ShipFigures;
 using ShipFigures = KerbachEngineering.Design.ShipFigures;
 
-public static class SeaTests
+public static partial class SeaTests
 {
     static bool bad; static void Check(bool good, string what) { if (!good) bad = true; Console.WriteLine((good ? "ok     " : "WRONG  ") + what); }
     const float Salt = 1;                                    // t/m3: the sea on Kerbin, measured in KSP
@@ -22,37 +22,37 @@ public static class SeaTests
 
     class Sea { public float list, trim, sunk, water, speed, mostList, turned, tactical, before, heading, goneAt, out_, power; public bool gone; public string track = ""; public double ms; }
 
-    static Action<Sea, ShipBody> watching;
+    static Action<Sea, ShipAfloat> watching;
     static Vector3 Turn(Vector3[] R, Vector3 v) { return new Vector3(Vector3.Dot(R[0], v), Vector3.Dot(R[1], v), Vector3.Dot(R[2], v)); }
     static Vector3 Back(Vector3[] R, Vector3 v) { return R[0] * v.x + R[1] * v.y + R[2] * v.z; }
 
     // the forces in the order in which the part's module gives them; the sums of motion are Unity's work in the game
-    static Sea Sail(ShipBody b, float seconds, float hurry, Action<ShipBody> order, float throttle, float turn, float turnAt)
+    static Sea Sail(ShipAfloat b, float seconds, float hurry, Action<ShipAfloat> order, float throttle, float turn, float turnAt)
     {
         WaterHull hull = b.hull; var push = new WaterForce(); var s = new Sea(); float keel = b.mass; var G = new Vector3(0, 0, -keel); var R = new[] { Vector3.right, Vector3.up, new Vector3(0, 0, 1) };
-        Vector3 at = new Vector3(0, 0, b.Floats(Salt) - keel), move = Vector3.zero, spin = Vector3.zero, moment; const float dt = .02f; float due = 0, kx = b.form.L * .25f, ky = b.form.B * .4f; int steps = (int)(seconds / dt); bool done = false; var watch = new System.Diagnostics.Stopwatch();
+        Vector3 at = new Vector3(0, 0, b.Floats(Salt) - keel), move = Vector3.zero, spin = Vector3.zero, moment; const float dt = .02f; float due = 0, kx = b.Long * .25f, ky = b.Half(0, b.Draft) * .8f; int steps = (int)(seconds / dt); bool done = false; var watch = new System.Diagnostics.Stopwatch();
         for (int n = 0; n < steps; n++)
         {
             if (!done && n * dt >= 1) { done = true; if (order != null) order(b); }
-            watch.Start(); Vector3 up = Back(R, new Vector3(0, 0, -1)); float height = -(at - Turn(R, G)).z; due += dt; if (due >= .2f) { b.flooding.Step(up, height, due * hurry); due = 0; }
-            float water = b.flooding.Weigh(out moment), mass = b.weight + water; Vector3 v = Back(R, move);
+            watch.Start(); Vector3 up = Back(R, new Vector3(0, 0, -1)); float height = -(at - Turn(R, G)).z; due += dt; if (due >= .2f) { b.Flood(up, height, due, hurry); due = 0; }
+            float water = b.Weigh(out moment), mass = b.weight + water; Vector3 v = Back(R, move);
             hull.Push(new WaterState { up = up, height = height, velocity = v + Vector3.Cross(spin, -G), spin = spin, gravity = 9.81f, density = Salt, step = dt, mass = mass }, push); watch.Stop();
             Vector3 force = push.force + up * (-mass * 9.81f), torque = push.torque - Vector3.Cross(G, push.force); if (water > 0) torque += Vector3.Cross(moment / water - G, up * (-water * 9.81f));
-            b.drive.Step(throttle, b.flooding.Power, dt); b.drive.Push(up, height, v.y, Salt, (place, kN) => { force += Vector3.up * kN; torque += Vector3.Cross(place - G, Vector3.up * kN); });
+            b.drive.Step(throttle, b.Power, dt); b.drive.Push(up, height, v.y, Salt, (place, kN) => { force += Vector3.up * kN; torque += Vector3.Cross(place - G, Vector3.up * kN); });
             if (turn != 0 && n * dt >= turnAt) { float since = n * dt - turnAt; Vector3 r = b.RudderAt, flow = v + Vector3.Cross(spin, r - G), t; flow.x *= (float)Sea_.Straight; t = WaterFigures.Rudder(flow, Mathf.Min(since * 5, turn), b.RudderArea * b.drive.Wash(v.y, Salt), Salt, (float)Sea_.RudderMost); force += t; torque += Vector3.Cross(r - G, t); }
             move += Turn(R, force) * (dt / mass); at += move * dt; var I = new Vector3(kx * kx * mass, ky * ky * 1.2f * mass, kx * kx * mass); torque -= Vector3.Cross(spin, new Vector3(spin.x * I.x, spin.y * I.y, spin.z * I.z)); spin += new Vector3(torque.x / I.x, torque.y / I.y, torque.z / I.z) * dt;
             Vector3 ax = new Vector3(R[0].x, R[1].x, R[2].x), ay = new Vector3(R[0].y, R[1].y, R[2].y), ws = Turn(R, spin); ax += Vector3.Cross(ws, ax) * dt; ay += Vector3.Cross(ws, ay) * dt; ay = ay.normalized; ax = (ax - ay * Vector3.Dot(ax, ay)).normalized; Vector3 az = Vector3.Cross(ax, ay);
             R[0] = new Vector3(ax.x, ay.x, az.x); R[1] = new Vector3(ax.y, ay.y, az.y); R[2] = new Vector3(ax.z, ay.z, az.z);
-            Vector3 u = Back(R, new Vector3(0, 0, -1)); s.list = Mathf.Atan2(-u.x, -u.z) * Mathf.Rad2Deg; s.trim = -Mathf.Asin(Mathf.Clamp(u.y, -1, 1)) * Mathf.Rad2Deg; s.mostList = Mathf.Max(s.mostList, Mathf.Abs(s.list)); s.sunk = at.z; s.water = water; s.speed = move.magnitude; s.power = b.flooding.Power;
+            Vector3 u = Back(R, new Vector3(0, 0, -1)); s.list = Mathf.Atan2(-u.x, -u.z) * Mathf.Rad2Deg; s.trim = -Mathf.Asin(Mathf.Clamp(u.y, -1, 1)) * Mathf.Rad2Deg; s.mostList = Mathf.Max(s.mostList, Mathf.Abs(s.list)); s.sunk = at.z; s.water = water; s.speed = move.magnitude; s.power = b.Power;
             float h = Mathf.Atan2(ay.x, ay.y) * Mathf.Rad2Deg, d = h - s.heading; if (d > 180) d -= 360; if (d < -180) d += 360; if (n * dt < turnAt) s.before = at.x; else if (s.turned < 180 && s.turned + d >= 180) s.tactical = at.x - s.before; s.turned += d; s.heading = h;
-            if (n * dt < turnAt) s.out_ = s.speed; if (n % Math.Max(1, steps / 5) == 0) s.track += F("  {0:0} s {1:0.0}° {2:0} t", n * dt, s.list, water) + (b.flooding.Power < 1 ? " (power " + b.flooding.Power.ToString("0.0") + ")" : "");
+            if (n * dt < turnAt) s.out_ = s.speed; if (n % Math.Max(1, steps / 5) == 0) s.track += F("  {0:0} s {1:0.0}° {2:0} t", n * dt, s.list, water) + (b.Power < 1 ? " (power " + b.Power.ToString("0.0") + ")" : "");
             if (watching != null) watching(s, b);
-            if (float.IsNaN(s.list) || at.z > b.form.top + 12) { s.gone = true; s.goneAt = n * dt; break; }
+            if (float.IsNaN(s.list) || at.z > b.Top + 12) { s.gone = true; s.goneAt = n * dt; break; }
         }
         s.ms = watch.Elapsed.TotalMilliseconds / steps; return s;
     }
 
-    static void Hit(ShipBody b, bool starboard, float y) { b.Struck("Torpedo", b.Side(starboard, y), 300, 0, 0, 0, true); }
+    static void Hit(ShipAfloat b, bool starboard, float y) { b.Struck("Torpedo", b.Side(starboard, y), 300, 0, 0, 0, true); }
 
     public static int Main(string[] a)
     {
@@ -71,13 +71,13 @@ public static class SeaTests
         if (a[0] == "trace")
         {
             float[] where = { 0, .35f, -.35f, .6f, -.6f, .15f, -.15f, .45f, -.45f, .25f, -.25f, .7f }; int m = int.Parse(a[2]); if (m == 0) { m = 5; where = new[] { -.48f, -.2f, .08f, .36f, .6f }; } float next = 0, now = 0; Console.WriteLine(F("{0} rooms; T {1:0.0}, top {2:0.0}, hangar floor {3:0.0} over the water, {4:0} t", b.flooding.Rooms.Count, b.form.T, b.form.top, b.r.floor, b.weight)); watching = (z, x) => { now += .02f; if (now < next) return; next += float.Parse(a[3], CultureInfo.InvariantCulture); var R = x.flooding.Rooms; Console.WriteLine(F("{0,5:0} s  list {1,5:0.0}  trim {2,5:0.0}  {3,6:0} t | below: struck {4:0}, others {5:0}; above: struck {6:0}, others {7:0}", now, z.list, z.trim, z.water, R.Where(r => r.deck == 0 && r.hole > 0).Sum(r => r.water), R.Where(r => r.deck == 0 && r.hole <= 0).Sum(r => r.water), R.Where(r => r.deck == 1 && r.hole > 0).Sum(r => r.water), R.Where(r => r.deck == 1 && r.hole <= 0).Sum(r => r.water))); };
-            Sail(b, a.Length > 4 ? float.Parse(a[4], CultureInfo.InvariantCulture) : 1200, 60, x => { for (int i = 0; i < m; i++) Hit(x, true, where[i] * x.form.L / 2); }, 0, 0, 1e9f); return 0;
+            Sail(b, a.Length > 4 ? float.Parse(a[4], CultureInfo.InvariantCulture) : 1200, 60, x => { for (int i = 0; i < m; i++) Hit(x, true, where[i] * x.Long / 2); }, 0, 0, 1e9f); return 0;
         }
         if (a[0] == "sink")
         {
             s = Sail(b, 900, 60, x => Hit(x, true, 0), 0, 0, 1e9f); Check(!s.gone, F("{0}: one torpedo amidships:{1}", name, s.track));
             float[] places = { 0, .35f, -.35f, .6f, -.6f, .15f, -.15f, .45f, -.45f, .25f, -.25f, .7f }; int held = 0; string how = "";
-            for (int n = 2; n <= 12; n++) { b = Of(a[1]); int m = n; s = Sail(b, 1200, 60, x => { for (int i = 0; i < m; i++) Hit(x, true, places[i] * x.form.L / 2); }, 0, 0, 1e9f); if (s.gone || Mathf.Abs(s.list) > 40) { how = F("{0} torpedoes to one side: {1} {2}", n, s.gone ? "gone after " + s.goneAt.ToString("0") + " s" : "on her side", s.track); break; } held = n; }
+            for (int n = 2; n <= 12; n++) { b = Of(a[1]); int m = n; s = Sail(b, 1200, 60, x => { for (int i = 0; i < m; i++) Hit(x, true, places[i] * x.Long / 2); }, 0, 0, 1e9f); if (s.gone || Mathf.Abs(s.list) > 40) { how = F("{0} torpedoes to one side: {1} {2}", n, s.gone ? "gone after " + s.goneAt.ToString("0") + " s" : "on her side", s.track); break; } held = n; }
             Console.WriteLine(F("       {0}: stays up with {1} torpedoes to one side here, {2} by the window's rule. {3}", name, Math.Max(1, held), b.r.torps, how)); Check(held < 12, name + " can be sunk");
         }
         return bad ? 1 : 0;
