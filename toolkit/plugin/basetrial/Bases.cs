@@ -52,7 +52,9 @@ namespace KerbachEngineering.BaseTrial
     public class City : PQSCity2
     {
         public double Latitude, Longitude, Height;
-        public override void Orientate() { lat = Latitude; lon = Longitude; alt = Height; base.Orientate(); }
+        [NonSerialized] public LaunchSite Own;       // null for a place without a launch site
+        // In run 3 one of these held a launch site without start points: KSP's planet setup broke off in it, and KSP crashed soon after. So ours is set each time too.
+        public override void Orientate() { lat = Latitude; lon = Longitude; alt = Height; launchSite = Own; base.Orientate(); }
     }
 
     public class Place
@@ -234,7 +236,7 @@ namespace KerbachEngineering.BaseTrial
             return city;
         }
 
-        static void Site(PQS sphere, PQSCity2 city, string title, Vector3 spawn, EditorFacility hangar)
+        static void Site(PQS sphere, City city, string title, Vector3 spawn, EditorFacility hangar)
         {
             var start = new GameObject("Spawn");
             start.transform.SetParent(city.transform, false);
@@ -247,7 +249,7 @@ namespace KerbachEngineering.BaseTrial
             typeof(LaunchSite).GetField("prefabPath", Hidden).SetValue(site, "");
             typeof(LaunchSite).GetField("additionalprefabPaths", Hidden).SetValue(site, new string[0]);
             if (!site.Setup(city, new[] { sphere })) throw new Exception("KSP did not take the launch site " + city.name);
-            city.launchSite = site;
+            city.launchSite = city.Own = site;
             if (!PSystemSetup.Instance.AddLaunchSite(site)) throw new Exception("KSP did not add the launch site " + city.name);
         }
 

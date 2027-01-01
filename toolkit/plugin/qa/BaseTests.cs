@@ -408,7 +408,30 @@ namespace KerbachQA
 
         static IEnumerator Load(ConfigNode node, Report.Result result, Report report, Action alive)
         {
-            if (Trial != null && ((ICollection)Reach.Static(Trial, "Places")).Count > 0) result.Fail("test: the bases are placed already; places.cfg needs wait = True");
+            // with the plugin installed as for a player it goes straight to the second half
+            bool there = Trial != null && ((ICollection)Reach.Static(Trial, "Places")).Count > 0;
+            if (there) yield return Placed(result, alive); else yield return Without(result, report, alive);
+            if (result.Problems.Count > 0 || Trial == null) yield break;
+            yield return Back(result, alive);
+            if (result.Problems.Count > 0) yield break;
+            Down("after a restart of KSP", result);
+            Places("after a restart of KSP", result);
+            yield return Shot(report, result, "bases_restart", Root(Runway), new Vector3(-90, 20, -200), new Vector3(0, 0, -80));
+
+            yield return Menu(alive);
+            yield return Scenes.Runway(Copy(node, report, "new.craft"), 1, false, Runway);
+            yield return Wait(4, alive);
+            foreach (DestructibleBuilding b in Bunkers.Take(2))
+            {
+                bool whole = b.IsIntact && b.FacilityDamageFraction == 0 && b.CollapsibleObjects[0].collapseObject.activeInHierarchy && !b.CollapsibleObjects[0].replacementObject.activeInHierarchy;
+                result.Notes.Add("new game: " + b.name + (whole ? " whole" : " NOT whole"));
+                if (!whole) result.Fail("new game: " + b.name + " is not whole");
+            }
+            Places("in a new game", result);
+        }
+
+        static IEnumerator Without(Report.Result result, Report report, Action alive)
+        {
             yield return Back(result, alive);
             if (result.Problems.Count > 0) yield break;
             Vessel v = FlightGlobals.ActiveVessel;
@@ -428,22 +451,6 @@ namespace KerbachQA
             yield return (IEnumerator)Reach.CallStatic(Trial, "Put");
             yield return Placed(result, alive);
             if (result.Problems.Count > 0) yield break;
-            yield return Back(result, alive);
-            if (result.Problems.Count > 0) yield break;
-            Down("after a restart of KSP", result);
-            Places("after a restart of KSP", result);
-            yield return Shot(report, result, "bases_restart", Root(Runway), new Vector3(-90, 20, -200), new Vector3(0, 0, -80));
-
-            yield return Menu(alive);
-            yield return Scenes.Runway(Copy(node, report, "new.craft"), 1, false, Runway);
-            yield return Wait(4, alive);
-            foreach (DestructibleBuilding b in Bunkers.Take(2))
-            {
-                bool whole = b.IsIntact && b.FacilityDamageFraction == 0 && b.CollapsibleObjects[0].collapseObject.activeInHierarchy && !b.CollapsibleObjects[0].replacementObject.activeInHierarchy;
-                result.Notes.Add("new game: " + b.name + (whole ? " whole" : " NOT whole"));
-                if (!whole) result.Fail("new game: " + b.name + " is not whole");
-            }
-            Places("in a new game", result);
         }
 
         // ---- fifty bunkers in view, off and on by turns

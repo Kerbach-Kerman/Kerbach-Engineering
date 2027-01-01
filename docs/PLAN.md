@@ -135,6 +135,8 @@ Then six trials with crude shapes, each S, except the buildings, which are M:
 | Buildings | Our own code places a building that is still there after loading a save and that a shell destroys; a plane lands beside it; a craft launches from a site we added, once on land and once on water | Bases are made of a few immobile craft, and our code moves ships to the water |
 | Wheels | A truck steers and brakes at 60 km/h without tipping over | Tracks carry the wheeled looks |
 
+**Buildings trial, 2026-12-31: works, with three checks open.** In three runs our own code placed bunkers, a runway and two launch sites. They stood in the same place, within 5 cm, after a new start of KSP. A Spitfire took off from our runway and a float plane started on the sea. A tank gun destroyed a bunker in 6 hits and one twice as strong in 11, and the damage was there after loading. Fifty bunkers in view cost 2.4 % more physics time. Still open: our site in the hangar's own list, a fallen bunker after a new start of KSP, and a landing by hand. The third run crashed KSP before it reached the first two; the cause is not proven. [Details](../toolkit/plugin/basetrial/README.md)
+
 Four findings from BDArmory's current code shape these trials:
 
 - Its surface pilot has five modes: Stationary, Land, Water, Amphibious and Submarine. Gun positions and submarines therefore have a pilot already, though neither has been tried with our parts.
@@ -199,7 +201,7 @@ A base is a saved layout of two kinds of things. **What shoots or sees is a craf
 KE gets **a base system of its own**, written from scratch. Players need no extra mod for it. The mod Kerbal Konstructs, which adds buildings and launch sites, is the inspiration.
 
 - **It stays ours.** No code, model, texture or text is copied from Kerbal Konstructs, and ours is not written with its source code open. What it can do is learned from using it and from its public descriptions.
-- **It builds on KSP itself.** KSP's own programming interface can [add launch sites](https://kspmoddinglibs.github.io/KSPDocsSite/class_p_system_setup.html) and [tie them to buildings on the planet](https://kspmoddinglibs.github.io/KSPDocsSite/class_launch_site.html). This was read, not tried.
+- **It builds on KSP itself.** KSP's own programming interface can [add launch sites](https://kspmoddinglibs.github.io/KSPDocsSite/class_p_system_setup.html) and [tie them to buildings on the planet](https://kspmoddinglibs.github.io/KSPDocsSite/class_launch_site.html). Adding them worked in the trial; choosing one in the hangar's list is still open.
 - **It solves how ships get to sea.** KSP launches only from the runway and the pad, so the system also needs launch sites on water.
 
 | Step | What it adds | Size |
