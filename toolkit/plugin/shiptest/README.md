@@ -131,6 +131,8 @@ Passed in KSP when each bomb is recognized by name and kind and counted once, th
 
 **First run in KSP (1 January 2027): failed, mostly through the test.** Recognizing a bomb by its part works, and BDArmory's bar followed her hit points. The two dropped bombs never burst: without a weapon manager BDArmory gives them no team, and the warhead fails on its name. The two set off on deck burst with 1 kg of TNT, the default of BDArmory's spawner, instead of their own charge. So the AN-M65 was taken for armor-piercing and no fire started. Now the test gives dropped bombs a team and puts the charge right, and the ship goes by the charge in the bomb's .cfg, not by the size of the blast.
 
+**Third run (1 January 2027): passed.** All five bombs known by name and kind and counted once. With a fire of .71 after four bombs she lost 4,127 hit points in two minutes, and BDArmory's bar followed. Burnt out, and hit by one more bomb, the part was still there. The second run had lost the wreck to that bomb: the bar was set back to 1 % before BDArmory took its own damage; now it is set after. Still open: bombs made by BDArmory's spawner carry 1 kg, and the test sets them right.
+
 Without KSP: all 21 bombs of the mod are told apart by weight. That caught two small fragmentation bombs taken for armor-piercing, which is why there is a limit of 100 kg. Four fires run as in the window within 0.2 % of the hit points after four hours.
 
 Look here first if it fails:
