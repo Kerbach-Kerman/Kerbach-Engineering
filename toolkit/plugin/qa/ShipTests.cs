@@ -334,7 +334,8 @@ namespace KerbachQA
             if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .2f) result.Fail("does not lie on her draft"); if (Mathf.Abs(Number(ship, "List")) > 3) result.Fail("lists undamaged");
 
             // under way, then the alarm
-            Reach.Set(sub, "pace", 1f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 120, "under way", result, alive);      // pace 1: the battery must last through the whole test if (result.Problems.Count > 0) yield break; result.Notes.Add("under way: " + how());
+            // pace 1: the battery must last through the whole test
+            Reach.Set(sub, "pace", 1f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 120, "under way", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("under way: " + how());
             Reach.Call(sub, "Order", peri, true); float began = Time.time, gone = -1, steep = 0, lowest = 0; string track = ""; float next = 0;
             while (Time.time - began < 180)
             {
