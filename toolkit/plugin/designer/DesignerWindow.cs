@@ -299,8 +299,8 @@ namespace KerbachEngineering
                 if (b.mark >= 0) { GUI.color = Color.white; GUI.DrawTexture(new Rect(place.x + (float)Math.Min(1, b.mark) * place.width - 1.5f, place.y - 3, 3, place.height + 6), Texture2D.whiteTexture); }
                 GUI.color = was; string say = b.say != null ? b.say : over ? (used - b.room).ToString("0.0", Plain) + " m³ too much" : (b.room - used).ToString("0.0", Plain) + " of " + b.room.ToString("0.0", Plain) + " m³ free"; GUI.Label(new Rect(place.xMax + 8, y - 2, 134, 24), over ? Warned(say) : say); y += BarHigh;
             }
-            float at = Pad + 56; RoomBar first = bars[0];
-            for (int i = 0; i < first.use.Length; i++) { if (first.use[i] < .05) continue; string say = first.uses[i] + " " + first.use[i].ToString(first.form, Plain); GUI.color = WindowStyle.Hex(first.colors[i]); GUI.DrawTexture(new Rect(at, y + 6, 8, 8), Texture2D.whiteTexture); GUI.color = was; GUI.Label(new Rect(at + 11, y - 2, 110, 22), Small(say)); at += 22 + say.Length * 6.5f; }
+            float at = Pad + 56; RoomBar first = bars[0]; float all = 0; for (int i = 0; i < first.use.Length; i++) if (first.use[i] >= .05) all += 24 + 7.2f * (first.uses[i].Length + 1 + first.use[i].ToString(first.form, Plain).Length); float tight = Mathf.Min(1, (Inner - 60) / Mathf.Max(1, all));
+            for (int i = 0; i < first.use.Length; i++) { if (first.use[i] < .05) continue; string say = first.uses[i] + " " + first.use[i].ToString(first.form, Plain); GUI.color = WindowStyle.Hex(first.colors[i]); GUI.DrawTexture(new Rect(at, y + 6, 8, 8), Texture2D.whiteTexture); GUI.color = was; GUI.Label(new Rect(at + 11, y - 2, 110, 22), Small(say)); at += (24 + say.Length * 7.2f) * tight; }
             y += 22;
         }
 

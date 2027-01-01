@@ -172,7 +172,7 @@ namespace KerbachEngineering.Design
         {
             D(design); DestroyerFigures r = ran; Func<string, double, string, int, int, Dial> dial = (title, v, unit, places, better) => new Dial(title, (float)v, unit, places) { better = better };
             return new List<Dial> { dial("Weight", r.t, " t", 0, -1), dial("Speed", r.kn, " kn", 1, 1), dial("Range", Math.Round(r.range / 50) * 50, " nm", 0, 1), dial("Turning circle", r.turn, " m", 0, -1), dial("Broadside", r.broad, " kg/min", 0, 1), dial("Torpedoes", last.tp == "side" ? r.tubes / 2 : r.tubes, "", 0, 1),
-                dial("Anti-aircraft", r.flak, " kg/min", 0, 1), dial("Submarine hit", r.chance * 100, " %", 1, 1), dial("Hit points", r.hp, "", 0, 1), dial("Crew works at", r.eff * 100, " %", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
+                dial("Anti-aircraft", r.flak, " kg/min", 0, 1), dial("Sinks a sub", r.chance * 100, " % a try", 1, 1), dial("Hit points", r.hp, "", 0, 1), dial("Crew works at", r.eff * 100, " %", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
         }
         static readonly string[] Loads = { "Hull", "Plates", "Engines", "Oil", "Arms", "Crew", "Ballast" }; static readonly int[] LoadColors = { 0xa9b5a0, 0xc9d0da, 0xa8533c, 0xd08a3a, 0xc9b84a, 0x9a8fb0, 0x6b7fa0 };
         public override List<RoomBar> Bars(string design)
