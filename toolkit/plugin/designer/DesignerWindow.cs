@@ -12,12 +12,13 @@ namespace KerbachEngineering
 {
     public class DesignerWindow
     {
-        const float Wide = 660, Pad = 12, Inner = Wide - 2 * Pad, SketchHigh = 236, TabHigh = 27, DialHigh = 60, BarHigh = 20, Gap = 5, Button = 27, Tall = 43;
+        const float Wide = 660, Pad = 12, Inner = Wide - 2 * Pad, SketchHigh = 236, TabHigh = 27, DialHigh = 60, LowDial = 42, BarHigh = 20, Gap = 5, Button = 27, Tall = 43;
         static readonly Rect SidePlace = new Rect(14, 30, 400, 176), FrontPlace = new Rect(432, 22, 192, 190);
         const string Orange = "#ff9955";
         static readonly CultureInfo Plain = CultureInfo.InvariantCulture;
 
         float BodyHigh { get { return family.High; } }
+        float DialsHigh { get { return dials.Count > 10 ? 2 * LowDial + 4 : DialHigh; } }
         float Label { get { return family.NameWide; } }
 
         // the host's
@@ -148,7 +149,7 @@ namespace KerbachEngineering
             if (!open) return;
             GUI.skin = WindowStyle.Skin;
             Refresh();
-            window.height = design == null ? 72 : small ? 78 : 34 + 32 + (bars == null ? 0 : bars.Count * BarHigh + 22) + SketchHigh + 6 + 2 * TabHigh + BodyHigh + 8 + DialHigh + 8 + 27 + 12;
+            window.height = design == null ? 72 : small ? 78 : 34 + 32 + (bars == null ? 0 : bars.Count * BarHigh + 22) + SketchHigh + 6 + 2 * TabHigh + BodyHigh + 8 + DialsHigh + 8 + 27 + 12;
             Resize.Keep(id, ref window);
             window = GUI.Window(id, window, Window, "");
             if (Resize.Over(id, window)) InputLockManager.SetControlLock(GUIUtility.keyboardControl != 0 ? ControlTypes.ALLBUTCAMERAS : ControlTypes.ALLBUTCAMERAS & ~ControlTypes.EDITOR_UNDO_REDO, inputLock);
@@ -185,7 +186,7 @@ namespace KerbachEngineering
             DesignTab chosen = tabs.Find(t => t.id == tab) ?? tabs[0];
             if (listing) DrawMissing(body, missing); else if (wrong) DrawTroubles(body); else if (chosen.rows.Any(r => r.search)) DrawSearch(body, chosen.rows.First(r => r.search)); else DrawRolled(body, chosen);
             y += BodyHigh + 8;
-            DrawDials(y); y += DialHigh + 8;
+            DrawDials(y); y += DialsHigh + 8;
             DrawFoot(y, missing);
             GUI.DragWindow();
         }
@@ -222,7 +223,7 @@ namespace KerbachEngineering
 
         void Paint(Rect place, float size, string want)
         {
-            sketch = family.Draw(design);
+            family.Show(tab); sketch = family.Draw(design);
             side = new Fit(sketch.side.frame, SidePlace, sketch.most); front = new Fit(sketch.front.frame, FrontPlace, sketch.most);
             var painter = new Painter(Mathf.RoundToInt(place.width * size), Mathf.RoundToInt(place.height * size), size, WindowStyle.Hex(0x191b18));
             painter.Paint(sketch.side, side, new Rect(2, 24, 422, SketchHigh - 48), family.Lit(design, tab), WindowStyle.Hex(0xf2c230)); painter.Paint(sketch.front, front, new Rect(426, 2, Inner - 428, SketchHigh - 26), family.Lit(design, tab), WindowStyle.Hex(0xf2c230));
@@ -234,13 +235,13 @@ namespace KerbachEngineering
             painted = want;
         }
 
-        // a scale bar of 10 cm, 20 cm, 50 cm or 1 m; scale: units for a centimetre
+        // a scale bar of 10 cm to 1 m, of 10 to 100 m for ships; scale: units for a centimetre
         static void Bar(float x, float y, float scale)
         {
-            int[] sizes = { 100, 50, 20, 10 }; int cm = sizes.FirstOrDefault(s => s * scale <= 88); if (cm == 0) cm = 10;
+            int[] sizes = { 10000, 5000, 2000, 1000, 100, 50, 20, 10 }; int cm = sizes.FirstOrDefault(s => s * scale <= 88); if (cm == 0) cm = 10;
             float wide = cm * scale;
             foreach (Rect r in new[] { new Rect(x, y, wide, 1.5f), new Rect(x, y - 4, 1.5f, 9), new Rect(x + wide - 1.5f, y - 4, 1.5f, 9) }) GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.Label(new Rect(x + wide + 4, y - 12, 60, 24), cm == 100 ? "1 m" : cm + " cm");
+            GUI.Label(new Rect(x + wide + 4, y - 12, 60, 24), cm >= 100 ? cm / 100 + " m" : cm + " cm");
         }
 
         void Go(string to)
@@ -291,14 +292,15 @@ namespace KerbachEngineering
             Color was = GUI.color;
             foreach (RoomBar b in bars)
             {
-                double used = b.Used, most = Math.Max(b.room, Math.Max(used, .01)); bool over = used > b.room * 1.001; var place = new Rect(Pad + 48, y + 4, Inner - 48 - 142, 13);
+                double used = b.Used, most = Math.Max(b.room, Math.Max(used, .01)); bool over = b.mark < 0 && used > b.room * 1.001; var place = new Rect(Pad + 48, y + 4, Inner - 48 - 142, 13);
                 GUI.Label(new Rect(Pad + 2, y - 2, 48, 24), b.title); GUI.color = new Color(.1f, .11f, .09f); GUI.DrawTexture(place, Texture2D.whiteTexture);
                 float x = place.x; for (int i = 0; i < b.use.Length; i++) { float wide = (float)(b.use[i] / most) * place.width; GUI.color = WindowStyle.Hex(b.colors[i]); GUI.DrawTexture(new Rect(x, place.y, wide, place.height), Texture2D.whiteTexture); x += wide; }
                 if (over) { GUI.color = new Color(1, .6f, .33f); GUI.DrawTexture(new Rect(place.x + (float)(b.room / most) * place.width - 1, place.y - 2, 3, place.height + 4), Texture2D.whiteTexture); }
-                GUI.color = was; string say = over ? (used - b.room).ToString("0.0", Plain) + " m³ too much" : (b.room - used).ToString("0.0", Plain) + " of " + b.room.ToString("0.0", Plain) + " m³ free"; GUI.Label(new Rect(place.xMax + 8, y - 2, 134, 24), over ? Warned(say) : say); y += BarHigh;
+                if (b.mark >= 0) { GUI.color = Color.white; GUI.DrawTexture(new Rect(place.x + (float)Math.Min(1, b.mark) * place.width - 1.5f, place.y - 3, 3, place.height + 6), Texture2D.whiteTexture); }
+                GUI.color = was; string say = b.say != null ? b.say : over ? (used - b.room).ToString("0.0", Plain) + " m³ too much" : (b.room - used).ToString("0.0", Plain) + " of " + b.room.ToString("0.0", Plain) + " m³ free"; GUI.Label(new Rect(place.xMax + 8, y - 2, 134, 24), over ? Warned(say) : say); y += BarHigh;
             }
             float at = Pad + 48; RoomBar first = bars[0];
-            for (int i = 0; i < first.use.Length; i++) { if (first.use[i] < .05) continue; string say = first.uses[i] + " " + first.use[i].ToString("0.0", Plain); GUI.color = WindowStyle.Hex(first.colors[i]); GUI.DrawTexture(new Rect(at, y + 6, 8, 8), Texture2D.whiteTexture); GUI.color = was; GUI.Label(new Rect(at + 11, y - 2, 110, 22), Small(say)); at += 22 + say.Length * 6.5f; }
+            for (int i = 0; i < first.use.Length; i++) { if (first.use[i] < .05) continue; string say = first.uses[i] + " " + first.use[i].ToString(first.form, Plain); GUI.color = WindowStyle.Hex(first.colors[i]); GUI.DrawTexture(new Rect(at, y + 6, 8, 8), Texture2D.whiteTexture); GUI.color = was; GUI.Label(new Rect(at + 11, y - 2, 110, 22), Small(say)); at += 22 + say.Length * 6.5f; }
             y += 22;
         }
 
@@ -323,6 +325,8 @@ namespace KerbachEngineering
             float y = body.y + 8, x = body.x + 8, step = shown.rows.Count > 6 ? 28 : 32;           // closer together if there are many
             foreach (Row row in shown.rows)
             {
+                if (row.note) { foreach (string line in Lines(row.text, Mathf.FloorToInt((body.width - 16) / 6.6f))) { GUI.Label(new Rect(x, y, body.width - 16, 22), line); y += 18; } y += 8; continue; }
+                if (row.curves != null) { DrawCurves(new Rect(x, y, body.width - 16, 62), row.curves); y += 68; continue; }
                 GUI.Label(new Rect(x, y, Label, 25), row.title);
                 float left = x + Label, room = body.xMax - 8 - left;
                 if (row.most > row.least)
@@ -333,12 +337,33 @@ namespace KerbachEngineering
                     to = Mathf.Clamp(Mathf.Round(to / row.step) * row.step, row.least, row.most);
                     if (Mathf.Abs(to - value) > row.step / 2) Change(family.Set(design, row.key, to.ToString("0.###", Plain)), row.key);
                     GUI.Label(new Rect(left + family.SlideWide + 12, y, room - family.SlideWide - 12, 25), row.text);
-                    y += step; continue;
+                    y = Below(row, left, y + step, room, 5); continue;
                 }
                 if (row.options == null) { GUI.Label(new Rect(left, y, room, 25), row.text); y += 32; continue; }
-                y = DrawOptions(row, left, y, room) + 6;
+                y = Below(row, left, DrawOptions(row, left, y, room) + 6, room, 4);
             }
             return y;
+        }
+
+        float Below(Row row, float left, float y, float room, float up)
+        {
+            if (row.below == null) return y;
+            Color was = GUI.color; GUI.color = new Color(.77f, .8f, .74f); y -= up;
+            foreach (string line in Lines(row.below, Mathf.FloorToInt(room / 6f))) { GUI.Label(new Rect(left, y, room, 20), Small(line)); y += 15; }
+            GUI.color = was; return y + 6;
+        }
+
+        // filled from below, in narrow upright bars
+        static void DrawCurves(Rect place, List<Curve> curves)
+        {
+            float wide = (place.width - 10 * (curves.Count - 1)) / curves.Count, high = place.height - 20; Color was = GUI.color;
+            for (int c = 0; c < curves.Count; c++)
+            {
+                Curve curve = curves[c]; float x = place.x + c * (wide + 10), foot = place.yMax, step = wide / curve.values.Length; GUI.Label(new Rect(x, place.y - 4, wide + 8, 22), Small(curve.title));
+                GUI.color = new Color(.1f, .11f, .09f); GUI.DrawTexture(new Rect(x, foot - high, wide, high), Texture2D.whiteTexture); GUI.color = WindowStyle.Hex(curve.color);
+                for (int i = 0; i < curve.values.Length; i++) { float up = Mathf.Clamp01(curve.values[i]) * high; if (up >= .5f) GUI.DrawTexture(new Rect(x + i * step, foot - up, step, up), Texture2D.whiteTexture); }
+                GUI.color = Color.white; foreach (float mark in curve.marks) GUI.DrawTexture(new Rect(x + Mathf.Clamp01(mark) * (wide - 1.5f), foot - high, 1.5f, high), Texture2D.whiteTexture); GUI.color = was;
+            }
         }
 
         // buttons as wide as their words need, in as many lines as it takes
@@ -430,16 +455,17 @@ namespace KerbachEngineering
 
         void DrawDials(float y)
         {
-            float wide = (Inner - Gap * (dials.Count - 1)) / dials.Count;
+            bool two = dials.Count > 10; int across = two ? (dials.Count + 1) / 2 : dials.Count; float wide = (Inner - Gap * (across - 1)) / across;
             for (int i = 0; i < dials.Count; i++)
             {
-                Dial d = dials[i]; var r = new Rect(Pad + i * (wide + Gap), y, wide, DialHigh);
+                Dial d = dials[i]; var r = new Rect(Pad + i % across * (wide + Gap), y + i / across * (LowDial + 4), wide, two ? LowDial : DialHigh);
                 GUI.Box(r, GUIContent.none);
                 Color was = GUI.color; GUI.color = WindowStyle.Quiet; GUI.Label(new Rect(r.x + 3, r.y - 1, wide - 2, 20), Small(d.title)); GUI.color = was;
-                GUI.Label(new Rect(r.x + 3, r.y + 16, wide - 2, 24), "<b>" + Number(d.value, d.decimals) + d.unit + "</b>");
+                GUI.Label(new Rect(r.x + 3, r.y + 16, wide - 2, 24), "<b>" + (d.text ?? Number(d.value, d.decimals) + d.unit) + "</b>");
                 float change = before != null && i < before.Count ? d.value - before[i].value : 0;
-                if (Mathf.Abs(change) < .5f * Mathf.Pow(10, -d.decimals)) continue;
-                GUI.color = WindowStyle.Chosen; GUI.Label(new Rect(r.x + 3, r.y + 36, wide - 2, 20), Small((change > 0 ? "+" : "−") + Number(Mathf.Abs(change), d.decimals))); GUI.color = was;
+                if (float.IsNaN(change) || float.IsInfinity(change) || Mathf.Abs(change) < .5f * Mathf.Pow(10, -d.decimals)) continue;
+                string by = (change > 0 ? "+" : "−") + Number(Mathf.Abs(change), d.decimals); GUI.color = d.better == 0 ? WindowStyle.Chosen : change * d.better > 0 ? new Color(.62f, .82f, .55f) : new Color(1, .56f, .35f);
+                GUI.Label(two ? new Rect(r.xMax - 6 - by.Length * 6.2f, r.y + 17, by.Length * 6.2f + 8, 20) : new Rect(r.x + 3, r.y + 36, wide - 2, 20), Small(by)); GUI.color = was;
             }
         }
 
