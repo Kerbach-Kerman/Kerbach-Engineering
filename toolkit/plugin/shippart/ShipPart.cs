@@ -176,7 +176,10 @@ namespace KerbachEngineering
             foreach (string skin in ShipPaint.Skins)
             {
                 var look = One("Ship_" + skin).GetComponent<Renderer>(); if (look == null) continue; string name = "KerbachShip_" + skin; Material coat = coats.FirstOrDefault(c => c.name == name);
-                if (coat == null) coats.Add(coat = new Material(look.sharedMaterial) { name = name }); coat.color = ShipPaint.Of(paint, skin); look.sharedMaterial = coat;
+                if (coat == null) coats.Add(coat = new Material(look.sharedMaterial) { name = name }); coat.color = ShipPaint.Of(paint, skin);
+                // the picture too: a copied part comes with the coat of the one it was copied from
+                string picture; float size; ShipPaint.Picture(paint, skin, out picture, out size); Texture2D image = GameDatabase.Instance.GetTexture(ShipPaint.Folder + picture, false);
+                if (image != null) { coat.mainTexture = image; coat.mainTextureScale = Vector2.one / size; } else Debug.LogWarning("[KerbachShip] no picture " + ShipPaint.Folder + picture); look.sharedMaterial = coat;
             }
         }
 
@@ -282,12 +285,20 @@ namespace KerbachEngineering
     /// <summary>The surfaces of the model, and their colors. Real paints, mixed by eye; no paint chips were measured. ESTIMATE.</summary>
     public static class ShipPaint
     {
-        public static readonly string[] Skins = { "bottom", "band", "side", "house", "deck", "dark", "steel", "line", "bronze" }, Names = { "Haze gray", "Navy blue", "Light gray", "White" };
+        public static readonly string[] Skins = { "bottom", "band", "side", "house", "deck", "dark", "steel", "line", "bronze" }, Names = { "Haze gray", "Navy blue", "Light gray", "Arctic camouflage" };
+        public const string Folder = "KerbachEngineering/Parts/";
+        static bool Camouflaged(string paint, string skin) { return paint == "Arctic camouflage" && (skin == "side" || skin == "house" || skin == "deck" || skin == "steel"); }
+        /// <summary>A surface's picture and how many metres it shows; the sizes are those of SKINS in ship_designer_parts.py.</summary>
+        public static void Picture(string paint, string skin, out string name, out float size)
+        {
+            bool camo = Camouflaged(paint, skin); name = camo ? "kerbach_ship_arctic" : skin == "deck" ? "kerbach_ship_deck" : "kerbach_ship_plate"; size = camo ? 128 : skin == "house" || skin == "deck" || skin == "steel" ? 12 : 24;
+        }
         static Color C(int r, int g, int b) { return new Color(r / 255f, g / 255f, b / 255f); }
         public static Color Of(string paint, string skin)
         {
             switch (skin) { case "bottom": return C(118, 46, 38); case "band": return C(36, 38, 40); case "dark": return C(30, 32, 34); case "line": return C(228, 228, 218); case "bronze": return C(176, 130, 68); }
-            if (paint == "White") return Color.white; if (skin == "deck") return paint == "Light gray" ? C(150, 128, 98) : C(88, 96, 106);      // stained wood, or plain in peacetime
+            if (Camouflaged(paint, skin)) return skin == "deck" ? C(176, 182, 190) : skin == "steel" ? C(208, 212, 218) : Color.white;      // over a picture with colors: darker on deck, so that the lines show
+            if (skin == "deck") return paint == "Light gray" ? C(150, 128, 98) : C(88, 96, 106);      // stained wood, or plain in peacetime
             Color side = paint == "Navy blue" ? C(66, 78, 98) : paint == "Light gray" ? C(176, 182, 186) : C(124, 133, 140); return skin == "steel" ? side * .78f + new Color(0, 0, 0, .22f) : skin == "house" ? side * 1.06f - new Color(0, 0, 0, .06f) : side;
         }
     }

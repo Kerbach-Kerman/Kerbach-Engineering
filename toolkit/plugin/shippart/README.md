@@ -37,4 +37,4 @@
 Flooding is tuned by two numbers in ShipBody.cs, `leak` and `through`. The rule in the window is simpler. It promises too much for Midway and Forrestal; still to be brought together.
 
 ## Not built yet
-Guns are plain shapes and don't fire; no crew seats; the engines use no fuel; no research locks. The paint is plain color on two gray pictures.
+Guns are plain shapes and don't fire; no crew seats; the engines use no fuel; no research locks. Three paints are plain color on two gray pictures; the arctic camouflage is a third picture, 128 m wide, that the part puts on by itself.

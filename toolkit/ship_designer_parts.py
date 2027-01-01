@@ -1,8 +1,8 @@
 """The part behind the ship designer (plugin/shippart): one hull that is a whole ship.
 
-python ship_designer_parts.py GameData/KerbachEngineering     writes Parts/ship_hull.mu, Parts/kerbach_ship_plate.png, Parts/kerbach_ship_deck.png and Parts/designed_ships.cfg
+python ship_designer_parts.py GameData/KerbachEngineering     writes Parts/ship_hull.mu, Parts/kerbach_ship_plate.png, Parts/kerbach_ship_deck.png, Parts/kerbach_ship_arctic.png and Parts/designed_ships.cfg
 The .mu is only a frame: named objects that the plugin fills (ShipPart.cs). Axes: nose +y, right +x, roof -z; the part's origin is the ship's centre of mass, HullFrame stands on the keel amidships.
-The pictures are gray: the plugin colors each surface (ShipPaint). They repeat every 24 m, because the corners carry their place on the picture in metres.
+The pictures are gray: the plugin colors each surface (ShipPaint). Only the arctic camouflage has its own colors; the plugin puts it on by itself. They repeat every 24 m, the camouflage every 128, because the corners carry their place on the picture in metres.
 NEVER "armor" in the part's name: BDArmory then takes it for a plate."""
 import math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -35,7 +35,14 @@ def pictures(out):
     def plates(name, size, step, seam, mottle, grain):
         px = n/size; y, x = np.mgrid[0:n, 0:n]/px; a, b = step; r = (y//b).astype(int); shifted = (x+(r % 2)*a/2) % size; c = (shifted//a).astype(int); k = rng.uniform(1-mottle, 1, (128, 64))[r % 128, c % 64]
         k = np.where(np.minimum(y % b, shifted % a) < 1.3/px, seam, k)*(1-abs(rng.normal(0, grain, (n, n)))); im = np.clip(k*255, 0, 255).astype('u1'); Image.fromarray(np.dstack([im]*3)).quantize(64).save(f'{out}/{name}.png', optimize=True); print(name, os.path.getsize(f'{out}/{name}.png')//1024, 'KB')
-    plates('kerbach_ship_plate', 24, (6, 2), .84, .07, .008); plates('kerbach_ship_deck', 12, (6, .1875), .8, .16, .012)
+    def arctic(name, size=128, n=2048, rng=np.random.default_rng(11)):
+        # large fields with straight, slanted edges in gray-white, pale blue and slate: each place belongs to the nearest of 46 points, measured along slanted ways; the tile closes on all sides. Mixed by eye, after no one ship. ESTIMATE
+        px = n/size; y, x = np.mgrid[0:n, 0:n]/px; points = rng.uniform(0, size, (46, 2)); tone = rng.choice(3, 46, p=[.5, .3, .2]); best = np.full((n, n), 1e9); who = np.zeros((n, n), int)
+        for i, (a, b) in enumerate(points): dx = (x-a+size/2) % size-size/2; dy = (y-b+size/2) % size-size/2; d = np.maximum(abs(dx*.8+dy*.6)*.75, abs(dx*.5-dy*.87)*1.15); near = d < best; best[near] = d[near]; who[near] = i
+        # rolled by 66 m, so that a hull's height above the keel meets mostly the light fields
+        a, b = 6.4, 2; r = (y//b).astype(int); shifted = (x+(r % 2)*a/2) % size; k = rng.uniform(.95, 1, (64, 20))[r % 64, (shifted//a).astype(int) % 20]; k = np.where(np.minimum(y % b, shifted % a) < 1/px, .87, k)
+        im = np.clip(np.array([(203, 209, 212), (146, 164, 178), (88, 104, 120)], float)[tone[who]]*k[..., None], 0, 255).astype('u1'); Image.fromarray(np.roll(im, int(66*px), 0)).quantize(48, dither=0).save(f'{out}/{name}.png', optimize=True); print(name, os.path.getsize(f'{out}/{name}.png')//1024, 'KB')
+    arctic('kerbach_ship_arctic'); plates('kerbach_ship_plate', 24, (6, 2), .84, .07, .008); plates('kerbach_ship_deck', 12, (6, .1875), .8, .16, .012)
 
 
 def cfg():
