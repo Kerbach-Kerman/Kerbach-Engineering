@@ -184,7 +184,7 @@ namespace KerbachEngineering
             var body = new Rect(Pad, y, Inner, BodyHigh);
             GUI.Box(body, GUIContent.none);
             DesignTab chosen = tabs.Find(t => t.id == tab) ?? tabs[0];
-            if (listing) DrawMissing(body, missing); else if (wrong) DrawTroubles(body); else if (chosen.rows.Any(r => r.search)) DrawSearch(body, chosen.rows.First(r => r.search)); else DrawRolled(body, chosen);
+            if (listing) DrawMissing(body, missing); else if (wrong) DrawTroubles(body); else if (chosen.rows.Any(r => r.search)) DrawSearch(Above(body, chosen), chosen.rows.First(r => r.search)); else DrawRolled(body, chosen);
             y += BodyHigh + 8;
             DrawDials(y); y += DialsHigh + 8;
             DrawFoot(y, missing);
@@ -406,6 +406,18 @@ namespace KerbachEngineering
         }
 
         string Reason(Row row, Option option) { return option.off ?? stuck(row.key, option.value) ?? Locked(option); }
+
+        /// <summary>Rows of buttons over a list with a search, such as the kind of ship. Gives the room that is left for the list.</summary>
+        Rect Above(Rect body, DesignTab shown)
+        {
+            float y = body.y + 8; foreach (Row row in shown.rows.Where(r => !r.search && r.options != null))
+            {
+                string value = Get(row.key); int on = row.options.FindIndex(o => o.value == value); GUI.Label(new Rect(body.x + 8, y, family.NameWide, 25), row.title); float x = body.x + 8 + family.NameWide;
+                for (int i = 0; i < row.options.Count; i++) { float wide = (body.width - 16 - family.NameWide) / Mathf.Max(3, row.options.Count) - 4; if (GUI.Toggle(new Rect(x, y, wide, 25), i == on, row.options[i].title, GUI.skin.button) && i != on) Choose(row.key, row.options[i].value); x += wide + 4; }
+                y += 29;
+            }
+            return new Rect(body.x, y - 8, body.width, body.yMax - y + 8);
+        }
 
         void DrawSearch(Rect body, Row row)
         {
