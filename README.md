@@ -2,12 +2,30 @@
 
 # Kerbach Engineering
 
-Engines, cockpits, weapons and shape-it-yourself airframes from 1914 to the jet age, for **Kerbal Space Program 1.12.5**. Everything is made at real-world size, with real thrust, weight and fuel use.
+Design, build and fight with real military machines from 1914 to the early 1950s, in **Kerbal Space Program 1.12.5**. Everything is made at real-world size, with real thrust, weight and fuel use. Shooting works through BDArmory Plus.
 
-- **Engines** that look right bare or cowled
-- **Cockpits** with an interior to fly from, and engine cowls that bend to fit them
-- **Weapons** with historical rates of fire and muzzle velocities, for BDArmory Plus
-- **Procedural parts** for everything in between: fuselages, wings, control surfaces, cargo and bomb bays, landing gear
+**In development.** Aircraft are nearly complete and tanks have a first version. Ships, artillery, trucks and bases are still to come. There is no finished release yet, but you can [try it](#install).
+
+[How far it is](#how-far-it-is) · [The plan](#the-plan) · [All parts](#all-parts) · [Install](#install)
+
+## Design your own
+
+Real machines are the presets. Start from one and change what you like, or start from nothing. The drawing and the figures follow every choice.
+
+| Engines | Guns and turrets | Tanks |
+| :---: | :---: | :---: |
+| ![Engine designer: a V12 cut open, with supercharger and turbo](docs/showcase/designer-engine.jpg) | ![Gun designer: three .50 caliber guns in one part](docs/showcase/designer-gun.jpg) | ![Tank designer: a Sherman with crew, engine and ammunition](docs/showcase/designer-tank.jpg) |
+| Radial and V engines, with cowling, radiator, supercharger and propeller | 7.5 to 120 mm, alone or several in one part, fixed or in a turret with its gunner | Hull, turret, tracks, crew and engine, with its own armor on every side |
+
+![Three tanks with riveted, cast and welded armor](docs/showcase/tanks.jpg)
+
+Tanks come with five complete presets and 28 real turrets. Riveted, cast and welded armor each look different.
+
+## In the game
+
+![Six pictures from KSP: a Spitfire taking off, a Zero's instrument panel, a Spitfire on floats, a Panther, a kerbal at a gun and a radar](docs/showcase/in-game.jpg)
+
+*Pictures from KSP, taken during automatic test runs: a Spitfire taking off, the working dials of a Zero, a floatplane, a designed Panther, a gunner and an SCR-584 radar.*
 
 ## Build the whole aircraft
 
@@ -19,9 +37,10 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 
 *In bare metal: the procedural parts.*
 
-- **Fuselage**: draw each end's outline yourself, add cuts along the way, or let it match the part it is attached to. Solid, hollow or a fuel tank.
+- **Fuselage**: draw each end's outline yourself, or let it match the part it is attached to. Add windows, gun bubbles and turret spots. Solid, hollow or a fuel tank.
 - **Wing**: outline, sweep, bends, twist and airfoil, with ready-made airfoils, any NACA number or your own `.dat` file. Also makes tailplanes and fins.
 - **Control surfaces**: snap into the wing's trailing edge and resize along with it.
+- **Floats and boat hulls**: up to 30 m long, with water physics of their own.
 
 ![Bomb bay, cargo bay and rear cargo ramp with their doors open](docs/showcase/procedural-bays.jpg)
 
@@ -30,6 +49,8 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | Landing gear, from a Camel's axle to a Tu-95's truck | Skins for every shape |
 | :---: | :---: |
 | ![Six procedural landing gears](docs/showcase/procedural-gear.jpg) | ![Six skins on a procedural fuselage](docs/showcase/procedural-skins.jpg) |
+| **Camouflage that doesn't repeat** | **Hit marks that show what the shell did** |
+| ![Camouflage running over the joints of a fuselage and its tail](docs/showcase/camouflage.jpg) | ![Holes, dents, scrapes and soot on a tank's front](docs/showcase/hit-marks.jpg) |
 
 ## A look at the parts
 
@@ -41,7 +62,40 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | **Guns and turrets** | **Bombs, rockets and torpedoes** |
 | ![Tank guns, aircraft cannon, turrets and flexible mounts](docs/showcase/guns.jpg) | ![Bombs, torpedo, guided bomb and rockets](docs/showcase/stores.jpg) |
 
-*Renders of the mod's own models and textures, not screenshots from the game.*
+*Renders of the mod's own models and textures, not screenshots from the game. The pictures of the building parts, tanks, camouflage and hit marks above are renders too.*
+
+## How far it is
+
+| | What | State |
+| :---: | --- | --- |
+| ✅ | Ready-made engines, cockpits, guns, turrets and bombs | Work in KSP |
+| ✅ | Procedural fuselages, wings, control surfaces, bays and landing gear | Work in KSP |
+| ✅ | Engine designer and gun designer | Work in KSP. Jets can't be designed yet |
+| 🧪 | Tank designer | First version. Drives, aims and fires in KSP; the newest turrets and paints have not been checked there yet |
+| 🧪 | Floats and boat hulls | Passed one automatic test: floating, steering, takeoff and landing |
+| 🧪 | Guided bombs, early anti-aircraft missiles and radars | Hit their targets in automatic tests, from a few distances only |
+| 🧪 | Hit marks and the new camouflage | Seen working in test runs, not yet in long battles |
+| 🧪 | Torpedoes | Built; a full run under water has not been tested |
+| 📋 | Ships, submarines, artillery, wheeled vehicles and bases | Planned, not started |
+
+## The plan
+
+The goal is one battle with aircraft, tanks, guns, ships and bases, all designed by the player, at a playable speed.
+
+```mermaid
+flowchart LR
+  A["<b>1. Foundations</b><br/>Fix what is broken,<br/>six small trials in KSP"]
+  B["<b>2. Land</b><br/>Tanks, gun positions,<br/>artillery, vehicles"]
+  C["<b>3. Sea</b><br/>Carriers first, then<br/>warships, submarines"]
+  D["<b>4. Air and guided</b><br/>Carrier equipment,<br/>jet designer, missiles"]
+  E["<b>5. Bases</b><br/>Airfield, fort,<br/>naval base"]
+  F["<b>6. Mixed battle</b><br/>Everything together,<br/>then a release"]
+  A --> B & C & D & E --> F
+```
+
+**This is a draft.** The stages and their order are still open and can change. Stages 2 to 5 would run side by side. Only this is decided: carriers come first, ships go up to super battleships and early supercarriers, and they must sink realistically. The details are in [the full draft](docs/PLAN.md).
+
+The parts are also made to fit **Kerbals of Iron**, a strategy mod in early development, where research unlocks the options in the designer windows.
 
 ## All parts
 
@@ -466,13 +520,14 @@ Each engine has bare and cowled looks on one part. The propeller engines come wi
 
 ## Install
 
-Copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.
+On this page press the green **Code** button, then **Download ZIP** (about 1.2 GB). Unpack it, copy `GameData/KerbachEngineering` into the `GameData` folder of your KSP install, then restart KSP.
 
 | Mod | What it is for |
 | --- | --- |
-| BDArmory Plus and Module Manager | Guns, turrets, bombs, rockets, torpedoes, guided weapons and radars |
+| BDArmory Plus and Module Manager | Guns, turrets, tanks, bombs, rockets, torpedoes, guided weapons and radars |
+| Harmony | Tanks and hit marks |
 | Textures Unlimited and Module Manager | Skins and recoloring |
-| Ferram Aerospace | Optional, supported by the procedural parts |
+| Ferram Aerospace | Optional. The procedural parts support it, but the test runs are made without it |
 
 ## Find the parts
 
@@ -483,7 +538,7 @@ In the editor, open the advanced part list (arrow at the top left) and choose th
 - `GameData/`: the mod itself
 - `toolkit/`: the scripts that build the models, textures and sounds
 - `previews/`: pictures of each part
-- `docs/`: this page's pictures, research notes, the Kerbals of Iron parts plan and drawing requests
+- `docs/`: the draft plan, this page's pictures, research notes and a [primer](docs/PRIMER.md) for anyone who wants to work on the mod
 
 ## License
 - The mod (models, textures, sounds, configs and previews): [CC BY-NC-SA 4.0](LICENSE). Credit Kerbach-Kerman, no commercial use, and share changed versions under the same license.
