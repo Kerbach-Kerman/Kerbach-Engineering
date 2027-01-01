@@ -30,10 +30,10 @@ namespace KerbachEngineering
         public static readonly Choice[] Countries = {
             new Choice("ke_us", "USA"), new Choice("ke_uk", "Britain"), new Choice("ke_de", "Germany"), new Choice("ke_ussr", "USSR"), new Choice("ke_jp", "Japan"), new Choice("ke_it", "Italy"), new Choice("ke_fr", "France") };
 
-        const int Cockpits = 0, Propellers = 1, Jets = 2, Airframe = 3, Guns = 4, Turrets = 5, Tank = 6, Bombs = 7, Ammo = 8, Radars = 9, Artillery = 10, Flak = 11;
+        const int Cockpits = 0, Propellers = 1, Jets = 2, Airframe = 3, Guns = 4, Turrets = 5, Tank = 6, Bombs = 7, Ammo = 8, Radars = 9, Artillery = 10, Flak = 11, Ships = 12;
         // Bombs and rockets: torpedoes and missiles too. Short names, because the window's buttons are narrow.
         public static readonly string[] Types = {
-            "Cockpits", "Propeller engines", "Jets and rockets", "Airframe and gear", "Aircraft guns", "Turrets and mounts", "Tank guns", "Bombs and rockets", "Ammo", "Radars", "Artillery", "Anti-aircraft guns" };
+            "Cockpits", "Propeller engines", "Jets and rockets", "Airframe and gear", "Aircraft guns", "Turrets and mounts", "Tank guns", "Bombs and rockets", "Ammo", "Radars", "Artillery", "Anti-aircraft guns", "Ships" };
 
         /// <summary>The types that have any part at all. The others get no button, so a type can wait here for its first part.</summary>
         public static bool[] Used(IEnumerable<Entry> entries)
@@ -57,6 +57,7 @@ namespace KerbachEngineering
         static int Type(string name, HashSet<string> words)
         {
             if (words.Contains("ke_cockpit")) return Cockpits;
+            if (words.Contains("ke_ship")) return Ships;
             if (words.Contains("ke_engine")) return words.Contains("jet") || words.Contains("rocket") ? Jets : Propellers;
             if (words.Contains("ke_artillery")) return Artillery;       // these two stand beside ke_gun or ke_turret
             if (words.Contains("ke_antiair")) return Flak;

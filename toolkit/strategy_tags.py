@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine_choices
 ERAS = 'ww1 interwar ww2early ww2late postwar'.split()
 COUNTRIES = 'us uk de ussr jp it fr'.split()
-ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile radar tank'.split()
+ROLES = 'engine gun turret bomb rocket torpedo ammo cockpit missile radar tank ship'.split()
 
 # role: part name, era, country (two countries: uk+us)
 PARTS = {name: (era, country, role) for role, table in dict(
