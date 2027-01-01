@@ -182,7 +182,7 @@ namespace KerbachEngineering.Design
             t.Add(Say("She is always weighed with every aircraft aboard, fueled and armed: " + Many(r.planes) + " t. Folded wings count where the real ones had them. Used: " + Many(r.usedH) + " of " + Many(r.roomH) + " m² in the hangar, " + Many(r.usedD) + " of " + Many(r.roomD) + " on deck."));
 
             tab("craft", "Saved craft");
-            t.Add(new Row { key = "craftin", search = true, options = Hangared().Select(p => { var g = new PlaneFit { t = p, n = 1 }; d.Fits(r, g); return new Option(p.key, p.title, M(p.span) + " wide, " + M(p.len) + " long, " + M(p.high) + " high, " + N(p.t, "0.0") + " t" + (g.hangar != "" && g.deck != "" ? ". " + Big1(g.hangar) : g.fly != "" ? ". Can't take off: " + g.fly : "")); }).ToList() });
+            t.Add(new Row { key = "craftin", search = true, options = Hangared().Select(p => { var g = new PlaneFit { t = p, n = 1 }; d.Fits(r, g); return new Option(p.key, p.title, M(p.span) + " by " + M(p.len) + ", " + M(p.high) + " high, " + N(p.t, "0.0") + " t" + (g.hangar != "" && g.deck != "" ? ". Has no place aboard" : (g.hangar != "" ? ". Only on deck" : "") + (g.fly != "" ? ". Can't take off" : ""))); }).ToList() });
 
             tab("isl", "Island");
             t.Add(Pick("side", "Island", Pays("directs the flying, carries radar and turrets; the side is only looks", "width and room on deck"), O("star", "Starboard"), O("port", "Port"), O("none", "None, flush deck")));

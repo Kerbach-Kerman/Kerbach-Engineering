@@ -30,7 +30,7 @@ namespace KerbachEngineering.Design
 
         public static Sketch Draw(ShipDesign d, ShipFigures r, string open, IList<ShipHit> hits, ShipState a)
         {
-            var o = new Sketch { most = .05f }; o.side.title = "Side"; o.front.title = "Across"; var v = new Pen { view = o.side }; bool test = hits != null;
+            var o = new Sketch { most = .05f }; o.side.title = "Side"; o.front.title = "Cut"; var v = new Pen { view = o.side }; bool test = hits != null;
             double L = d.lwl / 2, T = r.T, fd = r.free, dc = -r.cut / 2, main = Math.Max(1.5, r.floor + .8), D = d.bow == "closed" ? fd - 1 : Math.Max(main, fd - d.lev * (d.hh + .9)), oa = Math.Max(d.lwl * 1.05, d.fl), F = r.fl / 2, w = d.fw / 2, b2 = d.bwl / 2;
             var M = new ShipDesign.Mount(d.bc > 0 ? d.bc : 203, d.bt); double q0 = M.ring / 6, pitch = 6 + 3 * M.ring; bool island = d.side != "none";
 
