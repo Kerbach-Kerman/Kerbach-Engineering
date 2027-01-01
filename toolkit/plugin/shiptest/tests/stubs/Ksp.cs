@@ -10,7 +10,7 @@ public struct Vector3d { public static Vector3d operator -(Vector3d a, Vector3d 
 public enum ModifierStagingSituation { CURRENT } public enum ModifierChangeWhen { FIXED, CONSTANTLY }
 public interface IPartMassModifier { float GetModuleMass(float defaultMass, ModifierStagingSituation sit); ModifierChangeWhen GetModuleMassChangeWhen(); }
 public interface IPartCostModifier { float GetModuleCost(float defaultCost, ModifierStagingSituation sit); ModifierChangeWhen GetModuleCostChangeWhen(); }
-public class PartModule : MonoBehaviour { public enum StartState { None } public Part part; public Vessel vessel { get { return null; } } public string moduleName; public BaseFieldList Fields; public virtual void OnSave(ConfigNode n) { } public virtual void OnLoad(ConfigNode n) { } public virtual void OnStart(StartState s) { } }
+public class PartModule : MonoBehaviour { public enum StartState { None } public Part part; public Vessel vessel { get { return null; } } public string moduleName; public BaseFieldList Fields; public void Load(ConfigNode n) { } public void Save(ConfigNode n) { } public virtual void OnSave(ConfigNode n) { } public virtual void OnLoad(ConfigNode n) { } public virtual void OnStart(StartState s) { } }
 public class PartModuleList : List<PartModule> { } public class BaseField { public bool guiActive; } public class BaseFieldList { public object GetValue(string n) { return null; } public BaseField this[string n] { get { return null; } } }
 public class AvailablePart { public string name, title; public Part partPrefab; }
 public class PartResource { public string resourceName; public double amount, maxAmount; } public class PartResourceList : List<PartResource> { }
