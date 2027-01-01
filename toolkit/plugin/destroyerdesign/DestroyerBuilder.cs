@@ -24,7 +24,7 @@ namespace KerbachEngineering.Design
         float Deck(float z) { return F(p.Deck(z)); }
         ShipModel All()
         {
-            m.form = f = Form(d, r); L = f.L; B = f.B; lines = new HullForm(L, B, f.T, f.cb, F(p.Deck(L / 2)), End(d), d.bow == "plumb" ? .008f : d.bow == "clipper" ? .052f : .036f, d.bow == "clipper" ? 1.35f : d.bow == "plumb" ? 1 : 1.12f, d.bow == "clipper" ? 1.25f : d.bow == "plumb" ? .35f : .8f); m.deck = F(d.hgt);
+            m.form = f = Form(d, r); L = f.L; B = f.B; lines = new HullForm(L, B, f.T, f.cb, F(p.Deck(L / 2)), End(d), d.bow == "plumb" ? .008f : d.bow == "clipper" ? .052f : .036f, d.bow == "clipper" ? 1.35f : d.bow == "plumb" ? 1 : 1.12f, d.bow == "clipper" ? 1.25f : d.bow == "plumb" ? .35f : .8f, d.stern == "round" ? .03f : 0); m.deck = F(d.hgt);
             Hull(); Forward(); Bridge(); foreach (DeckItem h in p.Houses) House(h); foreach (DeckItem g in p.Funnels) Funnel(g); foreach (DeckItem g in p.Guns) Gun(g); foreach (DeckItem t in p.Tubes) Tubes(t); foreach (DeckItem a in p.items.Where(i => i.kind == "mb" || i.kind == "lb")) Small(a);
             Masts(); Boats(); Charges(); Quarterdeck(); Gear(); Solids(); return Done();
         }
@@ -34,7 +34,7 @@ namespace KerbachEngineering.Design
         Vector3[] edge;                                                            // the deck's starboard edge from stern to bow, twice at the break
         void Hull()
         {
-            float[] all = HullForm.Stations(52); float cut = (float)p.step, vb = cut > L ? 2 : cut / lines.End(f.T + 2, cut > 0); var rim = new List<Vector3>(); float band = .55f;
+            float[] all = HullForm.Stations(52); if (d.stern == "round") all = all.Concat(new[] { -.9985f, -.994f, -.987f, -.979f, -.97f }).OrderBy(x => x).ToArray(); float cut = (float)p.step, vb = cut > L ? 2 : cut / lines.End(f.T + 2, cut > 0); var rim = new List<Vector3>(); float band = .55f;
             for (int part = 0; part < 2; part++)
             {
                 if (part == 1 && vb > 1) break; List<float> v = part == 0 ? all.Where(x => x < vb - .012f).ToList() : all.Where(x => x > vb + .012f).ToList(); if (vb < 1) { if (part == 0) v.Add(vb); else v.Insert(0, vb); }

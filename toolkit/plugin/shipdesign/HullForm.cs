@@ -13,13 +13,13 @@ namespace KerbachEngineering.Design
         float low, mid, flat = .72f;                            // fullness of the keel and of the water line; share of the beam that is flat bottom amidships
         /// <summary>Width of the stern's flat end at the water line and above, as a share of the beam. 0: the stern ends in a point, as on the carriers.</summary>
         public readonly float stern;
-        /// <summary>The bow over the water: how far its top reaches ahead, as a share of half the length; curve: 1 a straight stem, more: upright at the water and ever further ahead, a clipper's; flare: how much fuller it gets upwards. The water line stays as it is.</summary>
-        readonly float rake, curve, flare; const float Fore = .88f, Aft = 1.16f;                   // the bow is finer than the stern
+        /// <summary>The bow over the water: how far its top reaches ahead, as a share of half the length; curve: 1 a straight stem, more: upright at the water and ever further ahead, a clipper's; flare: how much fuller it gets upwards. The water line stays as it is. round: over this share of half the length the stern's end is rounded, for a drawing.</summary>
+        readonly float rake, curve, flare, round; const float Fore = .88f, Aft = 1.16f;                   // the bow is finer than the stern
 
         public HullForm(ShipDesign d, ShipFigures r) : this((float)d.lwl, (float)d.bwl, (float)r.T, (float)d.cb, (float)(r.T + Math.Max(1.5, r.floor))) { }
-        public HullForm(float length, float beam, float draft, float cb, float top, float stern = 0, float rake = .05f, float curve = 1, float flare = .55f)
+        public HullForm(float length, float beam, float draft, float cb, float top, float stern = 0, float rake = .05f, float curve = 1, float flare = .55f, float round = 0)
         {
-            this.stern = stern; this.rake = rake; this.curve = curve; this.flare = flare; L = length; B = beam; T = draft; this.cb = cb; this.top = Mathf.Max(top, draft + .5f);
+            this.stern = stern; this.round = round; this.rake = rake; this.curve = curve; this.flare = flare; L = length; B = beam; T = draft; this.cb = cb; this.top = Mathf.Max(top, draft + .5f);
             // the metacentre lies where the rules put it (.53 x draft + .052 x beam^2 / (draft x block coefficient) over the keel); the water line is made full enough for that, the keel for the weight
             float rule = .53f * T + .052f * B * B / (T * cb); mid = Half(1.3f, 14, n => { mid = n; Carry(); return Metacentre() < rule; }); Carry();
             // no such shape (a very broad, fine hull): the weight counts, and she is a little less steady than the rules say
@@ -58,6 +58,7 @@ namespace KerbachEngineering.Design
         public float Half(float y, float h)
         {
             if (h < 0 || h > top + .001f) return 0; bool ahead = y > 0; float v = Mathf.Abs(y) / End(h, ahead);
+            if (round > 0 && !ahead && v > 1 - round + 1e-5f && v <= 1) { float u = Mathf.Clamp01((v - 1 + round) / round); return Half(-(.9999f - round) * End(h, false), h) * Mathf.Sqrt(Mathf.Max(0, 1 - u * u)); }
             return v > 1 || (v == 1 && (ahead || stern == 0)) ? 0 : B / 2 * Bilge(h) * (1 - (ahead ? 1 : 1 - Flat(h)) * Mathf.Pow(v, Full(h) * (ahead ? Fore : Aft)));
         }
         /// <summary>m2 of the water line at this height.</summary>
@@ -70,6 +71,6 @@ namespace KerbachEngineering.Design
         }
         /// <summary>Stations from stern (-1) to bow (1), closer together at the ends.</summary>
         public static float[] Stations(int n) { var v = new float[n + 1]; for (int i = 0; i <= n; i++) { float u = 2f * i / n - 1; v[i] = .45f * u + .55f * Mathf.Sin(u * Mathf.PI / 2); } v[0] = -1; v[n] = 1; return v; }
-        public Vector3 On(float v, float h, int side) { float e = End(h, v > 0), y = v * e; return new Vector3(side * (Mathf.Abs(v) > .9999f ? v < 0 ? B / 2 * Bilge(h) * Flat(h) : 0 : Half(y, h)), h, y); }
+        public Vector3 On(float v, float h, int side) { float e = End(h, v > 0), y = v * e; return new Vector3(side * (Mathf.Abs(v) > .9999f ? v < 0 && round == 0 ? B / 2 * Bilge(h) * Flat(h) : 0 : Half(y, h)), h, y); }
     }
 }
