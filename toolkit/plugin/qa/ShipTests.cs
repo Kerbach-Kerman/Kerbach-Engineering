@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEngine;
 
 namespace KerbachQA
@@ -501,12 +502,18 @@ namespace KerbachQA
                 }
                 PartModule warhead = bomb == null ? null : Reach.Module(bomb, "BDExplosivePart");
                 if (warhead == null) { result.Fail(what + ": test: no such bomb, or one without BDExplosivePart"); continue; }
+                // 2026-12-31: bombs made by BDArmory's own spawner burst with 1 kg (its default) instead of the part's charge; cause not known. Said here, then set right, because this test is about the ship.
+                float charge = Number(warhead, "tntMass"), full = Number(Reach.Module(Named(b[0]).partPrefab, "BDExplosivePart"), "tntMass"); result.Notes.Add(string.Format("{0}: charge {1:0.#} kg, {2:0.#} at the start, the part's own {3:0.#}", what, charge, Number(warhead, "startuptntMass"), full));
+                if (full > 1) Reach.Set(warhead, "tntMass", full);
                 if (high < 2)
                 {
                     Reach.Set(warhead, "Armed", true); string set = new[] { "DetonateIfPossible", "Detonate", "DetonateEvent" }.FirstOrDefault(n => warhead.GetType().GetMethod(n, Type.EmptyTypes) != null);
                     if (set == null) { result.Fail(what + ": test: BDExplosivePart has none of the methods this test knows"); yield break; } Reach.Call(warhead, set);
                 }
-                else { PartModule launcher = Reach.Module(bomb, "MissileLauncher"); if (launcher == null) { result.Fail(what + ": test: no MissileLauncher"); continue; } Reach.Call(launcher, "FireMissile"); }
+                else { PartModule launcher = Reach.Module(bomb, "MissileLauncher"); if (launcher == null) { result.Fail(what + ": test: no MissileLauncher"); continue; } 
+                    // without a weapon manager BDArmory gives the bomb no team, and its warhead then fails on the team's name instead of bursting (read in its code)
+                    PropertyInfo team = launcher.GetType().GetProperty("Team"); if (team != null) team.SetValue(launcher, Reach.CallStatic(team.PropertyType, "Get", "Neutral"), null);
+                    Reach.Call(launcher, "FireMissile"); }
                 for (float from = Time.time; Time.time - from < (high < 2 ? 4 : 12);) { alive(); if (Lost(v, what, result)) yield break; yield return new WaitForFixedUpdate(); }
                 if (bursts.Count == before) { result.Fail(what + ": no bomb burst on her; BDArmory reported " + (strikes.Count - struck) + " explosions" + (bomb == null ? "" : ", the bomb is still there")); continue; }
                 for (int i = before; i < bursts.Count; i++) { object s = bursts[i]; result.Notes.Add(string.Format("{0}: {1}, {2}, known by {3}; {4:0} kg with {5:0} kg TNT, bursts in the {6} {7:0} m ahead, takes {8:0} hit points, fire {9:0.00}", what, Reach.Get(s, "Name"), Reach.Get(s, "Kind"), Reach.Get(s, "From"), Number(s, "Kilograms"), Number(s, "Tnt"), Reach.Get(s, "Where"), Number(s, "Along"), Number(s, "HitPoints"), Number(s, "Fire"))); }
