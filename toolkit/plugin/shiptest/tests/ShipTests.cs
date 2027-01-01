@@ -136,6 +136,12 @@ public static class ShipTests
                 f = Form(out keel); Check(Mathf.Abs(f.Away(new Vector3(-8, 30, -22.2f), 21.6f) - .6f) < .01f && f.Away(new Vector3(0, 0, -18), 21.6f) == 0 && f.Away(new Vector3(30, 0, -22), 21.6f) > 14 && Mathf.Abs(f.Away(new Vector3(0, 0, -61.6f), 21.6f) - 40) < .01f, "a bomb on the flight deck or in the hangar counts as a hit, one in the sea beside her does not");
                 var doomed = new Blaze { left = 900, fire = 1 }; float lasts = 0; while (!doomed.BurntOut && lasts < 600) { doomed.Step(.1f, 0); lasts += .1f; } Check(doomed.BurntOut && doomed.left == 0 && lasts > 3 && lasts < 20, "with 900 hit points and a full fire she is burnt out after " + lasts.ToString("0") + " minutes, and never below nothing");
                 break;
+            case "lashed":
+                // 2.7 t on a deck that leans 13 degrees, in a turn and in the wind; its tires give way like KSP's did, .1 m/s under a steady pull of .3 m/s2. Loose, then lashed, then a push that must part the lashings
+                Func<float, bool, float, Vector3> parked = (pull, lash, time) => { Vector3 x = Vector3.zero, u = Vector3.zero; for (float n = 0; n < time; n += .02f) { Vector3 push = new Vector3(pull, -.15f, 0) - u * 3 + (lash && !Lashing.Parted(x) ? Lashing.Pull(x, u) : Vector3.zero); u += push * .02f; x += u * .02f; } return x; };
+                float slope = 9.81f * Mathf.Sin(13 * Mathf.Deg2Rad) + .6f; Vector3 loose = parked(.3f, false, 300), tied = parked(slope, true, 300), torn = parked(8, true, 10);
+                Check(loose.magnitude > 20 && tied.magnitude < .05f && torn.magnitude > 1, string.Format("a parked aircraft creeps {0:0} m in 5 minutes when loose; lashed it moves {1:0.0} cm, leaning 13 degrees in a turn; pushed with 8 m/s2 it tears loose", loose.magnitude, tied.magnitude * 100));
+                break;
             case "stow":
                 // a tail-wheel aircraft that stands across the deck of a leaning ship, nose up 11 degrees: written down, read back in a country that writes 1,5, and put elsewhere, nose ahead
                 float up11 = 11 * Mathf.Deg2Rad, way = 70 * Mathf.Deg2Rad; var ahead0 = new Vector3(Mathf.Sin(way) * Mathf.Cos(up11), Mathf.Cos(way) * Mathf.Cos(up11), -Mathf.Sin(up11)); var roof0 = new Vector3(Mathf.Sin(way) * Mathf.Sin(up11), Mathf.Cos(way) * Mathf.Sin(up11), Mathf.Cos(up11));

@@ -53,12 +53,19 @@ namespace KerbachShipTest
         {
             float kilograms = 0, pierces = 0;
             if (info != null) { if (info.partPrefab != null) kilograms = info.partPrefab.mass * 1000; if (info.partConfig != null && info.partConfig.HasValue("kerbachPierces")) float.TryParse(info.partConfig.GetValue("kerbachPierces"), NumberStyles.Float, CultureInfo.InvariantCulture, out pierces); }
-            BombKind kind = Bomb.Kind(pierces, tnt, kilograms);
+            float own = Charge(info); BombKind kind = Bomb.Kind(pierces, own > 0 ? own : tnt, kilograms);
             BombHit h = Bomb.Strike(kind, pierces, tnt, flightDeck, hangarDeck, armorDeck, (y > hangarFrom && y < hangarTo), (y > enginesFrom && y < enginesTo), Mathf.Abs(y) < ship.length * .3f, parked, closed);
             blaze.Hit(h); Keep();
             var b = new Burst { Name = info == null ? "unknown" : info.title, Kind = kind == BombKind.ArmorPiercing ? "armor-piercing" : "high-explosive", Where = h.where, From = from, Tnt = tnt, Kilograms = kilograms, Along = y, HitPoints = h.hitPoints, Fire = h.fire };
             if (Bursts.Count < 500) Bursts.Add(b);
             Debug.Log(string.Format("[KerbachShipTest] {0} ({1}, known by {2}, {3:0} kg with {4:0} kg TNT) bursts in the {5} {6:0} m ahead: {7:0} hit points, fire {8:0.00}", b.Name, b.Kind, from, kilograms, tnt, b.Where, y, b.HitPoints, b.Fire));
+        }
+        /// <summary>kg of TNT in the bomb's own .cfg, 0 if unknown. What kind it is must not depend on the blast BDArmory reports: a 500 kg bomb that burst with 1 kg was taken for armor-piercing.</summary>
+        static float Charge(AvailablePart info)
+        {
+            if (info == null || info.partPrefab == null) return 0;
+            foreach (PartModule m in info.partPrefab.Modules) if (m.moduleName == "BDExplosivePart") { object tnt = m.Fields.GetValue("tntMass"); if (tnt is float) return (float)tnt; }
+            return 0;
         }
         public void Torpedoed(float tnt) { blaze.Hit(1500 * Bomb.Size(tnt, 300)); Keep(); }
     }

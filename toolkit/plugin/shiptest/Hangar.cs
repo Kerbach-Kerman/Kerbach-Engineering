@@ -60,19 +60,17 @@ namespace KerbachShipTest
         [KSPEvent(guiActive = true, guiName = "Take the nearest aircraft on deck below")]
         public void TakeEvent()
         {
-            Vessel v = FlightGlobals.Vessels.Where(x => x != null && x != vessel && x.loaded && !x.packed && OnDeck(x)).OrderBy(x => (x.CoM - ship.HullFrame.position).magnitude).FirstOrDefault();
+            Vessel v = FlightGlobals.Vessels.Where(x => x != null && x != vessel && x.loaded && !x.packed && ship.OnDeck(x)).OrderBy(x => (x.CoM - ship.HullFrame.position).magnitude).FirstOrDefault();
             if (v == null) Problem = "no aircraft stands on deck"; else Take(v);
             if (Problem != "") ScreenMessages.PostScreenMessage("Can't take it below: " + Problem, 5, ScreenMessageStyle.UPPER_CENTER);
         }
-
-        bool OnDeck(Vessel v) { Vector3 p = ship.HullFrame.InverseTransformPoint(v.CoM); return Mathf.Abs(p.x) < 20 && Mathf.Abs(p.y) < ship.length / 2 + 6 && -p.z > ship.deck && -p.z < ship.deck + 10; }
 
         /// <summary>Writes the craft down and takes it out of the world. False: nothing was changed, and Problem says why.</summary>
         public bool Take(Vessel v)
         {
             Problem = ""; Transform f = ship.HullFrame;
             if (Busy) Problem = "the lift is busy";
-            else if (v == null || !v.loaded || v.packed || !OnDeck(v)) Problem = "it is not on deck";
+            else if (v == null || !v.loaded || v.packed || !ship.OnDeck(v)) Problem = "it is not on deck";
             else if ((v.rootPart.rb.velocity - part.rb.GetPointVelocity(v.CoM)).magnitude > .5f) Problem = "it is still moving";
             if (Problem != "") return false;
             var s = new Stowed { name = v.vesselName, tons = v.GetTotalMass(), crew = string.Join(",", v.GetVesselCrew().Select(c => c.name).ToArray()) };
