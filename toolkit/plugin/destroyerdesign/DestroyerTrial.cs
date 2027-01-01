@@ -12,13 +12,13 @@ namespace KerbachEngineering.Design
     public class DestroyerHit { public double at; public int side = 1; public string kind = "torpedo"; }
     /// <summary>The ship at one moment. fill: of her rooms from the stern, 0 to 1, for the drawing.</summary>
     public class DestroyerState { public double minute, water, list, trim, sink, edge, power, hp, fire, kn; public float[] fill; }
-    public class DestroyerLesson { public string key, value, text; public double at, water; }
+    public class DestroyerLesson { public string key, value, text; public double at, water; public bool broke; }
 
     public class DestroyerTrial
     {
         public readonly List<DestroyerState> states = new List<DestroyerState>(); public readonly List<string> told = new List<string>();
         /// <summary>Minute of her loss, 0: she lives. how: "sinks", "capsizes" or "burns out".</summary>
-        public double lost; public string how = "";
+        public double lost; public string how = ""; public bool broke;
         public const double Hours = 4;
 
         // ---- shared with the ship in the game (../destroyerpart/DestroyerBody.cs)
@@ -32,6 +32,10 @@ namespace KerbachEngineering.Design
             return new Flooding(form, d.bulk + 1, .9f, false, (form.T + form.top) / 2, leak, leak * 2, aft, fore, d.units > 0 ? 2 : 1) { ship = (float)r.t, pumps = new[] { .03f, .08f, .16f }[d.pump], through = .6f, stopping = new[] { 0, 6000, 3600, 2400 }[d.skill] / ease };
         }
         public static Blaze Fire(DestroyerDesign d, DestroyerFigures r) { return new Blaze { full = (float)r.hp, left = (float)r.hp, pumps = new[] { .5f, 1, 1.5f }[d.pump], fight = .046f * (float)r.eff, feed = .026f + (d.tm > 0 ? .004f : 0) + (d.rl > 0 ? .004f : 0) }; }
+        /// <summary>A charge under her middle bends her like a beam. Once the charges there are more than her hull holds (a small ship's with one torpedo), her back breaks: in the game and here every room near it is open and the bulkheads give way. ESTIMATE</summary>
+        public static bool Breaks(DestroyerFigures r, double tntThere) { return tntThere > r.holds; }
+        public static void Break(Flooding q, HullForm f, float y) { q.ship = f.L * f.B * f.T * .5f * .22f; foreach (int s in new[] { 0, 1 }) q.Hit(s > 0, y, f.top * .5f, f.L * .1f, f.top, 1); foreach (Room o in q.Rooms) if (Mathf.Abs((o.low.y + o.high.y) / 2 - y) < f.L * .22f) o.leak += .4f; }
+        public const float Blow = 600;                                       // hit points that a torpedo of 300 kg costs her
         /// <summary>A hole is wider in light plates and smaller in strong ones.</summary>
         public static float Torn(DestroyerDesign d) { return new[] { 1.12f, 1, .9f }[d.hul]; }
         public static float Plates(DestroyerDesign d) { return Mathf.Clamp01((float)d.spl / 25); }
@@ -43,11 +47,11 @@ namespace KerbachEngineering.Design
 
         public DestroyerTrial(DestroyerDesign d, DestroyerFigures r, IList<DestroyerHit> hits, bool brief = false)
         {
-            HullForm f = new HullForm((float)d.lwl, (float)d.bwl, (float)r.T, (float)d.cb, (float)d.hgt, DestroyerBuilder.End(d)); Flooding q = Rooms(d, r, f); Blaze b = Fire(d, r); double L = d.lwl, B = d.bwl, share = 1; int units = d.units > 0 ? 2 : 1, screws = d.shafts; float aft, fore; Engines(d, r, out aft, out fore);
+            HullForm f = new HullForm((float)d.lwl, (float)d.bwl, (float)r.T, (float)d.cb, (float)d.hgt, DestroyerBuilder.End(d)); Flooding q = Rooms(d, r, f); Blaze b = Fire(d, r); double L = d.lwl, B = d.bwl, share = 1, there = 0; int units = d.units > 0 ? 2 : 1, screws = d.shafts; float aft, fore; Engines(d, r, out aft, out fore);
             foreach (DestroyerHit h in hits)
             {
                 float y = (float)(h.at * L / 2), tnt = Tnt(h.kind); if (h.kind == "bomb") { BombHit s = Bombed(d, r, BombKind.HighExplosive, 0, tnt, y); b.Hit(s); if (s.where == "machinery") { share = Math.Max(0, share - 1.0 / units); told.Add("The bomb bursts in the machinery." + (units > 1 ? " The other unit keeps running." : " All power is gone, for the pumps too.")); } else told.Add("The bomb bursts in the " + (y > fore ? "forward" : "after") + " rooms."); continue; }
-                float wide, tall; int inward; Hole.Size(tnt, true, out wide, out tall, out inward); q.Hit(h.side > 0, y, f.T * .5f, wide * Torn(d), tall * Torn(d), inward); b.Hit(1500 * Bomb.Size(tnt, 300)); if (h.at < -.75 && screws > 0) screws--;
+                float wide, tall; int inward; Hole.Size(tnt, true, out wide, out tall, out inward); q.Hit(h.side > 0, y, f.T * .5f, wide * Torn(d), tall * Torn(d), inward); b.Hit(Blow * Bomb.Size(tnt, 300)); if (Math.Abs(h.at) < .4 && !broke && Breaks(r, there += tnt)) { broke = true; Break(q, f, y); told.Add("Her back is broken."); } if (h.at < -.75 && screws > 0) screws--;
             }
             float second = 0, end = (float)Hours * 3600; double list = 0, trim = 0, sink = 0, next = 0; float pumps = q.pumps; while (true)
             {
@@ -62,7 +66,7 @@ namespace KerbachEngineering.Design
                 list += (side * hi - list) * .5; double lever = Math.Atan(m.y / (1.025 * .040 * L * L * L * B)) * 180 / Math.PI; trim += (lever - trim) * .6;
             }
         }
-        void Lose(float second, string how) { lost = Math.Max(.2, second / 60); this.how = how; }
+        void Lose(float second, string how) { lost = Math.Max(.2, second / 60); this.how = broke && how != "burns out" ? "breaks in two and sinks" : how; }
         void Note(DestroyerDesign d, DestroyerFigures r, Flooding q, Blaze b, float second, double w, double list, double trim, double sink, double share, int screws)
         {
             double power = Math.Min(q.Power, share), p = power * screws / d.shafts; var fill = new float[d.bulk + 1]; var all = new float[d.bulk + 1]; foreach (Room o in q.Rooms) { fill[o.bay] += o.water; all[o.bay] += o.volume; } for (int i = 0; i < fill.Length; i++) fill[i] /= Mathf.Max(.01f, all[i]);

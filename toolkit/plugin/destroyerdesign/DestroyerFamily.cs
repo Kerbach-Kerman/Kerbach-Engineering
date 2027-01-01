@@ -52,7 +52,7 @@ namespace KerbachEngineering.Design
         {
             DestroyerDesign d = D(design); switch (key)
             {
-                case "preset": return d.ToString(); case "gun": return Near(Guns, d.mc).ToString(Plain); case "weapon": return kind; case "minute": return (at / end * 1000).ToString("0", Plain); case "hit": case "lesson": case "time": return "";
+                case "preset": return d.ToString(); case "gun": return Near(Guns, d.mc).ToString(Plain); case "hitby": return kind; case "minute": return (at / end * 1000).ToString("0", Plain); case "hit": case "lesson": case "time": return "";
                 case "like": for (int i = 0; i < DestroyerDesign.Ships.Length; i++) { DestroyerDesign s = DestroyerDesign.Parse(Real[i]); if (Armed.All(k => s.Get(k) == d.Get(k))) return i.ToString(Plain); } return "-1";
             }
             return d.Get(key);
@@ -61,7 +61,7 @@ namespace KerbachEngineering.Design
         {
             switch (key)
             {
-                case "preset": Mend(); return DestroyerDesign.Parse(value).ToString(); case "weapon": if (kind != value) { kind = value; seen++; } return design; case "hit": Struck(value); return design;
+                case "preset": Mend(); return DestroyerDesign.Parse(value).ToString(); case "hitby": if (kind != value) { kind = value; seen++; } return design; case "hit": Struck(value); return design;
                 case "time": if (value == "play") { if (at >= end) at = 0; Run(true); } else Run(false); seen++; return design; case "minute": Run(false); at = Num(value) / 1000 * end; seen++; return design;
                 case "lesson": int cut = value.IndexOf(':'); if (cut < 0) return design; at = 0; Run(true); return Set(design, value.Substring(0, cut), value.Substring(cut + 1));
             }
@@ -120,7 +120,7 @@ namespace KerbachEngineering.Design
             t.Add(Slide("cb", "Fullness", .46, .66, .005, B(N(d.cb * 100, "0.0") + " %") + " of a box", Pays("carries more for her draft", "speed")));
             t.Add(Pick("deck", "Deck", Pays("forecastle: a dry bow, rooms for the crew", "forecastle: weight high up"), O("flush", "Flush"), O("fore", "Short forecastle"), O("long", "Long forecastle")));
             if (d.deck != "flush") t.Add(d.deck == "fore" ? Slide("fcl", "Forecastle", .22, .46, .01, B(N(d.fcl * d.lwl, "0") + " m") + " long", null) : Slide("fcl", "Forecastle", .48, .8, .01, B(N(d.fcl * d.lwl, "0") + " m") + " long", null));
-            t.Add(Pick("stern", "Stern", "Only looks", O("round", "Narrow"), O("flat", "Broad and flat"))); t.Add(Pick("hul", "Plating", Pays("strong: more hit points, smaller holes", "strong: weight"), O(0, "Light, welded"), O(1, "Usual"), O(2, "Strong")));
+            t.Add(Pick("stern", "Stern", "Only looks", O("round", "Narrow"), O("flat", "Broad and flat"))); t.Add(Pick("bow", "Bow", "Only looks, as KSP has no waves", O("plumb", "Upright"), O("raked", "Raked"), O("clipper", "Clipper"))); t.Add(Pick("hul", "Plating", Pays("strong: her back breaks later, smaller holes", "strong: weight"), O(0, "Light, welded"), O(1, "Usual"), O(2, "Strong")));
             t.Add(Slide("ball", "Ballast", 0, 12, .5, d.ball > 0 ? B(N(d.ball) + " %") + " of her weight, " + Many(r.ballast) + " t" : "None", Pays("stability, without a wider hull", "weight, speed")));
             t.Add(new Row { title = "Draft", text = B(M(r.T)) + ". The deck is " + M(r.free) + " above the water", below = "Moves by itself with her weight and size" });
             t.Add(Say("What sits high and works against her stability: " + string.Join(" and ", r.worst.Select(w => w.Key).ToArray()) + ". With her oil burnt she is " + (r.gmLight < r.gm - .05 ? "less steady, as the oil lies low" : "about as steady") + ". At full speed and full rudder she leans " + N(r.lean, "0") + "°."));
@@ -157,14 +157,14 @@ namespace KerbachEngineering.Design
 
             tab("prot", "Protection");
             t.Add(Slide("bulk", "Bulkheads", 6, 20, 1, B(N(d.bulk)) + ", rooms " + N(d.lwl / (d.bulk + 1), "0.0") + " m long", Pays("a hole floods less of her", "a little weight"))); t.Add(Slide("spl", "Splinter plates", 0, 25, 1, d.spl < .5 ? "None" : B(N(d.spl, "0") + " mm") + ", " + N(r.plates, "0") + " t", Pays("bombs and shells hurt less, over the engines", "weight high up"))); t.Add(Pick("pump", "Pumps", Pays("throw water out, while she has power", "research"), O(0, "Few"), O(1, "Normal"), O(2, "Many"))); t.Add(Pick("skill", "Crew", Pays("stops leaks, loads faster", "cost"), O(1, "Green"), O(2, "Trained"), O(3, "Veteran")));
-            int n_ = open == "prot" ? Takes(design) : 0; t.Add(Say((open != "prot" ? "" : n_ == 0 ? "One torpedo sinks her, as it did most destroyers. " : "She lives through " + Count(n_, "torpedo").Replace("torpedos", "torpedoes") + " on one side. ") + "Nothing she could carry stops a torpedo: rooms, pumps and height over the water decide. Her crew of " + r.crew + " works at " + N(r.eff * 100, "0") + " %" + (r.ease < .85 ? ", as they live crowded." : ".")));
+            int n_ = open == "prot" ? Takes(design) : 0; t.Add(Say((open != "prot" ? "" : n_ == 0 ? "One torpedo sinks her, as it did most destroyers. " : "She lives through " + Count(n_, "torpedo").Replace("torpedos", "torpedoes") + " on one side. ") + "Nothing she could carry stops a torpedo: rooms, pumps and height over the water decide. Under her middle " + Many(r.holds) + " kg of explosive break her back. Her crew of " + r.crew + " works at " + N(r.eff * 100, "0") + " %" + (r.ease < .85 ? ", as they live crowded." : ".")));
 
             tab("dmg", "Test damage"); Damage(t, d, r); return tabs;
         }
 
         void Damage(List<Row> t, DestroyerDesign d, DestroyerFigures r)
         {
-            bool bomb = kind == "bomb"; t.Add(Pick("weapon", "Hit her with a", null, O("torpedo", "Torpedo, 300 kg"), O("large", "Torpedo, 490 kg"), O("bomb", "Bomb, 250 kg"))); t.Add(Pick("hit", "Where", null, bomb ? new[] { O("-.05;1", "Amidships"), O(".5;1", "Forward") } : new[] { O("next;-1", "To port"), O("next;1", "To starboard") })); if (hits.Count > 0) t.Last().options.Add(O("mend", "Mend her"));
+            bool bomb = kind == "bomb"; t.Add(Pick("hitby", "Hit her with a", null, O("torpedo", "Torpedo, 300 kg"), O("large", "Torpedo, 490 kg"), O("bomb", "Bomb, 250 kg"))); t.Add(Pick("hit", "Where", null, bomb ? new[] { O("-.05;1", "Amidships"), O(".5;1", "Forward") } : new[] { O("next;-1", "To port"), O("next;1", "To starboard") })); if (hits.Count > 0) t.Last().options.Add(O("mend", "Mend her"));
             if (hits.Count == 0) { t.Add(Say("Nothing has hit her yet. Click the drawing where the " + (bomb ? "bomb" : "torpedo") + " should strike. Water then runs from room to room, as it does in the game; the crew stops leaks and the pumps throw water out. You see whether she lives, and which choice decided it.")); return; }
             DestroyerState a = Now(d, r); bool gone = trial.lost > 0 && at >= trial.lost; DestroyerState z = trial.states.Last(); string word = trial.lost > 0 ? (gone ? "She " + trial.how + " after " + Span(trial.lost) + "." : trial.how == "burns out" ? "The fire is winning. She will be lost after " + Span(trial.lost) + "." : "Water is gaining. She will be lost after " + Span(trial.lost) + ".") : a.minute < 20 ? "Water is running in." : "She stays afloat, leaning " + N(Math.Abs(z.list), "0") + "°" + (z.kn < 1 ? ", but lies dead in the water." : " and making " + N(z.kn, "0") + " knots."); if (trial.lost == 0 && hits.All(h => h.kind == "bomb") && a.minute < 20) word = a.fire > .02 ? "She is on fire." : "She shrugs it off.";
             t.Add(Slide("minute", "Time", 0, 1000, 1, B(Span(at)), null)); t.Add(Pick("time", "", null, play ? O("stop", "Stop") : O("play", "Play again"))); t.Add(Say(word)); foreach (Curve c in curves) c.marks = trial.lost > 0 ? new[] { (float)(at / end), (float)(trial.lost / end) } : new[] { (float)(at / end) };
@@ -179,14 +179,14 @@ namespace KerbachEngineering.Design
         {
             D(design); DestroyerFigures r = ran; Func<string, double, string, int, int, Dial> dial = (title, v, unit, places, better) => new Dial(title, (float)v, unit, places) { better = better };
             return new List<Dial> { dial("Weight", r.t, " t", 0, -1), dial("Speed", r.kn, " kn", 1, 1), dial("Range", Math.Round(r.range / 50) * 50, " nm", 0, 1), dial("Turning circle", r.turn, " m", 0, -1), dial("Broadside", r.broad, " kg/min", 0, 1), dial("Torpedoes", last.tp == "side" ? r.tubes / 2 : r.tubes, "", 0, 1),
-                dial("Against aircraft", r.flak, " kg/min", 0, 1), dial("Sub sunk, per try", r.chance * 100, " %", 1, 1), dial("Hit points", r.hp, "", 0, 1), dial("Crew works at", r.eff * 100, " %", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
+                dial("Anti-aircraft", r.flak, " kg/min", 0, 1), dial("Submarine hit", r.chance * 100, " %", 1, 1), dial("Hit points", r.hp, "", 0, 1), dial("Crew works at", r.eff * 100, " %", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
         }
-        static readonly string[] Loads = { "Hull", "Plates", "Machinery", "Oil", "Guns", "Torpedoes", "Submarines", "Crew", "Ballast" }; static readonly int[] LoadColors = { 0xa9b5a0, 0xc9d0da, 0xa8533c, 0xd08a3a, 0xc9b84a, 0x6fa3b0, 0x7fae6a, 0x9a8fb0, 0x6b7fa0 };
+        static readonly string[] Loads = { "Hull", "Plates", "Machinery", "Oil", "Weapons", "Crew", "Ballast" }; static readonly int[] LoadColors = { 0xa9b5a0, 0xc9d0da, 0xa8533c, 0xd08a3a, 0xc9b84a, 0x9a8fb0, 0x6b7fa0 };
         public override List<RoomBar> Bars(string design)
         {
             DestroyerDesign d = D(design); DestroyerFigures r = ran; double can = 1.025 * d.lwl * d.bwl * d.cb * Math.Min(6, d.hgt - 1.6), least = Math.Min(r.gm, r.gmLight), spare = r.room - r.need; string steady = least < .45 ? "would roll over" : least < .7 ? "tender" : least < 1.6 ? "steady" : "stiff";
             return new List<RoomBar> {
-                new RoomBar { title = "Weight", room = can, uses = Loads, use = new[] { r.hull, r.plates, r.machinery, r.fuel, r.guns, r.torpedoes, r.antisub, r.people + r.sensors, r.ballast }, colors = LoadColors, form = "#,0", say = r.t > can ? "<color=#ff9955>" + Many(r.t - can) + " t too much</color>" : Many(can - r.t) + " t spare" },
+                new RoomBar { title = "Weight", room = can, uses = Loads, use = new[] { r.hull, r.plates, r.machinery, r.fuel, r.guns + r.torpedoes + r.antisub, r.people + r.sensors, r.ballast }, colors = LoadColors, form = "#,0", say = r.t > can ? "<color=#ff9955>" + Many(r.t - can) + " t too much</color>" : Many(can - r.t) + " t spare" },
                 new RoomBar { title = "Deck", room = Math.Max(1, r.room), uses = new[] { "Used" }, use = new[] { r.need }, colors = new[] { 0x6fb35a }, say = spare < 0 ? "<color=#ff9955>" + M(-spare) + " too short</color>" : M(spare) + " free" },
                 new RoomBar { title = "Steady", room = 1, uses = new[] { "", "", "" }, use = new[] { .18, .10, .72 }, colors = new[] { 0xa8533c, 0xc9a23c, 0x5f8f50 }, mark = Math.Max(0, Math.Min(1, least / 2.5)), say = steady + (least < .45 ? "" : ", leans " + N(r.lean, "0") + "°") } };
         }

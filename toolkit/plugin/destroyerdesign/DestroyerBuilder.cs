@@ -24,7 +24,7 @@ namespace KerbachEngineering.Design
         float Deck(float z) { return F(p.Deck(z)); }
         ShipModel All()
         {
-            m.form = f = Form(d, r); L = f.L; B = f.B; lines = new HullForm(L, B, f.T, f.cb, F(p.Deck(L / 2)), End(d)); m.deck = F(d.hgt);
+            m.form = f = Form(d, r); L = f.L; B = f.B; lines = new HullForm(L, B, f.T, f.cb, F(p.Deck(L / 2)), End(d), d.bow == "plumb" ? .008f : d.bow == "clipper" ? .052f : .036f, d.bow == "clipper" ? 1.35f : d.bow == "plumb" ? 1 : 1.12f, d.bow == "clipper" ? 1.25f : d.bow == "plumb" ? .35f : .8f); m.deck = F(d.hgt);
             Hull(); Forward(); Bridge(); foreach (DeckItem h in p.Houses) House(h); foreach (DeckItem g in p.Funnels) Funnel(g); foreach (DeckItem g in p.Guns) Gun(g); foreach (DeckItem t in p.Tubes) Tubes(t); foreach (DeckItem a in p.items.Where(i => i.kind == "mb" || i.kind == "lb")) Small(a);
             Masts(); Boats(); Charges(); Quarterdeck(); Gear(); Solids(); return Done();
         }
@@ -95,9 +95,7 @@ namespace KerbachEngineering.Design
             float bw = L / 2 - L * .118f, half = Edge(bw, Deck(bw)) - .25f; foreach (int s in new[] { -1, 1 }) { Vector3 a = V(0, Deck(bw), bw + half * .55f), b = V(s * half, Deck(bw), bw); foreach (float e in new[] { .05f, -.05f }) { var o = V(0, 0, e); Face("house", V(s * .5f * e, 0, e), a + o, b + o, b + o + V(0, .5f, 0), a + o + V(0, .9f, 0)); } }
             foreach (float k in new[] { .07f, .15f, .25f }) foreach (int s in new[] { -1, 1 }) Bollard(L / 2 - L * k, s); foreach (float k in new[] { .04f, .2f, .3f }) foreach (int s in new[] { -1, 1 }) Bollard(-L / 2 + L * k, s);
             Wire("steel", V(0, Deck(z0), z0), V(0, Deck(z0) + 3.2f, z0 + .3f), .09f); Hatch(L / 2 - L * .137f, .55f, 1.1f);
-            if (sty == "it") for (float z = L / 2 - L * .115f; z > L / 2 - L * .142f - 6; z -= 2) Stripe(z, 1);        // red and white in truth, for her own aircraft; the paint decides
         }
-        void Stripe(float z, float w) { float a = Edge(z, Deck(z)) - .4f, b = Edge(z - w, Deck(z - w)) - .4f; Face("line", Vector3.up, V(-a, Deck(z) + .06f, z), V(a, Deck(z) + .06f, z), V(b, Deck(z - w) + .06f, z - w), V(-b, Deck(z - w) + .06f, z - w)); }
         void Bollard(float z, int s) { Vector3 a = Rim(z, s, .55f); if (Mathf.Abs(a.x) < .6f) return; foreach (float e in new[] { -.35f, .35f }) Bar("steel", a + V(0, 0, e), a + V(0, .55f, e), .3f, 6); }
         void Hatch(float z, float w, float l) { float y = Deck(z); Box("house", -w, w, y - .2f, y + .55f, z - l / 2, z + l / 2, null, false); }
 
@@ -137,7 +135,7 @@ namespace KerbachEngineering.Design
             if (Old)
             {
                 // a chart house with a wheelhouse, and an open bridge with canvas over it
-                float k = l * .62f; Vector2[] a = Front(sty == "us1" ? "round" : "bow", w * .72f, front, front - k, w * .3f); Prism("house", a, low, y, null, false); Walls(a, y, H, false); roof = y + H; Vector2[] c = Front(sty == "us1" ? "round" : "bow", w * .78f, front + .25f, front - k * .8f, w * .32f);
+                float k = l * .62f; Vector2[] a = Front(sty == "us1" ? "box" : "bow", w * .72f, front, front - k, w * .3f); Prism("house", a, low, y, null, false); Walls(a, y, H, false); roof = y + H; Vector2[] c = Front(sty == "us1" ? "box" : "bow", w * .78f, front + .25f, front - k * .8f, w * .32f);
                 if (sty == "us1") { Walls(c, roof, H * .95f, true); roof += H * .95f; Prism("steel", c, roof - .05f, roof + .01f); Rail(c, roof); top = roof + 1; wings(front - k * .6f, 1.0f); roof += .01f; Bar("steel", V(0, roof, front - 2), V(0, roof + 1.5f, front - 2), .3f, 6); Bar("steel", V(-1.3f, roof + 1.5f, front - 2), V(1.3f, roof + 1.5f, front - 2), .24f, 6); }
                 else { Prism("house", c, roof - .12f, roof, "steel"); Vector2[] w1 = Front("bow", w * .55f, front - .6f, front - k * .7f, 1); Walls(w1, roof, H * .9f, true); roof += H * .9f; Vector2[] o = Front("bow", w * .8f, front + .2f, front - k * .85f, 1.5f); Prism("house", o, roof - .1f, roof, "steel"); Parapet(o, roof, 1.15f); Posts(Front("bow", w * .6f, front - .5f, front - k * .7f, 1.2f), roof); top = roof + 1.2f; wings(front - k * .7f, .9f); Bar("steel", V(0, roof, front - 3), V(0, roof + 1.4f, front - 3), .4f, 6); Bar("steel", V(-1.6f, roof + 1.5f, front - 3), V(1.6f, roof + 1.5f, front - 3), .28f, 6); }
                 Light(0, aft + l * .18f, y + H, Vector3.right); Box("house", -1, 1, low, y + H, aft, aft + l * .36f, "steel", false); return;
@@ -197,10 +195,10 @@ namespace KerbachEngineering.Design
         }
         void Range(float x, float z, float y, float half) { Bar("house", V(x, y, z), V(x, y + .9f, z), .7f, 10); Prism("house", Oval(x, z, 1.5f, 1.3f, 12, 3), y + .7f, y + 1.5f); Bar("house", V(x - half, y + 1.15f, z), V(x + half, y + 1.15f, z), .36f, 8); Ends(x, y + 1.15f, z, half, .3f); }
         // ---- funnels
-        float FunnelTop { get { return F(p.bridgeTop) + (Old ? 1.6f : sty == "it" ? 1.4f : .9f); } }
+        float FunnelTop { get { return F(p.bridgeTop) + (Old ? sty == "us1" ? 3.7f : 4.6f : sty == "it" ? 1.4f : .9f); } }
         void Funnel(DeckItem g)
         {
-            float w = F(g.w), l = F(g.l), z = F(g.z), y = F(g.foot), up = FunnelTop - (g.n == 0 || Old ? 0 : sty == "uk" ? 1.1f : .5f), high = up - y; float back = sty == "jp" ? .24f : sty == "us" ? .05f : sty == "us1" ? .03f : sty == "uk1" ? 0 : sty == "fr" ? .17f : sty == "ru" ? .13f : .11f, grow = sty == "us1" || sty == "uk1" ? .96f : sty == "jp" ? .86f : .9f, rake = -high * back; if (sty == "uk1" && g.n == 0) { l *= .72f; w *= .8f; } else if (sty == "uk1") { l *= 1.25f; w *= 1.1f; }
+            float w = F(g.w), l = F(g.l), z = F(g.z), y = F(g.foot), up = FunnelTop - (g.n == 0 || sty == "us1" ? 0 : sty == "uk1" ? 2.4f : sty == "uk" ? 1.1f : .5f), high = up - y; float back = sty == "jp" ? .24f : sty == "us" ? .05f : sty == "us1" ? .03f : sty == "uk1" ? 0 : sty == "fr" ? .17f : sty == "ru" ? .13f : .11f, grow = sty == "us1" || sty == "uk1" ? .96f : sty == "jp" ? .86f : .9f, rake = -high * back; if (sty == "uk1" && g.n == 0) { l *= .72f; w *= .8f; } else if (sty == "uk1") { l *= 1.25f; w *= 1.1f; }
             if (sty == "jp" && d.fun == 1) rake *= 1.5f; Func<float, float, Vector2[]> at = (k, size) => { float e = sty == "jp" ? k * k * .6f + k * .4f : k; return Oval(0, z + rake * e, w * size * Mathf.Lerp(1, grow, k), l * size * Mathf.Lerp(1, grow, k), 18, 2.3f); };
             Prism("house", Oval(0, z, w * 1.22f, l * 1.12f, 18, 2.4f), y - .05f, y + .55f); const int N = 5; for (int i = 0; i < N; i++) { float a = i / (float)N * .86f, b = (i + 1f) / N * .86f; Slant("house", at(a, 1), Mathf.Lerp(y, up, a), at(b, 1), Mathf.Lerp(y, up, b), false); } Slant(sty == "jp" || Old ? "band" : sty == "us" ? "house" : "band", at(.86f, 1), Mathf.Lerp(y, up, .86f), at(1, 1), up, false); Slant("dark", at(1, 1), up, at(.97f, .84f), up - .35f, true);
             // the rim on top: a hood that stands out on German, French and Italian funnels, a plain lip on the others
@@ -298,7 +296,7 @@ namespace KerbachEngineering.Design
         {
             var spots = new List<float>(); DeckItem g = p.Funnels[0]; spots.Add(F(g.z) - 1.5f); spots.Add(F(p.bridge.Aft) - 2.6f); if (d.fun > 1) spots.Add(F(p.Funnels[1].z)); if (d.fun > 2) spots.Add(F(p.Funnels[2].z) - 2); spots.Add(F(p.aft.Fore) + 2.5f); int done = 0; var put = new List<float>(); foreach (float z in spots)
             {
-                float l = Mathf.Min(7.2f, L * .066f), x = B / 2 - 1.15f; if (done >= (Old || L > 100 && sty != "us" ? 2 : 1)) break; if (p.items.Any(i => i.kind != "house" && i.kind != "bridge" && Math.Abs(i.x) + i.w / 2 > x - 1.1 && Math.Abs(i.z - z) < i.l / 2 + l / 2 + .2) || z + l / 2 > p.bridge.Aft - .1 && p.bridge.w / 2 > x - 1 || put.Any(q => Mathf.Abs(q - z) < l + .6f)) continue; done++; put.Add(z);
+                float l = Mathf.Min(7.2f, L * .066f), x = B / 2 - 1.15f; if (done >= ((sty == "fr" || sty == "de" || sty == "us1") && L > 90 ? 2 : 1)) break; if (p.items.Any(i => i.kind != "house" && i.kind != "bridge" && Math.Abs(i.x) + i.w / 2 > x - 1.1 && Math.Abs(i.z - z) < i.l / 2 + l / 2 + .2) || z + l / 2 > p.bridge.Aft - .1 && p.bridge.w / 2 > x - 1 || put.Any(q => Mathf.Abs(q - z) < l + .6f)) continue; done++; put.Add(z);
                 foreach (int s in new[] { -1, 1 })
                 {
                     float y = Deck(z) + 1.15f, px = s * x; Vector2[] low = Oval(px, z, .5f, l * .8f, 16, 2), mid = Oval(px, z, 1.7f, l * .95f, 16, 2), up = Oval(px, z, 2.0f, l, 16, 2), inn = Oval(px, z, 1.75f, l * .96f, 16, 2); Slant("house", low, y, mid, y + .55f, false); Slant("house", mid, y + .55f, up, y + 1.05f, false); Slant("steel", up, y + 1.05f, inn, y + .9f, true); Face("house", -Vector3.up, low.Select(c => V(c.x, y, c.y)).ToArray()); foreach (float e in new[] { -.25f, 0, .25f }) Box("line", px - .8f, px + .8f, y + .95f, y + 1.02f, z + e * l - .12f, z + e * l + .12f);

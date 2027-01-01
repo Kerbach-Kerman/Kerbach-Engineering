@@ -18,14 +18,14 @@ namespace KerbachEngineering.Design
         /// <summary>Height of the open deck over the keel. The line rises towards the bow; a forecastle lies one deck higher.</summary>
         public double Deck(double z)
         {
-            double t = Math.Max(0, Math.Min(1.04, (z + .08 * L) / (.58 * L))), s = Math.Max(0, Math.Min(1, (-z - .2 * L) / (.3 * L))); return d.hgt + rise * Math.Pow(t, 2.1) + .25 * s * s + (z > step ? Step : 0);
+            double t = Math.Max(0, Math.Min(1.04, (z + .08 * L) / (.58 * L))), s = Math.Max(0, Math.Min(1, (-z - .2 * L) / (.3 * L))); return d.hgt + rise * Math.Pow(t, 2.3) + .25 * s * s + (z > step ? Step : 0);
         }
         /// <summary>Half the width of the deck here, roughly: for what has to fit on it. The real lines are in HullForm.</summary>
         public double Half(double z) { double v = Math.Min(1, Math.Abs(z) / (L / 2)); return d.bwl / 2 * (1 - Math.Pow(v, z > 0 ? 2.7 : 4) * (z > 0 ? 1 : .55)); }
 
         public DestroyerPlan(DestroyerDesign d)
         {
-            this.d = d; L = d.lwl; double q = d.mc / 127; step = d.deck == "flush" ? 1e9 : L / 2 - d.fcl * L; rise = (d.deck == "flush" ? .030 : .017) * L;
+            this.d = d; L = d.lwl; double q = d.mc / 127; step = d.deck == "flush" ? 1e9 : L / 2 - d.fcl * L; rise = (d.deck == "flush" ? .034 : .021) * L;
             pitch = (d.mk > 1 ? 9.6 : 8.0) * Math.Pow(q, .8) * (d.enc > 0 ? 1 : .95); double glen = (d.mk > 1 ? 5.6 : 4.8) * q, gw = (d.mk > 1 ? 4.6 : 3.2) * q;
             // ahead: the first gun, a second over it, the bridge behind
             double z = L / 2 - .165 * L; int n = 0; Action<double, double, int, bool> gun = (at, up, way, high) => items.Add(new DeckItem { kind = "gun", z = at, foot = Deck(at) + up, l = glen, w = gw, h = 2.6 * q, way = way, n = n++, raised = high });
@@ -38,7 +38,7 @@ namespace KerbachEngineering.Design
             for (int i = 0; i < d.ga; i++) { after.Add(new[] { za, i > 0 ? Level : 0 }); if (i + 1 < d.ga) za += i == 0 ? pitch : pitch * 1.02; }
             double head = d.ga > 0 ? za + (d.ga > 1 ? glen * .62 + 1.0 : pitch * .5 + 4.5) : tail + 8, foot = d.ga > 0 ? last + pitch * .5 : tail + 2; aft = new DeckItem { z = (head + foot) / 2 };
             // the middle
-            double torp = DestroyerDesign.Torpedo(d.ts)[1], area = d.shp * .00027 / d.fun, ratio = d.sty == "us1" || d.sty == "uk1" ? 1.15 : d.sty == "it" ? 1.9 : 1.75; funnelL = Math.Sqrt(area * ratio * 4 / Math.PI); funnelW = funnelL / ratio; tubeL = torp + .6; double one = d.ts / 1000 * 1.35; tubeWide = d.tp == "side" ? 2 * (d.tn * one + .9) : d.tn * one + .6;
+            double torp = DestroyerDesign.Torpedo(d.ts)[1], area = d.shp * .00027 / d.fun, ratio = d.sty == "us1" || d.sty == "uk1" ? 1.15 : d.sty == "it" ? 1.9 : 1.75; if (d.sty == "ru") area *= 1.35; funnelL = Math.Sqrt(area * ratio * 4 / Math.PI); funnelW = funnelL / ratio; tubeL = torp + .6; double one = d.ts / 1000 * 1.35; tubeWide = d.tp == "side" ? 2 * (d.tn * one + .9) : d.tn * one + .6;
             var order = new List<string>(); int tubes = d.tp == "side" ? d.tm / 2 : d.tm, mids = d.gmp == "side" ? (d.gm + 1) / 2 : d.gm, t0 = 0, m0 = 0;
             if (d.gmp == "side") for (; m0 < mids; m0++) order.Add("gun"); for (int f = 0; f < d.fun; f++) { order.Add("funnel"); if (d.tp == "mid" && t0 < tubes && d.fun > 1 && (f < d.fun - 1)) { order.Add("tubes"); t0++; } }
             if (d.tp != "mid" || d.ts > 600) { for (; t0 < tubes; t0++) order.Add("tubes"); for (; m0 < mids; m0++) order.Add("gun"); }

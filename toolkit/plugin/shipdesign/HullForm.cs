@@ -12,12 +12,14 @@ namespace KerbachEngineering.Design
         public readonly float L, B, T, top, cb;                 // water line, beam, draft, height of the watertight hull (the hangar deck), block coefficient
         float low, mid, flat = .72f;                            // fullness of the keel and of the water line; share of the beam that is flat bottom amidships
         /// <summary>Width of the stern's flat end at the water line and above, as a share of the beam. 0: the stern ends in a point, as on the carriers.</summary>
-        public readonly float stern; const float Fore = .88f, Aft = 1.16f;                   // the bow is finer than the stern
+        public readonly float stern;
+        /// <summary>The bow over the water: how far its top reaches ahead, as a share of half the length; curve: 1 a straight stem, more: upright at the water and ever further ahead, a clipper's; flare: how much fuller it gets upwards. The water line stays as it is.</summary>
+        readonly float rake, curve, flare; const float Fore = .88f, Aft = 1.16f;                   // the bow is finer than the stern
 
         public HullForm(ShipDesign d, ShipFigures r) : this((float)d.lwl, (float)d.bwl, (float)r.T, (float)d.cb, (float)(r.T + Math.Max(1.5, r.floor))) { }
-        public HullForm(float length, float beam, float draft, float cb, float top, float stern = 0)
+        public HullForm(float length, float beam, float draft, float cb, float top, float stern = 0, float rake = .05f, float curve = 1, float flare = .55f)
         {
-            this.stern = stern; L = length; B = beam; T = draft; this.cb = cb; this.top = Mathf.Max(top, draft + .5f);
+            this.stern = stern; this.rake = rake; this.curve = curve; this.flare = flare; L = length; B = beam; T = draft; this.cb = cb; this.top = Mathf.Max(top, draft + .5f);
             // the metacentre lies where the rules put it (.53 x draft + .052 x beam^2 / (draft x block coefficient) over the keel); the water line is made full enough for that, the keel for the weight
             float rule = .53f * T + .052f * B * B / (T * cb); mid = Half(1.3f, 14, n => { mid = n; Carry(); return Metacentre() < rule; }); Carry();
             // no such shape (a very broad, fine hull): the weight counts, and she is a little less steady than the rules say
@@ -43,9 +45,9 @@ namespace KerbachEngineering.Design
         public float End(float h, bool ahead)
         {
             float t = h / T, up = Mathf.Clamp01((h - T) / (top - T)), down = Mathf.Clamp01(1 - t);
-            return L / 2 * (ahead ? 1 + .05f * up - .07f * Mathf.Pow(down, 2.2f) : 1 + .02f * up - .18f * Mathf.Pow(down, 1.6f));
+            return L / 2 * (ahead ? 1 + rake * (curve == 1 ? up : Mathf.Pow(up, curve)) - .07f * Mathf.Pow(down, 2.2f) : 1 + .02f * up - .18f * Mathf.Pow(down, 1.6f));
         }
-        float Full(float h) { float t = Mathf.Clamp01(h / T); return h > T ? mid * (1 + .55f * Mathf.Clamp01((h - T) / (top - T))) : low + (mid - low) * t * (2 - t); }
+        float Full(float h) { float t = Mathf.Clamp01(h / T); return h > T ? mid * (1 + flare * (curve == 1 ? Mathf.Clamp01((h - T) / (top - T)) : Mathf.Pow(Mathf.Clamp01((h - T) / (top - T)), curve))) : low + (mid - low) * t * (2 - t); }
         /// <summary>Share of the beam at this height amidships: a flat bottom, then the round of the bilge.</summary>
         float Bilge(float h) { float s = (.72f - flat) / .72f, u = 1 - Mathf.Clamp01(h / ((.42f + .5f * s) * T)), p = 3 - 1.4f * s; return flat + (1 - flat) * Mathf.Pow(1 - Mathf.Pow(u, p), 1 / p); }
 
