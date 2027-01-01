@@ -1,0 +1,255 @@
+// The shapes of a designed carrier, made while the game runs: hull, hangar, flight deck, lifts, island, sponsons, screws and rudder. Metres; x to starboard, y over the keel, z ahead of her middle.
+// Everything is in the places the designer's drawing shows. Ready() turns it into the axes of the part: x starboard, y ahead, z down, origin on the keel amidships (the HullFrame of ../shiptest).
+// Surfaces are meshes of their own, so that each can wear its own paint; corners carry their place on the picture in metres.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace KerbachEngineering.Design
+{
+    /// <summary>A place for a gun part: kind "big", "single", "twin", "forty" or "twenty"; way: degrees from ahead, to starboard.</summary>
+    public class GunPlace { public string kind; public Vector3 at; public float way; public int barrels, count = 1; }
+
+    public class ShipModel
+    {
+        /// <summary>bottom, band, side, house (superstructure), deck (wood or steel of the flight deck), dark (openings, funnel tops), steel (bare decks, masts), line (markings), bronze.</summary>
+        public Dictionary<string, PartMesh> skins = new Dictionary<string, PartMesh>(); public List<GunPlace> guns = new List<GunPlace>(); public List<Vector3[]> solids = new List<Vector3[]>();
+        public HullForm form; public float deck; public Vector3[] flat; public Vector3 island; public List<Vector3> screws = new List<Vector3>(), lifts = new List<Vector3>();
+        public int Triangles { get { return skins.Values.Sum(m => m.triangles.Count / 3); } }
+    }
+
+    public class ShipBuilder
+    {
+        readonly ShipDesign d; readonly ShipFigures r; readonly ShipModel m = new ShipModel(); readonly Dictionary<string, MeshKit> kits = new Dictionary<string, MeshKit>();
+        HullForm f; float fd, half, wide, mid, floor, bow, stern, body;          // flight deck over the keel, half its length and width, its middle (bow guns cut it short), hangar floor
+        static float F(double v) { return (float)v; }
+        static Vector3 V(float x, float y, float z) { return new Vector3(x, y, z); }
+
+        public static ShipModel Build(ShipDesign d) { return new ShipBuilder(d, d.Figures()).All(); }
+        public static ShipModel Build(ShipDesign d, ShipFigures r) { return new ShipBuilder(d, r).All(); }
+        ShipBuilder(ShipDesign d, ShipFigures r) { this.d = d; this.r = r; }
+
+        // ---- faces
+        MeshKit Kit(string skin) { MeshKit k; if (!kits.TryGetValue(skin, out k)) kits[skin] = k = new MeshKit(); return k; }
+        /// <summary>One flat face; out: any direction that points away from the solid. Its picture lies flat on it, in metres.</summary>
+        void Face(string skin, Vector3 outside, params Vector3[] p)
+        {
+            Vector3 n = Vector3.zero; for (int i = 1; i + 1 < p.Length; i++) n += Vector3.Cross(p[i] - p[0], p[i + 1] - p[0]); if (n.sqrMagnitude < 1e-10f) return;
+            var q = new Vector3[p.Length]; var t = new Vector2[p.Length]; float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z); bool turn = Vector3.Dot(n, outside) > 0;            // x is mirrored below, and with it the way round
+            for (int i = 0; i < p.Length; i++) { Vector3 v = p[turn ? p.Length - 1 - i : i]; t[i] = ay >= ax && ay >= az ? new Vector2(v.x, v.z) : ax >= az ? new Vector2(v.z, v.y) : new Vector2(v.x, v.y); q[i] = V(-v.x, v.y, v.z); }
+            Kit(skin).Lay(q, t);
+        }
+        void Box(string skin, float x0, float x1, float y0, float y1, float z0, float z1, string roof = null, bool under = true)
+        {
+            Prism(skin, new[] { new Vector2(x0, z0), new Vector2(x1, z0), new Vector2(x1, z1), new Vector2(x0, z1) }, y0, y1, roof, under);
+        }
+        /// <summary>An upright body over an outline (x, z) that bulges nowhere inwards more than a little; its roof and floor are cut into triangles from the middle.</summary>
+        void Prism(string skin, Vector2[] o, float y0, float y1, string roof = null, bool under = true, float shrink = 1, string foot = null)
+        {
+            int n = o.Length; Vector2 c = Vector2.zero; foreach (Vector2 p in o) c += p / n; Func<int, float, Vector3> at = (i, y) => { Vector2 p = y == y1 ? c + (o[i % n] - c) * shrink : o[i % n]; return V(p.x, y, p.y); };
+            for (int i = 0; i < n; i++) { Vector2 a = o[i], b = o[(i + 1) % n], e = b - a; if (e.sqrMagnitude < 1e-8f) continue; var outward = new Vector2(e.y, -e.x); if (Area(o) < 0) outward = -outward; Face(skin, V(outward.x, 0, outward.y), at(i, y0), at(i + 1, y0), at(i + 1, y1), at(i, y1)); }
+            for (int i = 0; i < n; i++) { Face(roof ?? skin, Vector3.up, V(c.x, y1, c.y), at(i, y1), at(i + 1, y1)); if (under) Face(foot ?? skin, -Vector3.up, V(c.x, y0, c.y), at(i, y0), at(i + 1, y0)); }
+        }
+        static float Area(Vector2[] o) { float s = 0; for (int i = 0; i < o.Length; i++) { Vector2 a = o[i], b = o[(i + 1) % o.Length]; s += a.x * b.y - b.x * a.y; } return s; }
+        // a bar between two places
+        void Bar(string skin, Vector3 a, Vector3 b, float thick, int around = 6, float end = -1)
+        {
+            if (end < 0) end = thick; Vector3 w = (b - a).normalized, s = Vector3.Cross(w, Mathf.Abs(w.y) < .8f ? Vector3.up : Vector3.right).normalized, u = Vector3.Cross(w, s);
+            for (int i = 0; i < around; i++)
+            {
+                float p = 2 * Mathf.PI * i / around, q = 2 * Mathf.PI * (i + 1) / around; Vector3 e = s * Mathf.Cos(p) + u * Mathf.Sin(p), g = s * Mathf.Cos(q) + u * Mathf.Sin(q);
+                Face(skin, e + g, a + e * thick / 2, a + g * thick / 2, b + g * end / 2, b + e * end / 2); Face(skin, w, b, b + e * end / 2, b + g * end / 2); Face(skin, -w, a, a + e * thick / 2, a + g * thick / 2);
+            }
+        }
+        static Vector2[] Oval(float x, float z, float w, float l, int n = 16, float power = 3) { var o = new Vector2[n]; for (int i = 0; i < n; i++) { float a = 2 * Mathf.PI * (i + .5f) / n, c = Mathf.Cos(a), s = Mathf.Sin(a); o[i] = new Vector2(x + w / 2 * Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), 2 / power), z + l / 2 * Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), 2 / power)); } return o; }
+
+        // ---- the ship
+        ShipModel All()
+        {
+            m.form = f = new HullForm(d, r); fd = m.deck = F(d.hgt); half = F(r.fl) / 2; wide = F(d.fw) / 2; mid = -F(r.cut) / 2; floor = f.top; bow = f.End(f.top, true); stern = -f.End(f.top, false); body = d.ang > 0 ? Mathf.Min(F(d.bwl) * 1.05f, F(d.fw)) : F(d.fw);
+            Hull(); Hangar(); Deck(); Island(); Guns(); Stern(); Solids();
+            foreach (var k in kits) { PartMesh q = k.Value.Ready(0, false, 32).paint; if (q != null && q.triangles.Count > 0) m.skins[k.Key] = q; } return m;
+        }
+
+        void Hull()
+        {
+            List<float> h = f.Levels(); float[] v = HullForm.Stations(56); int n = v.Length - 1;
+            foreach (int s in new[] { -1, 1 })
+            {
+                for (int k = 0; k + 1 < h.Count; k++)
+                {
+                    string skin = h[k + 1] <= f.T - .69f ? "bottom" : h[k] < f.T + .69f ? "band" : "side";
+                    for (int i = 0; i < n; i++) { Vector3 a = f.On(v[i], h[k], s), b = f.On(v[i + 1], h[k], s), c = f.On(v[i + 1], h[k + 1], s), e = f.On(v[i], h[k + 1], s), o = V(s, -.05f, (v[i] + v[i + 1]) * .4f); Face(skin, o, a, b, c); Face(skin, o, a, c, e); }
+                }
+                for (int i = 0; i < n; i++) Face("bottom", -Vector3.up, f.On(v[i], 0, s), f.On(v[i + 1], 0, s), V(0, 0, f.On(v[i + 1], 0, s).z), V(0, 0, f.On(v[i], 0, s).z));
+                for (int i = 0; i < n; i++) Face("steel", Vector3.up, f.On(v[i], f.top, s), f.On(v[i + 1], f.top, s), V(0, f.top, f.On(v[i + 1], f.top, s).z), V(0, f.top, f.On(v[i], f.top, s).z));
+            }
+            // the forecastle, a deck higher than the hangar; a closed bow goes up to the flight deck
+            bool closed = d.bow == "closed"; float to = closed ? fd - 1 : Mathf.Min(f.top + 2.6f, fd - 3); if (to > f.top + .5f) Raised(closed ? .62f : .70f, 1, to, closed ? 1.5f : .6f, true);
+            if (d.sides == "closed") Raised(-1, -.72f, Mathf.Min(f.top + 2.6f, fd - 3), 0, false);
+        }
+        // the sides carried on upwards between two stations
+        void Raised(float from, float till, float to, float lean, bool ahead)
+        {
+            const int N = 18; Func<int, int, bool, Vector3> at = (i, s, up) => { float u = Mathf.Lerp(from, till, i / (float)N), w = ahead ? 1 - (1 - (u - from) / (till - from)) * (1 - (u - from) / (till - from)) : 1; u = ahead ? from + (till - from) * w : u; Vector3 p = f.On(u, f.top, s); if (!up) return p; float k = Mathf.Abs(u) > .9999f ? 0 : 1; return V(p.x + s * lean * k * (ahead ? w : 1), to, p.z + (ahead ? lean * w : 0)); };
+            foreach (int s in new[] { -1, 1 }) for (int i = 0; i < N; i++)
+                {
+                    Vector3 a = at(i, s, false), b = at(i + 1, s, false), c = at(i + 1, s, true), e = at(i, s, true); var o = V(s, 0, ahead ? .3f : -.3f); Face("side", o, a, b, c); Face("side", o, a, c, e); Face("steel", Vector3.up, e, c, V(0, to, c.z), V(0, to, e.z));
+                }
+            Vector3 l = at(ahead ? 0 : N, -1, false), t = at(ahead ? 0 : N, -1, true); Face("house", V(0, 0, ahead ? -1 : 1), l, V(-l.x, l.y, l.z), V(-t.x, t.y, t.z), t);
+        }
+
+        void Hangar()
+        {
+            float hl = F(r.hl), z0 = -.5f * F(d.hl) - F(d.lwl) * .03f, z1 = z0 + hl, under = fd - 1, x = Mathf.Min(F(d.bwl) * .485f, F(d.hw) / 2 + 2.6f), gallery = Mathf.Max(floor + 2.5f, under - 2.5f); bool open = d.sides == "open";
+            // the gallery deck hangs below the flight deck all round
+            float gx = Mathf.Min(body / 2 - .6f, x + 2.2f); Box("house", -gx, gx, gallery, under, z0 - 9, z1 + 9);
+            // the hangar: a wall with tall openings, each with a shutter half rolled up, or a closed wall
+            int bays = Mathf.Max(3, Mathf.RoundToInt(hl / 13)); float step = hl / bays; Func<float, float> X = z => Mathf.Max(2, Mathf.Min(x, f.Half(z, f.top) - .25f));      // never wider than the deck it stands on
+            foreach (int s in new[] { -1, 1 }) for (int i = 0; i < bays; i++)
+                {
+                    float a = z0 + step * i, b = open ? a + step * .2f : a + step, c = a + step, xa = X(a), xb = X(b), xc = X(c); Face("house", V(s, 0, 0), V(s * xa, floor, a), V(s * xb, floor, b), V(s * xb, gallery, b), V(s * xa, gallery, a)); if (!open) continue; float lip = gallery - (i % 3 == 1 ? .25f : .6f) * (gallery - floor) * .6f;
+                    Face("house", V(s, 0, 0), V(s * xb, lip, b), V(s * xc, lip, c), V(s * xc, gallery, c), V(s * xb, gallery, b)); Face("dark", V(s, 0, 0), V(s * (xb - .7f), floor, b), V(s * (xc - .7f), floor, c), V(s * (xc - .7f), lip, c), V(s * (xb - .7f), lip, b));
+                    Face("house", -Vector3.up, V(s * xb, lip, b), V(s * xc, lip, c), V(s * (xc - .7f), lip, c), V(s * (xb - .7f), lip, b)); foreach (float z in new[] { b, c }) { float w = z == b ? xb : xc; Face("house", V(0, 0, z == b ? 1 : -1), V(s * w, floor, z), V(s * (w - .7f), floor, z), V(s * (w - .7f), lip, z), V(s * w, lip, z)); }
+                }
+            foreach (float z in new[] { z0, z1 }) { float w = X(z); Face("house", V(0, 0, z == z0 ? -1 : 1), V(-w, floor, z), V(w, floor, z), V(w, gallery, z), V(-w, gallery, z)); }
+            // quarters before and behind it, as far as the hull below is wide enough, then pillars under the ends of the flight deck
+            foreach (int way in new[] { -1, 1 })
+            {
+                float from = way < 0 ? z0 : z1, to = from; while (Mathf.Abs(to) < f.L * .47f && f.Half(to + way * 2, f.top) > 5.5f) to += way * 2; if (Mathf.Abs(to - from) < 3) continue; float w = Mathf.Min(x * .8f, f.Half(to, f.top) - .6f), v = X(from) * .9f;
+                Prism("house", way < 0 ? new[] { new Vector2(-w, to), new Vector2(w, to), new Vector2(v, from), new Vector2(-v, from) } : new[] { new Vector2(-v, from), new Vector2(v, from), new Vector2(w, to), new Vector2(-w, to) }, floor, under, null, false);
+                float end = mid + way * (half - 3); if (d.bow == "closed" && way > 0) continue;
+                for (float z = to + way * 7; way * (end - z) > 0 && Mathf.Abs(z) < Mathf.Abs(way < 0 ? stern : bow) - 4; z += way * 9) foreach (int s in new[] { -1, 1 }) { float px = Mathf.Min(f.Half(z, f.top) - .8f, body * .38f); if (px > 1) Bar("house", V(s * px, f.top, z), V(s * Mathf.Min(body * .4f, px + 2), under, z), .9f); }
+            }
+        }
+
+        /// <summary>The flight deck from above (x, z), as the drawing has it.</summary>
+        Vector2[] Outline()
+        {
+            float w = wide, g = half, b = body; Func<float, float, Vector2> q = (z, x) => new Vector2(x, z + mid);
+            if (d.ang > 0) return new[] { q(-g, -b * .42f), q(-g * .72f, -b * .6f), q(-g * .45f, -(w + 4)), q(g * .42f, -(w + 4)), q(g * .58f, -b * .55f), q(g, -b * .34f), q(g, b * .34f), q(g * .7f, b * .5f), q(g * .45f, w - 4), q(-g * .5f, w - 4), q(-g * .72f, b * .5f), q(-g, b * .42f) };
+            return new[] { q(-g, -w * .78f), q(-g * .88f, -w), q(g * .82f, -w), q(g, -w * .66f), q(g, w * .66f), q(g * .82f, w), q(-g * .88f, w), q(-g, w * .78f) };
+        }
+
+        void Deck()
+        {
+            Vector2[] o = Outline(); m.flat = o.Select(p => V(p.x, fd, p.y)).ToArray(); Prism("side", o, fd - 1, fd, "deck", true, 1, "house");
+            // round-downs at both ends
+            foreach (int way in new[] { -1, 1 }) { float w = way < 0 ? (d.ang > 0 ? body * .42f : wide * .78f) : d.ang > 0 ? body * .34f : wide * .66f, z = mid + way * half; for (int i = 0; i < 3; i++) { float a = i * 30 * Mathf.Deg2Rad, b = (i + 1) * 30 * Mathf.Deg2Rad; Face("deck", V(0, 1, way), V(-w, fd - 1.6f * (1 - Mathf.Cos(a)), z + way * 1.6f * Mathf.Sin(a)), V(w, fd - 1.6f * (1 - Mathf.Cos(a)), z + way * 1.6f * Mathf.Sin(a)), V(w, fd - 1.6f * (1 - Mathf.Cos(b)), z + way * 1.6f * Mathf.Sin(b)), V(-w, fd - 1.6f * (1 - Mathf.Cos(b)), z + way * 1.6f * Mathf.Sin(b))); } }
+            // markings lie 6 cm over the deck: closer, and far away both flicker through each other
+            const float Up = .06f; Action<string, Vector2, Vector2, float> stripe = (skin, a, b, w) => { Vector2 e = (b - a).normalized * w / 2; var n = new Vector2(-e.y, e.x); Face(skin, Vector3.up, V(a.x + n.x, fd + Up, a.y + n.y), V(b.x + n.x, fd + Up, b.y + n.y), V(b.x - n.x, fd + Up, b.y - n.y), V(a.x - n.x, fd + Up, a.y - n.y)); };
+            float an = F(d.ang) * Mathf.Deg2Rad, l = F(d.lsz);
+            if (d.ang > 0)
+            {
+                Func<float, float, Vector2> p = (along, x) => { float z = -half * .95f + along * Mathf.Cos(an) + x * Mathf.Sin(an); return new Vector2(body * .16f - along * Mathf.Sin(an) + x * Mathf.Cos(an), z + mid); };
+                float len = half * 1.42f; foreach (float x in new[] { -11f, 11 }) stripe("line", p(0, x), p(len, x), .6f); for (float a = 4; a < len - 8; a += 14) stripe("line", p(a, 0), p(a + 8, 0), .6f);
+                for (int i = 0; i < d.wires; i++) { float a = half * .25f + i * half * .42f / Mathf.Max(1, d.wires); stripe("dark", p(a, -13), p(a, 13), .22f); }
+            }
+            else
+            {
+                for (float z = -half * .97f; z < half * .97f - 8; z += 14) stripe("line", new Vector2(0, z + mid), new Vector2(0, z + mid + 8), .5f); foreach (int s in new[] { -1, 1 }) stripe("line", new Vector2(s * wide * .5f, -half * .95f + mid), new Vector2(s * wide * .5f, half * .9f + mid), .35f);
+                for (int i = 0; i < d.wires; i++) { float z = -half * .86f + i * half * .78f / Mathf.Max(1, d.wires); stripe("dark", new Vector2(-wide * .85f, z + mid), new Vector2(wide * .85f, z + mid), .22f); }
+                for (int i = 0; i < d.barr * 3; i++) foreach (int s in new[] { -1, 1 }) { float z = half * (-.04f + i * .05f) + mid; Bar("dark", V(s * wide * .8f, fd, z), V(s * wide * .8f, fd + 1.3f, z), .35f); if (s > 0) stripe("dark", new Vector2(-wide * .8f, z), new Vector2(wide * .8f, z), .35f); }
+            }
+            // lifts in the middle: a frame round the plate; at the edge: a platform on brackets
+            float[] at = new[] { new float[0], new[] { 0f }, new[] { .46f, -.5f }, new[] { .5f, .02f, -.52f }, new[] { .6f, .22f, -.18f, -.56f } }[d.lc];
+            foreach (float a in at) { float z = a * half + mid, w = l * .45f; m.lifts.Add(V(0, fd, z)); foreach (int s in new[] { -1, 1 }) { stripe("dark", new Vector2(s * w, z - l / 2), new Vector2(s * w, z + l / 2), .3f); stripe("dark", new Vector2(-w, z + s * l / 2), new Vector2(w, z + s * l / 2), .3f); } }
+            float[][] edges = d.ang > 0 ? new[] { new[] { .33f, 1f }, new[] { -.1f, 1f }, new[] { -.42f, 1f }, new[] { .44f, -1f } } : new[] { new[] { .05f, -1f }, new[] { -.35f, 1f }, new[] { .35f, 1f }, new[] { -.55f, -1f } };
+            for (int i = 0; i < d.le; i++)
+            {
+                float s = edges[i][1], z = edges[i][0] * half + mid, x = d.ang > 0 ? (s > 0 ? wide - 4 : wide + 4) : wide, w = l * .8f; m.lifts.Add(V(s * (x + w / 2), fd, z)); Box("side", Mathf.Min(s * x, s * (x + w)), Mathf.Max(s * x, s * (x + w)), fd - .8f, fd, z - l / 2, z + l / 2, "deck");
+                foreach (float e in new[] { -.42f, 0, .42f }) Bar("house", V(s * (x - 2), fd - 5.5f, z + e * l), V(s * (x + w * .85f), fd - .8f, z + e * l), .5f);
+            }
+            // catapults
+            for (int i = 0; i < d.nc; i++) { float x = i < 2 ? (d.nc < 2 ? -.3f : i > 0 ? .34f : -.34f) * Mathf.Min(wide, body / 2) : -(body / 2 + (i - 2) * 9 + 2), z = i < 2 ? half * .96f : half * .4f, len = d.cat == "steam" ? 76 : 30; if (i > 1) { z += mid; stripe("dark", new Vector2(x, z), new Vector2(x + len * Mathf.Sin(an) * .9f, z - len), .5f); } else stripe("dark", new Vector2(x, z + mid), new Vector2(x, z + mid - len), .5f); }
+        }
+
+        float Ix { get { float il = Il; return Mathf.Min(F(d.lwl) * .06f, half + mid - il / 2 - 4); } }
+        float Il { get { return Mathf.Min(F(d.il), F(r.fl) * .3f); } }
+        float Edge { get { return d.ang > 0 ? wide - 4 : wide; } }
+
+        void Island()
+        {
+            float l = Il, z = Ix, w = Mathf.Min(6.4f, 3.6f + l * .1f), x = Edge - w / 2 - .4f, y = fd;
+            if (d.side != "none")
+            {
+                m.island = V(x, y, z); Prism("house", Oval(x, z, w, l, 20, 5), y, y + 2.8f, "steel", false); Prism("house", Oval(x, z, w * .96f, l * .97f, 20, 5), y + 2.8f, y + 6, "steel", false);
+                // bridge, flag bridge and pilot house, each with a dark row of windows
+                float bz = z + l * .12f, bl = Mathf.Max(6, l * .36f); Prism("house", Oval(x, bz, w * 1.12f, bl * 1.1f, 20, 4), y + 6, y + 7.1f, "steel"); Prism("house", Oval(x, bz, w * .9f, bl * .92f, 20, 4), y + 7.1f, y + 8.1f, null, false); Prism("dark", Oval(x, bz, w * .88f, bl * .9f, 20, 4), y + 8.1f, y + 8.9f, null, false);
+                Prism("house", Oval(x, bz, w * 1.1f, bl, 20, 4), y + 8.9f, y + 9.9f, "steel"); Prism("house", Oval(x, bz, w * .74f, bl * .7f, 16, 4), y + 9.9f, y + 10.7f, null, false); Prism("dark", Oval(x, bz, w * .72f, bl * .68f, 16, 4), y + 10.7f, y + 11.4f, null, false); Prism("house", Oval(x, bz, w * .84f, bl * .78f, 16, 4), y + 11.4f, y + 12, "steel");
+                // gun directors
+                Bar("house", V(x, y + 12, bz + bl * .18f), V(x, y + 13.4f, bz + bl * .18f), 2.6f, 12); Box("house", x - 1.7f, x + 1.7f, y + 13.4f, y + 15, bz + bl * .18f - 1.2f, bz + bl * .18f + 1.2f); Bar("house", V(x, y + 6, z - l * .46f), V(x, y + 8.4f, z - l * .46f), 2.4f, 12); Box("house", x - 1.6f, x + 1.6f, y + 8.4f, y + 9.9f, z - l * .46f - 1.1f, z - l * .46f + 1.1f);
+                if (d.fun == "island") { float fz = z - l * .27f, fl = Mathf.Max(4, l * .28f); Prism("house", Oval(x, fz, w * .82f, fl, 24, 3.4f), y + 6, y + 13, null, false); Prism("band", Oval(x, fz, w * .86f, fl * 1.03f, 24, 3.4f), y + 13, y + 14.4f, "band"); Prism("dark", Oval(x, fz, w * .66f, fl * .86f, 24, 3.4f), y + 14.4f, y + 14.5f, null, false); }
+                // mast with yards; radar
+                float mz = bz - bl * .34f; foreach (float[] leg in new[] { new[] { 0f, 0f }, new[] { -1.5f, -2.6f }, new[] { 1.5f, -2.6f } }) Bar("house", V(x + leg[0], y + 9.9f, mz + leg[1]), V(x, y + 20, mz), .7f, 6, .5f); Bar("house", V(x, y + 19, mz), V(x, y + 29, mz), .5f, 6, .2f); foreach (float h in new[] { 17f, 20, 24 }) Bar("house", V(x - 3.4f + (h - 17) * .15f, y + h, mz), V(x + 3.4f - (h - 17) * .15f, y + h, mz), .22f, 4); Prism("house", Oval(x, mz, 2.6f, 2.6f, 8, 2), y + 19.6f, y + 20, "steel");
+                if (d.radar > 0) Net(x, y + 22.4f, mz + 1, 5.2f, 2.6f, y + 20); if (d.radar > 1) { Net(x, y + 16.6f, z - l * .12f, 3, 4.6f, y + 6); Net(x, y + 27, mz + .8f, 7, 2, y + 25.5f); }
+            }
+            if (d.fun == "side") foreach (float a in new[] { -.055f, -.125f }) { float fz = a * F(d.lwl); Vector3 p = V(Edge - 1, fd - 3.5f, fz), q = V(Edge + 3.2f, fd - 1.6f, fz); Bar("house", p, q, 3.4f, 14); Bar("dark", q, q + (q - p).normalized * .25f, 2.9f, 14); }
+        }
+        // a radar's net: a frame with bars
+        void Net(float x, float y, float z, float w, float h, float foot)
+        {
+            Bar("house", V(x, foot, z), V(x, y, z), .4f); for (int i = 0; i <= 4; i++) Bar("steel", V(x - w / 2, y - h / 2 + h * i / 4, z + .3f), V(x + w / 2, y - h / 2 + h * i / 4, z + .3f), .14f, 4); for (int i = 0; i <= 6; i++) Bar("steel", V(x - w / 2 + w * i / 6, y - h / 2, z + .3f), V(x - w / 2 + w * i / 6, y + h / 2, z + .3f), .14f, 4);
+        }
+
+        // ---- guns: places for the gun parts, and what carries them
+        void Guns()
+        {
+            int edged = d.h1 + (d.h2p == "isl" ? 0 : d.h2), bat = r.bat, n = edged + bat; float hi = d.ang > 0 ? body * .5f + 4 : wide; int forties = Mathf.CeilToInt(d.mb / 4f), twenties = d.lb, each = Mathf.Max(1, (n + 1) / 2);
+            for (int i = 0; i < n; i++)
+            {
+                bool heavy = i < edged; int s = i % 2 == 1 ? 1 : -1; float z = half * (.9f - 1.8f * (i / 2 + .5f) / each), edge = s < 0 && d.ang > 0 && Mathf.Abs(z) < half * .55f ? wide + 4 : hi; z += mid;
+                float w = heavy ? 6.4f : 4.6f, l = heavy ? 9 : 13, drop = heavy ? 3.2f : 2.2f, x = s * (edge + w / 2 - .8f), off = F(d.lsz) / 2 + l / 2 + .5f; foreach (Vector3 q in m.lifts) if (Mathf.Abs(q.x) > wide * .8f && Mathf.Sign(q.x) == s && Mathf.Abs(q.z - z) < off) z = q.z + (z < q.z ? -off : off); Tub(x, fd - drop, z, w, l, s, edge);
+                if (heavy) { m.guns.Add(new GunPlace { kind = i < d.h1 ? "single" : "twin", barrels = i < d.h1 ? 1 : 2, at = V(x + s * .4f, fd - drop, z), way = s * 90 }); continue; }
+                int k = i - edged, four = forties / bat + (k < forties % bat ? 1 : 0), two = twenties / bat + (k < twenties % bat ? 1 : 0); if (four > 0) m.guns.Add(new GunPlace { kind = "forty", barrels = 4, count = four, at = V(x, fd - drop, z + 3.2f), way = s * 90 }); if (two > 0) m.guns.Add(new GunPlace { kind = "twenty", barrels = 1, count = two, at = V(x, fd - drop, z - 3.2f), way = s * 90 });
+            }
+            float q0 = d.bc > 0 ? F(r.ring) / 6 : 0; if (d.side != "none" && d.h2p == "isl") for (int i = 0; i < d.h2; i++) { int way = i % 2 == 1 ? -1 : 1; m.guns.Add(new GunPlace { kind = "twin", barrels = 2, at = V(Edge - 3.6f, fd + (i / 2 == 0 ? 2.2f : 0), Ix + way * (Il / 2 + 5 + i / 2 * 9 + (d.bi > 0 ? 26 * q0 : 0))), way = way > 0 ? 0 : 180 }); if (i / 2 == 0) Prism("house", Oval(Edge - 3.6f, m.guns[m.guns.Count - 1].at.z, 5, 5, 16, 2), fd, fd + 2.2f, "steel", false); }
+            if (d.bc <= 0) return; float pitch = 6 + 3 * F(r.ring), fore = Mathf.Max(f.T + 2, Mathf.Min(f.top + 1.7f, fd - 3));
+            for (int i = 0; i < d.bo; i++) { float foot = fore + (d.bo - 1 - i) * 2.6f * q0, z = half + mid + pitch * (i + .5f); Prism("house", Oval(0, z, F(r.ring), F(r.ring), 20, 2), f.top - 1, foot, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(0, foot, z) }); }
+            for (int i = 0; i < d.bi; i++) { int way = i % 2 == 1 ? -1 : 1, k = i / 2; float foot = fd + (k > 0 ? 0 : 3.5f * q0), x = Edge - F(r.ring) * .6f - 1, z = Ix + way * (Il / 2 + 8 * q0 + k * 14 * q0); Prism("house", Oval(x, z, F(r.ring), F(r.ring), 20, 2), fd - .5f, foot + .05f, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(x, foot, z), way = way > 0 ? 0 : 180 }); }
+            for (int i = 0; i < d.bs; i++) { int s = i % 2 == 1 ? 1 : -1; float z = -f.L / 2 * .35f - i / 2 * 11 * q0, y = Mathf.Max(f.T + 1, f.top - 1); m.guns.Add(new GunPlace { kind = "big", barrels = 1, at = V(s * f.Half(z, y), y, z), way = s * 90 }); }
+        }
+        // a sponson: floor, a low wall round it, and a bracket down to the hull
+        void Tub(float x, float y, float z, float w, float l, int s, float edge)
+        {
+            Vector2[] o = Oval(x, z, w, l, 14, 3.4f), i = Oval(x, z, w - .3f, l - .3f, 14, 3.4f); Prism("house", o, y - .3f, y, "steel"); for (int k = 0; k < o.Length; k++) { int j = (k + 1) % o.Length; Vector2 c = (o[k] + o[j]) / 2 - new Vector2(x, z); Face("house", V(c.x, 0, c.y), V(o[k].x, y, o[k].y), V(o[j].x, y, o[j].y), V(o[j].x, y + 1.1f, o[j].y), V(o[k].x, y + 1.1f, o[k].y)); Face("house", V(-c.x, 0, -c.y), V(i[k].x, y, i[k].y), V(i[j].x, y, i[j].y), V(i[j].x, y + 1.1f, i[j].y), V(i[k].x, y + 1.1f, i[k].y)); Face("house", Vector3.up, V(o[k].x, y + 1.1f, o[k].y), V(o[j].x, y + 1.1f, o[j].y), V(i[j].x, y + 1.1f, i[j].y), V(i[k].x, y + 1.1f, i[k].y)); }
+            float inner = Mathf.Min(edge - 1, F(d.bwl) * .485f - .5f); foreach (float e in new[] { -.3f, .3f }) { Vector3 a = V(x + s * w * .2f, y - .3f, z + e * l), b = V(s * inner, y - .3f, z + e * l), c = V(s * inner, y - 3.2f, z + e * l); Vector3 t = V(0, 0, .12f); Face("house", t, a + t, b + t, c + t); Face("house", -t, a - t, b - t, c - t); Face("house", V(s, -1, 0), a + t, a - t, c - t, c + t); }
+        }
+
+        void Stern()
+        {
+            // real screws of large ships: about 4.5 to 6.5 m across
+            float size = Mathf.Clamp(1.15f * Mathf.Pow(F(d.shp) / d.shafts, .135f), 2.2f, F(r.T) * .62f); float[] xs = d.shafts == 1 ? new[] { 0f } : d.shafts == 2 ? new[] { -.2f, .2f } : d.shafts == 3 ? new[] { -.24f, 0, .24f } : new[] { -.31f, -.13f, .13f, .31f };
+            foreach (float a in xs)
+            {
+                float x = a * f.B, z = -f.L * (Mathf.Abs(a) > .25f ? .385f : Mathf.Abs(a) < .01f ? .445f : .42f), y = size * .5f + .3f, root = z + f.L * .05f; while (root < 0 && f.Half(root, y) < Mathf.Abs(x) + .3f) root += 1; Vector3 p = V(x, y, z); m.screws.Add(p); Bar("steel", p, V(x, y + .25f, root + 2), .65f, 8); Bar("bronze", V(x, y, z - .7f), V(x, y, z + .5f), .95f, 10, 1.1f);
+                // a bracket up and inwards to the hull
+                float over = 0; while (over < f.T && f.Half(z + 1.5f, y + over) < Mathf.Abs(x) - over * .6f) over += .25f; if (over > .5f) Bar("steel", V(x, y, z + 1.4f), V(x - Mathf.Sign(x) * (over + .4f) * .6f, y + over + .4f, z + 1.4f), .4f, 6);
+                int turn = a > 0 ? 1 : -1; for (int b = 0; b < 4; b++) Blade(p, b * 90 + 20, size / 2, turn);
+            }
+            // two rudders behind the inner screws, or one behind a single one
+            foreach (float x in d.shafts == 1 || d.shafts == 3 ? new[] { 0f } : new[] { -.07f * f.B, .07f * f.B }) { float z = -f.L * .462f, low = .8f, high = low; while (high < f.T && f.Half(z, high) < Mathf.Abs(x) + .2f) high += .25f; high = Mathf.Max(high + .3f, low + 2); float c = F(r.T) * .5f; Prism("bottom", new[] { new Vector2(x - .1f, z - c * .6f), new Vector2(x + .1f, z - c * .6f), new Vector2(x + .45f, z + c * .15f), new Vector2(x + .15f, z + c * .4f), new Vector2(x - .15f, z + c * .4f), new Vector2(x - .45f, z + c * .15f) }, low, high); }
+        }
+        void Blade(Vector3 p, float angle, float R, int turn)
+        {
+            float[][] st = { new[] { .16f, .22f, 55 }, new[] { .45f, .42f, 38 }, new[] { .75f, .46f, 28 }, new[] { .95f, .26f, 23 }, new[] { 1, .08f, 22 } }; var a = new List<Vector3>(); var b = new List<Vector3>(); float t = angle * Mathf.Deg2Rad; Vector3 away = V(Mathf.Cos(t), Mathf.Sin(t), 0), across = V(-Mathf.Sin(t), Mathf.Cos(t), 0) * turn;
+            foreach (float[] s in st) { float w = s[2] * Mathf.Deg2Rad; Vector3 e = across * Mathf.Cos(w) + V(0, 0, Mathf.Sin(w)), c = p + away * s[0] * R; a.Add(c - e * s[1] * R / 2); b.Add(c + e * s[1] * R / 2); }
+            for (int i = 0; i + 1 < a.Count; i++) { Vector3 n = Vector3.Cross(b[i] - a[i], a[i + 1] - a[i]).normalized * .05f; foreach (int s in new[] { -1, 1 }) Face("bronze", n * s, a[i] + n * s, b[i] + n * s, b[i + 1] + n * s, a[i + 1] + n * s); }
+        }
+
+        // ---- convex collision pieces: the hull in lengths, the flight deck, the island
+        void Solids()
+        {
+            const int N = 8; for (int i = 0; i < N; i++) { var p = new List<Vector3>(); float a = -1 + 2f * i / N, b = -1 + 2f * (i + 1) / N; foreach (float v in new[] { a, (a + b) / 2, b }) foreach (float h in new[] { 0, .12f * f.T, .45f * f.T, f.T, f.top }) foreach (int s in new[] { -1, 1 }) { Vector3 q = f.On(v, h, s); q.x = s * Mathf.Max(.05f, Mathf.Abs(q.x)); p.Add(q); } m.solids.Add(p.ToArray()); }
+            // the deck's outline may be hollow (angled), so it is cut across into convex lengths
+            Vector2[] o = Outline(); var cuts = o.Select(q => q.y).Distinct().OrderBy(q => q).ToList(); var rows = cuts.Select(z => { float x0 = 1e9f, x1 = -1e9f; for (int i = 0; i < o.Length; i++) { Vector2 a = o[i], b = o[(i + 1) % o.Length]; if ((a.y - z) * (b.y - z) > 0) continue; foreach (float x in Mathf.Abs(a.y - b.y) < 1e-4f ? new[] { a.x, b.x } : new[] { a.x + (b.x - a.x) * (z - a.y) / (b.y - a.y) }) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); } } return new Vector2(x0, x1); }).ToList();
+            for (int i = 0; i + 1 < cuts.Count; i++) if (cuts[i + 1] - cuts[i] > .05f) m.solids.Add(new[] { fd - 1, fd }.SelectMany(y => new[] { V(rows[i].x, y, cuts[i]), V(rows[i].y, y, cuts[i]), V(rows[i + 1].x, y, cuts[i + 1]), V(rows[i + 1].y, y, cuts[i + 1]) }).ToArray());
+            if (d.side != "none") m.solids.Add(new[] { fd, fd + 12 }.SelectMany(y => Oval(m.island.x, m.island.z, 6.4f, Il, 8, 5).Select(q => V(q.x, y, q.y))).ToArray());
+            for (int i = 0; i < d.le; i++) { Vector3 c = m.lifts[d.lc + i]; float w = F(d.lsz) * .4f, l = F(d.lsz) / 2; m.solids.Add(new[] { -.8f, 0 }.SelectMany(y => new[] { c + V(-w, y, -l), c + V(w, y, -l), c + V(w, y, l), c + V(-w, y, l) }).ToArray()); }
+        }
+
+        /// <summary>A place in these axes as the part has it: x starboard, y ahead, z down.</summary>
+        public static Vector3 Ready(Vector3 p) { return new Vector3(p.x, p.z, -p.y); }
+    }
+}
