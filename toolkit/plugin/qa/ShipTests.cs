@@ -26,7 +26,7 @@ namespace KerbachQA
         }
         // design = a ready-made ship's name, then changes if wanted: "Essex | sty:jp side:none". Nothing: the part's own
         // Other kinds of ship begin with the kind: "kind:dd Fletcher | sty:jp". Without a ready-made ship's name the line is a whole design.
-        static readonly Dictionary<string, string> Kinds = new Dictionary<string, string> { { "kind:dd", "DestroyerDesign" } };
+        static readonly Dictionary<string, string> Kinds = new Dictionary<string, string> { { "kind:dd", "DestroyerDesign" }, { "kind:sub", "SubDesign" } };
         static string Design(string line)
         {
             Type of = WindowTests.Find("ShipDesign"); string[] w = line.Split('|'); string key = w[0].Trim().Split(' ')[0], named; if (key.StartsWith("kind:"))
@@ -317,6 +317,60 @@ namespace KerbachQA
         static IEnumerator Wait(Vessel v, float seconds, string when, Report.Result result, Action alive)
         {
             for (float from = Time.time; Time.time - from < seconds;) { alive(); if (Lost(v, when, result)) yield break; yield return new WaitForFixedUpdate(); }
+        }
+
+        // ---- submarines
+
+        // type = ship dives.  on, out, design as above; depth = metres (of the keel) she goes to after periscope depth (60); dived = m/s under water at full power, found outside KSP; crush = also order her deeper than her hull can stand, at the end
+        // Crash dive to periscope depth, full speed dived, slowly at depth, stopped, every bottle open. Depth charges are not in this test: no part drops them yet
+        public static IEnumerator Dives(ConfigNode node, Report.Result result, Report report, Action alive)
+        {
+            int errors = report.ErrorCount; float deep = FlightTests.Number(node, "depth", 60), dived = FlightTests.Number(node, "dived", 0);
+            yield return Launch(node, Path.Combine(report.Folder, "ship_dives.craft"), null, result, report, alive); if (result.Problems.Count > 0) yield break;
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), sub = Reach.Module(ship.part, "KerbachSubmarine"); yield return Wait(v, 20, "afloat", result, alive); if (result.Problems.Count > 0) yield break;
+            object q = sub == null ? null : Reach.Get(sub, "Dive"); if (q == null) { result.Fail("the ship has no KerbachSubmarine, or it did not start"); yield break; }
+            Func<float> depth = () => Number(q, "Depth"); Func<string> how = () => string.Format("keel at {0:0.0} m, trim {1:0.0}, list {2:0.0}, {3:0.0} m/s, tanks {4:0} %, battery {5:0} %, air {6:0} %", depth(), Number(ship, "Trim"), Number(ship, "List"), v.srfSpeed, Number(q, "Tanks") * 100, 100 * Number(q, "kwh") / Number(q, "kwhFull"), 100 * Number(q, "bottles") / Number(q, "bottlesFull"));
+            float deck = Number(q, "deck"), peri = Number(q, "peri"), level = Number(ship, "Trim"); result.Notes.Add("afloat: " + how() + ", KSP says " + v.situation); Weight(v, ship, "afloat", result);
+            if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .2f) result.Fail("does not lie on her draft"); if (Mathf.Abs(Number(ship, "List")) > 3) result.Fail("lists undamaged");
+
+            // under way, then the alarm
+            Reach.Set(sub, "pace", 1f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 120, "under way", result, alive);      // pace 1: the battery must last through the whole test if (result.Problems.Count > 0) yield break; result.Notes.Add("under way: " + how());
+            Reach.Call(sub, "Order", peri, true); float began = Time.time, gone = -1, steep = 0, lowest = 0; string track = ""; float next = 0;
+            while (Time.time - began < 180)
+            {
+                alive(); if (Lost(v, "diving", result)) yield break; float t = Time.time - began; if (gone < 0 && depth() > deck) gone = t; lowest = Mathf.Max(lowest, depth()); steep = Mathf.Max(steep, Mathf.Abs(Number(ship, "Trim") - level));
+                if (t >= next) { next += 10; track += string.Format("{0}{1:0} s: {2:0.0}", track == "" ? "" : " | ", t, depth()); } yield return new WaitForFixedUpdate();
+            }
+            result.Notes.Add("alarm, depth of the keel, m: " + track); result.Notes.Add(string.Format("deck under after {0:0} s, at most {1:0.0} degrees, deepest {2:0.0} m, ordered {3:0.0}; {4}", gone, steep, lowest, peri, how()));
+            if (gone < 0 || gone > 80) result.Fail("does not dive"); if (Mathf.Abs(depth() - peri) > 1.5f) result.Fail("does not hold periscope depth"); if (lowest > peri + 6) result.Fail("goes far past the depth ordered"); if (steep > 20) result.Fail("dives too steeply");
+            yield return FlightTests.Screen(report, result, "submarine_periscope"); yield return Pace(10, "at periscope depth", result, alive); report.Write(); if (result.Problems.Count > 0) yield break;
+
+            // full speed under water
+            yield return Wait(v, 180, "dived at full speed", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add(string.Format("dived at full power: {0:0.00} m/s, outside KSP {1:0.00}; {2}", v.srfSpeed, dived, how()));
+            if (dived > 0 && Math.Abs(v.srfSpeed / dived - 1) > .1) result.Fail(string.Format("makes {0:0.0} m/s dived, {1:0.0} expected", v.srfSpeed, dived));
+
+            // deep and slow, then stopped: both must hold
+            foreach (float ask in new[] { .25f, 0f })
+            {
+                Reach.Set(ship, "throttle", ask); if (ask > 0) Reach.Call(sub, "Order", deep, false); yield return Wait(v, ask > 0 ? 400 : 240, "at " + deep.ToString("0") + " m", result, alive); if (result.Problems.Count > 0) yield break; float low = depth(), high = low;
+                for (float from = Time.time; Time.time - from < 60;) { alive(); if (Lost(v, "deep", result)) yield break; low = Mathf.Max(low, depth()); high = Mathf.Min(high, depth()); yield return new WaitForFixedUpdate(); }
+                result.Notes.Add(string.Format("{0} m ordered, {1}: between {2:0.0} and {3:0.0} m; {4}", deep, ask > 0 ? "a quarter of the power" : "stopped", high, low, how())); if (low > deep + 8 || high < deep - 8) result.Fail("does not hold " + deep.ToString("0") + " m");
+            }
+            yield return FlightTests.Screen(report, result, "submarine_deep"); report.Write(); if (result.Problems.Count > 0) yield break;
+
+            // up with every bottle open
+            Reach.Call(sub, "Blow"); began = Time.time; float up = -1; while (Time.time - began < 400 && up < 0) { alive(); if (Lost(v, "blowing", result)) yield break; if (depth() < deck - 1) up = Time.time - began; yield return new WaitForFixedUpdate(); }
+            result.Notes.Add(up < 0 ? "every bottle open: not up after 400 s; " + how() : string.Format("every bottle open: up after {0:0} s; {1}", up, how())); if (up < 0) { result.Fail("does not come up"); yield break; }
+            yield return Wait(v, 150, "up again", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("up again: " + how()); if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .5f) result.Fail("does not float as before"); yield return FlightTests.Screen(report, result, "submarine_up"); report.Write();
+
+            // ordered deeper than her hull can stand: it must give way near the depth the designer says, and she is gone
+            if (node.GetValue("crush") == "yes")
+            {
+                float collapse = Number(q, "collapse"), at = -1; Reach.Call(sub, "Order", collapse, false); Reach.Set(q, "order", collapse * 1.2f); Reach.Set(ship, "throttle", 1f); result.Notes.Add("her hull should give way with its middle at " + collapse.ToString("0") + " m");
+                for (began = Time.time; Time.time - began < 1200 && at < 0;) { alive(); if (v == null || v.state == Vessel.State.DEAD || Ship(v) == null) break; if ((bool)Reach.Get(q, "crushed")) at = depth(); yield return new WaitForFixedUpdate(); }
+                result.Notes.Add(at < 0 ? "not crushed in 20 minutes" : "crushed with her keel at " + at.ToString("0") + " m"); if (at < 0 || Mathf.Abs(at / (collapse + Number(q, "middle")) - 1) > .1f) result.Fail("her hull does not give way where it should");
+            }
+            Tests.LogProblems(report, errors, result);
         }
 
         // ---- aircraft on the deck

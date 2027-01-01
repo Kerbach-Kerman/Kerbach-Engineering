@@ -120,7 +120,7 @@ namespace KerbachEngineering.Design
             tab("hull", "Hull");
             t.Add(Slide("len", "Length", 20, 130, .1, B(M(d.len)), Pays("room, speed on the surface", "weight, wider turns, slower to dive, heard further")));
             t.Add(Slide("beam", "Beam", 2.5, 14, .1, B(M(d.beam)), Pays("steady on the surface, room for tanks", "drag")));
-            t.Add(Pick("hull", "Tanks lie", Pays("outside: more fuel and reserve buoyancy", "outside: weight, drag, one more skin to build"), O("single", "Inside"), O("saddle", "On the sides"), O("double", "All round her")));
+            t.Add(Pick("hull", "Tanks lie", Pays("outside: more fuel and reserve buoyancy", "outside: weight, drag, cost"), O("single", "Inside"), O("saddle", "On the sides"), O("double", "All round her")));
             t.Add(Pick("skin", "Outside", Pays("streamlined: twice as fast dived, heard less", "streamlined: slower on the surface, no deck guns to speak of"), O("ship", "Decks, rails and guns"), O("fair", "Streamlined")));
             t.Add(new Row { title = "Draft", text = B(M(r.T)) + ". Top of the tower " + M(r.tower - r.T) + " above the water", below = "Moves by itself with her weight and shape" });
             t.Add(Say("She weighs " + Many(r.w) + " t on the surface and " + Many(r.sub) + " t dived, with her tanks full. Her deck stands " + M(r.deck - r.T) + " above the water."));

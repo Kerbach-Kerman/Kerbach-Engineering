@@ -46,7 +46,7 @@ Everything else on this page doesn't depend on a trial: the tabs, the presets, t
 
 The presets come to 7 to 29 parts without their aircraft. The plan allows 60.
 
-Later ships use the same hull and the same window. Battleships add armored turrets, destroyers torpedo tubes. Flight deck, hangar and flight gear are then left out.
+Later ships use the same hull and the same window. Battleships add armored turrets, destroyers torpedo tubes. Flight deck, hangar and flight gear are then left out. Destroyers and submarines are made this way: [destroyers](../../toolkit/plugin/destroyerdesign/README.md), [submarines](../../toolkit/plugin/subdesign/README.md).
 
 ## Window
 The approved layout of the tank designer. Three bars on top: weight by what it is spent on, aircraft in the hangar, and stability. Drawing: side view, flight deck from above, and a larger cross-section from astern. A click on a piece opens its tab.
