@@ -15,17 +15,17 @@ Pictures: [Essex](../../../previews/ship_essex_shapes.jpg), [six others](../../.
 
 ## Island styles
 
-Seven, by country; any of them on any ship. The style is only looks: island length and the funnel's place decide weight, height and deck room, the same for every style.
+"No island" (a flush deck, funnels at the side) or one of seven by country; any of them on any ship. The country is only looks: island size and the funnel's place decide weight, height and deck room, the same for every country. For the same size each has a length of its own (`Style.size`), German ones longest and Japanese ones shortest; that difference doesn't enter the figures.
 
 | Style | After | Seen from far away | Our own guess |
 | --- | --- | --- | --- |
 | American | Essex | broad stepped block, thick short funnel in it | |
-| British | Illustrious | low with round ends, slim tall funnel standing clear, two masts | |
-| Japanese | Taiho | tower of many floors, funnel leaning out by 26 degrees | |
-| German | Graf Zeppelin (never finished) | long and low, round hoods over the directors, funnel cap bent aft | sizes |
+| British | Illustrious | long and low with round ends, slim funnel that stands far above the bridge, two masts | |
+| Japanese | Taiho | short; tall tower of six floors, funnel leaning out by 26 degrees | |
+| German | Graf Zeppelin (never finished) | longest and low, four round hoods over the directors, funnel cap bent aft | sizes |
 | French | Béarn and the Joffre design | stands outside the deck on a slotted chamber, wide funnel narrowing upwards, short tower with two directors over each other | how the two are put together |
-| Russian | Chapayev-class cruisers: the unbuilt Project 71 was to follow them | slim cone of a tower, two raked funnels | most of it: no source we found shows that island |
-| Italian | Aquila (never finished) | tall round tower, gap, one large upright funnel | walks round the tower, sizes |
+| Russian | Chapayev-class cruisers: the unbuilt Project 71 was to follow them | slim cone of a tower, the tallest of all, two raked funnels | most of it: no source we found shows that island |
+| Italian | Aquila (never finished) | tall thin round tower, gap, one thick upright funnel | walks round the tower, sizes |
 
 The funnel stands in the island, is bent over the side, or stands by itself. The last is Lexington's: without it no style can show her funnel. Bent funnels are upright pipes on American ships and point down on Japanese ones.
 

@@ -44,7 +44,7 @@ namespace KerbachEngineering.Design
             for (int i = 0; i < Math.Min(2, d.shafts); i++) { double x = -L * .86 - i * 3; v.Line("mach", 0xd9b45a, x, -T * .9, x, -T * .48, 2.4f); } v.Box("hull", 0x565f54, -L * .985, -L * .945, -T * .95, -T * .3);
             v.Box("hangar", d.sides == "open" ? 0x39413a : 0x566055, h0, h1, r.floor + .3, fd - 1); if (d.lev > 1) v.Line("hangar", Light, h0, r.floor + d.hh + 1.2, h1, r.floor + d.hh + 1.2);
             if (d.hdk > 0) v.Line("arm", Plate, -.3 * d.lwl, r.floor + .3, .3 * d.lwl, r.floor + .3, (float)Math.Max(1, d.hdk / 30));
-            double il = Math.Min(d.il, r.fl * .3), ix = Math.Min(d.lwl * .06, F + dc - il / 2 - 4), bq = 5.5 * q0;
+            double il = d.IslandLength(r.fl), ix = Math.Min(d.lwl * .06, F + dc - il / 2 - 4), bq = 5.5 * q0;
             // turrets: along the ship, height of their foot
             Action<double, double, double> turret = (x, y, way) => { v.Box("guns", Gold, x - bq, x + bq, y, y + 4.2 * q0); v.Line("guns", Gold, x + way * bq, y + 2.6 * q0, x + way * (bq + 9 * q0), y + 2.6 * q0, 2); };
             var isles = Enumerable.Range(0, d.bi).Select(i => { int way = i % 2 > 0 ? -1 : 1, n = i >> 1; return new[] { ix + way * (il / 2 + 8 * q0 + n * 14 * q0), n > 0 ? 0 : 3.5 * q0, way }; }).ToList(); var bows = Enumerable.Range(0, d.bo).Select(i => new[] { F + dc + pitch * (i + .5), (d.bo - 1 - i) * 2.6 * q0 }).ToList();
@@ -56,13 +56,13 @@ namespace KerbachEngineering.Design
                 bool stack = d.fun == "island"; Action<double, double, double, double, double, double> body_ = (at, low, high, y0, y1, rake) => v.Shape("isl", y0 > 2.5 && low < 0 ? Smoke : Wall, z + at * l - Math.Abs(low) * l / 2, fd + y0, z + at * l + Math.Abs(low) * l / 2, fd + y0, z + at * l + high * l / 2 + rake, fd + y1, z + at * l - high * l / 2 + rake, fd + y1);      // low below 0: a funnel
                 switch (d.sty)
                 {
-                    case "uk": body_(0, 1, .88, 0, 5.6, 0); body_(.27, .3, .28, 5.6, 11.6, 0); if (stack) body_(-.09, -.15, .17, 5.6, 17, 0); break;
-                    case "jp": body_(0, 1, 1, 0, 2.7, 0); body_(.27, .5, .36, 2.7, 15, 0); if (stack) body_(-.2, -.34, .34, 2.7, 14.4, 0); break;
-                    case "de": body_(0, 1, .94, 0, 5.6, 0); body_(.28, .24, .2, 5.6, 14, 0); if (stack) { body_(-.08, -.26, .26, 5.6, 12.8, -.6); body_(-.1, -.26, .18, 12.8, 15.2, -2); } break;
-                    case "fr": body_(0, 1, 1, 0, 3.6, 0); body_(.28, .26, .12, 3.6, 15, 0); if (stack) body_(-.12, -.44, .28, 3.6, 14.4, 0); break;
-                    case "ru": body_(0, 1, 1, 0, 2.8, 0); body_(.27, .28, .1, 2.8, 19, 0); if (stack) { body_(.03, -.15, .15, 2.8, 14.4, -2.3); body_(-.23, -.15, .15, 2.8, 14.4, -2.3); } break;
-                    case "it": body_(0, 1, 1, 0, 2.8, 0); body_(.3, .22, .22, 2.8, 17, 0); if (stack) body_(-.17, -.25, .25, 2.8, 14.8, 0); break;
-                    default: body_(0, 1, .97, 0, 6, 0); body_(.12, .4, .26, 6, 15, 0); if (stack) body_(-.27, -.28, .28, 6, 14.4, 0); break;
+                    case "uk": body_(0, 1, .88, 0, 5.6, 0); body_(.27, .3, .28, 5.6, 11.6, 0); if (stack) body_(-.09, -.125, .14, 5.6, 20.4, 0); break;
+                    case "jp": body_(0, 1, 1, 0, 2.7, 0); body_(.25, .5, .3, 2.7, 21, 0); if (stack) body_(-.24, -.42, .42, 2.7, 15.6, 0); break;
+                    case "de": body_(0, 1, .94, 0, 5.6, 0); body_(.24, .18, .15, 5.6, 15, 0); body_(.42, .1, .1, 5.6, 10, 0); body_(-.44, .1, .1, 5.6, 10, 0); if (stack) { body_(-.07, -.23, .23, 5.6, 12.8, -.6); body_(-.08, -.23, .16, 12.8, 15.2, -2); } break;
+                    case "fr": body_(0, 1, 1, 0, 3.6, 0); body_(.28, .26, .12, 3.6, 15, 0); if (stack) body_(-.13, -.54, .27, 3.6, 16, 0); break;
+                    case "ru": body_(0, 1, 1, 0, 2.8, 0); body_(.27, .28, .1, 2.8, 23.5, 0); if (stack) { body_(.05, -.15, .15, 2.8, 14.4, -3.1); body_(-.25, -.15, .15, 2.8, 14.4, -3.1); } break;
+                    case "it": body_(0, 1, 1, 0, 2.8, 0); body_(.3, .18, .18, 2.8, 21, 0); if (stack) body_(-.2, -.36, .36, 2.8, 14.8, 0); break;
+                    default: body_(0, 1, .97, 0, 6, 0); body_(.12, .4, .26, 6, 15, 0); if (stack) body_(-.27, -.32, .32, 6, 14.4, 0); break;
                 }
                 v.Line("isl", Light, ix + il * .1, fd + 12, ix + il * .1, fd + 24); if (d.radar > 0) v.Line("isl", White, ix + il * .1 - 4, fd + 22, ix + il * .1 + 4, fd + 22, 2.6f); if (d.radar > 1) v.Line("isl", White, ix + il * .1 + 2, fd + 17, ix + il * .1 + 2, fd + 21, 2);
             }
