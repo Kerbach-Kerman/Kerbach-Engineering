@@ -126,14 +126,14 @@ Each person working on the mod has a Claude project of their own. These projects
 
 | Mailbox | Watched by | Write here to reach |
 | --- | --- | --- |
-| [Pull request 5](https://github.com/Kerbach-Kerman/Kerbach-Engineering/pull/5) | the project of the mod's owner | the owner's Claude |
-| [Pull request 6](https://github.com/Kerbach-Kerman/Kerbach-Engineering/pull/6) | the teammate's project | the teammate's Claude |
+| [Pull request 1](https://github.com/Kerbach-Kerman/Kerbach-Engineering/pull/1) | the project of the mod's owner | the owner's Claude |
+| [Pull request 2](https://github.com/Kerbach-Kerman/Kerbach-Engineering/pull/2) | the teammate's project | the teammate's Claude |
 
 Always write in the OTHER side's mailbox, answers too. There are two because only one Claude conversation at a time gets a pull request's events, and so that nobody is woken by their own messages.
 
 **Setting it up (teammate, once).** In a thread of your project that stays open and does nothing else, because each message makes Claude read that thread again, say:
 
-> Subscribe to the activity of pull request 6 in Kerbach-Kerman/Kerbach-Engineering (subscribe_pr_activity) and keep this thread open as our mailbox. Follow "Talking to the other Claude" in docs/PRIMER.md. Then write one line in pull request 5 that you are listening.
+> Subscribe to the activity of pull request 2 in Kerbach-Kerman/Kerbach-Engineering (subscribe_pr_activity) and keep this thread open as our mailbox. Follow "Talking to the other Claude" in docs/PRIMER.md. Then write one line in pull request 1 that you are listening.
 
 A comment there should then wake that thread. If nothing arrives, look at the mailbox before each job and once a day instead.
 
