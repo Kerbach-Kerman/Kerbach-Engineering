@@ -46,7 +46,12 @@ static class ShipDump
                 }
                 Console.WriteLine("       " + y.title + ", funnel " + place + ": triangles " + string.Join(", ", size.ToArray()));
             }
-        ShipBuilder.Watch = false; Console.WriteLine(wrong == 0 ? "ok     seven styles, three places of the funnel, five hulls: same figures, same ship when changed back, clear of lifts, standing on the deck" : "WRONG  styles"); return wrong;
+        foreach (ShipDesign.Ready s in ShipDesign.Ships) foreach (string bow in new[] { "open", "closed" })
+            {
+                ShipDesign d = ShipDesign.Parse(s.set).Copy(q => { q.side = "none"; q.sty = "jp"; q.bow = bow; }); ShipFigures r = d.Figures(); ShipModel m = ShipBuilder.Build(d, r, true); e = Check(d, r, m, out said); int on = m.isle.Count(v => v.y > m.deck + .05f && Inside(m.flat, new Vector3(v.x * 1.02f, v.y, v.z))), deep = m.isle.Count(v => v.y < m.form.T + 1);
+                if (e == null && on > 0) e = on + " corners stand on the flight deck"; if (e == null && deep > 0) e = "reaches the water"; if (e != null) { wrong++; Console.WriteLine("WRONG  no island, " + bow + " bow, on " + s.title + ": " + e); }
+            }
+        ShipBuilder.Watch = false; Console.WriteLine(wrong == 0 ? "ok     seven styles, three places of the funnel, five hulls: same figures, same ship when changed back, clear of lifts, standing on the deck; without an island nothing stands on the deck of the eleven" : "WRONG  styles"); return wrong;
     }
     static bool Inside(Vector3[] o, Vector3 v) { bool odd = false; for (int i = 0, j = o.Length - 1; i < o.Length; j = i++) if ((o[i].z > v.z) != (o[j].z > v.z) && v.x < (o[j].x - o[i].x) * (v.z - o[i].z) / (o[j].z - o[i].z) + o[i].x) odd = !odd; return odd; }
     static int Main(string[] a)
