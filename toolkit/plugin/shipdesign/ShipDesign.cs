@@ -38,7 +38,7 @@ namespace KerbachEngineering.Design
         public double lwl = 249.9, bwl = 28.3, cb = .607, hgt = 26.2, ball = 0; public string bow = "open";
         public double fl = 262.8, fw = 32.9, ang = 0;
         public int lev = 1; public string sides = "open"; public double hh = 5.3, hl = 199.4, hw = 21.3; public int lc = 2, le = 1; public double lsz = 14.6;
-        public string side = "star", fun = "island"; public double il = 30; public int radar = 1;
+        public string side = "star", fun = "island", sty = "us"; public double il = 30; public int radar = 1;
         public double belt = 102, fd = 0, hdk = 64, mdk = 38, tb = 19; public int lay = 4, bulk = 20, pump = 1, skill = 2;
         public string eng = "turb"; public double shp = 150000; public int shafts = 4, units = 1; public double range = 20000;
         public double hc = 127; public int h1 = 4, h2 = 4; public string h2p = "isl"; public int mb = 32, lb = 46;
@@ -87,7 +87,7 @@ namespace KerbachEngineering.Design
             lsz = Clamp(lsz, 6, 26); il = Clamp(il, 4, 60); belt = Clamp(belt, 0, 500); fd = Clamp(fd, 0, 200); hdk = Clamp(hdk, 0, 200); mdk = Clamp(mdk, 0, 300); tb = Clamp(tb, 0, 120); shp = Clamp(shp, 1000, 320000); range = Clamp(range, 1000, 30000); hc = Clamp(hc, 76, 133); str = Clamp(str, 0, 30);
             if (bc != 0) bc = Clamp(bc, 127, 460); lev = In(lev, 1, 2); lc = In(lc, 0, 4); le = In(le, 0, 4); radar = In(radar, 0, 2); lay = In(lay, 0, 5); bulk = In(bulk, 4, 32); pump = In(pump, 0, 2); skill = In(skill, 1, 3); shafts = In(shafts, 1, 4); units = In(units, 0, 1);
             h1 = In(h1, 0, 24); h2 = In(h2, 0, 16); mb = In(mb, 0, 200); lb = In(lb, 0, 200); bt = In(bt, 1, 3); bi = In(bi, 0, 4); bo = In(bo, 0, 3); bs = In(bs, 0, 12); nc = In(nc, 0, 4); wires = In(wires, 0, 18); barr = In(barr, 0, 1); park = In(park, 0, 1);
-            bow = One(bow, "open", "closed"); sides = One(sides, "open", "closed"); side = One(side, "star", "port", "none"); fun = One(fun, "island", "side"); eng = One(eng, "turb", "recip", "high"); h2p = One(h2p, "edge", "isl"); cat = One(cat, "none", "hyd", "steam");
+            bow = One(bow, "open", "closed"); sides = One(sides, "open", "closed"); side = One(side, "star", "port", "none"); fun = One(fun, "island", "side", "apart"); sty = One(sty, Styles.Select(x => x.key).ToArray()); eng = One(eng, "turb", "recip", "high"); h2p = One(h2p, "edge", "isl"); cat = One(cat, "none", "hyd", "steam");
             foreach (Plane p in Types) Named[p.key].SetValue(this, In((int)Named[p.key].GetValue(this), 0, 200));
             if (cat == "none") nc = 0; else if (nc == 0) nc = 1;
             if (lc + le < 1) lc = 1;
@@ -109,20 +109,28 @@ namespace KerbachEngineering.Design
             P("ptb", "Torpedo bomber", 16.5, 5.8, 12.2, 4.7, 7.7, 75), P("ptw", "Twin-engined fighter", 15.7, 9.8, 13.8, 5.1, 11.7, 100), P("pjt", "Jet fighter", 10.9, 6.9, 16.5, 4.8, 12.3, 0), P("phj", "Heavy jet bomber", 22.1, 15, 22.4, 4.9, 31.7, 0) };
         static Plane P(string key, string title, double span, double fold, double len, double high, double t, double run) { return new Plane { key = key, title = title, span = span, fold = fold, len = len, high = high, t = t, run = run }; }
 
+        /// <summary>The island's look, country by country; after: the ships or designs it follows. "ours" marks what no source shows and we made up.</summary>
+        public class Style { public string key, title, country, after, ours; }
+        static Style L(string key, string title, string country, string after, string ours) { return new Style { key = key, title = title, country = country, after = after, ours = ours }; }
+        public static readonly Style[] Styles = {
+            L("us", "American", "USA", "Essex, 1942", ""), L("uk", "British", "UK", "Illustrious, 1940", ""), L("jp", "Japanese", "Japan", "Taiho, 1944", ""), L("de", "German", "Germany", "Graf Zeppelin, launched 1938, never finished", "the sizes of its parts"),
+            L("fr", "French", "France", "Béarn, 1927, and the Joffre design", "how the two are put together"), L("ru", "Russian", "USSR", "Chapayev-class cruisers, which the unbuilt Project 71 carrier was to follow", "most of it: no source we found shows that island"), L("it", "Italian", "Italy", "Aquila, never finished", "the walks round the tower and the sizes") };
+        public static Style StyleOf(string key) { return Styles.FirstOrDefault(s => s.key == key) ?? Styles[0]; }
+
         public class Ready { public string title, country, set; public int year, era; public double[] real; }
         static Ready S(string title, string country, int year, int era, string set, params double[] real) { return new Ready { title = title, country = country, year = year, era = era, set = set, real = real }; }
-        const string Base = "bow:open fd:0 ang:0 lev:1 sides:open hh:5.3 lc:2 le:0 side:star il:30 fun:island radar:1 belt:0 hdk:0 mdk:0 tb:0 lay:0 bulk:14 pump:1 skill:2 eng:turb shafts:4 units:0 range:10000 hc:127 h1:0 h2:0 mb:0 lb:0 cat:none nc:0 wires:9 barr:1 park:1 lsz:14 pbf:0 ptb:0 str:10 h2p:edge ";
+        const string Base = "bow:open fd:0 ang:0 lev:1 sides:open hh:5.3 lc:2 le:0 side:star il:30 fun:island sty:us radar:1 belt:0 hdk:0 mdk:0 tb:0 lay:0 bulk:14 pump:1 skill:2 eng:turb shafts:4 units:0 range:10000 hc:127 h1:0 h2:0 mb:0 lb:0 cat:none nc:0 wires:9 barr:1 park:1 lsz:14 pbf:0 ptb:0 str:10 h2p:edge ";
         /// <summary>Real carriers. real: weight, draft, knots, crew, range at 15 knots; sources in docs/research/carrier-figures.md.</summary>
         public static readonly Ready[] Ships = {
             S("Casablanca", "USA", 1943, 3, Base + "il:12 fun:side bulk:10 eng:recip shafts:2 units:1 range:10240 h1:1 mb:16 lb:20 cat:hyd nc:1 lsz:13 psf:16 ptb:11 lwl:149.4 bwl:19.9 cb:0.576 hgt:18.1 fl:144.5 fw:24.4 hl:78 hw:17.1 shp:9000", 11077, 6.32, 19, 910, 10240),
             S("Independence", "USA", 1943, 3, Base + "il:12 fun:side belt:127 mdk:51 units:1 range:13000 mb:26 lb:16 cat:hyd nc:1 wires:8 lsz:13.4 pbf:24 ptb:9 lwl:182.9 bwl:21.8 cb:0.488 hgt:21.2 fl:169.2 fw:22.3 hl:78.6 hw:16.7 shp:100000", 14751, 7.39, 31.5, 1461, 13000),
-            S("Ark Royal", "UK", 1938, 2, Base + "bow:closed lev:2 sides:closed hh:4.9 lc:3 belt:114 mdk:89 tb:38 lay:3 bulk:16 skill:1 shafts:3 range:9500 hc:114 h2:8 mb:32 lb:32 cat:hyd nc:2 wires:8 park:0 lsz:13.7 psw:36 psf:24 lwl:219.9 bwl:28.9 cb:0.51 hgt:28.9 fl:243.8 fw:28.9 hl:160 hw:18.3 shp:102000", 28164, 8.47, 31, 1580, 7600),
+            S("Ark Royal", "UK", 1938, 2, Base + "sty:uk bow:closed lev:2 sides:closed hh:4.9 lc:3 belt:114 mdk:89 tb:38 lay:3 bulk:16 skill:1 shafts:3 range:9500 hc:114 h2:8 mb:32 lb:32 cat:hyd nc:2 wires:8 park:0 lsz:13.7 psw:36 psf:24 lwl:219.9 bwl:28.9 cb:0.51 hgt:28.9 fl:243.8 fw:28.9 hl:160 hw:18.3 shp:102000", 28164, 8.47, 31, 1580, 7600),
             S("Yorktown", "USA", 1937, 1, Base + "lc:3 radar:0 belt:102 mdk:38 tb:19 lay:3 bulk:16 range:12500 h1:8 mb:16 lb:24 cat:hyd nc:3 lsz:14.6 psf:67 ptb:23 lwl:234.7 bwl:25.4 cb:0.539 hgt:24.9 fl:244.6 fw:29.9 hl:166.4 hw:19.2 shp:120000", 25900, 7.9, 32.5, 2217, 12500),
-            S("Illustrious", "UK", 1940, 2, Base + "bow:closed fd:76 sides:closed hh:4.9 belt:114 hdk:51 tb:38 lay:3 bulk:16 shafts:3 range:9000 hc:114 h2:8 mb:48 cat:hyd nc:1 wires:6 park:0 lsz:13.7 psw:24 psf:12 lwl:216.4 bwl:29.2 cb:0.517 hgt:20.9 fl:229.5 fw:29 hl:139 hw:18.9 shp:111000", 29465, 8.8, 30, 1299, 10700),
-            S("Shōkaku", "Japan", 1941, 2, Base + "lev:2 sides:closed hh:4.8 lc:3 il:14 fun:side radar:0 belt:46 mdk:90 tb:50 lay:3 bulk:18 range:13000 h2:8 lb:36 wires:10 park:0 lsz:13 psf:45 ptb:27 lwl:250 bwl:26 cb:0.543 hgt:23.7 fl:242.2 fw:29 hl:175 hw:20 shp:160000", 32105, 8.87, 34.5, 1660, 9700),
+            S("Illustrious", "UK", 1940, 2, Base + "sty:uk bow:closed fd:76 sides:closed hh:4.9 belt:114 hdk:51 tb:38 lay:3 bulk:16 shafts:3 range:9000 hc:114 h2:8 mb:48 cat:hyd nc:1 wires:6 park:0 lsz:13.7 psw:24 psf:12 lwl:216.4 bwl:29.2 cb:0.517 hgt:20.9 fl:229.5 fw:29 hl:139 hw:18.9 shp:111000", 29465, 8.8, 30, 1299, 10700),
+            S("Shōkaku", "Japan", 1941, 2, Base + "sty:jp lev:2 sides:closed hh:4.8 lc:3 il:14 fun:side radar:0 belt:46 mdk:90 tb:50 lay:3 bulk:18 range:13000 h2:8 lb:36 wires:10 park:0 lsz:13 psf:45 ptb:27 lwl:250 bwl:26 cb:0.543 hgt:23.7 fl:242.2 fw:29 hl:175 hw:20 shp:160000", 32105, 8.87, 34.5, 1660, 9700),
             S("Essex", "USA", 1942, 3, Base + "le:1 belt:102 hdk:64 mdk:38 tb:19 lay:4 bulk:20 units:1 range:20000 h1:4 h2:4 mb:32 lb:46 cat:hyd nc:1 wires:12 lsz:14.6 pbf:55 ptb:36 h2p:isl lwl:249.9 bwl:28.3 cb:0.607 hgt:26.2 fl:262.8 fw:32.9 hl:199.4 hw:21.3 shp:150000", 36960, 8.4, 33, 2631, 20000),
-            S("Lexington", "USA", 1927, 1, Base + "bow:closed sides:closed hh:6.1 il:34 radar:0 belt:150 mdk:51 tb:19 lay:4 bulk:16 range:8000 h1:12 lb:8 cat:hyd nc:1 wires:8 barr:0 lsz:13.7 pbi:42 psw:36 bc:203 bi:4 lwl:259.1 bwl:32.1 cb:0.55 hgt:26.7 fl:264 fw:32.3 hl:181 hw:22.6 shp:180000", 43746, 9.3, 33.25, 2791, 10000),
-            S("Shinano", "Japan", 1944, 3, Base + "bow:closed fd:75 sides:closed hh:5 belt:300 mdk:190 tb:75 lay:3 bulk:16 pump:0 skill:1 range:14000 h2:8 lb:105 wires:15 park:0 lsz:14.5 psf:20 pbf:27 lwl:256 bwl:36.3 cb:0.709 hgt:24 fl:256 fw:40 hl:163.4 hw:29 shp:150000", 73000, 10.8, 28, 2400, 10000),
+            S("Lexington", "USA", 1927, 1, Base + "bow:closed sides:closed hh:6.1 il:50 fun:apart radar:0 belt:150 mdk:51 tb:19 lay:4 bulk:16 range:8000 h1:12 lb:8 cat:hyd nc:1 wires:8 barr:0 lsz:13.7 pbi:42 psw:36 bc:203 bi:4 lwl:259.1 bwl:32.1 cb:0.55 hgt:26.7 fl:264 fw:32.3 hl:181 hw:22.6 shp:180000", 43746, 9.3, 33.25, 2791, 10000),
+            S("Shinano", "Japan", 1944, 3, Base + "sty:jp bow:closed fd:75 sides:closed hh:5 belt:300 mdk:190 tb:75 lay:3 bulk:16 pump:0 skill:1 range:14000 h2:8 lb:105 wires:15 park:0 lsz:14.5 psf:20 pbf:27 lwl:256 bwl:36.3 cb:0.709 hgt:24 fl:256 fw:40 hl:163.4 hw:29 shp:150000", 73000, 10.8, 28, 2400, 10000),
             S("Midway", "USA", 1945, 3, Base + "fd:89 le:1 belt:185 hdk:51 mdk:51 tb:38 lay:5 bulk:24 units:1 range:15000 h1:18 mb:84 lb:28 cat:hyd nc:2 wires:12 lsz:17 pbf:97 ptb:33 lwl:274.6 bwl:34.4 cb:0.6 hgt:26.3 fl:281.6 fw:34.4 hl:210.9 hw:28.9 shp:212000", 60963, 10.5, 33, 4104, 15000),
             S("Forrestal", "USA", 1955, 4, Base + "bow:closed fd:45 ang:10.5 hh:7.6 lc:0 le:4 il:36 radar:2 belt:150 hdk:37 mdk:37 tb:76 lay:5 bulk:28 eng:high units:1 range:12000 h1:8 cat:steam nc:4 wires:6 lsz:19 pjt:76 phj:8 lwl:301.7 bwl:39.4 cb:0.62 hgt:29.6 fl:310.2 fw:73 hl:225.5 hw:30.8 shp:280000", 82300, 10.9, 34, 4378, 12000),
         };
@@ -224,7 +232,7 @@ namespace KerbachEngineering.Design
             double space = Math.Max(.5, (lwl * bwl * .78 * (T + Math.Max(0, floor)) / 2.7 + FL * fw * .3 - (plant + mags) * bwl * 3 - lay * lwl * 3 - stores * 1.5 - r.fuel * .35) / crew), ease = Clamp(.55 + .45 * space / 14, .6, 1.1), eff = new[] { 0, .8, 1, 1.15 }[skill] * ease;
             // the deck: width beside the island, sizes of aircraft, room to stand
             double big1 = side == "none" ? 0 : 5 + il * .03, clear = Math.Max(0, fw - big1), run = FL * .5, catCap = cat == "hyd" ? 13 : cat == "steam" ? 32 : 0;
-            double standing = FL * Math.Min(fw, 60) * .44 - wires * 30 - (M != null ? bi * (M.ring * 1.5 + 3) * (M.ring * 1.5 + 1) : 0) - (h2p == "isl" ? h2 * 25 : 0) - (side == "none" ? 0 : il * big1 * .7) - (fun == "island" && side != "none" ? 40 : 0);
+            double standing = FL * Math.Min(fw, 60) * .44 - wires * 30 - (M != null ? bi * (M.ring * 1.5 + 3) * (M.ring * 1.5 + 1) : 0) - (h2p == "isl" ? h2 * 25 : 0) - (side == "none" ? 0 : il * big1 * .7) - (fun != "side" && side != "none" ? 40 : 0);
             r.t = t; r.T = T; r.free = free; r.floor = floor; r.hl = HL; r.fl = FL; r.clear = clear; r.run = run; r.liftCap = liftCap; r.catCap = catCap;
             // stowing: the hangar first, largest aircraft first, then the deck
             double inH = area * .9, inD = Math.Max(0, park > 0 ? standing : 0); r.roomH = inH; r.roomD = inD; foreach (PlaneFit g in F) Fits(r, g); r.group = F.OrderByDescending(g => g.spot).ToList();

@@ -187,7 +187,8 @@ namespace KerbachEngineering.Design
             tab("isl", "Island");
             t.Add(Pick("side", "Island", Pays("directs the flying, carries radar and turrets; the side is only looks", "width and room on deck"), O("star", "Starboard"), O("port", "Port"), O("none", "None, flush deck")));
             if (d.side != "none") t.Add(Slide("il", "Island size", 8, 50, 1, B(N(d.il, "0") + " m") + " long", Pays("quicker launch and landing, radar sees further", "width and room on deck, weight high up")));
-            if (d.side != "none") t.Add(Pick("fun", "Funnel", Pays("in the island: clears the deck edge", "in the island: room for parked aircraft"), O("island", "In the island"), O("side", "Bent over the side")));
+            if (d.side != "none") t.Add(Pick("fun", "Funnel", Pays("in the island: clears the deck edge", "in the island: room for parked aircraft"), O("island", "In the island"), O("side", "Bent over the side"), O("apart", "By itself"))); if (d.side != "none" && d.fun == "apart") t.Add(Say("The funnel stands by itself behind a short island, as on the Lexington of 1927. Both share the island's length."));
+            if (d.side != "none" || d.fun == "side") { t.Add(Pick("sty", "Style", null, ShipDesign.Styles.Select(s => O(s.key, s.title)).ToArray())); ShipDesign.Style now = ShipDesign.StyleOf(d.sty); t.Add(Say("After " + now.after + "." + (now.ours == "" ? "" : " Our own guess: " + now.ours + ".") + " The style is only looks.")); }
             if (d.side != "none") t.Add(Pick("radar", "Radar", Pays("attackers are seen earlier", "needs an island, research"), O(0, "None"), O(1, "Air search"), O(2, "Air search and height")));
             if (d.side == "none") t.Add(Say("Without an island nobody directs the flying, there is no radar, and the funnel is bent over the side."));
 
