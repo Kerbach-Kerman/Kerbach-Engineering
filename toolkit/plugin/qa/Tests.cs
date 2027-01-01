@@ -65,6 +65,7 @@ namespace KerbachQA
                 case "tank designer": return TankDesignTests.Run(node, result, report, alive);
                 case "marks": return MarksTests.Run(node, result, report, alive);
                 case "floats": return FloatTests.Run(node, result, report, alive);
+                case "ship designer": return ShipTests.Designer(node, result, report, alive);
                 case "ship floats": return ShipTests.Floats(node, result, report, alive);
                 case "ship stability": return ShipTests.Stability(node, result, report, alive);
                 case "ship stowing": return ShipTests.Stowing(node, result, report, alive);

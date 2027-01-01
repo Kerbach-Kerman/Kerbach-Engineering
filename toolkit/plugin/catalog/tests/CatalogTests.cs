@@ -57,6 +57,7 @@ static class CatalogTests
         Check(tank.All(g => g.countries.Count > 0) && guns(Catalog.Eras.Length - 1, Catalog.All, true) == tank.Length, "a tank gun has no country, or is missing with earlier eras on");
         Check(Catalog.Types[Catalog.Sort("kerbachTank.x", "ke_gun ke_artillery").type] == "Artillery" && Catalog.Types[Catalog.Sort("kerbachTank.x", "ke_ww1 ke_turret ke_antiair").type] == "Anti-aircraft guns", "artillery or anti-aircraft guns in the wrong place");
         bool[] used = Catalog.Used(parts.Values);
+        Check(Catalog.Types[Catalog.Sort("kerbachShipDesign.x", "ke_ww1 ke_ship").type] == "Ships", "ships in the wrong place");
         Check(used.Length == Catalog.Types.Length && used[0] && Catalog.Used(tank).Count(u => u) == 1, "wrong types for the buttons");
 
         for (int era = 0; era < Catalog.Eras.Length; era++)

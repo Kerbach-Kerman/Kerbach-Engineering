@@ -1,4 +1,4 @@
-// The trial of a ship made of one part (../shiptest): floats, drives, carries aircraft on its deck, takes real hits and sinks. The plugins are reached by name.
+// A ship made of one part: floats, drives, carries aircraft on its deck and below, takes real hits, burns and sinks; and the ship designer in the hangar. For the designed ship (../shippart) and the trial before it (../shiptest). The plugins are reached by name.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,10 +12,26 @@ namespace KerbachQA
 {
     public static class ShipTests
     {
-        const string Module = "KerbachTestShip";
+        const string Module = "KerbachShip or KerbachTestShip";
+        static PartModule Any(Part p, params string[] names) { return names.Select(n => Reach.Module(p, n)).FirstOrDefault(m => m != null); }
+        static PartModule Ship(Part p) { return Any(p, "KerbachShip", "KerbachTestShip"); }
+        static PartModule Hangar(Part p) { return Any(p, "KerbachShipHangar", "KerbachTestHangar"); }
+        static PartModule Parking(Part p) { return Any(p, "KerbachShipParking", "KerbachTestParking"); }
+        static PartModule Fire(Part p) { return Any(p, "KerbachShip", "KerbachTestFire"); }
+        // "Mend", "Port": five torpedoes, "Bow": torn open on both sides. The trial ship has buttons for them
+        static void Order(PartModule ship, string what)
+        {
+            if (ship.moduleName != "KerbachShip") { Reach.Call(ship, what + "Event"); return; } if (what == "Mend") { Reach.Call(ship, "Mend"); return; } float l = Number(ship, "length") / 250;
+            foreach (float y in what == "Bow" ? new[] { 110f, 90f, 70f, 50f } : new[] { -60f, -25f, 10f, 45f, 75f }) { Reach.Call(ship, "Torpedo", false, y * l); if (what == "Bow") Reach.Call(ship, "Torpedo", true, y * l); }
+        }
+        // design = a ready-made ship's name, then changes if wanted: "Essex | sty:jp side:none". Nothing: the part's own
+        static string Design(string line)
+        {
+            Type of = WindowTests.Find("ShipDesign"); string[] w = line.Split('|'); string text = Reach.CallStatic(of, "Of", w[0].Trim()).ToString(); return w.Length < 2 ? text : Reach.CallStatic(of, "Parse", text + " " + w[1].Trim()).ToString();
+        }
         static float Number(object of, string name) { return Convert.ToSingle(Reach.Get(of, name), CultureInfo.InvariantCulture); }
         static Transform Frame(PartModule ship) { return (Transform)Reach.Get(ship, "HullFrame"); }
-        static PartModule Ship(Vessel v) { return v == null ? null : v.parts.Select(p => Reach.Module(p, Module)).FirstOrDefault(m => m != null); }
+        static PartModule Ship(Vessel v) { return v == null ? null : v.parts.Select(p => Ship(p)).FirstOrDefault(m => m != null); }
         static AvailablePart Named(string name)
         {
             AvailablePart info = PartLoader.getPartInfoByName(name.Trim().Replace('_', '.'));
@@ -30,6 +46,7 @@ namespace KerbachQA
         {
             ConfigNode craft = Tests.OnePartCraft(Named(node.GetValue("on")), Quaternion.AngleAxis(90, Vector3.right));
             if (add != null) add(craft);
+            if (node.HasValue("design")) { ConfigNode own = craft.GetNode("PART").AddNode("MODULE"); own.AddValue("name", "KerbachShip"); own.AddValue("isEnabled", "True"); own.AddValue("design", Design(node.GetValue("design"))); }
             craft.Save(file);
             // 37,000 t would break the runway, so this has to be set before physics takes hold of her
             // KSP asks every listener for its object, so the lambda has to hold on to something: an empty one is static and throws here
@@ -81,9 +98,40 @@ namespace KerbachQA
             result.Notes.Add(string.Format("{0}: {1:0} pictures a second, the game runs at {2:0} % of real speed", what, (Time.frameCount - frames) / real, 100 * (Time.time - game) / real));
         }
 
+        // ---- the designer in the hangar
+
+        // type = ship designer.  on = the ship; design = as in Design, each in turn: her weight, price and shape must follow. Then undo, the window, and a craft saved and loaded
+        public static IEnumerator Designer(ConfigNode node, Report.Result result, Report report, Action alive)
+        {
+            yield return Scenes.Editor(); int errors = report.ErrorCount; AvailablePart info = Named(node.GetValue("on")); string file = Path.Combine(report.Folder, "ship_designer.craft"); Type designer = WindowTests.Find("ShipDesigner"); object window = Reach.Static(designer, "Window");
+            Func<Part> root = () => EditorLogic.fetch.ship.parts.FirstOrDefault(p => p.partInfo.name == info.name); Func<PartModule> ship = () => root() == null ? null : Ship(root());
+            Tests.OnePartCraft(info, Quaternion.AngleAxis(90, Vector3.right)).Save(file); EditorLogic.LoadShipFromFile(file); for (int i = 0; i < 300 && root() == null; i++) yield return null;
+            if (ship() == null) { result.Fail("the ship did not load in the hangar"); yield break; }
+            for (float from = Time.realtimeSinceStartup; Time.realtimeSinceStartup - from < 5 && !(bool)Reach.Get(window, "open");) yield return null;
+            if (!(bool)Reach.Get(window, "open")) result.Fail("the window did not open by itself"); yield return ShapeTests.Settle(alive); yield return WindowTests.Shoot(report, result, "ship_window", errors); errors = report.ErrorCount;
+            float real = Time.realtimeSinceStartup; int frames = Time.frameCount; while (Time.realtimeSinceStartup - real < 3) yield return null; result.Notes.Add(string.Format("window open: {0:0} pictures a second", (Time.frameCount - frames) / (Time.realtimeSinceStartup - real)));
+            Reach.Set(window, "open", false); string was = (string)Reach.Get(ship(), "design"), before = was; int n = 0;
+            foreach (string line in node.GetValues("design"))
+            {
+                alive(); string text = Design(line); before = (string)Reach.Get(ship(), "design"); real = Time.realtimeSinceStartup; Reach.Call(ship(), "Take", text, (string)Reach.Get(ship(), "paint")); float took = Time.realtimeSinceStartup - real;
+                yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive); Part p = root(); if (p == null) { result.Fail(line + ": the ship is gone"); yield break; }
+                object figures = Reach.Get(ship(), "Figures"); float should = Number(figures, "t"), price = Number(figures, "cost"), cost = info.cost + p.GetModuleCosts(info.cost); Bounds box = new Bounds(p.transform.position, Vector3.zero); foreach (Renderer r in p.FindModelComponents<Renderer>()) if (r.enabled && r.gameObject.activeInHierarchy) box.Encapsulate(r.bounds);
+                result.Notes.Add(string.Format("{0}: {1:0} t, costs {2:0}, {3:0} x {4:0} x {5:0} m, {6} collision shapes, built in {7:0} ms", line, p.mass, cost, box.size.x, box.size.y, box.size.z, p.FindModelComponents<Collider>().Count(), took * 1000));
+                if ((string)Reach.Get(ship(), "design") != text) result.Fail(line + ": she has another design"); if (Mathf.Abs(p.mass / should - 1) > .01f) result.Fail(string.Format("{0}: weighs {1:0} t instead of {2:0}", line, p.mass, should)); if (Mathf.Abs(cost / price - 1) > .02f) result.Fail(string.Format("{0}: costs {1:0} instead of {2:0}", line, cost, price));
+                if (Mathf.Max(box.size.x, box.size.z) < Number(ship(), "length") * .95f) result.Fail(line + ": shorter than her design"); yield return WindowTests.Shoot(report, result, "ship_design_" + ++n, errors); errors = report.ErrorCount;
+            }
+            string last = (string)Reach.Get(ship(), "design"); if (last != before)
+            {
+                Reach.CallStatic(designer, "Open", root()); ((Action)Reach.Get(window, "undo"))(); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive);
+                if (ship() == null || (string)Reach.Get(ship(), "design") != before) result.Fail("one undo does not give the design before"); else { Reach.Call(ship(), "Take", last, (string)Reach.Get(ship(), "paint")); yield return ShapeTests.Settle(alive); }
+            }
+            if (ship() != null) { EditorLogic.fetch.ship.SaveShip().Save(file); EditorLogic.LoadShipFromFile(file); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive); if (ship() == null || (string)Reach.Get(ship(), "design") != last) result.Fail("saved and loaded, she has another design"); else result.Notes.Add("saved and loaded: the same design"); }
+            Tests.LogProblems(report, errors, result);
+        }
+
         // ---- floats and drives
 
-        // type = ship floats.  on = kerbachTest_ship; out = metres east of the runway
+        // type = ship floats.  on = the ship; design = as in Design, for the designed ship; out = metres east of the runway
         public static IEnumerator Floats(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             int errors = report.ErrorCount;
@@ -392,7 +440,7 @@ namespace KerbachQA
             int errors = report.ErrorCount, times = (int)FlightTests.Number(node, "times", 5); float slide = FlightTests.Number(node, "slide", 60); string plane = Crowd.Copies(node, report)[0];
             yield return Launch(node, Path.Combine(report.Folder, "ship_stowing.craft"), null, result, report, alive);
             if (result.Problems.Count > 0) yield break;
-            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), hangar = Reach.Module(ship.part, "KerbachTestHangar"), parking = Reach.Module(ship.part, "KerbachTestParking"); if (hangar == null || parking == null) { result.Fail("the ship has no KerbachTestHangar or no KerbachTestParking"); yield break; } var late = new List<string>();
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), hangar = Hangar(ship.part), parking = Parking(ship.part); if (hangar == null || parking == null) { result.Fail("the ship has no hangar module or no parking module"); yield break; } var late = new List<string>();
             yield return Wait(v, 15, "afloat", result, alive); if (result.Problems.Count > 0) yield break;
             float top = Top(ship), length = Number(ship, "length"); if (Mathf.Abs(top - Number(ship, "deck")) > .1f) { result.Fail("test: no flight deck where it should be"); yield break; }
             var all = new List<Vessel> { v }; yield return Crowd.Bring(plane, v.latitude, v.longitude, 120, all, result, alive); if (result.Problems.Count > 0) yield break;
@@ -420,7 +468,8 @@ namespace KerbachQA
                 if (round == 1) Reach.Set(ship, "steer", 1f);
                 yield return Wait(v, round == 1 ? 45 : 5, what, result, alive); if (result.Problems.Count > 0) yield break;
                 if (air != null && air.state != Vessel.State.DEAD) result.Fail(what + ": the aircraft is still in the world"); if (FlightGlobals.VesselsLoaded.Count >= vessels) result.Fail(what + ": " + FlightGlobals.VesselsLoaded.Count + " craft nearby, one less than " + vessels + " expected");
-                if (Mathf.Abs((float)v.GetTotalMass() - ship0 - tons) > .5f) result.Fail(string.Format("{0}: the ship weighs {1:0.00} t more, not {2:0.00}", what, v.GetTotalMass() - ship0, tons));
+                float more = hangar.moduleName == "KerbachShipHangar" ? 0 : tons;      // the designed ship always weighs as if all the aircraft she is made for were aboard
+                if (Mathf.Abs((float)v.GetTotalMass() - ship0 - more) > .5f) result.Fail(string.Format("{0}: the ship weighs {1:0.00} t more, not {2:0.00}", what, v.GetTotalMass() - ship0, more));
                 foreach (string name in crew.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { ProtoCrewMember c = HighLogic.CurrentGame.CrewRoster[name]; if (c == null || c.rosterStatus != ProtoCrewMember.RosterStatus.Assigned) result.Fail(what + ": below deck " + name + " counts as " + (c == null ? "gone" : c.rosterStatus.ToString())); }
                 float list = Number(ship, "List"); var got = new List<Vessel>(); yield return Back(ship, hangar, before, tons, what, slide, got, result, alive); if (slid > .3f) late.Add(what + ": lashed, it slid " + slid.ToString("0.00") + " m"); if (got.Count == 0 || result.Problems.Count > 0) { yield return FlightTests.Screen(report, result, "ship_stowing"); yield break; }
                 air = got[0]; if (round == 1 && Mathf.Abs(list) < 3) result.Fail("test: she leans only " + list.ToString("0.0") + " degrees"); if (round == 1) yield return FlightTests.Screen(report, result, "ship_stowing"); report.Write();
@@ -440,7 +489,7 @@ namespace KerbachQA
                 if (Time.realtimeSinceStartup - wait > 90) { result.Fail("test: the quickload did not come back to flight in 90 s"); yield break; }
             }
             v = FlightGlobals.ActiveVessel; ship = Ship(v); if (v.id != id || ship == null) { result.Fail("after the quickload the view is not on the ship"); yield break; }
-            hangar = Reach.Module(ship.part, "KerbachTestHangar"); yield return Wait(v, 20, "after the quickload", result, alive); if (result.Problems.Count > 0) yield break;
+            hangar = Hangar(ship.part); yield return Wait(v, 20, "after the quickload", result, alive); if (result.Problems.Count > 0) yield break;
             result.Notes.Add("after the quickload: " + How(ship) + ", below deck " + Reach.Get(hangar, "Count") + ", KSP says " + v.situation); if ((int)Reach.Get(hangar, "Count") != 1) { result.Fail("after the quickload the hangar holds " + Reach.Get(hangar, "Count") + " aircraft, not 1"); yield break; }
             var last = new List<Vessel>(); yield return Back(ship, hangar, before, tons, "after the quickload", slide, last, result, alive); if (last.Count > 0 && slid > .3f) late.Add("after the quickload: lashed, it slid " + slid.ToString("0.00") + " m"); foreach (string l in late) result.Fail(l);
             Tests.LogProblems(report, errors, result);
@@ -473,13 +522,13 @@ namespace KerbachQA
         public static IEnumerator Burning(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             int errors = report.ErrorCount; var bombs = node.GetValues("bomb").Select(l => l.Split('|').Select(w => w.Trim()).ToArray()).ToList(); const float Aside = -8;
-            PartModule plain = Reach.Module(Named(node.GetValue("on")).partPrefab, Module); float keel = Number(plain, "keel"), deck = Number(plain, "deck");
+            PartModule plain = Ship(Named(node.GetValue("on")).partPrefab); float keel = Number(plain, "keel"), deck = Number(plain, "deck");
             yield return Launch(node, Path.Combine(report.Folder, "ship_burning.craft"), craft =>
             {
                 foreach (string[] b in bombs) if (Figure(b[2]) >= 2) Tests.Hang(craft, Named(b[0]), new Vector3(Aside, Figure(b[1]), keel - deck - Figure(b[2])), Quaternion.identity, null, null);
             }, result, report, alive);
             if (result.Problems.Count > 0) yield break;
-            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), fire = Reach.Module(ship.part, "KerbachTestFire"); Transform f = Frame(ship); if (fire == null) { result.Fail("the ship has no KerbachTestFire"); yield break; }
+            Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), fire = Fire(ship.part); Transform f = Frame(ship); if (fire == null) { result.Fail("the ship has no fire module"); yield break; }
             yield return Wait(v, 15, "afloat", result, alive); if (result.Problems.Count > 0) yield break; var bursts = (IList)Reach.Get(fire, "Bursts"); var strikes = (IList)Reach.Get(ship, "Strikes");
             result.Notes.Add(string.Format("{0:0} hit points of her own; BDArmory's bar shows {1:0.0} %", Number(fire, "Left"), Number(fire, "BarShows") * 100)); string[] wreck = bombs[bombs.Count - 1];
 
@@ -500,7 +549,7 @@ namespace KerbachQA
                     if (!(bool)Reach.Get(fire, "BurntOut")) { result.Fail("not burnt out after 120 s"); yield break; }
                     began = Time.time - began; yield return Wait(v, 90, "burnt out", result, alive); if (result.Problems.Count > 0) yield break;
                     result.Notes.Add(string.Format("burnt out {0:0} s after only 900 hit points were left; 90 s later the part is still there, BDArmory shows {1:0.0} %, engines at {2:0} %", began, Number(fire, "BarShows") * 100, Number(ship, "EnginesAt") * 100));
-                    if ((bool)Reach.Get(ship, "Power") || Number(ship, "EnginesAt") > .05f) result.Fail("burnt out, but the engines still run"); before = bursts.Count; struck = strikes.Count; left = 0;
+                    if (Number(ship, "Power") > 0 || Number(ship, "EnginesAt") > .05f) result.Fail("burnt out, but the engines still run"); before = bursts.Count; struck = strikes.Count; left = 0;
                 }
                 Vector3 spot = new Vector3(Aside, y, -(deck + high)); Part bomb;
                 if (high >= 2) bomb = v.parts.Where(p => p != ship.part && p.partInfo == Named(b[0])).OrderBy(p => Vector3.Distance(p.transform.position, f.TransformPoint(spot))).FirstOrDefault();
@@ -542,7 +591,7 @@ namespace KerbachQA
         public static IEnumerator Hits(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             int errors = report.ErrorCount; var charges = node.GetValues("charge").Select(l => l.Split('|').Select(w => w.Trim()).ToArray()).ToList();
-            PartModule plain = Reach.Module(Named(node.GetValue("on")).partPrefab, Module); float keel = Number(plain, "keel"), beam = Number(plain, "beam");
+            PartModule plain = Ship(Named(node.GetValue("on")).partPrefab); float keel = Number(plain, "keel"), beam = Number(plain, "beam");
             yield return Launch(node, Path.Combine(report.Folder, "ship_hits.craft"), craft =>
             {
                 foreach (string[] c in charges)
@@ -587,7 +636,7 @@ namespace KerbachQA
             report.Write();
 
             string way = node.GetValue("sink"); if (string.IsNullOrEmpty(way)) yield break;
-            Reach.Set(ship, "hurry", 60f); Reach.Call(ship, "MendEvent"); Reach.Call(ship, way == "bow" ? "BowEvent" : "PortEvent");
+            Reach.Set(ship, "hurry", 60f); Order(ship, "Mend"); Order(ship, way == "bow" ? "Bow" : "Port");
             float limit = FlightTests.Number(node, "seconds", 400), began = Time.time, next = 0, deep = Number(ship, "depth") + 25; string track = ""; bool under = false; int shots = 0, tipped = 0;
             while (Time.time - began < limit && !under)
             {
