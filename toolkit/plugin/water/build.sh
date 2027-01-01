@@ -4,5 +4,5 @@
 set -e
 M=$1; OUT=$2; HERE=$(dirname "$0")
 sh "$HERE/tests/run.sh" "$M"
-set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule; do set -- "$@" "-r:$M/$l.dll"; done
+set --; for l in mscorlib System System.Core Assembly-CSharp UnityEngine UnityEngine.CoreModule UnityEngine.PhysicsModule UnityEngine.UI; do set -- "$@" "-r:$M/$l.dll"; done
 mcs -codepage:utf8 -target:library -nostdlib -noconfig -optimize+ -out:"$OUT/KerbachWater.dll" "$@" "$HERE"/*.cs

@@ -35,7 +35,7 @@ namespace KerbachShipTest
         [KSPField(guiActive = true, guiName = "Last hit")] public string struck = "none";
 
         // the stability trial (Loads.cs): which load she carries, -1: none of them; and a weight shifted to starboard, t x m, to see how far she leans
-        [KSPField] public int load = -1; [KSPField] public float vee = .8f; public float shifted; float added; public float Mass { get { return load < 0 ? keel : Load.All[load].mass; } }
+        [KSPField] public int load = -1; [KSPField] public float vee = .8f; public float shifted; float added; public float Mass { get { return load < 0 ? keel : KerbachShipTest.Load.All[load].mass; } }
 
         // for the tests; throttle and steer below -5: the player's own keys count
         public float throttle = -10, steer = -10;
@@ -93,13 +93,13 @@ namespace KerbachShipTest
         /// <summary>Loads her as Loads.cs says; the hull stays as it is, so only loads for her own beam are right.</summary>
         public void Carry(int which)
         {
-            Load l = Load.All[which]; if (load < 0 || Mathf.Abs(l.beam - beam) > .1f) { Debug.LogError("[KerbachShipTest] this hull can't carry \"" + l.name + "\""); return; }
+            KerbachShipTest.Load l = KerbachShipTest.Load.All[which]; if (load < 0 || Mathf.Abs(l.beam - beam) > .1f) { Debug.LogError("[KerbachShipTest] this hull can't carry \"" + l.name + "\""); return; }
             load = which; added += l.weight - weight; weight = form.weight = l.weight; part.CoMOffset = new Vector3(0, 0, keel - l.mass);      // z points down, the part's origin lies at "keel"
         }
-        public string LoadName { get { return load < 0 ? "" : Load.All[load].name; } }
-        public float WindowSteady { get { return Load.All[load].steady; } }
-        public float WindowLean { get { return Load.All[load].lean; } }
-        public float FoundLean { get { return Load.All[load].found; } }
+        public string LoadName { get { return load < 0 ? "" : KerbachShipTest.Load.All[load].name; } }
+        public float WindowSteady { get { return KerbachShipTest.Load.All[load].steady; } }
+        public float WindowLean { get { return KerbachShipTest.Load.All[load].lean; } }
+        public float FoundLean { get { return KerbachShipTest.Load.All[load].found; } }
         /// <summary>Metacentric height by the hull's own shape in this planet's sea, m.</summary>
         public float SteadyHere { get { return form.Steady(hull, (float)vessel.mainBody.oceanDensity, Mass); } }
 
