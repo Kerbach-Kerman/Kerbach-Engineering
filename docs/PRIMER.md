@@ -52,6 +52,7 @@ Looks are judged first and most strictly. Show pictures before installing.
 - **Engine**: bare and cowled looks on one part, and parts can be attached to its sides in every look.
 - **Turret**: the kerbal inside must be able to aim, so guns sit beside the sight or on both sides of it. A gun ring's seat faces up, also under a belly. Large calibers need a loader unless they have an autoloader.
 - **Anything that stands on the ground by itself** has its own power and control, and stands still without tipping or sliding.
+- **Ships** (decided, nothing built yet): carriers first, sizes up to super battleships and early supercarriers, realistic sinking as the goal, role tag `ke_ship`. Details: `docs/naval/README.md`.
 - **Tank**: cast, welded and riveted armor look different. Hull, turret, engine and crew never share the same space. Each face has its own armor.
 - **Finished parts** keep their names, attachment points and muzzle positions forever.
 

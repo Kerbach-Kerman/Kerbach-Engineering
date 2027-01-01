@@ -2,17 +2,21 @@
 
 For anyone starting on ships, and their Claude. It covers naval work only; for every other kind of part start with `toolkit/README.md` and the skill `kerbach-build-part`. The mod's rules, decisions and lessons are in `docs/PRIMER.md`. Where ships stand in the whole mod is in `docs/PLAN.md` (draft).
 
-Nothing naval is built yet except seaplane floats and small boat hulls. Which ships or parts come first has NOT been decided.
+Nothing naval is built yet except seaplane floats and small boat hulls. What comes first, how large ships get and how they should sink was decided on 31 December 2026, see below.
 
 ## Start
 The repository brings three skills along in `.claude/skills/`: `kerbach-build-part`, `kerbach-designer-window`, `kerbach-ksp-test`. If Claude doesn't list them, tell it to read the `SKILL.md` files there.
-Read this page and `toolkit/plugin/water/README.md`, settle the open questions below, then write the scope page. Build nothing before the scope is agreed.
+Read this page and `toolkit/plugin/water/README.md`, then write the scope page. Build nothing before the scope is agreed.
 
 ## The direction (decided by the mod's owner)
 - One base part with a designer window, real examples as presets, not a long list of single parts. Naval systems use the same window and drawing as engines, guns and tanks.
 - The seaplane float was the first work with water, meant to prepare for boats and submarines.
 - Real sizes, weights and speeds.
 - Everything fits the strategy mod Kerbals of Iron: fixed names, tags, costs in proportion, options that research can lock.
+- **Carriers come first.**
+- **Sizes go up to super battleships and early supercarriers**, at real size.
+- **Realistic sinking is the goal.** One hull part, if it can do that; find this out first. Otherwise a hull in resizable sections, generated from one base part as the tank designer adds its turret and tracks.
+- **The role tag for ships is `ke_ship`.** No script knows it yet.
 - Weapons end at the level of the Azon guided bomb. Of surface-to-air missiles only the earliest, such as Wasserfall and Lark; the Bloodhound is too modern.
 
 ## What exists already
@@ -34,7 +38,7 @@ The floats passed one automatic run in KSP on 31 December 2026: afloat at the ri
 - Flooding and sinking; ballast and diving for submarines.
 - Hulls longer than 30 m. How a ship-sized part behaves in KSP (joints, collisions, frame time) is untested.
 - Getting onto the water: KSP launches only from the runway and the pad. Vessel Mover or KSP's own set-position cheat does it.
-- A part role for ships. `strategy_tags.py` has no such word, and the parts tab would list a hull as an airframe.
+- The role `ke_ship` in the code. `strategy_tags.py` doesn't know it yet, and the parts tab would list a hull as an airframe.
 
 ## Traps to know before writing code
 - `KerbachWater` and `IWaterHull` are compiled into KerbachShapes.dll. A ship plugin that compiles its own copy would bring a second module of the same name, and the first wouldn't recognize the ship's hull. Either build the ship plugin against KerbachShapes.dll, or move the water code into a plugin of its own. (Read from the code, not tried.) Settle this first, in a pull request of its own, because the floats depend on it.
@@ -44,15 +48,9 @@ The floats passed one automatic run in KSP on 31 December 2026: afloat at the ri
 - BDArmory's surface pilot (`bdShipAI`) is the one that drives our tanks. It is also meant for boats; that hasn't been tried with our hulls.
 
 ## Suggested first steps (Claude's suggestion, not a decision)
-1. Research and scope page `docs/research/ship-designer-scope.md`, modelled on `tank-designer-scope.md`.
-2. Two small trials in KSP with crude shapes: one ship-sized hull afloat (steady, no jitter, frame time), and one driven by a propeller to a real ship's speed at its real power.
-3. The hull designer with a few presets, then turrets, then the rest.
-
-## Open questions for the mod's owner
-1. What comes first: small craft (torpedo and patrol boats), warships, submarines, or carriers?
-2. How large may ships get: real size up to destroyers, or up to battleships and carriers?
-3. One hull part, or a hull in sections that can be damaged and flooded one by one?
-4. Which words may ships use as their role tag? `ke_ship` is a suggestion.
+1. Research and scope page `docs/research/ship-designer-scope.md`, modelled on `tank-designer-scope.md`. It starts with the question that decides the rest: can ONE hull part flood compartment by compartment, list, trim and sink believably, and take damage where it is hit?
+2. Two small trials in KSP with crude shapes: one carrier-sized hull afloat (steady, no jitter, frame time, aircraft standing on its deck), and one driven by a propeller to a real ship's speed at its real power.
+3. The hull designer with a few carriers as presets, then turrets, then the rest.
 
 ## Working side by side
 Naval work gets files of its own: `toolkit/plugin/shipdesign/`, `toolkit/plugin/shippart/`, `toolkit/guide/ships.md`, `toolkit/plugin/qa/run_naval.cfg`, a plugin `KerbachShips.dll`, and part names that start with `kerbachShip_` (suggested names; none exists yet). Work goes on your own branch and reaches the mod by pull request. Ships will also need changes to guns, engines or shared code. Before one, pull main and check the open pull requests and recent commits for the same files; if work overlaps, ask the person you work for. The rest is under "Sharing the repository" in the skill `kerbach-build-part`.
