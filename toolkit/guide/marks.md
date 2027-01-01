@@ -15,6 +15,7 @@ Which mark (MarkStyle.cs, `Kind` and `Size`; the sheet's rows are in the order o
 - BDArmory calls SpawnDecal for a pierced and a bounced hit, but draws NOTHING when armor simply stops a shell. That case is seen in the postfix of BulletHitAnalysis: hasPenetrated is false only then. A postfix runs before the finalizer that takes a tank's plate out again (TankPlates.cs), so the thickness is still the plate's.
 - On its way out a shot has isReverseHit, and the normal points into the part.
 - A mark is cut out of the visible skin's triangles and lifted 3 mm (SkinCut.cs). One extra mesh for each struck piece of a part, all with one material. The collision shape is only roughly the skin, so the skin is searched for within 0.4 m along the shot; if none is found or it can't be read, the mark is flat.
+- The paint KSP/Alpha/Translucent also hides what lies behind it: marks at the same height cut each other into splinters (seen in KSP 2026-12-31). So each mark lies 1.2 mm above every older one that it touches, at most 12 layers; then the smallest of the pile goes (MarkStyle.Layers, Spare).
 - Cost: hits wait in a queue, at most 1.5 ms a picture; 60 marks a part. Outside KSP a mark takes about 0.3 ms on 16,000 triangles, at most 5.
 - Not marked: tank tracks (the belt changes shape), propellers and wheels (BDArmory's own rule), blast from bombs, lasers (BDArmory's disc stays). Marks are not saved and go when the craft is unloaded.
 - BDArmory's switches for bullet hits and bullet hole decals still count. `on = false` in hitmarks.cfg brings its discs back.

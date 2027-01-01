@@ -28,16 +28,21 @@ namespace KerbachEngineering.Marks
                 var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = MarkQueue.Paint; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; sheets.Add(sheet);
             }
             var one = new One { kind = kind, at = here, size = size, patch = patch }; sheet.marks.Add(one); sheet.dirty = true; order.Add(new KeyValuePair<Sheet, One>(sheet, one));
+            for (int i; (i = MarkStyle.Spare(Places(sheet), Sizes(sheet))) >= 0;) { One o = sheet.marks[i]; sheet.marks.RemoveAt(i); order.RemoveAll(x => x.Value == o); }
             // too many: the oldest goes that is no bigger than the new one, so a burst of rifle fire does not wipe out a big hole
             if (order.Count > MarkQueue.PerPart) { int i = order.FindIndex(o => o.Value.size <= size && o.Value != one); if (i < 0) i = order.Count - 1; order[i].Key.marks.Remove(order[i].Value); order[i].Key.dirty = true; order.RemoveAt(i); }
         }
+
+        static Vector3[] Places(Sheet s) { Vector3 m = s.on.lossyScale; return s.marks.ConvertAll(o => Vector3.Scale(o.at, m)).ToArray(); }
+        static float[] Sizes(Sheet s) { return s.marks.ConvertAll(o => o.size).ToArray(); }
 
         public void Draw()
         {
             foreach (Sheet s in sheets)
             {
                 if (!s.dirty) continue; s.dirty = false; v.Clear(); n.Clear(); uv.Clear(); t.Clear();
-                foreach (One o in s.marks) { int first = v.Count; v.AddRange(o.patch.v); n.AddRange(o.patch.n); uv.AddRange(o.patch.uv); foreach (int i in o.patch.t) t.Add(first + i); }
+                int[] layer = MarkStyle.Layers(Places(s), Sizes(s)); int at = 0;
+                foreach (One o in s.marks) { int first = v.Count; float lift = MarkStyle.Step * layer[at++]; for (int i = 0; i < o.patch.v.Count; i++) v.Add(o.patch.v[i] + o.patch.up[i] * lift); n.AddRange(o.patch.n); uv.AddRange(o.patch.uv); foreach (int i in o.patch.t) t.Add(first + i); }
                 s.mesh.Clear(); if (v.Count > 65000) s.mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; s.mesh.SetVertices(v); s.mesh.SetNormals(n); s.mesh.SetUVs(0, uv); s.mesh.SetTriangles(t, 0); s.mesh.RecalculateBounds();
             }
         }
