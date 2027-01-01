@@ -70,7 +70,7 @@ PART:NEEDS[BDArmory]
 	title = Designed Ship
 	manufacturer = Kerbach Engineering
 	description = An aircraft carrier of your own design, in one part. Its window sets hull, hangar, flight deck, island, armor, engines and aircraft, starting from eleven real carriers. She floats, steams, floods room by room, lists, burns and sinks. Guns are only shapes so far.
-	tags = ship carrier aircraft designer custom naval navy hull boat vessel sea warship essex kerbach
+	tags = ship carrier aircraft designer custom naval navy hull boat vessel sea warship submarine essex kerbach
 	mass = 36960
 	vesselType = Ship
 	dragModelType = default
@@ -107,6 +107,11 @@ PART:NEEDS[BDArmory]
 	MODULE
 	{
 		name = KerbachShipParking
+	}
+	// orders for diving; quiet on every other kind of ship
+	MODULE
+	{
+		name = KerbachSubmarine
 	}
 	// the ship counts her own hit points; BDArmory's bar only shows their share
 	MODULE
