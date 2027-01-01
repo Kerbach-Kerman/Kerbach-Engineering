@@ -15,23 +15,25 @@ Pictures: [Essex](../../../previews/ship_essex_shapes.jpg), [six others](../../.
 
 ## Island styles
 
-"No island" (a flush deck, funnels at the side) or one of seven by country; any of them on any ship. The country is only looks: island size and the funnel's place decide weight, height and deck room, the same for every country. For the same size each has a length of its own (`Style.size`), German ones longest and Japanese ones shortest; that difference doesn't enter the figures.
+"No island" (a flush deck, funnels at the side) or one of seven by country; any of them on any ship. The country is only looks: island size and the funnel's place decide weight, height and deck room, the same for every country. They keep to the real ships' proportions and aren't exaggerated to tell them apart.
+
+All of them carry what such islands had: bridge windows with posts between the panes, doors, portholes, ladders, railings, life rafts, searchlights, signal lines, aerials, range finders, steam pipes and walks on the funnel ("small things on an island" in `ShipBuilder.cs`). Where each one sits is ours; what there was follows descriptions of Essex, Illustrious, Taiho, Joffre and Aquila.
 
 | Style | After | Seen from far away | Our own guess |
 | --- | --- | --- | --- |
 | American | Essex | broad stepped block, thick short funnel in it | |
-| British | Illustrious | long and low with round ends, slim funnel that stands far above the bridge, two masts | |
-| Japanese | Taiho | short; tall tower of six floors, funnel leaning out by 26 degrees | |
-| German | Graf Zeppelin (never finished) | longest and low, four round hoods over the directors, funnel cap bent aft | sizes |
+| British | Illustrious | low with round ends, slim tall funnel standing clear, two masts | |
+| Japanese | Taiho | tower of many floors, funnel leaning out by 26 degrees | |
+| German | Graf Zeppelin (never finished) | long and low, round hoods over the directors, funnel cap bent aft | sizes |
 | French | Béarn and the Joffre design | stands outside the deck on a slotted chamber, wide funnel narrowing upwards, short tower with two directors over each other | how the two are put together |
-| Russian | Chapayev-class cruisers: the unbuilt Project 71 was to follow them | slim cone of a tower, the tallest of all, two raked funnels | most of it: no source we found shows that island |
-| Italian | Aquila (never finished) | tall thin round tower, gap, one thick upright funnel | walks round the tower, sizes |
+| Russian | Chapayev-class cruisers: the unbuilt Project 71 was to follow them | slim cone of a tower, two raked funnels | most of it: no source we found shows that island |
+| Italian | Aquila (never finished) | tall round tower, gap, one large upright funnel | walks round the tower, sizes |
 
 The funnel stands in the island, is bent over the side, or stands by itself. The last is Lexington's: without it no style can show her funnel. Bent funnels are upright pipes on American ships and point down on Japanese ones.
 
 Checks without KSP (Mono and node; the pictures need `pip install bpy numpy pillow`):
 - `tests/rules.sh`: 1,511 designs, every figure, damage test, fault and cure as in the mock-up, also on a PC that writes 1,5.
-- `tests/ships.sh - test`: the eleven carriers and 65 other designs without a fault of their own. Each displaces its weight within 1 %, and the eleven are as steady as the rules say within 1 %. No face turned inwards, at most about 18,000 triangles with plain guns on her, 30 ms a ship. Every island style with every place of the funnel on five hulls: figures unchanged, the same ship when changed back, clear of lifts, standing on the deck.
+- `tests/ships.sh - test`: the eleven carriers and 65 other designs without a fault of their own. Each displaces its weight within 1 %, and the eleven are as steady as the rules say within 1 %. No face turned inwards, at most about 22,000 triangles with plain guns on her, 40 ms a ship. Every island style with every place of the funnel on five hulls: figures unchanged, the same ship when changed back, clear of lifts, standing on the deck.
 - `tests/ships.sh OUT.json Essex`, then `tests/ship_preview.py OUT.json OUT.jpg`: pictures.
 
 The hull is solved for two things: her weight, and the height of the metacentre that the rules count on. A very fine ship therefore gets V-shaped sides. Real lines were not copied, so the hulls of one length and fullness look alike.
