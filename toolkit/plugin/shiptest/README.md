@@ -23,7 +23,7 @@
 ## What the three tests ask
 - **ship floats**: lies still on its draft, no list, no jitter; pictures a second; full power for 4 minutes; rudder.
 - **ship deck**: an aircraft stays put on the deck at rest and under way, and lands at 25 m/s over the deck with its brakes on.
-- **ship hits**: two Mark 13 torpedo warheads, set off at the hull through BDArmory, open holes at the right place and the part survives; then five torpedoes to port must sink it. Outside KSP that takes about 150 s at 60 times flooding speed.
+- **ship hits**: two Mark 13 torpedo warheads, set off at the hull through BDArmory, open holes at the right place and the part survives; then five torpedoes to port must sink it. Outside KSP that takes 135 s at 60 times flooding speed.
 
 ## Second question: real speed from real power
 **Does a hull reach a real ship's speed with a real ship's power, also at 330 m?** `docs/PLAN.md` asks for 10 %. Two hulls: 250 m, 36,960 t, 150,000 hp as Essex, and 330 m, 97,000 t, 280,000 hp, which is no real ship; Forrestal made 34 knots with that power at 82,000 t.
