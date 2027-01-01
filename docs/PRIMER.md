@@ -17,6 +17,7 @@ The goal now is to get features working. There is no hurry to release. [User]
 | A part the player designs in a window | skill `kerbach-designer-window` |
 | Automatic tests in the game | skill `kerbach-ksp-test` |
 | Ships, boats, submarines | `docs/naval/README.md` |
+| What is still to be built, in which order (draft) | `docs/PLAN.md` |
 | Real figures behind engines, guns, tanks | `docs/research/`, `toolkit/guide/engine_figures.md` |
 | Everything that exists | the parts list in `README.md` |
 
