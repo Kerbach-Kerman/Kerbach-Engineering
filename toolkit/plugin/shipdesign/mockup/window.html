@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ship designer mock-up</title>
+<style>
+@font-face{font-family:Race;src:url(data:font/ttf;base64,@RACE@)}
+/* colors of plugin/ui/WindowStyle.cs */
+:root{--panel:#4a5647;--rim:#23291f;--bar:#1c1f1b;--dial:#191b18;--dialrim:#2f352d;--key:#2b302a;--keyrim:#65725f;--lit:#3b4239;--yellow:#f2c230;--white:#f2f2ea;--lamp:#a9b5a0}
+*{box-sizing:border-box}body{margin:0;background:#11130f;color:var(--white);font:13px/1.35 Bahnschrift,"Barlow","Segoe UI","Helvetica Neue","DejaVu Sans Condensed","DejaVu Sans",sans-serif}
+.page{max-width:660px;margin:0 auto;padding:14px 8px 40px}.about{color:#c3cbbb;margin:0 4px 10px}
+button,input,select{font:inherit;color:inherit}button{background:var(--key);border:1px solid var(--keyrim);border-radius:3px;padding:3px 9px;min-height:26px;cursor:pointer}
+button:hover{background:var(--lit)}button.on{background:var(--yellow);border-color:var(--yellow);color:var(--bar)}button[aria-disabled=true]{opacity:.42}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--yellow);outline-offset:1px}
+.win{background:var(--panel);border:2px solid var(--rim);border-radius:5px}
+.title{display:flex;align-items:center;gap:10px;background:var(--bar);padding:4px 8px;font:17px Race,sans-serif}.title b{font-weight:400;flex:1}.title button{font:13px Bahnschrift,Barlow,sans-serif}.title span{width:24px;height:24px;border:2px solid var(--white);border-radius:50%;display:grid;place-items:center;font-size:12px}
+.in{padding:8px 10px 10px}.head{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.head b{font-size:14px}
+.room{display:grid;grid-template-columns:54px 1fr 128px;gap:6px;align-items:center;margin:3px 0}.room i{display:flex;height:11px;background:var(--dial)}.room i u{height:100%}
+.keyl{display:flex;flex-wrap:wrap;gap:2px 12px;margin:3px 0 7px 60px;color:#d5dacd;font-size:12px}.keyl u{display:inline-block;width:8px;height:8px;margin-right:4px}
+.draw{background:var(--dial);border:2px solid var(--dialrim);border-radius:3px}.draw svg{display:block;width:100%;height:auto}.draw [data-tab]{cursor:pointer}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 5px}.tabs button{flex:1 0 auto}.tabs .bad{border-color:#ff8f5a}
+.body{background:var(--dial);border:2px solid var(--dialrim);border-radius:3px;padding:8px;height:252px;overflow:auto;scrollbar-color:var(--keyrim) var(--dial)}
+.row{display:grid;grid-template-columns:112px 1fr;gap:4px 8px;align-items:center;margin-bottom:7px}.row>label,.row>span:first-child{color:#d5dacd}.opts{display:flex;flex-wrap:wrap;gap:4px}
+.sl{display:grid;grid-template-columns:1fr 178px;gap:10px;align-items:center}input[type=range]{width:100%;accent-color:var(--yellow);margin:0}.note{color:#b9c2b0;margin:2px 0 8px}
+.pre{display:block;width:100%;text-align:left;margin-bottom:4px;background:var(--dial);border:2px solid var(--dialrim);padding:4px 8px}.pre.on{border-color:var(--yellow);background:var(--key);color:var(--white)}.pre small{display:block;font-size:12px;color:#d5dacd}
+.fault{border-left:3px solid #ff8f5a;padding:2px 8px;margin-bottom:8px}.fault .opts{margin-top:4px}
+.dials{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:7px 0}.dials div{background:var(--dial);border:2px solid var(--dialrim);border-radius:3px;padding:3px 6px;min-width:0}.dials small{display:block;color:var(--lamp);font-size:11px}.dials b{font-size:13px;white-space:nowrap}.dials em{font-style:normal;font-size:11px;color:#b9c2b0;margin-left:3px}
+.foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.foot .ok{color:#d5dacd}.foot .no{border-color:#ff8f5a;color:#ffc3a3}
+.out{margin-top:12px;color:#c3cbbb}.out select{background:var(--key);border:1px solid var(--keyrim);border-radius:3px;padding:3px}code{display:block;overflow-wrap:anywhere;font-size:11px;margin-top:8px;color:#9aa692}
+text{font:10px Bahnschrift,"Barlow","DejaVu Sans Condensed","DejaVu Sans",sans-serif;fill:#c3cbbb}
+@media(max-width:520px){.sl{grid-template-columns:1fr}.dials{grid-template-columns:repeat(3,1fr)}.room{grid-template-columns:44px 1fr}.room span{grid-column:2}.row{grid-template-columns:1fr}}
+</style></head><body><div class="page"><p class="about">Mock-up of the ship designer. Click a tab or a piece of the ship. Figures are rough, and nothing of this is in the game.</p>
+<div class="win" id="win"></div>
+<div class="out"><label>Researched up to <select id="res"><option value="1">Interwar</option><option value="2">Early WWII</option><option value="3">Late WWII</option><option value="4" selected>Postwar</option></select></label> (not in the window: shows what Kerbals of Iron would lock)<code id="line"></code></div></div>
+<script>@RULES@
+@WINDOW@</script></body></html>
