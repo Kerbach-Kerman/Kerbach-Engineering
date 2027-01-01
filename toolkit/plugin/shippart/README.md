@@ -39,7 +39,7 @@ The part, its window and ShipPart.cs serve every kind. A saved design that begin
 | Shōkaku | 2 | 3 | 402 s |
 | Essex | 4 | 4 | 789 s |
 | Lexington | 7 | 5 | 1107 s |
-| Shinano (with the earlier, weaker pumps) | 6 | 7 | 725 s |
+| Shinano | 6 | 7 | 747 s |
 | Midway | 5 | 7 | 881 s |
 | Forrestal | 8 | 12 | 838 s |
 
