@@ -401,6 +401,16 @@ namespace KerbachQA
                 result.Notes.Add(string.Format("shot at the {0}: {1:0} of {2:0} hit points lost{3}; {4}", side, lost[side], before, gone ? ", destroyed" : "", gone ? "" : (string)Reach.Get(plates, "struck") + ", all plates " + Reach.Get(plates, "Plates")));
                 if (!gone && (string)Reach.Get(plates, "struck") == "") result.Fail(side + ": our plugin saw no hit");
                 if (gone) break;
+                string marks = MarksTests.On(box);
+                result.Notes.Add("marks after the shot at the " + side + ": " + marks);
+                if (marks == "none") result.Fail(side + ": the hit left no mark");
+                else if (side == "right" && lost[side] > 0 && !marks.Contains("Hole") && !marks.Contains("Torn")) result.Fail("pierced side without a hole: " + marks);
+                else if (side == "front" && marks.Contains("Hole")) result.Fail("a hole although the front held: " + marks);
+// close to where the shell went in, the whole hull from the gun, and close to where it would come out
+                Func<Vector3, Vector3, Vector3?> on = (start, along) => Physics.RaycastAll(start, along, 100).Where(h => !h.collider.isTrigger && h.collider.gameObject.GetComponentInParent<Part>() == box).OrderBy(h => h.distance).Select(h => (Vector3?)box.transform.InverseTransformPoint(h.point)).FirstOrDefault();
+                Vector3 back = box.transform.InverseTransformDirection((-shot + .3f * up).normalized), behind = box.transform.InverseTransformDirection((shot + .3f * up).normalized);
+                Photo.Views(new List<Part> { box }, Path.Combine(report.Folder, "tank_marks_" + side + ".jpg"), new List<Photo.View> { new Photo.View { From = back, At = on(muzzle, shot), Distance = 2 }, new Photo.View { From = back }, new Photo.View { From = behind, At = on(muzzle + shot * 100, -shot), Distance = 2 } });
+                result.Pictures.Add("tank_marks_" + side + ".jpg");
                 if (side == "front") yield return FlightTests.Screen(report, result, "tank_plates");
             }
             if (lost.Count < 2) result.Fail("only one side was hit"); else if (lost["front"] > .5f * lost["right"]) result.Fail("the thick front does not protect: " + lost["front"].ToString("0") + " hit points lost there, " + lost["right"].ToString("0") + " on the side");

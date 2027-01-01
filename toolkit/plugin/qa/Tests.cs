@@ -62,6 +62,7 @@ namespace KerbachQA
                 case "tank armor": return TankTests.Armor(node, result, report, alive);
                 case "tank tracks": return TankTests.Tracks(node, result, report, alive);
                 case "tank designer": return TankDesignTests.Run(node, result, report, alive);
+                case "marks": return MarksTests.Run(node, result, report, alive);
                 case "floats": return FloatTests.Run(node, result, report, alive);
                 case "spinner ring": return DesignerTests.Rings(node, result, report, alive);
                 case "portraits": return HangarTests.Portraits(node, result, report, alive);

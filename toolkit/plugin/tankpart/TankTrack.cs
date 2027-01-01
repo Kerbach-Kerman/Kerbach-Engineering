@@ -62,12 +62,13 @@ namespace KerbachEngineering
             // KSP ties a craft that stands still to the ground, except on its own wheels; every new vessel makes this list anew
             if (!Vessel.VesselAnchorExceptions.Contains("KerbachTankTrack")) Vessel.VesselAnchorExceptions.Add("KerbachTankTrack");
             Transform look = vessel.ReferenceTransform; Vector3 forward = part.transform.up, up = -part.transform.forward, right = part.transform.right, frame = Krakensbane.GetFrameVelocityV3f(), middle = part.transform.position;
+            // this.up: how far each wheel is up; up alone is the way up here
             float start = model.rest * .5f, reach = model.rest + Travel; Collider on = null;       // the ray starts inside the track
             for (int i = 0; i < own.Length; i++)
             {
                 TrackDrive.Wheel w = own[i]; RaycastHit hit; w.grounded = Ground(middle + forward * model.wheels[i].y + up * start, -up, start + reach, out hit);
-                if (!w.grounded) { w.held = false; w.squeeze = 0; up[i] = -Travel; continue; }
-                on = hit.collider; w.squeeze = start + reach - hit.distance; up[i] = w.squeeze - Travel; w.normal = hit.normal; w.speed = part.rb.GetPointVelocity(hit.point) + frame;
+                if (!w.grounded) { w.held = false; w.squeeze = 0; this.up[i] = -Travel; continue; }
+                on = hit.collider; w.squeeze = start + reach - hit.distance; this.up[i] = w.squeeze - Travel; w.normal = hit.normal; w.speed = part.rb.GetPointVelocity(hit.point) + frame;
                 if (!w.held || ground[i] != hit.collider.transform) { ground[i] = hit.collider.transform; spot[i] = ground[i].InverseTransformPoint(hit.point); }
                 w.off = hit.point - ground[i].TransformPoint(spot[i]);
             }
