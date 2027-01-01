@@ -8,4 +8,6 @@ for(let i=0;i<20000;i++){const s={...pick(R.SHIPS).set};for(const[k,a,b]of[['lwl
  let r=R.run(s),f=R.bad(s,r);if(![r.t,r.T,r.kn,r.gm,r.room,r.cost,r.crew,r.torps,r.lean,r.turn,r.hp,r.eff,r.parts,r.broad,r.land,r.free,r.clear].every(Number.isFinite))nan++;if(!f.length)fit++;if(f.some(x=>!x[2].length))none++;
  for(let n=0;n<25&&f.length;n++){const c=f[0][2][n%f[0][2].length];R.set(s,c[1],c[2]);R.fix(s);r=R.run(s);f=R.bad(s,r)}if(f.length)left++}
 console.log(`random designs: ${fit} of 20000 without a fault, ${nan} with a broken figure, ${none} faults without a cure, ${left} that its own buttons can't put right`);
+/* lean in a turn against KSP (pull request 6): the same Essex as designed, with ballast, with 4 twin 203 mm beside the island, 4 m wider. mm and m as the trial's Loads.cs has them */
+for(const[n,d,gm,ksp]of[['as designed',{},1.10,6.9],['4 m wider',{bwl:32.3},3.23,2.8],['ballast',{ball:10},1.92,2.9],['4 twin 203 mm',{bc:203,bt:2,bi:4},.46,12.9]]){const r=R.run(R.fix({...R.SHIPS.find(p=>p.n==='Essex').set,...d})),good=Math.abs(r.gm-gm)<.06&&Math.abs(r.lean-ksp)<1;if(!good)bad++;console.log(good?'ok   ':'WRONG','lean in a turn,',n.padEnd(14),r.lean.toFixed(1),'KSP',ksp,' steadiness',r.gm.toFixed(2),'trial',gm)}
 process.exit(bad||nan||none?1:0)

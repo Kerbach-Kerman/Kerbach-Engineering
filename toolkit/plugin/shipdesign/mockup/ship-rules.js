@@ -88,7 +88,7 @@ const Rules={
   const ammo=big?big-isleGun-bowGun-sideGun:0,low=bare*.50*dep+st*(2*cit*4.5*s.belt*T+cit*s.bwl*.8*s.mdk*(T+.5)+2*cit*10*s.tb*T*.5)+P.Machinery*.4*T+gear*dep*.85+(stores+250)*.4*T+ammo*.45*T+box*.5*T+P.Fuel*.3*T+P.Ballast*.6;
   const kg=(low+high.reduce((a,h)=>a+h[1]*h[2],0))/t,gm=.53*T+.052*s.bwl**2/(T*s.cb)-kg;
   const worst=high.map(h=>[h[0],h[1]*(h[2]-kg)/t]).filter(h=>h[1]>.03).sort((a,b)=>b[1]-a[1]).slice(0,2);
-  const turn=Math.round(s.lwl*3*(1+(s.lwl/s.bwl-8.8)*.05)*[0,1.2,1.05,1.05,1][s.shafts]/10)*10,lean=Math.min(60,Math.atan((kn*.5144*.7)**2/(9.81*turn/2)*Math.max(1,kg-.53*T)/Math.max(.1,gm))*180/Math.PI);
+  const turn=Math.round(s.lwl*3*(1+(s.lwl/s.bwl-8.8)*.05)*[0,1.2,1.05,1.05,1][s.shafts]/10)*10,lean=Rules.lean((kn*.5144*.56)**2/(9.81*turn/2)*Math.max(1,kg-.53*T),gm,.052*s.bwl**2/(T*s.cb));
   /* people: from what they have to serve; space for them: the decks below the hangar without machinery and magazines, and the gallery under the flight deck */
   const bat=s.mb+s.lb?clamp(Math.round((s.mb+s.lb/2)/8)+2,2,10):0,parts=1+s.h1+s.h2+bat+s.bi+s.bo+s.bs,barrels=(s.bi+s.bo)*s.bt+s.bs,q=s.bc/203;
   const crew=Math.round((150+.008*t+F.reduce((a,t)=>a+s[t.k]*(6+1.3*t.t),0)+5*(s.mb+s.lb)+25*(s.h1+2*s.h2)+35*barrels*Math.max(1,q)+4*s.shp/1000)/10)*10,plant=s.shp*E[3]*(s.units?1.15:1)/(s.bwl*.85);
@@ -113,6 +113,9 @@ const Rules={
    guns:M?{turrets:(s.bi+s.bo)*M.turret+s.bs*C.turret*.45,armor:shafts,box,mags:ammo-.35*(s.bi+s.bo)*M.turret-.5*s.bs*C.hoist,stiff:(s.bi+s.bo)*M.stiff+s.bs*C.stiff,ring:M.ring,len:mags}:null,barrels,broad:(s.bi+s.bo)*s.bt*shell+Math.ceil(s.bs/2)*shell,flak,
    cost:Math.round((P.Hull*3+P.Armor*7+P.Machinery*22*(s.units?1.45:1)+P.Guns*18+P.Aircraft*6+crew*[0,.5,1,3][s.skill])/1000)*1e4});
   r.torps=Rules.survive(s,r);return r},
+ /* most degrees of lean in a hard turn. On the circle she keeps 56 % of her speed, and the further she leans the harder her sides push back (half of bm x tan^2). Within a degree of four hulls measured in KSP, pull request 6.
+    Without any steadiness of her own she rolls over: 60 */
+ lean(pull,gm,bm){if(gm<=0)return 60;let a=0,b=Math.tan(Math.PI/3);for(let i=0;i<40;i++){const t=(a+b)/2;t*gm+.5*bm*t**3<pull?a=t:b=t}return Math.atan(a)*180/Math.PI},
  /* the same ship with just enough beam to be as steady as this one without big guns; null if 45 m don't do it */
  widen(s){const g=Rules.run(Rules.fix({...s,bc:0})).gm;for(let b=s.bwl;b<=45;b=Math.round(b*10+1)/10){const n={...s,bwl:b},r=Rules.run(n);if(r.gm>=g-.01)return{b,r}}return null},
  /* one torpedo of 300 kg: which rooms it opens. at: -1 stern to 1 bow. Much simpler than toolkit/studies/one_part_sinking. GUESS, it only has to show how the choices pull */

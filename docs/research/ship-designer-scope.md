@@ -93,7 +93,7 @@ Dials: weight, speed, turning circle, aircraft, minutes to launch a strike, minu
 Dropped or merged: fullness (now part of the presets), hangar width (follows the beam), number of batteries, number of barriers, and the second slider for deck armor.
 
 ### Stability
-The bar shows how steady she is, and beside it how far she leans at full speed and full rudder. In the game it comes from the same three things as in the trial: how high the weights sit, the beam, and the water inside. The Hull tab names what works against it, such as turrets or deck armor. To make her steadier: more beam, ballast, a lower deck, or less weight up there.
+The bar shows how steady she is, and beside it how far she leans at full speed and full rudder. That lean was up to twice too much until it was measured in KSP ([pull request 6](https://github.com/Kerbach-Kerman/Kerbach-Engineering/pull/6)); for the four hulls tried there the rule is now within a degree. In the game it comes from the same three things as in the trial: how high the weights sit, the beam, and the water inside. The Hull tab names what works against it, such as turrets or deck armor. To make her steadier: more beam, ballast, a lower deck, or less weight up there.
 
 ### A reason for a big ship
 The crew's quarters are what is left of the hull after machinery, magazines and stores. Crowded crews work worse, at 60 % at the least: launching, landing and stopping leaks all take longer. More length, or fewer guns and aircraft, helps.
