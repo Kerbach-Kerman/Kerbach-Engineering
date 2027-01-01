@@ -19,3 +19,13 @@ The ship is still the one of 1bccc11 (no lashings); only the tests were correcte
 | Fire | failed on the last bomb only: all five bombs known by name and kind and counted once, fire took 4,100 hit points in two minutes, burnt out, still there 90 s later; the bomb on the wreck then destroyed the part |
 
 Both causes are corrected in 5551885.
+
+## Third run of hangar and fire, 1 January 2027, 12:11 to 12:31 AM Pacific, commit 5551885
+The ship is 0bc5a99 (parked aircraft are lashed down) with the three corrections.
+
+| Trial | Result |
+|---|---|
+| Hangar | failed on one limit: lashed, it slid 0.34 m while the ship went to 16.1 m/s (0.30 allowed). Everything else passed: five times below and back in a turn, and once after a quickload, all 45 figures as they were |
+| Fire | passed: all five bombs known by name and kind and counted once, burnt out, and the part is still there after the last bomb |
+
+Loose at full speed the Spitfire slid 13.1 m astern in 60 s. The 0.34 m is close to the way the ship makes in one physics step (16.1 m/s x 0.02 s = 0.32 m), and it is all astern, so it is probably a matter of reading the two positions one step apart, not of the lashings. Not proven.
