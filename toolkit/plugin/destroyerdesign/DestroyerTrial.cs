@@ -34,7 +34,7 @@ namespace KerbachEngineering.Design
         public static Blaze Fire(DestroyerDesign d, DestroyerFigures r) { return new Blaze { full = (float)r.hp, left = (float)r.hp, pumps = new[] { .5f, 1, 1.5f }[d.pump], fight = .046f * (float)r.eff, feed = .026f + (d.tm > 0 ? .004f : 0) + (d.rl > 0 ? .004f : 0) }; }
         /// <summary>A charge under her middle bends her like a beam. Once the charges there are more than her hull holds (a small ship's with one torpedo), her back breaks: in the game and here every room near it is open and the bulkheads give way. ESTIMATE</summary>
         public static bool Breaks(DestroyerFigures r, double tntThere) { return tntThere > r.holds; }
-        public static void Break(Flooding q, HullForm f, float y) { q.ship = f.L * f.B * f.T * .5f * .22f; foreach (int s in new[] { 0, 1 }) q.Hit(s > 0, y, f.top * .5f, f.L * .1f, f.top, 1); foreach (Room o in q.Rooms) if (Mathf.Abs((o.low.y + o.high.y) / 2 - y) < f.L * .22f) o.leak += .4f; }
+        public static void Break(Flooding q, HullForm f, float y) { q.ship = f.L * f.B * f.T * .5f * .5f; foreach (int s in new[] { 0, 1 }) q.Hit(s > 0, y, f.top * .5f, f.L * .04f, f.top, 1); foreach (Room o in q.Rooms) if (Mathf.Abs((o.low.y + o.high.y) / 2 - y) < f.L * .22f) o.leak += .05f; }
         public const float Blow = 600;                                       // hit points that a torpedo of 300 kg costs her
         /// <summary>A hole is wider in light plates and smaller in strong ones.</summary>
         public static float Torn(DestroyerDesign d) { return new[] { 1.12f, 1, .9f }[d.hul]; }
