@@ -55,8 +55,9 @@ Copy the changed files into `<KSP>/GameData/KerbachEngineering`, keeping a copy 
 ## Sharing the repository
 Several people and several Claude sessions push here.
 - Start each job from a fresh `origin/main`, on a branch of your own. Commit small, finished steps. Finish with a pull request, unless the repository's owner has told you to put work on main directly.
+- Before changing a file, look at the open pull requests and the recent commits on main for the same file. If someone is working on it, tell the person you work for before you go on.
 - Before every push: `git fetch origin main && git merge origin/main`, run the affected checks again, then push. If the push is refused, repeat. Never force-push, and never settle a conflict by dropping the other side.
-- **Shared code** changes other people's parts: `toolkit/plugin/{designer,ui,catalog,undo,water}`, `toolkit/skin_paint.py`, and `toolkit/strategy_tags.py` beyond the lines for your own parts. Ask the owner first, keep the change small, give it a pull request of its own, and rebuild EVERY plugin whose `build.sh` compiles that file.
+- **Shared code** changes other people's parts: `toolkit/plugin/{designer,ui,catalog,undo,water}`, `toolkit/skin_paint.py`, and `toolkit/strategy_tags.py` beyond the lines for your own parts. Keep such a change small, give it a pull request of its own, and rebuild EVERY plugin whose `build.sh` compiles that file.
 - **A conflict in a .dll** can't be merged. Merge the source, build it again, commit the new .dll.
 - **A conflict in the parts list in README.md:** take either side and run `parts_list.py` again. In `strategy_tags.py` keep both sides' lines.
 - The repository is PUBLIC, every branch of it. Keep out: reference photos and drawings, pictures that contain them, names and e-mail addresses, paths with a user name in them, keys. Commit with a GitHub noreply address.

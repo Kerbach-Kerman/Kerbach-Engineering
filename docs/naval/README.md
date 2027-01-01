@@ -1,6 +1,8 @@
 # Naval assets: starter brief
 
-For a new teammate and their Claude. Nothing naval is built yet except seaplane floats and small boat hulls. Which ships or parts come first has NOT been decided.
+For anyone starting on ships, and their Claude. It covers naval work only; for every other kind of part start with `toolkit/README.md` and the skill `kerbach-build-part`.
+
+Nothing naval is built yet except seaplane floats and small boat hulls. Which ships or parts come first has NOT been decided.
 
 ## Start
 The repository brings three skills along in `.claude/skills/`: `kerbach-build-part`, `kerbach-designer-window`, `kerbach-ksp-test`. If Claude doesn't list them, tell it to read the `SKILL.md` files there.
@@ -35,7 +37,7 @@ The floats passed one automatic run in KSP on 31 December 2026: afloat at the ri
 - A part role for ships. `strategy_tags.py` has no such word, and the parts tab would list a hull as an airframe.
 
 ## Traps to know before writing code
-- `KerbachWater` and `IWaterHull` are compiled into KerbachShapes.dll. A ship plugin that compiles its own copy would bring a second module of the same name, and the first wouldn't recognize the ship's hull. Either build the ship plugin against KerbachShapes.dll, or move the water code into a plugin of its own. (Read from the code, not tried.) Settle this first, with the owner, because the floats depend on it.
+- `KerbachWater` and `IWaterHull` are compiled into KerbachShapes.dll. A ship plugin that compiles its own copy would bring a second module of the same name, and the first wouldn't recognize the ship's hull. Either build the ship plugin against KerbachShapes.dll, or move the water code into a plugin of its own. (Read from the code, not tried.) Settle this first, in a pull request of its own, because the floats depend on it.
 - Only parts with `KerbachWater` get the real physics. Every other part of the craft keeps KSP's own water, so turrets and superstructure that dip in behave differently.
 - KSP breaks a part when it hits the water too hard: when the larger of its sinking speed and a tenth of its speed is over 1.2 times its `crashTolerance`.
 - Some water figures are estimates, marked ESTIMATE in `WaterFigures.cs`. Wave drag at low speed is one of them, and that is what decides a ship's top speed. Check it against real ships' power and speed.
@@ -53,4 +55,4 @@ The floats passed one automatic run in KSP on 31 December 2026: afloat at the ri
 4. Which words may ships use as their role tag? `ke_ship` is a suggestion.
 
 ## Working side by side
-Naval work gets files of its own: `toolkit/plugin/shipdesign/`, `toolkit/plugin/shippart/`, `toolkit/guide/ships.md`, `toolkit/plugin/qa/run_naval.cfg`, a plugin `KerbachShips.dll`, and part names that start with `kerbachShip_` (suggested names; none exists yet). Work goes on your own branch and reaches the mod by pull request. Ask before changing aircraft, engine, gun, tank or shared files. The rest is under "Sharing the repository" in the skill `kerbach-build-part`.
+Naval work gets files of its own: `toolkit/plugin/shipdesign/`, `toolkit/plugin/shippart/`, `toolkit/guide/ships.md`, `toolkit/plugin/qa/run_naval.cfg`, a plugin `KerbachShips.dll`, and part names that start with `kerbachShip_` (suggested names; none exists yet). Work goes on your own branch and reaches the mod by pull request. Ships will also need changes to guns, engines or shared code. Before one, pull main and check the open pull requests and recent commits for the same files; if work overlaps, ask the person you work for. The rest is under "Sharing the repository" in the skill `kerbach-build-part`.
