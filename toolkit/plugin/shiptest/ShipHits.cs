@@ -62,7 +62,9 @@ namespace KerbachShipTest
                 if (Read(eventToExecute, "IsNegativePressure") is bool && (bool)Read(eventToExecute, "IsNegativePressure")) return;
                 object point = Read(eventToExecute, "HitPoint"), power = Read(__instance, "Power"), from = Read(__instance, "Position");
                 if (!(point is Vector3) || power == null) { Once("an explosion's place or charge can't be read"); return; }
-                Vector3 at = (Vector3)point; float away = from is Vector3 ? Vector3.Distance((Vector3)from, at) : 0;
+                // BDArmory looks from the charge towards the part's middle, which on a long hull meets the side far from the charge: so the nearest point counts
+                Vector3 at = (Vector3)point; float away = 0;
+                if (from is Vector3) { at = __state.Nearest((Vector3)from); away = Vector3.Distance((Vector3)from, at); if (__state.Within((Vector3)from)) away = 0; }
                 __state.Struck("Explosion", at, Convert.ToSingle(power), away, 0);
             }
             catch (Exception e) { Once(e.ToString()); }

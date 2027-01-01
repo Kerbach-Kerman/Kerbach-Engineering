@@ -1,5 +1,5 @@
 // The test ship without KSP: ShipForm, Flooding and the mod's WaterHull on a simulated sea.   ShipTests.exe CASE [OUT]
-// cases: form (figures for the .cfg, and OUT/shape.json for parts.py), float, drive, one, port, both, bow, hole. Ends with exit code 1 if a check fails.
+// cases: form (figures for the .cfg, and OUT/shape.json for parts.py), float, drive, one, port, both, bow, hole, near. Ends with exit code 1 if a check fails.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -86,6 +86,19 @@ public static class ShipTests
             case "port": s = Sail(600, 60, i => { foreach (float y in new[] { -60f, -25f, 10f, 45f, 75f }) i.Hit(false, y, 4.2f, 12, 9, 1); }, 0, 0, 0); Check(s.gone && s.mostList > 8, "five torpedoes to port: " + (s.gone ? "gone after " + s.goneAt.ToString("0") + " s" : "still afloat") + s.track); break;
             case "both": s = Sail(900, 60, i => { foreach (float y in new[] { -60f, -10f, 40f }) { i.Hit(false, y, 4.2f, 12, 9, 1); i.Hit(true, y, 4.2f, 12, 9, 1); } }, 0, 0, 0); Check(s.water > 20000 || s.gone, "three to each side: " + (s.gone ? "gone after " + s.goneAt.ToString("0") + " s" : "still afloat") + ", most list " + s.mostList.ToString("0") + s.track); break;
             case "bow": s = Sail(900, 60, i => { foreach (float y in new[] { 110f, 90f, 70f, 50f }) { i.Hit(false, y, 4.2f, 12, 9, 1); i.Hit(true, y, 4.2f, 12, 9, 1); } }, 0, 0, 0); Check(s.trim > 2, "bow torn open: trim " + s.trim.ToString("0.0") + " by the bow" + s.track); break;
+            case "near":
+                f = Form(out keel); float worst = 0, beside = 0; var dice = new System.Random(5); var spots = new List<Vector3>();
+                for (int i = 0; i < 60; i++) spots.Add(new Vector3((float)dice.NextDouble() * 50 - 25, (float)dice.NextDouble() * 290 - 145, 6 - (float)dice.NextDouble() * 24));
+                foreach (Vector3 p in spots)
+                {
+                    float found = (f.Nearest(p) - p).magnitude, least = float.MaxValue; if (Mathf.Abs(p.x) < f.Half(p.y, -p.z)) continue;
+                    for (float y = -125; y <= 125; y += .5f) for (float up = 0; up <= f.depth; up += .2f) { float half = f.Half(y, up), x = up < .01f || up > f.depth - .1f ? Mathf.Min(Mathf.Abs(p.x), half) : half; least = Mathf.Min(least, (new Vector3(x, y, -up) - new Vector3(Mathf.Abs(p.x), p.y, p.z)).magnitude); }
+                    worst = Mathf.Max(worst, Mathf.Abs(found - least));
+                }
+                Vector3 mark13 = new Vector3(-f.beam / 2 - .4f, 40, -4), spot = f.Nearest(mark13); beside = (spot - mark13).magnitude;
+                Check(worst < .25f, string.Format("the nearest point of the hull is found to within {0:0.00} m", worst));
+                float across = f.beam / 2 + .4f - f.Half(40, 4);
+                Check(beside <= across + .01f && beside > across * .8f && Mathf.Abs(spot.y - 40) < 1 && spot.x < 0, string.Format("the charge 40 m ahead lies {0:0.0} m from the hull ({2:0.0} straight across), nearest {1:0.0} m ahead", beside, spot.y, across)); break;
             case "hole":
                 float w, h; int inward; Hole.Size(320, true, out w, out h, out inward); Check(w > 11 && w < 13.5f && h > 8 && h < 10 && inward == 1, string.Format("a torpedo of 320 kg tears {0:0.0} x {1:0.0} m", w, h)); Hole.Size(130, false, out w, out h, out inward); Check(w < 4 && inward == 0, string.Format("a 130 kg bomb above water {0:0.0} x {1:0.0} m", w, h));
                 f = Form(out keel); var inside = Inside(f); Check(inside.Hit(true, 0, 4.2f, 12, 9, 0) > 0 && inside.Rooms.Where(r => r.hole > 0).All(r => r.lane == 2), "a hit to starboard opens only starboard rooms"); inside.Mend(); Check(inside.Holed == 0, "mended");

@@ -63,6 +63,14 @@ namespace KerbachQA
 
         static string How(PartModule ship) { return string.Format("list {0:0.0}, trim {1:0.0}, draft {2:0.00} m, {3:0} t of water inside", Number(ship, "List"), Number(ship, "Trim"), Number(ship, "DraftNow"), Number(ship, "WaterInside")); }
 
+        // BDArmory must not add armor by the part's box, which also changes with her heading
+        static void Weight(Vessel v, PartModule ship, string when, Report.Result result)
+        {
+            double tons = v.GetTotalMass() - Number(ship, "WaterInside"), should = Number(ship, "weight");
+            result.Notes.Add(string.Format("{0}: she weighs {1:0} t without the water inside", when, tons));
+            if (Math.Abs(tons - should) > should * .01) result.Fail(when + ": weighs " + tons.ToString("0") + " t instead of " + should.ToString("0"));
+        }
+
         // how much game time passes in a second, pictures a second
         static IEnumerator Pace(float seconds, string what, Report.Result result, Action alive)
         {
@@ -92,6 +100,7 @@ namespace KerbachQA
                 yield return new WaitForFixedUpdate();
             }
             result.Notes.Add(string.Format("afloat: {0}, bobs {1:0.0} cm, turns at most {2:0.000} degrees/s, listed at most {3:0.0}, situation {4}, drifts {5:0.00} m/s", How(ship), (high - low) * 100, shake, lean, v.situation, v.srfSpeed));
+            Weight(v, ship, "afloat", result);
             if (!v.Splashed) result.Fail("KSP does not count her as splashed");
             if (high - low > .05 || shake > .05f) result.Fail("does not lie still");
             if (lean > 3) result.Fail("lists " + lean.ToString("0.0") + " degrees undamaged");
@@ -118,6 +127,7 @@ namespace KerbachQA
             for (began = Time.time; Time.time - began < 40;) { alive(); if (Lost(v, "turning", result)) yield break; lean = Mathf.Max(lean, Mathf.Abs(Number(ship, "List"))); yield return new WaitForFixedUpdate(); }
             float turned = Mathf.DeltaAngle(course, TankTests.Heading(v));
             result.Notes.Add(string.Format("rudder to starboard for 40 s: {0:0} degrees to starboard, listed at most {1:0.0}", turned, lean));
+            Weight(v, ship, "after the turn", result);
             if (turned < 5) result.Fail("does not turn to starboard");
             if (lean > 15) result.Fail("lists " + lean.ToString("0") + " degrees in a turn");
             Tests.LogProblems(report, errors, result);
@@ -278,7 +288,7 @@ namespace KerbachQA
                 }
                 object first = strikes[before];
                 if ((bool)Reach.Get(first, "Starboard") == port) result.Fail(what + ": the hole is on the wrong side");
-                if (Mathf.Abs(Number(first, "Along") - at.y) > 8 || Mathf.Abs(Number(first, "Height") + at.z) > 6) result.Fail(what + ": the hole is not where the charge was (" + at.y.ToString("0") + " m ahead, " + (-at.z).ToString("0") + " m over the keel)");
+                if (Mathf.Abs(Number(first, "Along") - at.y) > 3 || Mathf.Abs(Number(first, "Height") + at.z) > 6) result.Fail(what + ": the hole is not where the charge was (" + at.y.ToString("0") + " m ahead, " + (-at.z).ToString("0") + " m over the keel)");
                 if (Number(first, "Tnt") < 20) result.Fail(what + ": the charge's strength was not read");
                 if (strikes.Count - before > 3) result.Fail(what + ": one explosion was counted " + (strikes.Count - before) + " times");
                 if (Number(tracker, "Hitpoints") < 1000) result.Fail(what + ": the hit points run out");
@@ -290,7 +300,7 @@ namespace KerbachQA
 
             string way = node.GetValue("sink"); if (string.IsNullOrEmpty(way)) yield break;
             Reach.Set(ship, "hurry", 60f); Reach.Call(ship, "MendEvent"); Reach.Call(ship, way == "bow" ? "BowEvent" : "PortEvent");
-            float limit = FlightTests.Number(node, "seconds", 400), began = Time.time, next = 0, deep = Number(ship, "depth") + 25; string track = ""; bool under = false; int shots = 0;
+            float limit = FlightTests.Number(node, "seconds", 400), began = Time.time, next = 0, deep = Number(ship, "depth") + 25; string track = ""; bool under = false; int shots = 0, tipped = 0;
             while (Time.time - began < limit && !under)
             {
                 alive();
@@ -300,6 +310,7 @@ namespace KerbachQA
                     next += 20; track += string.Format("{0}{1:0} s: {2}", track == "" ? "" : " | ", Time.time - began, How(ship));
                     if (shots < 6 && next % 60 < 1) { shots++; yield return FlightTests.Screen(report, result, "ship_sinking_" + shots); }
                 }
+                if (tipped < 3 && Mathf.Abs(Number(ship, "List")) > new[] { 15, 40, 90 }[tipped]) { tipped++; yield return FlightTests.Screen(report, result, "ship_capsizing_" + tipped); }
                 under = Number(ship, "DraftNow") > deep && v.altitude < -15;
                 yield return new WaitForFixedUpdate();
             }
