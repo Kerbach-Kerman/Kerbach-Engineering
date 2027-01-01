@@ -30,7 +30,7 @@ namespace KerbachEngineering.Design
             // ahead: the first gun, a second over it, the bridge behind
             double z = L / 2 - .165 * L; int n = 0; Action<double, double, int, bool> gun = (at, up, way, high) => items.Add(new DeckItem { kind = "gun", z = at, foot = Deck(at) + up, l = glen, w = gw, h = 2.6 * q, way = way, n = n++, raised = high });
             for (int i = 0; i < d.gf; i++) { gun(z, i * Level, 0, i > 0); if (i + 1 < d.gf) z -= pitch; }
-            double blen = Math.Max(6.5, Math.Min(13, .088 * L)), front = z - (d.gf > 0 ? pitch * .55 : 0); if (d.gf > 1) House(front + .2, z + glen * .62, gw + 2.2, Level, "gun"); bridge = new DeckItem { kind = "bridge", z = front - blen / 2, l = blen, w = Math.Min(d.bwl * .74, 8.5), foot = Deck(front - blen / 2) };
+            double blen = Math.Max(6.5, Math.Min(13, .088 * L)), front = z - (d.gf > 0 ? pitch * .55 : 0); if (d.gf > 1) House(front + .2, z + glen * .62, gw + 2.2, Level, "gun"); bridge = new DeckItem { kind = "bridge", z = front - blen / 2, l = blen, w = Broad, foot = Deck(front - blen / 2) };
             if (d.deck != "flush" && step > bridge.Aft - 1 && d.deck == "fore") step = bridge.Aft - 1.2;                         // a forecastle carries the whole bridge
             bridge.foot = Deck(bridge.z); int floors = Old ? 1 : d.gf > 1 || d.dir > 1 ? 3 : 2; bridge.n = floors; bridge.h = floors * Level; bridgeTop = bridge.foot + bridge.h; items.Add(bridge); Count(bridge.l * bridge.w * bridge.h * (Old ? .6 : .8), bridge.foot + bridge.h / 2);
             // aft: depth charges, the last gun on the main deck, the others on the house ahead of it
@@ -69,6 +69,8 @@ namespace KerbachEngineering.Design
             left = d.lb; each = d.lb > small.Count ? 2 : 1; k = 0; for (; left > 0 && k < small.Count; k++) { int b = Math.Min(left, each); Put("lb", small[k], b, .7); left -= b; }
         }
         void Put(string kind, double[] at, int barrels, double r) { double z = at[0]; items.Add(new DeckItem { kind = kind, z = z, x = at[1], foot = Deck(z) + at[2], l = 2 * r, w = 2 * r, h = 1.8, n = barrels, way = at[1] > .1 ? 90 : at[1] < -.1 ? -90 : z > 0 ? 0 : 180, raised = at[2] > .1 }); }
+        /// <summary>Width of the bridge: the round ones of some countries are narrow towers.</summary>
+        double Broad { get { return d.sty == "us" || d.sty == "uk" ? Math.Min(d.bwl * .7, 8.2) : d.sty == "de" || d.sty == "fr" ? Math.Min(d.bwl * .6, 7.2) : Math.Min(d.bwl * .58, 6.6); } }
         bool Old { get { return d.sty == "us1" || d.sty == "uk1"; } }
         void House(double a, double b, double w, double h, string what) { double z = (a + b) / 2; var i = new DeckItem { kind = "house", z = z, l = b - a, w = Math.Min(w, 2 * Half(z) - 1), h = h, foot = Deck(z), t = 0, n = what == "casing" ? 1 : what == "after" ? 2 : what == "mid" ? 3 : 0 }; items.Add(i); Count(i.l * i.w * i.h, i.foot + h / 2); }
         void Count(double volume, double up) { houses += volume; housesUp += volume * up; }

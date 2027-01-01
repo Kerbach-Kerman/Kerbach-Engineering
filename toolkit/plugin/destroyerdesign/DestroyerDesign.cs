@@ -71,7 +71,7 @@ namespace KerbachEngineering.Design
         /// <summary>Makes any set of choices possible: no broken measure, and nothing that needs something which isn't there.</summary>
         public void Tidy()
         {
-            lwl = Clamp(lwl, 60, 160); bwl = Clamp(bwl, 6, 18); cb = Clamp(cb, .42, .66); hgt = Clamp(hgt, 4, 12); ball = Clamp(ball, 0, 12); fcl = Clamp(fcl, .22, .8); shp = Clamp(shp, 3000, 110000); fuel = Clamp(fuel, 50, 1500); mc = Clamp(mc, 76, 152); spl = Clamp(spl, 0, 25);
+            lwl = Clamp(lwl, 60, 160); bwl = Clamp(bwl, 6, 18); bwl = Math.Min(bwl, lwl / 7.6); cb = Clamp(cb, .46, .66); hgt = Clamp(hgt, 4, 12); ball = Clamp(ball, 0, 12); fcl = Clamp(fcl, .22, .8); shp = Clamp(shp, 3000, 110000); fuel = Clamp(fuel, 50, 1500); mc = Clamp(mc, 76, 152); spl = Clamp(spl, 0, 25);
             deck = One(deck, "flush", "fore", "long"); stern = One(stern, "round", "flat"); sty = One(sty, Styles.Select(x => x.key).ToArray()); eng = One(eng, "turb", "old", "high"); gmp = One(gmp, "line", "side"); tp = One(tp, "mid", "aft", "side"); dct = Antisub.Of(dct).key;
             if (deck == "fore") fcl = Math.Min(fcl, .46); else if (deck == "long") fcl = Math.Max(fcl, .48);
             shafts = In(shafts, 1, 4); units = In(units, 0, 1); rud = In(rud, 1, 2); fun = In(fun, 1, 4); mk = In(mk, 1, 2); enc = In(enc, 0, 1); dp = In(dp, 0, 1); gf = In(gf, 0, 2); gm = In(gm, 0, 2); ga = In(ga, 0, 3); rnd = In(rnd, 50, 600); mb = In(mb, 0, 24); lb = In(lb, 0, 40);

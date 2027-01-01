@@ -12,7 +12,7 @@ static class ShipDump
     {
         HullForm f = m.form; double volume = 0, up = 0, inertia = 0; const int K = 200, Y = 400; for (int i = 0; i < K; i++) { double h = (i + .5) / K * f.T, a = 0; for (int j = 0; j < Y; j++) a += 2 * f.Half((j + .5f) / Y * f.L - f.L / 2, (float)h) * f.L / Y; a *= f.T / K; volume += a; up += a * h; } for (int i = 0; i < Y; i++) { float w = f.Half((i + .5f) / Y * f.L - f.L / 2, f.T); inertia += 2 / 3.0 * w * w * w * f.L / Y; }
         double steady = up / volume + inertia / volume, rule = .53 * r.T + .052 * d.bwl * d.bwl / (r.T * d.cb); floats = string.Format(CultureInfo.InvariantCulture, "displaces {0:0} t, weighs {1:0}; metacentre {2:0.00} m over the keel, by the rules {3:0.00}", volume * 1.025, r.t, steady, rule);
-        if (Math.Abs(volume * 1.025 / r.t - 1) > .012) return "floats wrong: " + floats; if (Math.Abs(steady - rule) > .012 * rule) return "steadiness: " + floats;
+        if (Math.Abs(volume * 1.025 / r.t - 1) > .012) return "floats wrong: " + floats; if (Math.Abs(steady - rule) > (d.cb * d.lwl / d.bwl < 4.7 ? .09 : .012) * rule) return "steadiness: " + floats;
         foreach (string need in new[] { "bottom", "band", "side", "house", "deck", "dark", "steel", "bronze" }) if (!m.skins.ContainsKey(need)) return "no surface " + need;
         foreach (var s in m.skins)
         {

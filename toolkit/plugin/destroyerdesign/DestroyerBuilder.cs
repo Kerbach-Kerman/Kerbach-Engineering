@@ -18,7 +18,7 @@ namespace KerbachEngineering.Design
 
         /// <summary>The closed hull up to the main deck: what floats. A forecastle on top of it is drawn, but holds no water back.</summary>
         public static HullForm Form(DestroyerDesign d, DestroyerFigures r) { return new HullForm(F(d.lwl), F(d.bwl), F(r.T), F(d.cb), F(d.hgt), End(d)); }
-        static float End(DestroyerDesign d) { return d.stern == "flat" ? .52f : .26f; }
+        public static float End(DestroyerDesign d) { return d.stern == "flat" ? .52f : .26f; }
 
         bool Old { get { return sty == "us1" || sty == "uk1"; } }
         float Deck(float z) { return F(p.Deck(z)); }
@@ -113,9 +113,12 @@ namespace KerbachEngineering.Design
         void Walls(Vector2[] o, float y, float high, bool windows, bool eave = true)
         {
             if (windows) { float a = y + high * .46f, b = y + high * .8f; Vector2 c = Vector2.zero; foreach (Vector2 q in o) c += q / o.Length; Vector2[] i = o.Select(q => c + (q - c) * .975f).ToArray(); Prism("house", o, y, a, null, false); Prism("dark", i, a, b, null, false); foreach (Spot s in Walk(o, a, .85f)) Plate("house", s, (a + b) / 2, .17f, b - a, .005f); Prism("house", o, b, y + high, "steel", true); }
-            else { Prism("house", o, y, y + high, "steel", false); Openings(o, y, 1.55f, false); }
+            else { Prism("house", o, y, y + high, "steel", false); Holes(o, y); }
             if (eave) { Vector2 c = Vector2.zero; foreach (Vector2 q in o) c += q / o.Length; Prism("house", o.Select(q => c + (q - c) * 1.03f).ToArray(), y + high - .1f, y + high, "steel"); }
         }
+        // portholes, doors only in walls that face aft, and no porthole behind a raft
+        void Holes(Vector2[] o, float y) { bool door = false; foreach (Spot s in Walk(o, y, 1.7f)) { if (s.way.z < -.7f && !door) { door = true; Plate("dark", s, y + 1.05f, .98f, 2, .03f); Plate("house", s, y + 1.05f, .8f, 1.82f, .06f); } else if (!rafts.Any(z => Mathf.Abs(s.way.x) > .7f && Mathf.Abs(s.at.z - z) < 1.5f && Mathf.Abs(y - raftsOn) < .1f)) Port(s, y + 1.55f, .2f); } }
+        readonly List<float> rafts = new List<float>(); float raftsOn;
         void House(DeckItem h)
         {
             float w = F(h.w), l = F(h.l), z = F(h.z), y = F(h.foot), low = Mathf.Min(Deck(z - l / 2), Deck(z + l / 2)) - .1f, top = F(h.foot + h.h); if (w < 1 || l < .8f) return; Vector2[] o = Round(0, z, w, l, .7f);
@@ -139,7 +142,7 @@ namespace KerbachEngineering.Design
                 else { Prism("house", c, roof - .12f, roof, "steel"); Vector2[] w1 = Front("bow", w * .55f, front - .6f, front - k * .7f, 1); Walls(w1, roof, H * .9f, true); roof += H * .9f; Vector2[] o = Front("bow", w * .8f, front + .2f, front - k * .85f, 1.5f); Prism("house", o, roof - .1f, roof, "steel"); Parapet(o, roof, 1.15f); Posts(Front("bow", w * .6f, front - .5f, front - k * .7f, 1.2f), roof); top = roof + 1.2f; wings(front - k * .7f, .9f); Bar("steel", V(0, roof, front - 3), V(0, roof + 1.4f, front - 3), .4f, 6); Bar("steel", V(-1.6f, roof + 1.5f, front - 3), V(1.6f, roof + 1.5f, front - 3), .28f, 6); }
                 Light(0, aft + l * .18f, y + H, Vector3.right); Box("house", -1, 1, low, y + H, aft, aft + l * .36f, "steel", false); return;
             }
-            roof = y; Func<float, float, float, Vector2[]> tier = (share, ahead, back) => Front(how, w * share, front - ahead, aft + back, deep * share); Vector2[] first = tier(1, 0, 0); Prism("house", first, low, y + .01f, null, false);
+            float half = (front - deep + aft) / 2; rafts.Add(half - 1.4f); rafts.Add(half + 1.4f); raftsOn = y; roof = y; Func<float, float, float, Vector2[]> tier = (share, ahead, back) => Front(how, w * share, front - ahead, aft + back, deep * share); Vector2[] first = tier(1, 0, 0); Prism("house", first, low, y + .01f, null, false);
             if (sty == "us")
             {
                 // two closed floors, the pilot house with portholes standing back from a walk, an open bridge round the director's base
@@ -178,7 +181,7 @@ namespace KerbachEngineering.Design
                 // Italian: two smooth round floors and a small round wheelhouse, the director close above
                 Walls(first, y, H, false); roof += H; Rail(tier(.97f, .1f, .1f), roof); Walls(tier(.76f, .5f, l * .22f), roof, H, true); roof += H; Vector2[] open = tier(.84f, .3f, l * .24f); Prism("house", open, roof - .12f, roof, "steel"); Parapet(open, roof, 1.1f); wings(front - l * .4f, .9f); Posts(tier(.55f, 1.2f, l * .6f), roof); Bar("house", V(0, roof, aft + l * .46f), V(0, roof + 1.6f, aft + l * .46f), 2.3f, 12); Aim(0, aft + l * .46f, roof + 1.6f, 0);
             }
-            Ladder(new Spot { at = V(w * .3f, 0, aft), way = -Vector3.forward }, y, y + H); Ladder(new Spot { at = V(-w * .3f, 0, aft), way = -Vector3.forward }, y, y + H); if (sty != "de") foreach (int s in new[] { -1, 1 }) Light(s * w * .36f, aft + .9f, y + H, V(s, 0, 0)); Floats(w / 2, (front + aft) / 2, y);
+            Ladder(new Spot { at = V(w * .3f, 0, aft), way = -Vector3.forward }, y, y + H); Ladder(new Spot { at = V(-w * .3f, 0, aft), way = -Vector3.forward }, y, y + H); if (sty != "de") foreach (int s in new[] { -1, 1 }) Light(s * w * .36f, aft + .9f, y + H, V(s, 0, 0)); foreach (int s in new[] { -1, 1 }) foreach (float e in rafts) Raft(new Spot { at = V(s * w / 2, 0, e), way = V(s, 0, 0) }, y + 1.5f);
         }
         // narrow slits of an armored house
         void Plates(Vector2[] o, float y) { foreach (Spot s in Walk(o, y, .8f)) Plate("dark", s, y, .5f, .2f, .02f); }
@@ -193,9 +196,6 @@ namespace KerbachEngineering.Design
             if (d.radar > 0) { Bar("steel", V(x, a + 2, z), V(x, a + 2.6f, z), .4f, 6); for (int i = 0; i <= 8; i++) { float g = (-70 + 17.5f * i) * Mathf.Deg2Rad, g2 = g + 17.5f * Mathf.Deg2Rad; if (i == 8) break; Vector3 u = V(0, a + 3.1f + .75f * Mathf.Sin(g), z + .5f - .55f * Mathf.Cos(g)), v = V(0, a + 3.1f + .75f * Mathf.Sin(g2), z + .5f - .55f * Mathf.Cos(g2)), half = V(1.15f, 0, 0); var way = V(0, -Mathf.Sin(g), Mathf.Cos(g)); Face("steel", way, u - half, u + half, v + half, v - half); Face("steel", -way, u - half - way * .04f, u + half - way * .04f, v + half - way * .04f, v - half - way * .04f); } top = a + 4; }
         }
         void Range(float x, float z, float y, float half) { Bar("house", V(x, y, z), V(x, y + .9f, z), .7f, 10); Prism("house", Oval(x, z, 1.5f, 1.3f, 12, 3), y + .7f, y + 1.5f); Bar("house", V(x - half, y + 1.15f, z), V(x + half, y + 1.15f, z), .36f, 8); Ends(x, y + 1.15f, z, half, .3f); }
-        // life rafts leaning on the wall of the bridge
-        void Floats(float x, float z, float y) { foreach (int s in new[] { -1, 1 }) foreach (float e in new[] { -2.2f, .6f }) Raft(new Spot { at = V(s * x, 0, z + e), way = V(s, 0, 0) }, y + 1.5f); }
-
         // ---- funnels
         float FunnelTop { get { return F(p.bridgeTop) + (Old ? 1.6f : sty == "it" ? 1.4f : .9f); } }
         void Funnel(DeckItem g)
@@ -296,9 +296,9 @@ namespace KerbachEngineering.Design
         // ---- boats in their davits
         void Boats()
         {
-            var spots = new List<float>(); DeckItem g = p.Funnels[0]; spots.Add(F(g.z) - 1.5f); spots.Add(F(p.bridge.Aft) - 2.6f); if (d.fun > 1) spots.Add(F(p.Funnels[1].z)); spots.Add(F(p.aft.Fore) + 2.5f); int done = 0; foreach (float z in spots)
+            var spots = new List<float>(); DeckItem g = p.Funnels[0]; spots.Add(F(g.z) - 1.5f); spots.Add(F(p.bridge.Aft) - 2.6f); if (d.fun > 1) spots.Add(F(p.Funnels[1].z)); if (d.fun > 2) spots.Add(F(p.Funnels[2].z) - 2); spots.Add(F(p.aft.Fore) + 2.5f); int done = 0; var put = new List<float>(); foreach (float z in spots)
             {
-                float l = Mathf.Min(7.2f, L * .066f), x = B / 2 - 1.15f; if (done >= (Old || L > 100 ? 2 : 1)) break; if (p.items.Any(i => i.kind != "house" && i.kind != "bridge" && Math.Abs(i.x) + i.w / 2 > x - 1.1 && Math.Abs(i.z - z) < i.l / 2 + l / 2 + .2) || z + l / 2 > p.bridge.Aft - .1 && p.bridge.w / 2 > x - 1) continue; done++;
+                float l = Mathf.Min(7.2f, L * .066f), x = B / 2 - 1.15f; if (done >= (Old || L > 100 && sty != "us" ? 2 : 1)) break; if (p.items.Any(i => i.kind != "house" && i.kind != "bridge" && Math.Abs(i.x) + i.w / 2 > x - 1.1 && Math.Abs(i.z - z) < i.l / 2 + l / 2 + .2) || z + l / 2 > p.bridge.Aft - .1 && p.bridge.w / 2 > x - 1 || put.Any(q => Mathf.Abs(q - z) < l + .6f)) continue; done++; put.Add(z);
                 foreach (int s in new[] { -1, 1 })
                 {
                     float y = Deck(z) + 1.15f, px = s * x; Vector2[] low = Oval(px, z, .5f, l * .8f, 16, 2), mid = Oval(px, z, 1.7f, l * .95f, 16, 2), up = Oval(px, z, 2.0f, l, 16, 2), inn = Oval(px, z, 1.75f, l * .96f, 16, 2); Slant("house", low, y, mid, y + .55f, false); Slant("house", mid, y + .55f, up, y + 1.05f, false); Slant("steel", up, y + 1.05f, inn, y + .9f, true); Face("house", -Vector3.up, low.Select(c => V(c.x, y, c.y)).ToArray()); foreach (float e in new[] { -.25f, 0, .25f }) Box("line", px - .8f, px + .8f, y + .95f, y + 1.02f, z + e * l - .12f, z + e * l + .12f);
