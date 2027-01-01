@@ -119,6 +119,7 @@ namespace KerbachQA
                 result.Notes.Add(string.Format("{0}: {1:0} t, costs {2:0}, {3:0} x {4:0} x {5:0} m, {6} collision shapes, built in {7:0} ms", line, p.mass, cost, box.size.x, box.size.y, box.size.z, p.FindModelComponents<Collider>().Count(), took * 1000));
                 if ((string)Reach.Get(ship(), "design") != text) result.Fail(line + ": she has another design"); if (Mathf.Abs(p.mass / should - 1) > .01f) result.Fail(string.Format("{0}: weighs {1:0} t instead of {2:0}", line, p.mass, should)); if (Mathf.Abs(cost / price - 1) > .02f) result.Fail(string.Format("{0}: costs {1:0} instead of {2:0}", line, cost, price));
                 if (Mathf.Max(box.size.x, box.size.z) < Number(ship(), "length") * .95f) result.Fail(line + ": shorter than her design"); yield return WindowTests.Shoot(report, result, "ship_design_" + ++n, errors); errors = report.ErrorCount;
+                Views(p, Path.Combine(report.Folder, "ship_views_" + n + ".jpg"));
             }
             string last = (string)Reach.Get(ship(), "design"); if (last != before)
             {
@@ -126,7 +127,21 @@ namespace KerbachQA
                 if (ship() == null || (string)Reach.Get(ship(), "design") != before) result.Fail("one undo does not give the design before"); else { Reach.Call(ship(), "Take", last, (string)Reach.Get(ship(), "paint")); yield return ShapeTests.Settle(alive); }
             }
             if (ship() != null) { EditorLogic.fetch.ship.SaveShip().Save(file); EditorLogic.LoadShipFromFile(file); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive); if (ship() == null || (string)Reach.Get(ship(), "design") != last) result.Fail("saved and loaded, she has another design"); else result.Notes.Add("saved and loaded: the same design"); }
+            // paint = a paint; each in turn, for a look by eye
+            foreach (string coat in node.GetValues("paint"))
+            {
+                alive(); if (ship() == null) break; Reach.Call(ship(), "Take", (string)Reach.Get(ship(), "design"), coat); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive);
+                if (ship() == null || (string)Reach.Get(ship(), "paint") != coat) { result.Fail(coat + ": she has another paint"); break; }
+                Views(root(), Path.Combine(report.Folder, "ship_paint_" + coat.Replace(' ', '_') + ".jpg")); result.Notes.Add("painted: " + coat);
+            }
             Tests.LogProblems(report, errors, result);
+        }
+
+        // from ahead, a quarter, abeam, above; then the island from near by, twice, a little apart
+        static void Views(Part p, string file)
+        {
+            var near = new Vector3(14, 0, -24); Photo.Views(new List<Part> { p }, file, new List<Photo.View> { new Photo.View { From = new Vector3(0, 1, -.12f) }, new Photo.View { From = new Vector3(.8f, .7f, -.45f) }, new Photo.View { From = new Vector3(1, 0, -.1f) }, new Photo.View { From = new Vector3(0, .01f, -1) },
+                new Photo.View { From = new Vector3(1, .6f, -.4f), At = near, Distance = 70 }, new Photo.View { From = new Vector3(1, .62f, -.4f), At = near, Distance = 72 } });
         }
 
         // ---- floats and drives
