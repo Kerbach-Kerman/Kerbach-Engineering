@@ -65,7 +65,7 @@ print('NEW TODAY: %d commits on main' % len(commits))
 # 1. branches with work of the last two days that main lacks
 for line in git('for-each-ref', '--format=%(refname) %(committerdate:unix)', '--no-merged', MAIN, 'refs/remotes/origin/').splitlines():
     ref, when = line.split()
-    if now - int(when) < 2*DAY and not ref.endswith('/HEAD'):
+    if now - int(when) < 2*DAY and not ref.endswith('/HEAD') and '/mailbox/' not in ref:   # mailbox/: messages between the two projects, never merged
         lost = [l.split('\t')[1] for l in git('ls-tree', '-r', ref).splitlines() if l.split()[2] not in ever]
         base = git('merge-base', MAIN, ref).strip()
         own = set(git('diff', '--name-only', base, ref).splitlines())
