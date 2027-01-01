@@ -15,7 +15,8 @@ namespace KerbachEngineering.Design
     {
         /// <summary>bottom, band, side, house (superstructure), deck (wood or steel of the flight deck), dark (openings, funnel tops), steel (bare decks, masts), line (markings), bronze.</summary>
         public Dictionary<string, PartMesh> skins = new Dictionary<string, PartMesh>(); public List<GunPlace> guns = new List<GunPlace>(); public List<Vector3[]> solids = new List<Vector3[]>();
-        public HullForm form; public float deck; public Vector3[] flat; public Vector3 island; public List<Vector3> screws = new List<Vector3>(), lifts = new List<Vector3>();
+        public HullForm form; public List<Vector3> isle;              // isle: corners of island and funnels, only while they are drawn for a test
+        public float deck; public Vector3[] flat; public Vector3 island; public List<Vector3> screws = new List<Vector3>(), lifts = new List<Vector3>();
         public int Triangles { get { return skins.Values.Sum(m => m.triangles.Count / 3); } }
     }
 
@@ -29,6 +30,7 @@ namespace KerbachEngineering.Design
         public static ShipModel Build(ShipDesign d) { return new ShipBuilder(d, d.Figures()).All(); }
         /// <summary>armed: with plain shapes of the guns on their places; they don't fire.</summary>
         public static ShipModel Build(ShipDesign d, ShipFigures r, bool armed = false) { return new ShipBuilder(d, r) { armed = armed }.All(); }
+        public static bool Watch;                                 // for the tests
         bool armed; ShipBuilder(ShipDesign d, ShipFigures r) { this.d = d; this.r = r; }
 
         // ---- faces
@@ -39,7 +41,7 @@ namespace KerbachEngineering.Design
             Vector3 n = Vector3.zero; for (int i = 1; i + 1 < p.Length; i++) n += Vector3.Cross(p[i] - p[0], p[i + 1] - p[0]); if (n.sqrMagnitude < 1e-10f) return;
             var q = new Vector3[p.Length]; var t = new Vector2[p.Length]; float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z); bool turn = Vector3.Dot(n, outside) > 0;            // x is mirrored below, and with it the way round
             for (int i = 0; i < p.Length; i++) { Vector3 v = p[turn ? p.Length - 1 - i : i]; t[i] = ay >= ax && ay >= az ? new Vector2(v.x, v.z) : ax >= az ? new Vector2(v.z, v.y) : new Vector2(v.x, v.y); q[i] = V(-v.x, v.y, v.z); }
-            Kit(skin).Lay(q, t);
+            Kit(skin).Lay(q, t); if (m.isle != null) m.isle.AddRange(p);
         }
         void Box(string skin, float x0, float x1, float y0, float y1, float z0, float z1, string roof = null, bool under = true)
         {
@@ -69,7 +71,7 @@ namespace KerbachEngineering.Design
         ShipModel All()
         {
             m.form = f = new HullForm(d, r); fd = m.deck = F(d.hgt); half = F(r.fl) / 2; wide = F(d.fw) / 2; mid = -F(r.cut) / 2; floor = f.top; bow = f.End(f.top, true); stern = -f.End(f.top, false); body = d.ang > 0 ? Mathf.Min(F(d.bwl) * 1.05f, F(d.fw)) : F(d.fw);
-            Hull(); Hangar(); Deck(); Island(); Guns(); if (armed) foreach (GunPlace g in m.guns) Gun(g); Stern(); Solids();
+            Hull(); Hangar(); Deck(); if (Watch) m.isle = new List<Vector3>(); Island(); List<Vector3> seen = m.isle; m.isle = null; Guns(); if (armed) foreach (GunPlace g in m.guns) Gun(g); Stern(); Solids(); m.isle = seen;
             foreach (var k in kits) { PartMesh q = k.Value.Ready(0, false, 32).paint; if (q != null && q.triangles.Count > 0) m.skins[k.Key] = q; } return m;
         }
 
@@ -171,23 +173,139 @@ namespace KerbachEngineering.Design
         float Way { get { return d.side == "port" ? -1 : 1; } }
         float Edge { get { return Way * (d.ang > 0 ? wide - 4 * Way : wide); } }
 
+        /// <summary>Six metres of room along the deck edge that guns keep clear of: funnels at the side, the French funnel chamber. x: the side, z: the middle, y: half the length.</summary>
+        readonly List<Vector3> busy = new List<Vector3>();
+
+        // The island in the style of a country (ShipDesign.Styles says after which ships). Looks only: island length and funnel place decide weight, height and room, whatever the style.
+        // Every style stands on the same piece of deck, l by w; the funnel is in the island, by itself behind a short island, or at the deck's side.
         void Island()
         {
-            float l = Il, z = Ix, w = Mathf.Min(6.4f, 3.6f + l * .1f), x = Edge - Way * (w / 2 + .4f), y = fd;
-            if (d.side != "none")
+            if (d.fun == "side") SideFunnels(); if (d.side == "none") return;
+            float l = Il, z = Ix, w = Mathf.Min(6.4f, 3.6f + l * .1f), x = Edge - Way * (w / 2 + .4f), y = fd; bool apart = d.fun == "apart", stack = d.fun == "island"; m.island = V(x, y, z);
+            if (apart) { float back = z - l / 2, n = l * .58f; Funnel(x, back + n / 2, w, n, y, y + .4f); z += l / 2; l = Mathf.Max(6, l * .3f); z -= l / 2; }
+            float mz = z, foot = y + 9.9f, hz = z - l * .12f, hy = y + 6;       // the mast and what it stands on; where the height radar stands
+            if (d.sty == "uk")
             {
-                m.island = V(x, y, z); Prism("house", Oval(x, z, w, l, 20, 5), y, y + 2.8f, "steel", false); Prism("house", Oval(x, z, w * .96f, l * .97f, 20, 5), y + 2.8f, y + 6, "steel", false);
+                // long and low with round ends, the bridge at its front, a round funnel with a cap in the middle, clear on both sides; two masts, the front one with a homing beacon's lantern
+                Prism("house", Oval(x, z, w, l, 24, 2.7f), y, y + 3.2f, "steel", false); Prism("house", Oval(x, z + l * .03f, w * .88f, l * .88f, 24, 2.7f), y + 3.2f, y + 5.6f, "steel", false);
+                float bz = z + l * .27f, bl = Mathf.Max(5, l * .3f); Rooms(x, bz, w * .92f, bl, y + 5.6f, 2, 2.3f, 1.12f); float top = y + 5.6f + 2 * 2.3f; Director(x, bz + bl * .1f, top, 1.4f); Director(x, z - l * .38f, y + 5.6f, 1.1f);
+                if (stack) Funnel(x, z - l * .09f, w, Mathf.Max(4, l * .15f), y + 5.6f, y); mz = bz - bl * .62f; foot = y + 5.6f; Mast(x, mz, foot, y + 21, y + 27, foot); Prism("steel", Oval(x, mz, 2.2f, 2.2f, 10, 2), y + 21, y + 21.3f); Bar("house", V(x, y + 27, mz), V(x, y + 28.8f, mz), 1.5f, 10);
+                Bar("house", V(x, y + 5.6f, z - l * .26f), V(x, y + 21, z - l * .26f), .55f, 6, .25f); Yard(x, y + 16.5f, z - l * .26f, 2.6f); hz = z - l * .3f; hy = y + 5.6f;
+            }
+            else if (d.sty == "jp")
+            {
+                // a short, tall tower of many floors with a walk round each; the funnel leans out over the side
+                float tl = apart || !stack ? l * .9f : l * .46f, tz = z + l / 2 - tl / 2; Prism("house", Oval(x, z, w, l, 20, 5), y, y + 2.7f, "steel", false);
+                for (int i = 0; i < 4; i++) { float a = y + 2.7f + i * 2.6f, k = 1 - .07f * i; Floor(x, tz + i * .25f, w * .86f * k, tl * .86f * k, a, 2.6f, i > 1, 4, 1.3f - .04f * i); } float top = y + 2.7f + 4 * 2.6f;
+                Bar("house", V(x, top, tz + tl * .12f), V(x, top + 1.3f, tz + tl * .12f), 2.2f, 12); Box("house", x - 1.5f, x + 1.5f, top + 1.3f, top + 2.7f, tz + tl * .12f - 1.1f, tz + tl * .12f + 1.1f); Bar("house", V(x - 3, top + 2, tz + tl * .12f), V(x + 3, top + 2, tz + tl * .12f), .8f, 8);
+                if (stack) Funnel(x, z - l * .2f, w, Mathf.Max(4, l * .34f), y + 2.7f, y); mz = tz - tl * .3f; foot = top; Mast(x, mz, foot, y + 20, y + 26, y + 2.7f); hz = z - l * .44f; hy = y + 2.7f;
+            }
+            else if (d.sty == "de")
+            {
+                // very long and low with flat sides; a square tower ahead, directors under round hoods at both ends, a broad funnel with a cap bent aft
+                Prism("house", Oval(x, z, w, l, 20, 8), y, y + 2.9f, "steel", false); Prism("house", Oval(x, z, w * .9f, l * .94f, 20, 8), y + 2.9f, y + 5.6f, "steel", false); for (int i = 0; i < 2; i++) Prism("house", Oval(x, z + l * (i > 0 ? -.3f : .02f), w * 1.12f, Mathf.Max(3, l * .14f), 14, 4), y + 5.2f, y + 5.6f, "steel");
+                float tl = Mathf.Max(5, l * .22f), tz = z + l * .28f; Rooms(x, tz, w * .84f, tl, y + 5.6f, 2, 3, 1.14f, 7); float top = y + 11.6f; Hood(x, tz + tl * .2f, top, 1.9f); Hood(x, z + l * .44f, y + 5.6f, 1.5f); Hood(x, z - l * .44f, y + 5.6f, 1.7f);
+                if (stack) Funnel(x, z - l * .08f, w, Mathf.Max(4, l * .26f), y + 5.6f, y); mz = tz - tl * .3f; foot = top; Bar("house", V(x, foot, mz), V(x, y + 21, mz), 1.1f, 8, .7f); Bar("house", V(x, y + 21, mz), V(x, y + 28, mz), .45f, 6, .2f); Yard(x, y + 18, mz, 3.6f); Yard(x, y + 23, mz, 2.4f); hz = z - l * .27f; hy = y + 5.6f;
+            }
+            else if (d.sty == "fr")
+            {
+                // set outwards on a chamber at the ship's side that mixes air into the smoke; the funnel is the island's own back, wide below and narrow above; two directors over each other on a round tower, two side by side aft
+                x += Way * w * .45f; m.island = V(x, y, z); Chamber(x, z - l * .05f, w, l * .8f); Prism("house", Oval(x, z, w, l, 24, 3.4f), y, y + 3.6f, "steel", false, 1, "house");
+                float tl = Mathf.Min(w * .95f, l * .4f), tz = z + l / 2 - tl * .62f; Prism("house", Oval(x, tz, w * 1.1f, tl * 1.15f, 20, 2.6f), y + 3.6f, y + 6.2f, "steel", false); Rooms(x, tz, w * .8f, tl * .84f, y + 6.2f, 2, 2.5f, 1.25f, 2); float top = y + 11.2f; Director(x, tz, top, .9f, 1.12f); Director(x, tz - .2f, top + 2.3f, .8f, .9f);
+                if (stack) Funnel(x, z - l * .12f, w, Mathf.Max(4.5f, l * .44f), y + 3.6f, y); foreach (int s in new[] { -1, 1 }) { Bar("house", V(x + s * w * .25f, y + 3.6f, z - l * .42f), V(x + s * w * .25f, y + 5, z - l * .42f), 1.5f, 10); Box("house", x + s * w * .25f - .9f, x + s * w * .25f + .9f, y + 5, y + 6.2f, z - l * .42f - .9f, z - l * .42f + .9f); }
+                mz = tz - tl * .55f; foot = y + 6.2f; Mast(x, mz, foot, y + 18, y + 25, y + 3.6f); hz = z - l * .4f; hy = y + 3.6f;
+            }
+            else if (d.sty == "ru")
+            {
+                // after the cruisers: a tower like a slim cone with a big director on top, two slender funnels raked aft, the mast between them
+                Prism("house", Oval(x, z, w, l, 20, 3.6f), y, y + 2.8f, "steel", false); float tl = Mathf.Min(w * 1.05f, l * .42f), tz = z + l / 2 - tl * .62f; Prism("house", Oval(x, tz, w * .98f, tl, 20, 2), y + 2.8f, y + 8, null, false, .74f); Prism("house", Oval(x, tz, w * 1.05f, tl * 1.05f, 20, 2), y + 5, y + 5.5f, "steel");
+                Floor(x, tz, w * .78f, tl * .78f, y + 8, 2.3f, true, 2, 1.18f); Prism("house", Oval(x, tz, w * .66f, tl * .66f, 20, 2), y + 10.3f, y + 14, null, false, .72f); Floor(x, tz, w * .56f, tl * .56f, y + 14, 1.8f, true, 2, 1.25f); Bar("house", V(x, y + 15.8f, tz), V(x, y + 16.5f, tz), 1.6f, 12); Hood(x, tz, y + 16.4f, 1.5f); Bar("house", V(x - 2.4f, y + 17, tz), V(x + 2.4f, y + 17, tz), .6f, 8); Director(x, z - l * .44f, y + 2.8f, 1.1f);
+                mz = z - l * .1f; if (stack) { float n = Mathf.Max(2.6f, l * .15f); Funnel(x, z + l * .03f, w, n, y + 2.8f, y); Funnel(x, z - l * .23f, w, n, y + 2.8f, y); } else mz = tz - tl * .75f; foot = y + 2.8f; Mast(x, mz, foot, y + 20, y + 26, foot, stack ? .35f : 1); hz = z - l * .36f; hy = y + 2.8f;
+            }
+            else if (d.sty == "it")
+            {
+                // a tall round tower, as thick above as below, with a walk at every second floor; then a gap, and one large upright round funnel. No mast of its own, only a pole behind the tower
+                Prism("house", Oval(x, z, w, l, 24, 3), y, y + 2.8f, "steel", false); float tl = Mathf.Min(w * .9f, l * .36f), tz = z + l / 2 - tl * .7f; for (int i = 0; i < 4; i++) Floor(x, tz, w * .78f, tl * .9f, y + 2.8f + i * 2.9f, 2.9f, i == 1 || i == 3, 2, i % 2 > 0 ? 1.34f : 1.02f); float top = y + 14.4f;
+                Bar("house", V(x, top, tz), V(x, top + 1, tz), 2.4f, 12); Prism("house", Oval(x, tz, 3.4f, 3.4f, 16, 2), top + 1, top + 2.6f, null, true, .8f); Bar("house", V(x - 3.2f, top + 1.8f, tz), V(x + 3.2f, top + 1.8f, tz), .75f, 8); Director(x, z - l * .44f, y + 2.8f, 1);
+                if (stack) Funnel(x, z - l * .17f, w, Mathf.Max(4.5f, l * .25f), y + 2.8f, y); mz = tz - tl * .52f; foot = y + 8; Bar("house", V(x, foot, mz), V(x, y + 24, mz), .5f, 6, .2f); Yard(x, y + 20, mz, 2.4f); hz = z - l * .36f; hy = y + 2.8f;
+            }
+            else
+            {
+                // American: a broad stepped block with the bridges ahead of the middle and a thick, short, flat-sided funnel in it; a three-legged mast
+                Prism("house", Oval(x, z, w, l, 20, 5), y, y + 2.8f, "steel", false); Prism("house", Oval(x, z, w * .96f, l * .97f, 20, 5), y + 2.8f, y + 6, "steel", false);
                 // bridge, flag bridge and pilot house, each with a dark row of windows
                 float bz = z + l * .12f, bl = Mathf.Max(6, l * .36f); Prism("house", Oval(x, bz, w * 1.12f, bl * 1.1f, 20, 4), y + 6, y + 7.1f, "steel"); Prism("house", Oval(x, bz, w * .9f, bl * .92f, 20, 4), y + 7.1f, y + 8.1f, null, false); Prism("dark", Oval(x, bz, w * .88f, bl * .9f, 20, 4), y + 8.1f, y + 8.9f, null, false);
                 Prism("house", Oval(x, bz, w * 1.1f, bl, 20, 4), y + 8.9f, y + 9.9f, "steel"); Prism("house", Oval(x, bz, w * .74f, bl * .7f, 16, 4), y + 9.9f, y + 10.7f, null, false); Prism("dark", Oval(x, bz, w * .72f, bl * .68f, 16, 4), y + 10.7f, y + 11.4f, null, false); Prism("house", Oval(x, bz, w * .84f, bl * .78f, 16, 4), y + 11.4f, y + 12, "steel");
                 // gun directors
                 Bar("house", V(x, y + 12, bz + bl * .18f), V(x, y + 13.4f, bz + bl * .18f), 2.6f, 12); Box("house", x - 1.7f, x + 1.7f, y + 13.4f, y + 15, bz + bl * .18f - 1.2f, bz + bl * .18f + 1.2f); Bar("house", V(x, y + 6, z - l * .46f), V(x, y + 8.4f, z - l * .46f), 2.4f, 12); Box("house", x - 1.6f, x + 1.6f, y + 8.4f, y + 9.9f, z - l * .46f - 1.1f, z - l * .46f + 1.1f);
-                if (d.fun == "island") { float fz = z - l * .27f, fl = Mathf.Max(4, l * .28f); Prism("house", Oval(x, fz, w * .82f, fl, 24, 3.4f), y + 6, y + 13, null, false); Prism("band", Oval(x, fz, w * .86f, fl * 1.03f, 24, 3.4f), y + 13, y + 14.4f, "band"); Prism("dark", Oval(x, fz, w * .66f, fl * .86f, 24, 3.4f), y + 14.4f, y + 14.5f, null, false); }
-                // mast with yards; radar
-                float mz = bz - bl * .34f; foreach (float[] leg in new[] { new[] { 0f, 0f }, new[] { -1.5f, -2.6f }, new[] { 1.5f, -2.6f } }) Bar("house", V(x + leg[0], y + 9.9f, mz + leg[1]), V(x, y + 20, mz), .7f, 6, .5f); Bar("house", V(x, y + 19, mz), V(x, y + 29, mz), .5f, 6, .2f); foreach (float h in new[] { 17f, 20, 24 }) Bar("house", V(x - 3.4f + (h - 17) * .15f, y + h, mz), V(x + 3.4f - (h - 17) * .15f, y + h, mz), .22f, 4); Prism("house", Oval(x, mz, 2.6f, 2.6f, 8, 2), y + 19.6f, y + 20, "steel");
-                if (d.radar > 0) Net(x, y + 22.4f, mz + 1, 5.2f, 2.6f, y + 20); if (d.radar > 1) { Net(x, y + 16.6f, z - l * .12f, 3, 4.6f, y + 6); Net(x, y + 27, mz + .8f, 7, 2, y + 25.5f); }
+                if (stack) Funnel(x, z - l * .27f, w, Mathf.Max(4, l * .28f), y + 6, y); mz = bz - bl * .34f; Mast(x, mz, foot, y + 20, y + 29, y + 6); Yard(x, y + 24, mz, 2.4f);
             }
-            if (d.fun == "side") foreach (float a in new[] { -.055f, -.125f }) { float fz = a * F(d.lwl); Vector3 p = V(Edge - Way, fd - 3.5f, fz), q = V(Edge + Way * 3.2f, fd - 1.6f, fz); Bar("house", p, q, 3.4f, 14); Bar("dark", q, q + (q - p).normalized * .25f, 2.9f, 14); }
+            if (d.radar > 0) Net(x, y + 22.4f, mz + 1, 5.2f, 2.6f, y + 20); if (d.radar > 1) { Net(x, y + 16.6f, hz, 3, 4.6f, hy); Net(x, y + 27, mz + .8f, 7, 2, y + 25.5f); }
+        }
+        // one or more floors over each other: a wall, a dark row of windows and a walk with a low wall round it, rim times as wide
+        void Rooms(float x, float z, float w, float l, float y, int floors, float high, float rim, float power = 2.7f) { for (int i = 0; i < floors; i++) { float k = 1 - .12f * i; Floor(x, z, w * k, l * k, y + i * high, high, true, power, rim); } }
+        void Floor(float x, float z, float w, float l, float y, float high, bool windows, float power, float rim)
+        {
+            float a = y + high * .42f, b = y + high * .74f; if (windows) { Prism("house", Oval(x, z, w, l, 20, power), y, a, null, false); Prism("dark", Oval(x, z, w * .97f, l * .97f, 20, power), a, b, null, false); } else Prism("house", Oval(x, z, w, l, 20, power), y, b, null, false); Prism("house", Oval(x, z, w * rim, l * rim, 20, power), b, y + high, "steel");
+        }
+        void Yard(float x, float y, float z, float half) { Bar("house", V(x - half, y, z), V(x + half, y, z), .22f, 4); }
+        // three legs, or one when narrow, and a pole on top; the two rear legs stand lower
+        void Mast(float x, float z, float foot, float top, float tip, float low, float spread = 1)
+        {
+            foreach (float[] leg in new[] { new[] { 0f, 0f }, new[] { -1.5f, -2.6f }, new[] { 1.5f, -2.6f } }) Bar("house", V(x + leg[0] * spread, leg[1] < 0 ? low : foot, z + leg[1] * spread), V(x, top, z), .7f, 6, .5f); Bar("house", V(x, top - 1, z), V(x, tip, z), .5f, 6, .2f); Yard(x, top - 3, z, 3.4f); Yard(x, top, z, 2.95f); Prism("house", Oval(x, z, 2.6f, 2.6f, 8, 2), top - .4f, top, "steel");
+        }
+        void Director(float x, float z, float y, float foot, float size = 1) { Bar("house", V(x, y, z), V(x, y + foot, z), 2.4f * size, 12); Box("house", x - 1.6f * size, x + 1.6f * size, y + foot, y + foot + 1.5f * size, z - 1.1f * size, z + 1.1f * size); }
+        // a director under a round hood
+        void Hood(float x, float z, float y, float r)
+        {
+            Bar("house", V(x, y, z), V(x, y + r * .8f, z), r * 1.3f, 12); float c = y + r * 1.5f; for (int i = 0; i < 5; i++) { float a = (-60 + 30 * i) * Mathf.Deg2Rad, b = a + 30 * Mathf.Deg2Rad; Slant("house", Oval(x, z, 2 * r * Mathf.Cos(a), 2 * r * Mathf.Cos(a), 14, 2), c + r * Mathf.Sin(a), Oval(x, z, Mathf.Max(.02f, 2 * r * Mathf.Cos(b)), Mathf.Max(.02f, 2 * r * Mathf.Cos(b)), 14, 2), c + r * Mathf.Sin(b), false); }
+        }
+        // the skin between two outlines at two heights, with or without the upper one filled
+        void Slant(string skin, Vector2[] a, float y0, Vector2[] b, float y1, bool roof, string top = null)
+        {
+            int n = a.Length; Vector2 c = Vector2.zero, e = Vector2.zero; for (int i = 0; i < n; i++) { c += a[i] / n; e += b[i] / n; }
+            for (int i = 0; i < n; i++)
+            {
+                int j = (i + 1) % n; Vector2 o = (a[i] + a[j]) / 2 - c, u = (b[i] + b[j]) / 2 - e; var way = V(o.x + u.x, 0, o.y + u.y); Vector3 p = V(a[i].x, y0, a[i].y), q = V(a[j].x, y0, a[j].y), s = V(b[j].x, y1, b[j].y), t = V(b[i].x, y1, b[i].y); Face(skin, way, p, q, s); Face(skin, way, p, s, t); if (roof) Face(top ?? skin, Vector3.up, V(e.x, y1, e.y), t, s);
+            }
+        }
+        /// <summary>A funnel in the country's style on a place l long: from foot up; y: the flight deck. One that stands by itself begins on the deck and is taller, for its length.</summary>
+        void Funnel(float x, float z, float w, float l, float foot, float y)
+        {
+            bool apart = d.fun == "apart"; float high = y + (apart ? 16.5f : 14.4f), lean = 0, rake = 0, wide = .82f, power = 3.4f, grow = 1, cap = 1.05f, band = 1.4f;
+            if (d.sty == "uk") { wide = .8f; power = 2; if (!apart) high += 2.6f; cap = 1.18f; band = .9f; } else if (d.sty == "jp") { lean = (high - foot) * .488f; wide = .72f; power = 2.6f; cap = 1.04f; band = 2.2f; }      // .488: 26 degrees, as on Taiho
+            else if (d.sty == "de") { wide = .84f; power = 2.6f; high -= 1.6f; rake = -.6f; } else if (d.sty == "fr") { wide = .8f; power = 4; grow = .62f; } else if (d.sty == "ru") { wide = .58f; power = 2; rake = -(high - foot) * .2f; cap = 1.08f; band = 1.7f; } else if (d.sty == "it") { wide = .9f; power = 2; high += .4f; cap = 1.02f; band = 2.6f; }
+            float u = high - band, t = (u - foot) / (high - foot); Func<float, float, Vector2[]> at = (k, size) => { float g = Mathf.Lerp(1, grow, k); return Oval(x + Way * lean * k, z + rake * k, w * wide * size * (grow < 1 ? Mathf.Lerp(1.05f, .92f, k) : 1), l * size * g, 24, power); };
+            Slant("house", at(0, 1), foot, at(t, 1), u, false); Prism("band", at(t, cap), u - .05f, u, "band"); Slant("band", at(t, cap), u, at(1, cap), high, true, "band"); Prism("dark", at(1, .8f), high, high + .1f, null, false);
+            if (d.sty == "de") { float b = z + rake; Slant("band", Oval(x, b, w * wide * 1.05f, l * 1.05f, 24, power), high, Oval(x, b - 1.1f, w * wide * 1.05f, l * .98f, 24, power), high + 1.5f, false); Slant("band", Oval(x, b - 1.1f, w * wide * 1.05f, l * .98f, 24, power), high + 1.5f, Oval(x, b - 2.7f, w * wide * .95f, l * .7f, 24, power), high + 2.4f, true, "dark"); }      // the cap bends the smoke aft
+            if (d.sty == "it") foreach (float h in new[] { .35f, .62f }) Prism("house", at(h, 1.07f), Mathf.Lerp(foot, high, h), Mathf.Lerp(foot, high, h) + .25f, "steel");
+            if (d.sty == "uk" || d.sty == "ru") foreach (int s in new[] { -1, 1 }) Bar("steel", V(x + s * w * wide * .18f, foot + .05f, z + l * .5f + .15f), V(x + s * w * wide * .18f, high - .2f, z + rake + l * .5f + .15f), .22f, 6);      // steam pipes
+        }
+        // below a French island: a chamber with slots on the ship's side, that carries the part of the island outside the deck
+        void Chamber(float x, float z, float w, float l)
+        {
+            float top = fd - 1.02f, low = Mathf.Max(f.T + 2.5f, fd - 9), inner = Mathf.Min(F(d.bwl) * .485f - .5f, Mathf.Abs(Edge) - 2), far = Mathf.Abs(x) + w * .5f; Func<float, float, Vector2[]> o = (k, e) => new[] { new Vector2(Way * (inner - 1), z - l / 2 * e), new Vector2(Way * Mathf.Lerp(inner + .3f, far, k), z - l / 2 * e), new Vector2(Way * Mathf.Lerp(inner + .3f, far, k), z + l / 2 * e), new Vector2(Way * (inner - 1), z + l / 2 * e) };
+            float mid_ = Mathf.Lerp(low, top, .45f); Slant("house", o(0, .7f), low, o(1, 1), mid_, false); Slant("house", o(1, 1), mid_, o(1, 1), top, true, "steel"); float rim = Mathf.Abs(Edge); Box("house", Mathf.Min(Way * rim, Way * far), Mathf.Max(Way * rim, Way * far), top, fd + .05f, z - l * .51f, z + l * .51f, "steel", false);
+            for (int i = 0; i < 3; i++) { float h = Mathf.Lerp(mid_, top, .15f + .28f * i), g = (top - mid_) * .14f, e = Way * (far + .03f); Face("dark", V(Way, 0, 0), V(e, h, z - l * .44f), V(e, h, z + l * .44f), V(e, h + g, z + l * .44f), V(e, h + g, z - l * .44f)); } busy.Add(V(Way, l / 2 + 1, z));
+        }
+        // the place nearest to z where something half so long stands clear of the lifts on the island's side
+        float Free(float z, float half)
+        {
+            for (int i = 0; i < 80; i++) { float p = z + (i % 2 > 0 ? -1 : 1) * ((i + 1) / 2) * 2; if (m.lifts.All(q => q.x * Way < wide * .8f || Mathf.Abs(q.z - p) > half + F(d.lsz) / 2 + .3f) && busy.All(q => Mathf.Abs(q.z - p) > half + q.y)) return p; } return z;
+        }
+        // funnels at the deck's edge: American ones are upright pipes on brackets outside it, Japanese ones bend down to the sea, the others point outwards
+        void SideFunnels()
+        {
+            float at = F(d.lwl); string style = d.sty; if (style == "us")
+            {
+                float shift = Free(-at * .098f, at * .048f + 1.2f) + at * .098f;
+                for (int i = 0; i < 4; i++) { float z = shift - at * (.05f + .032f * i), x = Edge + Way * 2.1f; Bar("house", V(Edge - Way * 1.5f, fd - 4.2f, z), V(x, fd - 2.6f, z), 1.9f, 12); Bar("house", V(x, fd - 3.2f, z), V(x, fd + 4.2f, z), 1.9f, 14); Bar("band", V(x, fd + 4.2f, z), V(x, fd + 5, z), 2, 14); Bar("dark", V(x, fd + 5, z), V(x, fd + 5.06f, z), 1.6f, 14); Bar("house", V(Edge - Way * .5f, fd - .7f, z), V(x, fd + .2f, z), .35f, 6); } busy.Add(V(Way, at * .048f + 2.5f, shift - at * .098f)); return;
+            }
+            foreach (float a in new[] { -.055f, -.125f })
+            {
+                float z = Free(a * at, 3.4f); if (style == "jp") { Vector3 p = V(Edge - Way * 2, fd - 3.2f, z), q = V(Edge + Way * 2.2f, fd - 3.6f, z - .6f), e = V(Edge + Way * 4.2f, fd - 5.4f, z - 1.4f), g = V(Edge + Way * 5, fd - 8, z - 2); Bar("house", p, q, 4.2f, 16); Bar("house", q, e, 4.2f, 16, 4); Bar("band", e, g, 4, 16, 3.7f); Bar("dark", g, g + (g - e).normalized * .1f, 3.2f, 16); Bar("house", V(Edge - Way * 1, fd - 6.5f, z - 1.2f), e, .5f, 6); }
+                else { Vector3 p = V(Edge - Way, fd - 3.5f, z), q = V(Edge + Way * 3.2f, fd - 1.6f, z); Bar("house", p, q, 3.4f, 14); Bar("dark", q, q + (q - p).normalized * .25f, 2.9f, 14); } busy.Add(V(Way, 3.2f, z - (style == "jp" ? 1 : 0)));
+            }
         }
         // a radar's net: a frame with bars
         void Net(float x, float y, float z, float w, float h, float foot)
@@ -202,7 +320,7 @@ namespace KerbachEngineering.Design
             for (int i = 0; i < n; i++)
             {
                 bool heavy = i < edged; int s = i % 2 == 1 ? 1 : -1; float z = half * (.9f - 1.8f * (i / 2 + .5f) / each), edge = s < 0 && d.ang > 0 && Mathf.Abs(z) < half * .55f ? wide + 4 : hi; z += mid;
-                float w = heavy ? 6.4f : 4.6f, l = heavy ? 9 : 13, drop = heavy ? 3.2f : 2.2f, x = s * (edge + w / 2 - .8f), off = F(d.lsz) / 2 + l / 2 + .5f; foreach (Vector3 q in m.lifts) if (Mathf.Abs(q.x) > wide * .8f && Mathf.Sign(q.x) == s && Mathf.Abs(q.z - z) < off) z = q.z + (z < q.z ? -off : off); Tub(x, fd - drop, z, w, l, s, edge);
+                float w = heavy ? 6.4f : 4.6f, l = heavy ? 9 : 13, drop = heavy ? 3.2f : 2.2f, x = s * (edge + w / 2 - .8f), off = F(d.lsz) / 2 + l / 2 + .5f; foreach (Vector3 q in m.lifts) if (Mathf.Abs(q.x) > wide * .8f && Mathf.Sign(q.x) == s && Mathf.Abs(q.z - z) < off) z = q.z + (z < q.z ? -off : off); foreach (Vector3 q in busy) if (q.x == s && Mathf.Abs(q.z - z) < q.y + l / 2) z = q.z + (z < q.z ? -1 : 1) * (q.y + l / 2); Tub(x, fd - drop, z, w, l, s, edge);
                 if (heavy) { m.guns.Add(new GunPlace { kind = i < d.h1 ? "single" : "twin", barrels = i < d.h1 ? 1 : 2, at = V(x + s * .4f, fd - drop, z), way = s * 90 }); continue; }
                 int k = i - edged, four = forties / bat + (k < forties % bat ? 1 : 0), two = twenties / bat + (k < twenties % bat ? 1 : 0); if (four > 0) m.guns.Add(new GunPlace { kind = "forty", barrels = 4, count = four, at = V(x, fd - drop, z + 3.2f), way = s * 90 }); if (two > 0) m.guns.Add(new GunPlace { kind = "twenty", barrels = 1, count = two, at = V(x, fd - drop, z - 3.2f), way = s * 90 });
             }

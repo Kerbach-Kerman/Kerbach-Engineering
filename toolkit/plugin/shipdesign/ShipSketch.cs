@@ -51,7 +51,19 @@ namespace KerbachEngineering.Design
             double fore = Math.Max(2, Math.Min(r.floor + 2.5, fd - 3));
             if (island)
             {
-                v.Shape("isl", 0x88937f, ix - il / 2, fd, ix + il / 2, fd, ix + il / 2, fd + 6, ix + il * .2, fd + 6, ix + il * .2, fd + 12, ix - il * .05, fd + 12, ix - il * .05, fd + 8, ix - il / 2, fd + 6); if (d.fun == "island") v.Box("isl", 0x4a5146, ix - il * .42, ix - il * .12, fd + 6, fd + 14);
+                // the style's outline: tower and funnels as shares of the island's length, heights in metres (ShipBuilder.cs, Island)
+                const int Wall = 0x88937f, Smoke = 0x4a5146; double back = ix - il / 2, l = il, z = ix; if (d.fun == "apart") { v.Box("isl", Smoke, back, back + il * .58, fd, fd + 16.5); l = Math.Max(6, il * .3); z = ix + il / 2 - l / 2; }
+                bool stack = d.fun == "island"; Action<double, double, double, double, double, double> body_ = (at, low, high, y0, y1, rake) => v.Shape("isl", y0 > 2.5 && low < 0 ? Smoke : Wall, z + at * l - Math.Abs(low) * l / 2, fd + y0, z + at * l + Math.Abs(low) * l / 2, fd + y0, z + at * l + high * l / 2 + rake, fd + y1, z + at * l - high * l / 2 + rake, fd + y1);      // low below 0: a funnel
+                switch (d.sty)
+                {
+                    case "uk": body_(0, 1, .88, 0, 5.6, 0); body_(.27, .3, .28, 5.6, 11.6, 0); if (stack) body_(-.09, -.15, .17, 5.6, 17, 0); break;
+                    case "jp": body_(0, 1, 1, 0, 2.7, 0); body_(.27, .5, .36, 2.7, 15, 0); if (stack) body_(-.2, -.34, .34, 2.7, 14.4, 0); break;
+                    case "de": body_(0, 1, .94, 0, 5.6, 0); body_(.28, .24, .2, 5.6, 14, 0); if (stack) { body_(-.08, -.26, .26, 5.6, 12.8, -.6); body_(-.1, -.26, .18, 12.8, 15.2, -2); } break;
+                    case "fr": body_(0, 1, 1, 0, 3.6, 0); body_(.28, .26, .12, 3.6, 15, 0); if (stack) body_(-.12, -.44, .28, 3.6, 14.4, 0); break;
+                    case "ru": body_(0, 1, 1, 0, 2.8, 0); body_(.27, .28, .1, 2.8, 19, 0); if (stack) { body_(.03, -.15, .15, 2.8, 14.4, -2.3); body_(-.23, -.15, .15, 2.8, 14.4, -2.3); } break;
+                    case "it": body_(0, 1, 1, 0, 2.8, 0); body_(.3, .22, .22, 2.8, 17, 0); if (stack) body_(-.17, -.25, .25, 2.8, 14.8, 0); break;
+                    default: body_(0, 1, .97, 0, 6, 0); body_(.12, .4, .26, 6, 15, 0); if (stack) body_(-.27, -.28, .28, 6, 14.4, 0); break;
+                }
                 v.Line("isl", Light, ix + il * .1, fd + 12, ix + il * .1, fd + 24); if (d.radar > 0) v.Line("isl", White, ix + il * .1 - 4, fd + 22, ix + il * .1 + 4, fd + 22, 2.6f); if (d.radar > 1) v.Line("isl", White, ix + il * .1 + 2, fd + 17, ix + il * .1 + 2, fd + 21, 2);
             }
             if (d.bo > 0) v.Box("hull", Steel, F + dc - 4, L * 1.03, Math.Min(main, fore - 1), fore);

@@ -1,5 +1,5 @@
 """Renders designed ships without KSP. Usage: python ship_preview.py DUMP.json OUT.jpg [WIDTH HEIGHT COLUMNS]     (DUMP.json from: ships.sh DUMP.json Essex ...)
-VIEW=side, top, bow, stern, below, deck or several with ; between them. SEA=0 leaves the water out. Needs bpy, numpy, pillow. The paint here stands in for the real textures; the guns are crude stand-ins for the gun parts."""
+VIEW=side, top, bow, stern, below, deck or several with ; between them. SPAN=330 shows that many metres, for ships at the same scale. SEA=0 leaves the water out. Needs bpy, numpy, pillow. The paint here stands in for the real textures; the guns are crude stand-ins for the gun parts."""
 import sys, os, json, math, tempfile
 import bpy, numpy as np
 from mathutils import Matrix, Vector as V
@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 D = json.load(open(sys.argv[1])); W, H, C = (int(x) for x in (sys.argv[3:6] or (1600, 700, 1))); HERE = os.path.dirname(os.path.abspath(__file__)); TMP = tempfile.mkdtemp()
 VIEWS = os.environ.get('VIEW', 'bow').split(';'); SEA = os.environ.get('SEA', '1') != '0'
 # where the camera stands: ahead, starboard, up; lens; the part of the ship it looks at (ahead from -1 to 1, half the length it shows; None: all)
-WAYS = {'side': ((0, 1, .03), 90, None), 'top': ((-.0001, 0, 1), 90, None), 'bow': ((.8, .75, .30), 50, None), 'stern': ((-.85, -.7, .38), 50, None), 'below': ((-.75, .55, -.35), 50, None), 'deck': ((-.45, .8, .42), 45, (.1, .24)), 'foot': ((-.9, .55, -.18), 50, (-.8, .2))}
+WAYS = {'side': ((0, 1, .03), 90, None), 'top': ((-.0001, 0, 1), 90, None), 'bow': ((.8, .75, .30), 50, None), 'stern': ((-.85, -.7, .38), 50, None), 'below': ((-.75, .55, -.35), 50, None), 'deck': ((-.45, .8, .42), 45, (.1, .24)), 'isle': ((.55, .9, .28), 60, (.13, .17)), 'foot': ((-.9, .55, -.18), 50, (-.8, .2))}
 
 def plates(name, base, seam, size, step, mottle, rng=np.random.default_rng(2)):
     """a tile of so many metres: plates of step metres with darker seams, each a shade of its own"""
@@ -66,6 +66,7 @@ for d in D:
         else: z = V((way_[0], -way_[1], way_[2])).normalized(); x = V((1, 0, 0)) if view == 'top' else V((0, 0, 1)).cross(z).normalized()
         y = z.cross(x); R = Matrix((x, y, z)).transposed(); Q = P@np.array(R); hx = 18/lens; hy = hx*H/W; c = (Q.max(0)+Q.min(0))[:2]/2; far = 100.
         for _ in range(20): s = (Q[:, :2]-c)/(far-Q[:, 2])[:, None]; c = c+(s.max(0)+s.min(0))/2*far*.8; far = max((abs(Q[:, 0]-c[0])/hx*1.05+Q[:, 2]).max(), (abs(Q[:, 1]-c[1])/hy*1.08+Q[:, 2]).max())
+        if os.environ.get('SPAN'): cam.data.type = 'ORTHO'; cam.data.ortho_scale = float(os.environ['SPAN']); far = 2000.; c[1] = -Q[:, 1].max()*0+float(os.environ['SPAN'])*H/W*.5-d['T']-4 if view == 'side' else c[1]
         cam.matrix_world = Matrix.Translation(R@V((c[0], c[1], far)))@R.to_4x4(); r.filepath = f'{TMP}/{len(pics)}.png'; bpy.ops.render.render(write_still=True); pics.append((Image.open(r.filepath).convert('RGB'), d['name'] if view == VIEWS[0] else ''))
 sheet = Image.new('RGB', (W*C, H*math.ceil(len(pics)/C)), (40, 44, 40)); g = ImageDraw.Draw(sheet); font = ImageFont.truetype(HERE+'/../../../RacingSansOne-Regular.ttf', max(18, H//14))
 for i, (p, t) in enumerate(pics): x, y = i % C*W, i//C*H; sheet.paste(p, (x, y)); t and g.text((x+16, y+10), t, (250, 250, 240), font, stroke_width=2, stroke_fill=(20, 22, 20))
