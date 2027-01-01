@@ -1,0 +1,24 @@
+[LOG 00:12:11.828] [KerbachShipTest] 3 methods of BDArmory wrapped
+[LOG 00:19:25.706] [KerbachShipTest] Spitfire IX (Claude sample) taken below, 2.72 t
+[LOG 00:20:39.802] [KerbachShipTest] Spitfire IX (Claude sample) taken below, 2.72 t
+[LOG 00:21:13.736] [KerbachShipTest] Spitfire IX (Claude sample) taken below, 2.72 t
+[LOG 00:21:47.695] [KerbachShipTest] Spitfire IX (Claude sample) taken below, 2.72 t
+[LOG 00:22:21.652] [KerbachShipTest] Spitfire IX (Claude sample) taken below, 2.72 t
+[LOG 00:23:05.607] [KerbachShipTest] Spitfire IX (Claude sample) taken below, 2.72 t
+[LOG 00:26:32.451] kerbachBomb.gp500 Exploded!! - blast awesomeness: 0
+[LOG 00:26:32.463] kerbachBomb.gp500 Exploded!! - blast awesomeness: 0
+[LOG 00:26:32.476] [KerbachShipTest] Explosion, port 80 m ahead of the middle, 19 m over the keel: no compartment opened (66 kg TNT, 7.7 m away)
+[LOG 00:26:32.478] [KerbachShipTest] 500 lb GP Bomb (high-explosive, known by the part itself, 213 kg with 66 kg TNT) bursts in the hangar 80 m ahead: 444 hit points, fire 0.19
+[LOG 00:26:44.445] kerbachBomb.type99 Exploded!! - blast awesomeness: 0
+[LOG 00:26:44.446] kerbachBomb.type99 Exploded!! - blast awesomeness: 0
+[LOG 00:26:44.464] [KerbachShipTest] Explosion, port 80 m astern of the middle, 19 m over the keel: no compartment opened (30 kg TNT, 7.9 m away)
+[LOG 00:26:44.464] [KerbachShipTest] Type 99 800 kg Armor-Piercing Bomb (armor-piercing, known by the part itself, 780 kg with 30 kg TNT) bursts in the hull -80 m ahead: 737 hit points, fire 0.04
+[LOG 00:26:53.951] kerbachBomb.anm65 (KerbachQA) Exploded!! - blast awesomeness: 1
+[LOG 00:26:53.971] [KerbachShipTest] Explosion, port 30 m ahead of the middle, 19 m over the keel: no compartment opened (300 kg TNT, 7.9 m away)
+[LOG 00:26:53.971] [KerbachShipTest] AN-M65 1000 lb Bomb (high-explosive, known by the part itself, 472 kg with 300 kg TNT) bursts in the hangar 30 m ahead: 1231 hit points, fire 0.52
+[LOG 00:26:58.310] kerbachBomb.type99 (KerbachQA) Exploded!! - blast awesomeness: 1
+[LOG 00:26:58.329] [KerbachShipTest] Explosion, port 30 m astern of the middle, 19 m over the keel: no compartment opened (30 kg TNT, 8.0 m away)
+[LOG 00:26:58.329] [KerbachShipTest] Type 99 800 kg Armor-Piercing Bomb (armor-piercing, known by the part itself, 780 kg with 30 kg TNT) bursts in the hull -30 m ahead: 737 hit points, fire 0.04
+[LOG 00:30:46.530] kerbachBomb.anm65 (KerbachQA) Exploded!! - blast awesomeness: 1
+[LOG 00:30:46.549] [KerbachShipTest] Explosion, port 0 m ahead of the middle, 19 m over the keel: no compartment opened (300 kg TNT, 7.9 m away)
+[LOG 00:30:46.550] [KerbachShipTest] AN-M65 1000 lb Bomb (high-explosive, known by the part itself, 472 kg with 300 kg TNT) bursts in the hangar 0 m ahead: 1231 hit points, fire 0.52
