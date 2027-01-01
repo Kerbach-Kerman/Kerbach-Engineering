@@ -17,7 +17,7 @@ Pictures: [Essex](../../../previews/ship_essex_shapes.jpg), [six others](../../.
 
 "No island" (a flush deck, below) or one of seven by country; any of them on any ship. The country is only looks: island size and the funnel's place decide weight, height and deck room, the same for every country. They keep to the real ships' proportions and aren't exaggerated to tell them apart.
 
-All of them carry what such islands had: bridge windows with posts between the panes, doors, portholes, ladders, railings, life rafts, searchlights, signal lines, aerials, range finders, steam pipes and walks on the funnel ("small things on an island" in `ShipBuilder.cs`). Where each one sits is ours; what there was follows descriptions of Essex, Illustrious, Taiho, Joffre and Aquila.
+All of them carry what such islands had: bridge windows with posts between the panes, doors, portholes, ladders, railings, life rafts, searchlights, signal lines, aerials, range finders, steam pipes and walks on the funnel (`ShipKit.cs`, which the builders of other ships use too). Where each one sits is ours; what there was follows descriptions of Essex, Illustrious, Taiho, Joffre and Aquila.
 
 | Style | After | Seen from far away | Our own guess |
 | --- | --- | --- | --- |
