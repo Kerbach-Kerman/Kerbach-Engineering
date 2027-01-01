@@ -54,7 +54,7 @@ Looks are judged first and most strictly. Show pictures before installing.
 - **Anything that stands on the ground by itself** has its own power and control, and stands still without tipping or sliding.
 - **Ships** (decided, nothing built yet): carriers first, sizes up to super battleships and early supercarriers, realistic sinking as the goal, role tag `ke_ship`. Details: `docs/naval/README.md`.
 - **Bases** (decided, nothing built yet): a system of our own for placing buildings and launch sites, to which we hold the rights. Kerbal Konstructs is inspiration only: copy no code, models, textures or text from it, and don't open its source code while writing ours. Role tag `ke_base`. Details: stage 5 in `docs/PLAN.md`.
-- **Role tags** for the other new families (decided; no script knows them yet): `ke_tank` and `ke_vehicle`.
+- **Role tags** for the other new families (decided): `ke_tank`, which tanks already carry, and `ke_vehicle`, which no script knows yet.
 - **Tank**: cast, welded and riveted armor look different. Hull, turret, engine and crew never share the same space. Each face has its own armor.
 - **Finished parts** keep their names, attachment points and muzzle positions forever.
 

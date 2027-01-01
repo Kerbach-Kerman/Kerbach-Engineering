@@ -122,7 +122,7 @@ Sizes are rough guesses: S is one job, M two to four jobs, L five or more. A job
 First come the open checks: a new drive with the other four tank presets, and a person's look at the tanks, hit marks and floats. Then two shared jobs, both S:
 
 - **Water code in a plugin of its own**, so that floats and ships can both use it.
-- **Agreed role words** for KoI: `ke_ship`, `ke_tank`, `ke_vehicle` and `ke_base`. The scripts have to learn them.
+- **Agreed role words** for KoI: `ke_ship`, `ke_tank`, `ke_vehicle` and `ke_base`. Tanks already carry theirs; the scripts still have to learn the other three.
 
 Then six trials with crude shapes, each S, except the buildings, which are M:
 
