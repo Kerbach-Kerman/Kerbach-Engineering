@@ -11,10 +11,11 @@
 | ShipHits.cs | BDArmory's hits become holes; the part's hit points are filled up around every hit |
 | Loads.cs | The stability trial: weight and centre of mass of five loads as the ship designer gives them, and what it says of each |
 | Hangar.cs, Stow.cs | The hangar trial: takes an aircraft below deck and brings it back. Stow.cs is the part without calls into the game |
+| Burning.cs, Fire.cs | The fire trial: which bomb struck, the ship's own hit points, and a fire that takes them. Fire.cs is the part without calls into the game |
 | parts.py | Writes the four models from the shapes that tests/run.sh works out, and compares the four hull .cfg files with them |
 | tests/ | run.sh REPO: the ship on a simulated sea, without KSP, about two minutes. compile.sh REPO: compiles everything against the empty stand-ins in stubs/; never use what comes out |
 | ../qa/ShipTests.cs, ../qa/run_naval.cfg | Three tests for KerbachQA |
-| ../qa/run_ship_speed.cfg, ../qa/run_ship_stability.cfg, ../qa/run_ship_stowing.cfg | The propulsion, stability and hangar trials |
+| ../qa/run_ship_speed.cfg, ../qa/run_ship_stability.cfg, ../qa/run_ship_stowing.cfg, ../qa/run_ship_burning.cfg | The propulsion, stability, hangar and fire trials |
 
 ## To run it
 1. `build.sh MANAGED BDARMORY_DLL HARMONY_DLL OUTDIR`, then `../qa/build.sh MANAGED OUTDIR`.
@@ -86,10 +87,35 @@ Passed in KSP when, every time
 Without KSP: what is written down reads back the same, also on a PC that writes 1,5 for 1.5; a tail-wheel aircraft that stood askew on a leaning deck comes back at the same height and tilt, nose ahead; what is too large, tall or heavy is refused; the comparison finds changes. In the hard turn the deck's slope and the turn together pull at a parked aircraft like a slope of about 10 degrees.
 
 **The rest of it, making and removing craft, is KSP's own and was not run at all.** Look here first if it fails:
-- The names `teamString` (BDArmory's weapon manager) and `skipGroundPositioning` (KSP's saved craft) are from memory. A wrong one does no harm; the team is then not compared.
+- `teamString` (BDArmory's weapon manager) and `skipGroundPositioning` (KSP's saved craft) are the right names, checked in the real libraries; what they do here was not run.
 - The aircraft's weight sits at the ship's centre of mass, not in the hangar. At 3 t in 42,000 that can't be seen; with 90 aircraft it will matter.
 - Lift and hangar sizes are those of an Essex, about, and estimates. Folded wings don't exist in KSP craft.
 - Not tried: a craft with docking ports or BDArmory bombs on racks, two aircraft at once, a full hangar.
+
+## Fifth question: two kinds of bomb, and a fire
+**Does the ship know an armor-piercing bomb from a high-explosive one, and can a fire take her hit points bit by bit without BDArmory destroying the one part?**
+
+- **Which bomb.** BDArmory keeps the exploding part, or the weapon's name, with each explosion. From either the ship finds the bomb's .cfg. A line `kerbachPierces = mm` there decides; none of our bombs has one yet. Without it the weight does: a bomb of 100 kg or more with less than 23 % explosive was made to pierce armor. Anything unknown counts as high-explosive.
+- **Hit points.** The ship has her own, 30,800 as the designer's Essex. BDArmory's are filled up before each hit and set to the same share after it, never under 1 %, so the part can't be destroyed. At nothing she is burnt out: no engines, no pumps, a drifting wreck.
+- **Fire.** The window's rule: fuel and aircraft feed it, crew and pumps fight it. It runs at the speed of the flooding, 30 times real. Flames and smoke are not drawn yet, and stored aircraft are only counted as lost, not taken from the hangar.
+
+To run it: build as for the third question, then run ../qa/run_ship_burning.cfg (about 10 minutes). Two bombs are dropped from 40 m, two set off on deck, two minutes of fire, she burns out, and one more bomb hits the wreck.
+
+| Bomb | Taken for | Bursts in the | Hit points | Fire |
+| --- | --- | --- | --- | --- |
+| 500 lb GP, dropped 80 m ahead | high-explosive | hangar | 444 | .19 |
+| Type 99 No. 80, dropped 80 m astern | armor-piercing | hull | 737 | .04 |
+| AN-M65 on deck 30 m ahead | high-explosive | hangar | 1,231 | .52 |
+| Type 99 No. 80 on deck 30 m astern | armor-piercing | hull | 737 | .04 |
+
+Passed in KSP when each bomb is recognized by name and kind and counted once, the fire takes hit points all the time, BDArmory's bar follows within half a percent, and the part is still there 90 s after burning out and after one more bomb. The figures in the table are to compare, not to pass.
+
+Without KSP: all 21 bombs of the mod are told apart by weight. That caught two small fragmentation bombs taken for armor-piercing, which is why there is a limit of 100 kg. Four fires run as in the window within 0.2 % of the hit points after four hours.
+
+Look here first if it fails:
+- `ExplosivePart` and `SourceWeaponName` were read in BDArmory's published source, which may differ from the installed version. The report says how each bomb was known; "nothing" gives the name BDArmory used.
+- `FireMissile` is called without a weapon manager. If the bomb doesn't fall or doesn't burst, that is the test's fault, not the ship's.
+- All bomb figures are guesses, here and in the window. The window knows only 500 kg; other sizes follow from the charge.
 
 ## Tested so far (1 January 2027)
 **First run in KSP 1.12.5 with BDArmory Plus 1.13.1.0: one part works as a whole ship.** It floated level and still, drove at 15 m/s, turned, carried an aircraft that parked and landed on it, took two torpedo warheads and sank after five more. 99 pictures a second at full game speed; the ship's own code took 0.006 ms a step.

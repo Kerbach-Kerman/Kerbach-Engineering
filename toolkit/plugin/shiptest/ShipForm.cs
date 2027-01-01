@@ -47,6 +47,14 @@ namespace KerbachShipTest
             return new Vector3(side * half, y, -h);
         }
 
+        /// <summary>Metres between a charge and the ship: her side, or the flight deck for what bursts over it. deck: its top over the keel.</summary>
+        public float Away(Vector3 p, float deck)
+        {
+            float hull = (Nearest(p) - p).magnitude, up = -p.z; if (Mathf.Abs(p.x) < Half(p.y, up)) return 0;
+            if (up < depth || Mathf.Abs(p.x) > deckWidth / 2 + 1 || Mathf.Abs(p.y) > deckLength / 2 + 1) return hull;
+            return Mathf.Min(hull, Mathf.Max(0, up - deck));
+        }
+
         /// <summary>The closed hull, wound outwards (by the right-hand rule in these axes, as WaterHull wants it).</summary>
         public void Mesh(int stations, int levels, List<Vector3> v, List<int> t) { Piece(length / 2, -length / 2, stations, levels, v, t); }
 

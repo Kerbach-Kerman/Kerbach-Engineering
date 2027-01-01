@@ -1,4 +1,5 @@
-// Turns BDArmory's hits on the test ship into holes, and keeps the one part alive: its hit points are filled up again around every hit, so that only water sinks it.
+// Turns BDArmory's hits on the test ship into holes and bursting bombs, and keeps the one part alive: its hit points are filled up before every hit. After it they are set to what is left
+// of the ship's own (Burning.cs), or filled up again on a hull without that.
 // The same four methods of BDArmory are wrapped as for the tanks (../tankpart/TankPlates.cs); an explosion's charge and place are read by name.
 using System;
 using System.Reflection;
@@ -65,10 +66,35 @@ namespace KerbachShipTest
                 // BDArmory looks from the charge towards the part's middle, which on a long hull meets the side far from the charge: so the nearest point counts
                 Vector3 at = (Vector3)point; float away = 0;
                 if (from is Vector3) { at = __state.Nearest((Vector3)from); away = Vector3.Distance((Vector3)from, at); if (__state.Within((Vector3)from)) away = 0; }
-                __state.Struck("Explosion", at, Convert.ToSingle(power), away, 0);
+                KerbachTestShip.Strike s = __state.Struck("Explosion", at, Convert.ToSingle(power), away, 0);
+                var burning = __state.part.FindModuleImplementing<KerbachTestFire>(); if (burning == null || s == null || !(from is Vector3)) return;
+                if (__state.Away((Vector3)from) > 4) return;                      // a near miss; its water or splinters are not worked out
+                if (s.UnderWater) { burning.Torpedoed(s.Tnt); return; }
+                string how; AvailablePart bomb = Who(__instance, out how); burning.Explodes(bomb, how, s.Tnt, s.Along);
             }
             catch (Exception e) { Once(e.ToString()); }
         }
+
+        // Which part exploded? BDArmory keeps it with the explosion (ExplosivePart). It may be destroyed by now, but what KSP knows of its kind is still there; so no "== null", which says true for
+        // a destroyed part. Otherwise by the weapon's name, which BDArmory keeps for its messages: a part's title or the short name of a bomb.
+        static AvailablePart Who(object explosion, out string how)
+        {
+            how = "the part itself"; var part = Read(explosion, "ExplosivePart") as Part; if (!ReferenceEquals(part, null) && part.partInfo != null) return part.partInfo;
+            how = "its name"; string name = Read(explosion, "SourceWeaponName") as string;
+            if (!string.IsNullOrEmpty(name))
+            {
+                AvailablePart found; if (names.TryGetValue(name, out found)) return found;
+                foreach (AvailablePart p in PartLoader.LoadedPartsList)
+                {
+                    if (p == null || p.partPrefab == null || p.partPrefab.Modules == null) continue; bool bomb = false, called = p.title == name || p.name == name;
+                    foreach (PartModule m in p.partPrefab.Modules) { if (m.moduleName == "BDExplosivePart") bomb = true; if (m.moduleName == "MissileLauncher" && Read(m, "shortName") as string == name) called = true; }
+                    if (bomb && called) return names[name] = p;
+                }
+                names[name] = null;
+            }
+            how = "nothing: BDArmory calls it \"" + name + "\""; return null;
+        }
+        static readonly System.Collections.Generic.Dictionary<string, AvailablePart> names = new System.Collections.Generic.Dictionary<string, AvailablePart>();
 
         static object Read(object from, string name)
         {
@@ -78,7 +104,7 @@ namespace KerbachShipTest
         }
 
         // also runs if BDArmory's method fails
-        static void After(ref KerbachTestShip __state) { if (__state != null && __state.part != null) Heal(__state); }
+        static void After(ref KerbachTestShip __state) { if (__state == null || __state.part == null) return; var burning = __state.part.FindModuleImplementing<KerbachTestFire>(); if (burning != null) burning.Keep(); else Heal(__state); }
 
         static bool told; static void Once(string why) { if (told) return; told = true; Debug.LogError("[KerbachShipTest] " + why); }
     }
