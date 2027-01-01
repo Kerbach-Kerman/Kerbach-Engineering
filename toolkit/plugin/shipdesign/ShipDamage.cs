@@ -26,6 +26,9 @@ namespace KerbachEngineering.Design
             x0 = at * lwl / 2 - n * l / 2; x1 = at * lwl / 2 + n * l / 2; z0 = half - deep; z1 = half; v = n * l * deep * Math.Min(r.T + 1.5, 11) * .72 * 1.025;
         }
 
+        /// <summary>The rooms one torpedo opens, for the drawing: along the ship and out from the middle line.</summary>
+        public void Opened(ShipFigures r, double at, out double x0, out double x1, out double z0, out double z1) { double v; Hole(r, at, out x0, out x1, out z0, out z1, out v); }
+
         Struck Hit(ShipFigures r, IList<ShipHit> hits)
         {
             var s = new Struck(); var seen = new Dictionary<double, int>();

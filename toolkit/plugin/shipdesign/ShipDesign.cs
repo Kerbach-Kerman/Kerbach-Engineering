@@ -87,7 +87,7 @@ namespace KerbachEngineering.Design
             lsz = Clamp(lsz, 6, 26); il = Clamp(il, 4, 60); belt = Clamp(belt, 0, 500); fd = Clamp(fd, 0, 200); hdk = Clamp(hdk, 0, 200); mdk = Clamp(mdk, 0, 300); tb = Clamp(tb, 0, 120); shp = Clamp(shp, 1000, 320000); range = Clamp(range, 1000, 30000); hc = Clamp(hc, 76, 133); str = Clamp(str, 0, 30);
             if (bc != 0) bc = Clamp(bc, 127, 460); lev = In(lev, 1, 2); lc = In(lc, 0, 4); le = In(le, 0, 4); radar = In(radar, 0, 2); lay = In(lay, 0, 5); bulk = In(bulk, 4, 32); pump = In(pump, 0, 2); skill = In(skill, 1, 3); shafts = In(shafts, 1, 4); units = In(units, 0, 1);
             h1 = In(h1, 0, 24); h2 = In(h2, 0, 16); mb = In(mb, 0, 200); lb = In(lb, 0, 200); bt = In(bt, 1, 3); bi = In(bi, 0, 4); bo = In(bo, 0, 3); bs = In(bs, 0, 12); nc = In(nc, 0, 4); wires = In(wires, 0, 18); barr = In(barr, 0, 1); park = In(park, 0, 1);
-            bow = One(bow, "open", "closed"); sides = One(sides, "open", "closed"); side = One(side, "star", "none"); fun = One(fun, "island", "side"); eng = One(eng, "turb", "recip", "high"); h2p = One(h2p, "edge", "isl"); cat = One(cat, "none", "hyd", "steam");
+            bow = One(bow, "open", "closed"); sides = One(sides, "open", "closed"); side = One(side, "star", "port", "none"); fun = One(fun, "island", "side"); eng = One(eng, "turb", "recip", "high"); h2p = One(h2p, "edge", "isl"); cat = One(cat, "none", "hyd", "steam");
             foreach (Plane p in Types) Named[p.key].SetValue(this, In((int)Named[p.key].GetValue(this), 0, 200));
             if (cat == "none") nc = 0; else if (nc == 0) nc = 1;
             if (lc + le < 1) lc = 1;
