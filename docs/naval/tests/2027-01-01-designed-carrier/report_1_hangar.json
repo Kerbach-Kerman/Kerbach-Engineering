@@ -1,0 +1,21 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2027-01-01T12:40:13",
+ "written": "2027-01-01T12:41:35",
+ "loadSeconds": 53,
+ "passed": 1,
+ "failed": 0,
+ "results": [
+  {"name": "ship designer in the hangar", "ok": true, "seconds": 42.5, "problems": [], "notes": ["window open: 101 pictures a second", "Casablanca: 10775 t, costs 640000, 36 x 47 x 155 m, 13 collision shapes, built in 27 ms", "Illustrious: 29507 t, costs 1710000, 45 x 50 x 233 m, 13 collision shapes, built in 41 ms", "Sh\u014dkaku: 34375 t, costs 2050000, 47 x 50 x 259 m, 13 collision shapes, built in 30 ms", "Lexington: 42916 t, costs 2760000, 46 x 56 x 271 m, 13 collision shapes, built in 31 ms", "Forrestal: 79200 t, costs 4840000, 103 x 59 x 317 m, 22 collision shapes, built in 30 ms", "Essex | side:none sty:jp: 41466 t, costs 2630000, 61 x 29 x 266 m, 13 collision shapes, built in 34 ms", "Essex | sty:de: 42003 t, costs 2650000, 52 x 54 x 266 m, 14 collision shapes, built in 34 ms", "Essex | sty:ru: 42003 t, costs 2650000, 52 x 52 x 266 m, 14 collision shapes, built in 36 ms", "Essex: 42003 t, costs 2650000, 52 x 55 x 266 m, 14 collision shapes, built in 42 ms", "saved and loaded: the same design", "painted: Arctic camouflage", "painted: Haze gray"], "pictures": ["ship_window.jpg", "ship_design_1.jpg", "ship_design_2.jpg", "ship_design_3.jpg", "ship_design_4.jpg", "ship_design_5.jpg", "ship_design_6.jpg", "ship_design_7.jpg", "ship_design_8.jpg", "ship_design_9.jpg"]}
+ ],
+ "log": [
+  {"times": 2, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachShipDesign.hull, index 6.\u000aNode 'ModuleTripLogger' found in loaded data, but 'ModuleSelfSealingTank' is defined in prefab.\u000aLooking for ModuleTripLogger in other indices..."},
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"},
+  {"times": 1, "text": "[Error] [SurfaceObject]: Cannot return to original parent, it no longer exists."}
+ ]
+}
