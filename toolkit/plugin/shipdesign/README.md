@@ -1,6 +1,6 @@
 # Ship designer: carriers
 
-**State, 1 January 2027: rules, shapes and window are written and checked outside KSP. Nothing here has run in KSP.** The part that uses them is in ../shippart, on a branch of its own. Scope and figures: [ship-designer-scope.md](../../../docs/research/ship-designer-scope.md). The trials it builds on: [../shiptest](../shiptest/README.md).
+**State, 1 January 2027: rules, shapes and window are written and checked outside KSP. Nothing here has run in KSP.** The part that uses them is in [../shippart](../shippart/README.md). Scope and figures: [ship-designer-scope.md](../../../docs/research/ship-designer-scope.md). The trials it builds on: [../shiptest](../shiptest/README.md).
 
 | File | What it does |
 | --- | --- |
