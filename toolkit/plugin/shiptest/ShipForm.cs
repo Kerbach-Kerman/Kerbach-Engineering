@@ -20,6 +20,29 @@ namespace KerbachShipTest
             return beam / 2 * plan * Mathf.Pow(Mathf.Clamp(h / (draft * .9f), .0001f, 1), fine);
         }
 
+        /// <summary>The point of the hull's side or bottom nearest to this place. A place inside the hull gets the side beside it.</summary>
+        public Vector3 Nearest(Vector3 p)
+        {
+            float side = p.x < 0 ? -1 : 1, x = Mathf.Abs(p.x), y = Mathf.Clamp(p.y, -length / 2, length / 2), h = Mathf.Clamp(-p.z, 0, depth), best = float.MaxValue;
+            if (-p.z >= 0 && -p.z <= depth && x <= Half(p.y, -p.z)) return new Vector3(side * Half(p.y, -p.z), p.y, p.z);
+            float aheadOf = length / 2, upBy = depth;                       // search ever closer around the best place so far
+            for (int round = 0; round < 12; round++)
+            {
+                float y0 = y, h0 = h;
+                for (int i = -6; i <= 6; i++) for (int k = -6; k <= 6; k++)
+                {
+                    float a = Mathf.Clamp(y0 + aheadOf * i / 6, -length / 2, length / 2), b = Mathf.Clamp(h0 + upBy * k / 6, 0, depth), w = Mathf.Min(x, Half(a, b));
+                    // below the keel or over the top edge the nearest point lies inward of the side
+                    if (b > 0 && b < depth) w = Half(a, b);
+                    float far = (x - w) * (x - w) + (p.y - a) * (p.y - a) + (-p.z - b) * (-p.z - b);
+                    if (far < best) { best = far; y = a; h = b; }
+                }
+                aheadOf *= .4f; upBy *= .4f;
+            }
+            float half = h > 0 && h < depth ? Half(y, h) : Mathf.Min(x, Half(y, h));
+            return new Vector3(side * half, y, -h);
+        }
+
         /// <summary>The closed hull, wound outwards (by the right-hand rule in these axes, as WaterHull wants it).</summary>
         public void Mesh(int stations, int levels, List<Vector3> v, List<int> t) { Piece(length / 2, -length / 2, stations, levels, v, t); }
 

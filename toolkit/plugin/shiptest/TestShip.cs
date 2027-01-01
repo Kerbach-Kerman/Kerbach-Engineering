@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using BDArmory.Damage;
 using KerbachEngineering;
 using KerbachEngineering.Water;
 using UnityEngine;
@@ -68,8 +69,14 @@ namespace KerbachShipTest
 
         void OnDestroy() { if (listening) TimingManager.FixedUpdateRemove(TimingManager.TimingStage.FashionablyLate, Sail); }
 
-        // KSP adds this to the part's own mass, at its centre of mass; Sail adds the turning force for where the water really is
-        public float GetModuleMass(float defaultMass, ModifierStagingSituation sit) { return inside; }
+        // KSP adds this to the part's own mass, at its centre of mass; Sail adds the turning force for where the water really is.
+        // BDArmory weighs its armor by the part's box, which made the ship 6,000 t too heavy. Her armor is in her weight already, so that is taken off again.
+        public float GetModuleMass(float defaultMass, ModifierStagingSituation sit)
+        {
+            if (tracker == null) tracker = part.FindModuleImplementing<HitpointTracker>();
+            return inside - (tracker == null ? 0 : tracker.armorMass + tracker.HullMassAdjust);
+        }
+        HitpointTracker tracker;
         public ModifierChangeWhen GetModuleMassChangeWhen() { return ModifierChangeWhen.CONSTANTLY; }
 
         void Sail()
@@ -106,6 +113,10 @@ namespace KerbachShipTest
             listText = Mathf.Abs(list).ToString("0.0") + "° to " + (list >= 0 ? "starboard" : "port") + ", " + Mathf.Abs(trim).ToString("0.0") + "° by the " + (trim >= 0 ? "bow" : "stern");
             waterText = inside.ToString("N0") + " t, " + flooding.Holed + " compartments holed" + (flooding.power ? "" : ", no power");
         }
+
+        /// <summary>The nearest point of the hull, both as places in the world.</summary>
+        public Vector3 Nearest(Vector3 point) { return form == null || frame == null ? point : frame.TransformPoint(form.Nearest(frame.InverseTransformPoint(point))); }
+        public bool Within(Vector3 point) { if (form == null || frame == null) return false; Vector3 p = frame.InverseTransformPoint(point); return Mathf.Abs(p.x) < form.Half(p.y, -p.z); }
 
         /// <summary>An explosion or a shot at this point of the world. away: metres between the charge and the hull. tnt: kg; caliber: mm, for a shot that only makes a small hole.</summary>
         public Strike Struck(string kind, Vector3 point, float tnt, float away, float caliber)

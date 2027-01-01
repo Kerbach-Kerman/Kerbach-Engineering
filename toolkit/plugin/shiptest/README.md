@@ -23,11 +23,16 @@
 - **ship deck**: an aircraft stays put on the deck at rest and under way, and lands at 25 m/s over the deck with its brakes on.
 - **ship hits**: two Mark 13 torpedo warheads, set off at the hull through BDArmory, open holes at the right place and the part survives; then five torpedoes to port must sink it. Outside KSP that takes about 150 s at 60 times flooding speed.
 
-## Tested so far (1 January 2027), all outside KSP
-Floating, driving (15.6 m/s at full power), turning and four kinds of damage on the simulated sea; the model file; that the sources compile against empty stand-ins for KSP and BDArmory; that Harmony accepts the wrappers. **Nothing has run in KSP.**
+## Tested so far (1 January 2027)
+**First run in KSP 1.12.5 with BDArmory Plus 1.13.1.0: one part works as a whole ship.** It floated level and still, drove at 15 m/s, turned, carried an aircraft that parked and landed on it, took two torpedo warheads and sank after five more. 99 pictures a second at full game speed; the ship's own code took 0.006 ms a step.
+- `ship deck` and `ship hits` passed.
+- `ship floats` failed on one point: she lay 1.35 m too deep, because BDArmory added 6,169 t of armor by the size of the part's box.
 
-## Not certain, look here first if a test fails
-- Names read from BDArmory without having seen its code: `Power` and `Position` of ExplosionFx, and the method that sets off BDExplosivePart (`DetonateIfPossible`). The log and the report say so if one is missing.
+**Corrected since, not yet run in KSP:** that armor weight is taken off again in `GetModuleMass`; a hole now lies at the nearest point of the hull to the explosion, not on BDArmory's line to the part's middle; the tests check the weight and take pictures of the capsizing. Flooding ran 30 and 60 times faster than real in that run.
+
+Outside KSP: floating, driving, turning and four kinds of damage on the simulated sea; the nearest point; the model file; that the sources compile against empty stand-ins for KSP and BDArmory.
+
+## Look here first if a test fails
 - KSP loads plugins by folder name, so KerbachEngineering comes before KerbachShipTest, which needs its KerbachShapes.dll.
 - The collision shapes stand out past the drawn hull by up to 1 m near the ends, because KSP makes each of the ten pieces convex.
 - The part's box for KSP's own water and air is 250 m long. KerbachWater takes KSP's water back; air drag was not looked at.
