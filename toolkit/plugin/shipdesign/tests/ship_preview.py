@@ -1,6 +1,6 @@
 """Renders designed ships without KSP. Usage: python ship_preview.py DUMP.json OUT.jpg [WIDTH HEIGHT COLUMNS]     (DUMP.json from: ships.sh DUMP.json Essex ...)
 COAT="Navy blue" or another paint of the real part (ShipPaint) instead of the stand-in colors; NAME= writes another label.
-VIEW=side, top, bow, stern, below, deck, isle (island), close (island from nearer), edge (starboard deck edge), nose (under the front of the deck), foot or several with ; between them. SPAN=330 shows that many metres, for ships at the same scale. SEA=0 leaves the water out. Needs bpy, numpy, pillow. The paint here stands in for the real textures; the guns are crude stand-ins for the gun parts."""
+VIEW=side, top, bow, stern, below, deck, isle (island), close (island from nearer), edge (starboard deck edge), nose (under the front of the deck), foot, ahead, astern, tower, towerback, screws, stem, or several with ; between them. SPAN=330 shows that many metres, for ships at the same scale. SEA=0 leaves the water out. Needs bpy, numpy, pillow. The paint here stands in for the real textures; the guns are crude stand-ins for the gun parts."""
 import sys, os, json, math, tempfile
 import bpy, numpy as np
 from mathutils import Matrix, Vector as V
@@ -9,6 +9,7 @@ D = json.load(open(sys.argv[1])); W, H, C = (int(x) for x in (sys.argv[3:6] or (
 VIEWS = os.environ.get('VIEW', 'bow').split(';'); SEA = os.environ.get('SEA', '1') != '0'
 # where the camera stands: ahead, starboard, up; lens; the part of the ship it looks at (ahead from -1 to 1, half the length it shows; None: all)
 WAYS = {'side': ((0, 1, .03), 90, None), 'top': ((-.0001, 0, 1), 90, None), 'bow': ((.8, .75, .30), 50, None), 'stern': ((-.85, -.7, .38), 50, None), 'below': ((-.75, .55, -.35), 50, None), 'deck': ((-.45, .8, .42), 45, (.1, .24)), 'isle': ((.55, .9, .28), 60, (.13, .17)), 'close': ((.55, .9, .28), 60, (.13, .10)), 'edge': ((.35, .9, .3), 55, (.1, .085)), 'nose': ((.95, .5, .12), 50, (.72, .34)), 'foot': ((-.9, .55, -.18), 50, (-.8, .2))}
+WAYS.update({'ahead': ((1, .16, .10), 60, None), 'astern': ((-1, .22, .12), 60, None), 'tower': ((.6, .85, .32), 60, (.05, .17)), 'towerback': ((-.65, .8, .32), 60, (.03, .17)), 'screws': ((-.8, .75, .12), 55, (-.9, .2)), 'stem': ((.75, .8, .12), 55, (.85, .3))})      # the last four: close views for small ships
 
 def plates(name, base, seam, size, step, mottle, rng=np.random.default_rng(2)):
     """a tile of so many metres: plates of step metres with darker seams, each a shade of its own"""

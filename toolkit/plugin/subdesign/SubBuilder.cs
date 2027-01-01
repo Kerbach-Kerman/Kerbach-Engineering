@@ -32,10 +32,10 @@ namespace KerbachEngineering.Design
             float[] v = SubForm.Stations(54); int n = v.Length - 1; const int K = 18; var u = new List<float>(); for (int k = 0; k <= K; k++) u.Add(k / (float)K);
             foreach (int s in new[] { -1, 1 }) for (int k = 0; k < K; k++) for (int i = 0; i < n; i++)
                     {
-                        Vector3 a = f.On(v[i], u[k], s), b = f.On(v[i + 1], u[k], s), c = f.On(v[i + 1], u[k + 1], s), e = f.On(v[i], u[k + 1], s); float h = (a.y + c.y) / 2; var o = new Vector3(s * .6f, h - f.top * .5f, (v[i] + v[i + 1]) * .3f); string skin = k < K / 2 ? "bottom" : "side"; Face(skin, o, a, b, c); Face(skin, o, a, c, e);
+                        Vector3 a = f.On(v[i], u[k], s), b = f.On(v[i + 1], u[k], s), c = f.On(v[i + 1], u[k + 1], s), e = f.On(v[i], u[k + 1], s); float h = (a.y + c.y) / 2; var o = new Vector3(s * .6f, h - f.top * .5f, (v[i] + v[i + 1]) * .3f); string skin = k < K / 2 ? "bottom" : "side"; if (Mathf.Abs(a.x) + Mathf.Abs(b.x) + Mathf.Abs(c.x) > .002f) Face(skin, o, a, b, c); if (Mathf.Abs(a.x) + Mathf.Abs(e.x) + Mathf.Abs(c.x) > .002f) Face(skin, o, a, c, e);
                     }
             // a bar keel, flat enough to sit on the blocks
-            Prism("bottom", new[] { new Vector2(-.32f, f.Stern * .55f), new Vector2(.32f, f.Stern * .55f), new Vector2(.32f, f.Bow * .6f), new Vector2(-.32f, f.Bow * .6f) }, .0f, .3f);
+            Prism("bottom", new[] { new Vector2(-.32f, f.Stern * .42f), new Vector2(.32f, f.Stern * .42f), new Vector2(.32f, f.Bow * .6f), new Vector2(-.32f, f.Bow * .6f) }, .0f, .3f);
         }
 
         /// <summary>Height of the casing's deck here: a little sheer towards the bow, falling towards the stern.</summary>
@@ -47,16 +47,19 @@ namespace KerbachEngineering.Design
             return a >= 1 ? 0 : most * (1 - Mathf.Pow(a, v > 0 ? (sty == "us" ? 4.5f : 3.2f) : 2.6f));
         }
         float Mid(float v) { return (f.Low(v) + f.High(v)) / 2; }
+        // the stem rises from the body's foremost point, slightly bent
+        Vector3[] Bend() { Vector3 low = V(0, f.Low(1) + .02f, f.Bow - .06f), nose = V(0, Y(tip), tip); return new[] { low, V(0, Mathf.Lerp(low.y, nose.y, .45f), Mathf.Lerp(low.z, nose.z, .28f)), nose }; }
+        float Stem(float z) { Vector3[] b = Bend(); int i = z < b[1].z ? 0 : 1; return Mathf.Lerp(b[i].y, b[i + 1].y, (z - b[i].z) / Mathf.Max(.01f, b[i + 1].z - b[i].z)); }
         // where the casing's side comes down onto the body
         Vector3 Foot(float z, int s)
         {
-            float top = Y(z), w = W(z) * 1.06f, v = f.V(z); if (z >= f.Bow - .001f) return V(0, Mathf.Lerp(Mid(1), Y(tip) - .1f, (z - f.Bow) / Mathf.Max(.1f, tip - f.Bow)), z); if (z <= f.Stern + .001f) return V(0, Mathf.Lerp(Mid(-1), Y(tail) - .45f, (f.Stern - z) / Mathf.Max(.1f, f.Stern - tail)), z);
+            float w = W(z) * 1.06f, v = f.V(z); if (z >= f.Bow - .001f) return V(0, Stem(z), z); if (z <= f.Stern + .001f) return V(0, Mathf.Lerp(Mid(-1), Y(tail) - .45f, (f.Stern - z) / Mathf.Max(.1f, f.Stern - tail)), z);
             float lo = Mid(v), hi = f.High(v), goal = Mathf.Min(w, f.Widest(z) * .985f); for (int i = 0; i < 18; i++) { float h = (lo + hi) / 2; if (f.Half(z, h) > goal) lo = h; else hi = h; } return V(s * goal, lo - .02f, z);
         }
 
         void Casing()
         {
-            const int N = 64; var z = new List<float>(); foreach (float q in SubForm.Stations(N)) z.Add(Mathf.Lerp(tail, tip, (q + 1) / 2)); z.Add(f.Bow - .01f); z.Add(f.Stern + .01f); z.Sort(); string top = sty == "old" && !fair ? "steel" : "deck";
+            const int N = 64; var z = new List<float>(); foreach (float q in SubForm.Stations(N)) z.Add(Mathf.Lerp(tail, tip, (q + 1) / 2)); z.Add(f.Bow - .01f); z.Add(f.Bow); z.Add(f.Stern + .01f); z.Sort(); string top = sty == "old" && !fair ? "steel" : "deck";
             for (int i = 0; i + 1 < z.Count; i++) foreach (int s in new[] { -1, 1 })
                 {
                     Vector3 a = V(s * W(z[i]), Y(z[i]), z[i]), b = V(s * W(z[i + 1]), Y(z[i + 1]), z[i + 1]), p = Foot(z[i], s), q = Foot(z[i + 1], s); var o = V(s, 0, (z[i] + z[i + 1]) / (tip - tail) * .5f); Split(o, p, q, b, a);
@@ -64,7 +67,7 @@ namespace KerbachEngineering.Design
                     float e = .82f; Vector3 c = V(a.x * e, a.y, a.z), g = V(b.x * e, b.y, b.z); Face("steel", Vector3.up, a, b, g); Face("steel", Vector3.up, a, g, c); Face(top, Vector3.up, c, g, V(0, g.y, g.z)); Face(top, Vector3.up, c, V(0, g.y, g.z), V(0, c.y, c.z));
                 }
             // the stem, and the water's way in and out of the casing
-            Vector3 low = V(0, f.Low(1) + .1f, f.Bow - .05f), nose = V(0, Y(tip), tip), knee = V(0, Mathf.Lerp(low.y, nose.y, .45f), Mathf.Lerp(low.z, nose.z, .28f)); Bar("side", low, knee, .14f, 6); Bar("side", knee, nose, .14f, 6);
+Vector3[] bend = Bend(); for (int i = 0; i < 2; i++) { Vector3 a = bend[i], b = bend[i + 1]; float t = Mathf.Clamp01((f.T - a.y) / (b.y - a.y)); Vector3 c = Vector3.Lerp(a, b, t); if (t > 0) Bar("bottom", a, c, .14f, 6); if (t < 1) Bar("side", c, b, .14f, 6); }
             float from = f.Stern * .82f, to = f.Bow * .86f, step = sty == "us" ? 1.05f : 1.35f; int k = 0;
             for (float x = from; x < to; x += step, k++) foreach (int s in new[] { -1, 1 })
                 {
@@ -74,8 +77,11 @@ namespace KerbachEngineering.Design
         // a strip of the casing's side, p and q below: the part under the water line has the bottom's paint
         void Split(Vector3 o, Vector3 p, Vector3 q, Vector3 b, Vector3 a)
         {
-            float t = f.T; if (p.y >= t && q.y >= t) { Face("side", o, p, q, b); Face("side", o, p, b, a); return; } Vector3 c = Vector3.Lerp(p, a, Mathf.Clamp01((t - p.y) / Mathf.Max(.01f, a.y - p.y))), e = Vector3.Lerp(q, b, Mathf.Clamp01((t - q.y) / Mathf.Max(.01f, b.y - q.y)));
-            Face("bottom", o, p, q, e); Face("bottom", o, p, e, c); Face("side", o, c, e, b); Face("side", o, c, b, a);
+            var at = new[] { p, q, b, a }; foreach (bool under in new[] { true, false })
+            {
+                var c = new List<Vector3>(); for (int i = 0; i < 4; i++) { Vector3 u = at[i], v = at[(i + 1) % 4]; float g = u.y - f.T, h = v.y - f.T; if (under ? g <= 0 : g > 0) c.Add(u); if (g * h < 0) c.Add(Vector3.Lerp(u, v, g / (g - h))); }
+                for (int i = 1; i + 1 < c.Count; i++) if (Vector3.Cross(c[i] - c[0], c[i + 1] - c[0]).sqrMagnitude > 1e-10f) Face(under ? "bottom" : "side", o, c[0], c[i], c[i + 1]);
+            }
         }
         // a dark opening in the casing's side, so many metres under the deck
         void Slot(float z, float wide, float high, float down, int s)
@@ -127,7 +133,7 @@ namespace KerbachEngineering.Design
                 case "uk":
                     {
                         // smooth fronted, the gun high up before the bridge behind a breastwork, two thick standards for the periscopes
-                        Vector2[] foot = Ring(-tl, tl * .85f, tw, 2.2f), o = Ring(-tl * .55f, tl * .6f, tw * .88f, 2.3f); Prism("house", foot, deck - .5f, deck + th * .5f, "deck", false); Prism("house", o, deck + th * .5f, floor, "deck", false); Parapet(o, floor, Wall); Lip(Ring(tl * .0f, tl * .62f, tw * .9f, 2.2f), y, .18f, .3f); Openings(Ring(-tl * .9f, tl * .86f, tw * 1.005f, 2.2f), deck, 1.2f, false);
+                        Vector2[] foot = Ring(-tl, tl * .85f, tw, 2.2f), o = Ring(-tl * .55f, tl * .6f, tw * .88f, 2.3f); Prism("house", foot, deck - .5f, deck + th * .5f, "deck", false); Prism("house", o, deck + th * .5f, floor, "deck", false); Parapet(o, floor, Wall); Lip(Ring(tl * .0f, tl * .62f, tw * .9f, 2.2f), y, .18f, .3f); Openings(Ring(-tl * 1.005f, tl * .86f, tw * 1.012f, 2.2f), deck, 1.2f, false);
                         Rail(Ring(-tl * .95f, -tl * .5f, tw * .9f, 2.6f), deck + th * .5f); foreach (int s in new[] { 0, 1 }) { float z = tz - tl * (.02f + .24f * s); Bar("house", V(tx, floor, z), V(tx, y + 1.5f, z), .7f, 12, .55f); Scope(tx, z, y + 1.4f, 2.2f + .6f * s, .2f); } if (d.radar > 0) { Bar("steel", V(tx, floor, tz - tl * .42f), V(tx, y + 2.4f, tz - tl * .42f), .22f, 8); Aerial(tx, tz - tl * .42f, y + 1.9f, 1.1f, .5f); } break;
                     }
                 case "jp":
@@ -138,7 +144,7 @@ namespace KerbachEngineering.Design
                     }
                 case "fr":
                     {
-                        Vector2[] o = Ring(-tl, tl, tw * 1.12f, 2.1f), up = Ring(-tl * .2f, tl * .72f, tw, 2.3f); Prism("house", o, deck - .5f, deck + th * .6f, "deck", false); Prism("house", up, deck + th * .6f, floor, "deck", false); Parapet(up, floor, Wall); Lip(Ring(tl * .1f, tl * .74f, tw * 1.02f, 2.2f), y, .15f, .2f); Openings(Ring(-tl * .98f, tl * .98f, tw * 1.125f, 2.1f), deck, 1.3f, false);
+                        Vector2[] o = Ring(-tl, tl, tw * 1.12f, 2.1f), up = Ring(-tl * .2f, tl * .72f, tw, 2.3f); Prism("house", o, deck - .5f, deck + th * .6f, "deck", false); Prism("house", up, deck + th * .6f, floor, "deck", false); Parapet(up, floor, Wall); Lip(Ring(tl * .1f, tl * .74f, tw * 1.02f, 2.2f), y, .15f, .2f); Openings(Ring(-tl * 1.005f, tl * 1.005f, tw * 1.13f, 2.1f), deck, 1.3f, false);
                         Rail(Ring(-tl * .96f, -tl * .15f, tw * 1.05f, 2.4f), deck + th * .6f); foreach (int s in new[] { 0, 1 }) Scope(tx, tz + tl * (.16f - .2f * s), floor, 3.8f + .5f * s, .26f); Bar("steel", V(tx, deck + th * .6f, tz - tl * .45f), V(tx, y + 3.2f, tz - tl * .45f), .2f, 6, .1f); break;
                     }
                 case "ru":
@@ -162,7 +168,7 @@ namespace KerbachEngineering.Design
             }
             if (d.snork > 0) Snort(tx + tw * .55f, tz - tl * .3f, floor, 3.2f); Lights(floor);
         }
-        void Lights(float y) { Bar("line", V(tx, y + 1.25f, tz - tl * .5f), V(tx, y + 1.4f, tz - tl * .5f), .14f, 6); }
+        void Lights(float y) { Bar("steel", V(tx, deck + th * .4f, tz - tl * .5f), V(tx, y + 1.27f, tz - tl * .5f), .07f, 5); Bar("line", V(tx, y + 1.25f, tz - tl * .5f), V(tx, y + 1.4f, tz - tl * .5f), .14f, 6); }
 
         // the closed, streamlined tower of the fast boats
         void Sail()
@@ -210,7 +216,7 @@ namespace KerbachEngineering.Design
         }
         void Box_(Func<float, float, float, Vector3> p, Func<float, float, float, Vector3> on, float len, float q)
         {
-            foreach (int k in new[] { -1, 1 }) { Bar("house", p(-.25f * q, k * .32f * q, .55f), on(0, k * .32f * q, 0), .2f * q, 6); Bar("steel", on(.1f, k * .45f * q, .05f), on(.1f, k * .52f * q, .05f), .36f * q, 10); Bar("dark", on(.25f, k * .48f * q, .3f * q), on(.55f, k * .48f * q, .3f * q), .11f * q, 6); } Bar("steel", on(-len * .18f, 0, 0), on(-len * .22f, 0, 0), .36f * q, 8);
+            foreach (int k in new[] { -1, 1 }) { Bar("house", p(-.25f * q, k * .32f * q, .55f), on(0, k * .32f * q, 0), .2f * q, 6); Bar("steel", on(.1f, k * .45f * q, .05f), on(.1f, k * .52f * q, .05f), .36f * q, 10); Bar("dark", on(.0f, k * .48f * q, .24f * q), on(.35f, k * .48f * q, .24f * q), .11f * q, 6); } Bar("steel", on(-len * .18f, 0, 0), on(-len * .22f, 0, 0), .36f * q, 8);
         }
         // a turret that keeps the water out, two barrels
         void Turret(float z, float mm)
@@ -238,7 +244,7 @@ namespace KerbachEngineering.Design
         // ---- torpedo tubes: doors in the bow, one or two in the stern, openings in the casing for the outer ones
         void Doors()
         {
-            float cal = F(d.cal) / 1000, half = cal * .62f; int rows = (d.bow + 1) / 2; float z = f.Bow - Mathf.Max(2.4f, f.L * .05f), step = Mathf.Min(cal * 1.55f, f.top * .62f / Mathf.Max(1, rows)), c = Mathf.Min(mid * .95f, f.T * .62f);
+            float cal = F(d.cal) / 1000, half = cal * .62f; int rows = (d.bow + 1) / 2; float z = f.Bow - Mathf.Max(2.4f, f.L * .05f), step = Mathf.Min(cal * 1.55f, f.top * .62f / Mathf.Max(1, rows)), c = Mathf.Min(mid * .95f, f.T * .62f) - (rows > 2 ? .32f * step : 0);
             for (int i = 0; i < d.bow; i++) { int s = i % 2 == 0 ? 1 : -1; float h = c + ((i / 2) - (rows - 1) / 2f) * step; Door(z, h, half, s); }
             for (int i = 0; i < d.aft; i++) { int s = i % 2 == 0 ? 1 : -1; float h = f.Low(-.9f) + f.top * .26f + (i / 2) * step, q = f.Stern + f.L * .045f; if (d.aft == 1) { Bar("bottom", V(0, h + .1f, q + 3), V(0, h + .1f, f.Stern + .2f), cal * 1.5f, 12, cal * 1.35f); Bar("dark", V(0, h + .1f, f.Stern + .2f), V(0, h + .1f, f.Stern + .18f), cal * 1.1f, 12); } else Door(q, h, half, s, -1); }
             for (int i = 0; i < d.ext; i++) { int s = i % 2 == 0 ? 1 : -1; bool ahead = i < 4; float q = ahead ? (i < 2 ? f.Bow * .9f : tz - tl * 1.6f) : f.Stern * .74f; if (W(q) < .3f) continue; float x = Mathf.Max(.32f, W(q) * .55f), y = Y(q) - cal * .6f; Bar("side", V(s * x, y, q - 5 * (ahead ? 1 : -1)), V(s * x, y, q + .3f * (ahead ? 1 : -1)), cal * 1.5f, 12); Bar("dark", V(s * x, y, q + .3f * (ahead ? 1 : -1)), V(s * x, y, q + .33f * (ahead ? 1 : -1)), cal * 1.15f, 12); }
@@ -263,20 +269,20 @@ namespace KerbachEngineering.Design
         }
         void Stern()
         {
-            float R = F(SubDesign.Screw(d)) / 2, back = f.Stern; int n = d.shafts; bool one = n == 1; float sy = Mathf.Max(f.Low(-.93f) * (one ? 1.5f : 1.0f), R + .35f); if (!one) sy = Mathf.Min(sy, f.T - R - .15f); else sy = Mathf.Min(sy, f.T - R * .7f);
-            float area = .013f * f.L * F(d.ph) * .5f, span = Mathf.Sqrt(area * 1.15f), chord = area / span, pz = back + Mathf.Max(1, f.L * .02f) + (one ? .6f : 0), off = one ? 0 : Mathf.Max(R + .16f, Mathf.Min(F(d.beam) * .2f, R * 1.35f));
+            float R = F(SubDesign.Screw(d)) / 2, back = f.Stern; int n = d.shafts; bool one = n == 1; float sy = Mathf.Max(f.Low(-.93f) * (one ? 1.5f : 1.0f), R + .35f); if (!one) sy = Mathf.Min(sy, f.T - R - .15f); else sy = Mathf.Clamp(Mid(-1) - R - .12f, R + .1f, f.T - R * .7f);
+            float area = .013f * f.L * F(d.ph) * .5f, span = Mathf.Sqrt(area * 1.15f), chord = area / span, pz = one ? back - .35f : back + Mathf.Max(1, f.L * .02f), off = one ? 0 : Mathf.Max(R + .16f, Mathf.Min(F(d.beam) * .2f, R * 1.35f));
             for (int i = 0; i < n; i++)
             {
                 int s = i % 2 == 0 ? 1 : -1; float x = one ? 0 : s * (n > 2 && i < 2 ? off * 1.9f : off), z = pz + (n > 2 && i < 2 ? 4 : 0); var hub = V(x, sy, z); m.screws.Add(hub); Bar("bronze", hub + V(0, 0, .18f * R + .1f), hub - V(0, 0, .42f * R), R * .42f, 12, R * .14f); for (int b = 0; b < 3; b++) Blade(hub, b * 120 + (s > 0 ? 20 : 50), R, s);
                 // the shaft leaves the body where it is wide enough, and a bracket holds its end
-                float start = z, rise = 0; while (start < 0 && f.Half(start, sy + rise) < Mathf.Abs(x) * .9f + .05f) { start += .25f; rise = (start - z) * .05f; } float on = s * Mathf.Min(Mathf.Abs(x), f.Half(start, sy + rise)); if (!one) { Bar("steel", V(on, sy + rise, start + .5f), hub + V(0, 0, .15f), .2f + .05f * R, 8); Bar("bottom", V(on * .96f, sy + rise * 1.1f, start + 1.5f), Vector3.Lerp(V(on, sy + rise, start), hub, .45f), .75f, 10, .3f); } else Bar("bottom", V(0, sy, z + 2.4f), V(0, sy, z + .15f), R * .9f, 14, R * .46f);
+                float start = z, rise = 0; while (start < 0 && f.Half(start, sy + rise) < Mathf.Abs(x) * .9f + .05f) { start += .25f; rise = (start - z) * .05f; } float on = s * Mathf.Min(Mathf.Abs(x), f.Half(start, sy + rise)); if (!one) { Bar("steel", V(on, sy + rise, start + .5f), hub + V(0, 0, .15f), .2f + .05f * R, 8); Bar("bottom", V(on * .96f, sy + rise * 1.1f, start + 1.5f), Vector3.Lerp(V(on, sy + rise, start), hub, .45f), .75f, 10, .3f); } else Bar("bottom", V(0, sy + .12f * f.top, z + 4), V(0, sy, z + .15f), Mathf.Min(f.top * .5f, R * 1.3f), 14, R * .46f);
                 if (!one) foreach (float up in new[] { .5f, -.28f }) { float bz = z + .55f * R + .3f, by = Mathf.Clamp(sy + up * f.top * .32f, f.Low(f.V(bz)) + .1f, f.High(f.V(bz)) - .1f); Bar("bottom", V(x, sy, bz), V(s * Mathf.Max(0, f.Half(bz, by) - .08f), by, bz + .2f), .16f, 6); }
             }
             // stern planes behind the screws, rudders behind them or on the middle line
-            float ry = sy, rz = back - chord * .1f; if (one) rz = pz + chord * .5f + R * .7f; foreach (int s in new[] { -1, 1 }) { float x = one ? Mathf.Max(.1f, f.Half(rz + .6f, ry) * .7f) : .08f; Fin("bottom", V(s * x, one ? ry + .05f : ry, one ? rz + .3f : rz - chord * .35f), V(s, 0, 0), one ? span : Mathf.Max(span, off + R * .6f), chord * (one ? 1.1f : .9f), chord * .75f, .18f); }
+            float ry = sy, rz = back - chord * .1f; if (one) rz = pz + chord * .6f + .5f; foreach (int s in new[] { -1, 1 }) { float x = one ? Mathf.Max(.1f, f.Half(rz + .6f, ry) * .7f) : .08f; Fin("bottom", V(s * x, one ? ry + .05f : ry, one ? rz + .3f : rz - chord * .35f), V(s, 0, 0), one ? span : Mathf.Max(span, off + R * .6f), chord * (one ? 1.1f : .9f), chord * .75f, .18f); }
             float tall = Mathf.Clamp(.011f * f.L * f.T / (chord * 1.1f) , .9f, f.T * .62f), lo = Mathf.Max(.25f, ry - tall * .55f); bool twin = !one && (sty == "de" && !fair); float q = one ? pz - R * .5f - chord * .55f : back - chord * 1.25f - .2f; if (twin) q = pz - R * .45f - chord * .55f;
             foreach (int s in twin ? new[] { -1, 1 } : new[] { 0 }) { Fin("bottom", V(s * off, lo, q), Vector3.up, tall, chord * 1.05f, chord * .9f, .2f); Bar("steel", V(s * off, lo + tall - .1f, q + chord * .15f), V(s * off * (twin ? .6f : 1), twin ? Mathf.Max(lo + tall + .1f, f.T * .98f) : lo + tall + .12f, q + chord * .15f + (twin ? .5f : 0)), .18f, 6); }
-            if (!twin) { Box("bottom", -.09f, .09f, lo + tall * .25f, Mathf.Max(lo + tall * .7f, f.High(-.98f) - .1f), q + chord * .5f, back + .6f); }      // a skeg carries rudder and planes
+            if (one) { Bar("bottom", V(0, f.Low(f.V(pz + 3.5f)) + .1f, pz + 3.5f), V(0, lo + .05f, q + chord * .1f), .22f, 6); Bar("bottom", V(0, lo + tall + .1f, q + chord * .1f), V(0, Mathf.Max(lo + tall + .15f, Y(tail) - .55f), tail + .5f), .2f, 6); } else if (!twin) { Box("bottom", -.09f, .09f, lo + tall * .25f, Mathf.Max(lo + tall * .7f, f.High(-.98f) - .1f), q + chord * .5f, back + .6f); }      // a skeg carries rudder and planes
             if (twin) foreach (int s in new[] { -1, 1 }) Bar("bottom", V(0, ry, back + .5f), V(s * off, ry, rz - chord * .35f), .2f, 6);
         }
 
