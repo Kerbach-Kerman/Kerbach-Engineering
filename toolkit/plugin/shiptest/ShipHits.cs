@@ -58,6 +58,8 @@ namespace KerbachShipTest
             try
             {
                 var part = Read(eventToExecute, "Part") as Part; __state = Of(part); if (__state == null) return; Heal(__state);
+                // BDArmory sends every blast twice: the pressure wave, then the suction after it, which has no place of its own
+                if (Read(eventToExecute, "IsNegativePressure") is bool && (bool)Read(eventToExecute, "IsNegativePressure")) return;
                 object point = Read(eventToExecute, "HitPoint"), power = Read(__instance, "Power"), from = Read(__instance, "Position");
                 if (!(point is Vector3) || power == null) { Once("an explosion's place or charge can't be read"); return; }
                 Vector3 at = (Vector3)point; float away = from is Vector3 ? Vector3.Distance((Vector3)from, at) : 0;

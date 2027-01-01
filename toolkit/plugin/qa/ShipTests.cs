@@ -31,7 +31,8 @@ namespace KerbachQA
             if (add != null) add(craft);
             craft.Save(file);
             // 37,000 t would break the runway, so this has to be set before physics takes hold of her
-            EventVoid.OnEvent spare = () => HighLogic.CurrentGame.Parameters.Difficulty.IndestructibleFacilities = true;
+            // KSP asks every listener for its object, so the lambda has to hold on to something: an empty one is static and throws here
+            EventVoid.OnEvent spare = () => { if (result != null) HighLogic.CurrentGame.Parameters.Difficulty.IndestructibleFacilities = true; };
             GameEvents.onFlightReady.Add(spare);
             yield return Scenes.Runway(file);
             GameEvents.onFlightReady.Remove(spare);
