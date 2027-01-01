@@ -15,6 +15,7 @@ The goal now is to get features working. There is no hurry to release. [User]
 | How to build any part, and which one guide to read | `toolkit/README.md` |
 | Steps, checks, tags, sharing the repository | skill `kerbach-build-part` |
 | A part the player designs in a window | skill `kerbach-designer-window` |
+| A ship of any type | skill `kerbach-build-ship` |
 | Automatic tests in the game | skill `kerbach-ksp-test` |
 | Ships, boats, submarines | `docs/naval/README.md` |
 | What is still to be built, in which order | `docs/PLAN.md` |

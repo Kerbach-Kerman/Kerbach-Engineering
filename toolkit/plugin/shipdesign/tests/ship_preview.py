@@ -1,5 +1,6 @@
 """Renders designed ships without KSP. Usage: python ship_preview.py DUMP.json OUT.jpg [WIDTH HEIGHT COLUMNS]     (DUMP.json from: ships.sh DUMP.json Essex ...)
-VIEW=side, top, bow, stern, below, deck or several with ; between them. SPAN=330 shows that many metres, for ships at the same scale. SEA=0 leaves the water out. Needs bpy, numpy, pillow. The paint here stands in for the real textures; the guns are crude stand-ins for the gun parts."""
+COAT="Navy blue" or another paint of the real part (ShipPaint) instead of the stand-in colors; NAME= writes another label.
+VIEW=side, top, bow, stern, below, deck, isle (island), close (island from nearer), edge (starboard deck edge), nose (under the front of the deck), foot or several with ; between them. SPAN=330 shows that many metres, for ships at the same scale. SEA=0 leaves the water out. Needs bpy, numpy, pillow. The paint here stands in for the real textures; the guns are crude stand-ins for the gun parts."""
 import sys, os, json, math, tempfile
 import bpy, numpy as np
 from mathutils import Matrix, Vector as V
@@ -7,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 D = json.load(open(sys.argv[1])); W, H, C = (int(x) for x in (sys.argv[3:6] or (1600, 700, 1))); HERE = os.path.dirname(os.path.abspath(__file__)); TMP = tempfile.mkdtemp()
 VIEWS = os.environ.get('VIEW', 'bow').split(';'); SEA = os.environ.get('SEA', '1') != '0'
 # where the camera stands: ahead, starboard, up; lens; the part of the ship it looks at (ahead from -1 to 1, half the length it shows; None: all)
-WAYS = {'side': ((0, 1, .03), 90, None), 'top': ((-.0001, 0, 1), 90, None), 'bow': ((.8, .75, .30), 50, None), 'stern': ((-.85, -.7, .38), 50, None), 'below': ((-.75, .55, -.35), 50, None), 'deck': ((-.45, .8, .42), 45, (.1, .24)), 'isle': ((.55, .9, .28), 60, (.13, .17)), 'foot': ((-.9, .55, -.18), 50, (-.8, .2))}
+WAYS = {'side': ((0, 1, .03), 90, None), 'top': ((-.0001, 0, 1), 90, None), 'bow': ((.8, .75, .30), 50, None), 'stern': ((-.85, -.7, .38), 50, None), 'below': ((-.75, .55, -.35), 50, None), 'deck': ((-.45, .8, .42), 45, (.1, .24)), 'isle': ((.55, .9, .28), 60, (.13, .17)), 'close': ((.55, .9, .28), 60, (.13, .10)), 'edge': ((.35, .9, .3), 55, (.1, .085)), 'nose': ((.95, .5, .12), 50, (.72, .34)), 'foot': ((-.9, .55, -.18), 50, (-.8, .2))}
 
 def plates(name, base, seam, size, step, mottle, rng=np.random.default_rng(2)):
     """a tile of so many metres: plates of step metres with darker seams, each a shade of its own"""
@@ -15,6 +16,15 @@ def plates(name, base, seam, size, step, mottle, rng=np.random.default_rng(2)):
     e = np.minimum(y % b, (x+(r % 2)*a/2) % a); k = np.where(e < 1.6/px, seam, k); im = np.clip(np.array(base)[None, None]*k[..., None]*rng.normal(1, .012, (n, n, 1)), 0, 255).astype('u1'); f = f'{TMP}/{name}.png'; Image.fromarray(im).save(f); return f, size
 PAINT = {'bottom': plates('bottom', (112, 44, 36), .86, 24, (6, 2), .05), 'band': plates('band', (34, 36, 38), .9, 24, (6, 2), .04), 'side': plates('side', (118, 127, 134), .88, 24, (6, 2), .035), 'house': plates('house', (128, 137, 144), .9, 12, (3, 2.4), .03),
          'deck': plates('deck', (84, 92, 101), .8, 12, (6, .1875*2), .07), 'dark': plates('dark', (28, 30, 32), .9, 8, (4, 4), .05), 'steel': plates('steel', (92, 98, 104), .9, 12, (3, 3), .04), 'line': plates('line', (222, 222, 212), 1, 8, (4, 4), .03), 'bronze': plates('bronze', (168, 122, 62), .95, 4, (4, 4), .05)}
+
+# the part's own pictures with the colors of ShipPaint (../../shippart/ShipPart.cs); change both together
+COAT = os.environ.get('COAT')
+if COAT:
+    parts = os.path.join(HERE, '../../../../GameData/KerbachEngineering/Parts/'); side = {'Navy blue': (66, 78, 98), 'Light gray': (176, 182, 186)}.get(COAT, (124, 133, 140)); fixed = {'bottom': (118, 46, 38), 'band': (36, 38, 40), 'dark': (30, 32, 34), 'line': (228, 228, 218), 'bronze': (176, 130, 68), 'deck': (150, 128, 98) if COAT == 'Light gray' else (88, 96, 106)}
+    for k in PAINT:
+        size = 12 if k in ('house', 'deck', 'steel') else 24; picture = 'kerbach_ship_deck' if k == 'deck' else 'kerbach_ship_plate'; c = fixed.get(k, [v*{'steel': .78, 'house': 1.06}.get(k, 1) for v in side])
+        if COAT == 'Arctic camouflage' and k in ('side', 'house', 'deck', 'steel'): size = 128; picture = 'kerbach_ship_arctic'; c = {'deck': (176, 182, 190), 'steel': (208, 212, 218)}.get(k, (255, 255, 255))
+        im = np.asarray(Image.open(f'{parts}{picture}.png').convert('RGB'))*(np.array(c)/255); f = f'{TMP}/coat_{k}.png'; Image.fromarray(np.clip(im, 0, 255).astype('u1')).save(f); PAINT[k] = (f, size)
 
 def paint(name):
     m = bpy.data.materials.get(name)
@@ -60,6 +70,7 @@ for d in D:
         if SEA and not below and view != 'side':
             m = bpy.data.materials.new('sea'); m.use_nodes = True; N, K = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; b.inputs['Base Color'].default_value = (.018, .05, .075, 1); b.inputs['Roughness'].default_value = .12; n, u = N.new('ShaderNodeTexNoise'), N.new('ShaderNodeBump'); n.inputs['Scale'].default_value = .25; n.inputs['Detail'].default_value = 6; c = N.new('ShaderNodeTexCoord'); K.new(c.outputs['Object'], n.inputs['Vector']); u.inputs['Strength'].default_value = .35; u.inputs['Distance'].default_value = .6; K.new(n.outputs[0], u.inputs['Height']); K.new(u.outputs[0], b.inputs['Normal']); q = 6000; mesh('sea', [(-q, -q, d['T']), (q, -q, d['T']), (q, q, d['T']), (-q, q, d['T'])], [(0, 1, 2, 3)], m)
         if part: P = P[abs(P[:, 0]-part[0]*L/2) < part[1]*L/2]
+        if view == 'edge': P = P[P[:, 1] < -8]
         if view == 'isle': top = -min(q[2] for q in d['skins']['deck']['v']); P = np.vstack([P[P[:, 2] < top+24], [[part[0]*L/2, 0, top+27]]])      # the same scale with a tall island, a low one or none
         cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = lens; cam.data.clip_end = 20000; z = V(way_).normalized(); x = V((0, 0, 1)).cross(z).normalized(); 
         if view == 'top': x = V((1, 0, 0))
@@ -68,7 +79,7 @@ for d in D:
         y = z.cross(x); R = Matrix((x, y, z)).transposed(); Q = P@np.array(R); hx = 18/lens; hy = hx*H/W; c = (Q.max(0)+Q.min(0))[:2]/2; far = 100.
         for _ in range(20): s = (Q[:, :2]-c)/(far-Q[:, 2])[:, None]; c = c+(s.max(0)+s.min(0))/2*far*.8; far = max((abs(Q[:, 0]-c[0])/hx*1.05+Q[:, 2]).max(), (abs(Q[:, 1]-c[1])/hy*1.08+Q[:, 2]).max())
         if os.environ.get('SPAN'): cam.data.type = 'ORTHO'; cam.data.ortho_scale = float(os.environ['SPAN']); far = 2000.; c[1] = -Q[:, 1].max()*0+float(os.environ['SPAN'])*H/W*.5-d['T']-4 if view == 'side' else c[1]
-        cam.matrix_world = Matrix.Translation(R@V((c[0], c[1], far)))@R.to_4x4(); r.filepath = f'{TMP}/{len(pics)}.png'; bpy.ops.render.render(write_still=True); pics.append((Image.open(r.filepath).convert('RGB'), d['name'] if view == VIEWS[0] else ''))
+        cam.matrix_world = Matrix.Translation(R@V((c[0], c[1], far)))@R.to_4x4(); r.filepath = f'{TMP}/{len(pics)}.png'; bpy.ops.render.render(write_still=True); pics.append((Image.open(r.filepath).convert('RGB'), os.environ.get('NAME', d['name']) if view == VIEWS[0] else ''))
 sheet = Image.new('RGB', (W*C, H*math.ceil(len(pics)/C)), (40, 44, 40)); g = ImageDraw.Draw(sheet); font = ImageFont.truetype(HERE+'/../../../RacingSansOne-Regular.ttf', max(18, H//14))
 for i, (p, t) in enumerate(pics): x, y = i % C*W, i//C*H; sheet.paste(p, (x, y)); t and g.text((x+16, y+10), t, (250, 250, 240), font, stroke_width=2, stroke_fill=(20, 22, 20))
 sheet.save(sys.argv[2], quality=90); print(sys.argv[2], sheet.size)

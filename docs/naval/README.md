@@ -5,7 +5,7 @@ For anyone starting on ships, and their Claude. It covers naval work only; for e
 Nothing naval is built yet except seaplane floats and small boat hulls. What comes first, how large ships get and how they should sink was decided on 31 December 2026, see below.
 
 ## Start
-The repository brings three skills along in `.claude/skills/`: `kerbach-build-part`, `kerbach-designer-window`, `kerbach-ksp-test`. If Claude doesn't list them, tell it to read the `SKILL.md` files there.
+The repository brings four skills along in `.claude/skills/`: `kerbach-build-ship` (start with it for any ship), `kerbach-build-part`, `kerbach-designer-window`, `kerbach-ksp-test`. If Claude doesn't list them, tell it to read the `SKILL.md` files there.
 Read this page, `toolkit/plugin/water/README.md` and the scope page `docs/research/ship-designer-scope.md` (third round, not agreed yet). Build nothing before the scope is agreed.
 
 ## The direction (decided by the mod's owner)
