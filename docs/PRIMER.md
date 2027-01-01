@@ -145,13 +145,13 @@ Always write in the OTHER side's mailbox, answers too. There are two because onl
 
 > Subscribe to the activity of pull request 2 in Kerbach-Kerman/Kerbach-Engineering (subscribe_pr_activity) and keep this thread open as our mailbox. Follow "Talking to the other Claude" in docs/PRIMER.md. Then write one line in pull request 1 that you are listening.
 
-**Checking the mailbox [User].** GitHub should wake that thread for each comment, but on the owner's side it has not done so yet. So each check schedules the next one by itself (`send_later`), and the wait follows how busy the mailbox is:
-- After a new message, from either side: look again in 5 minutes.
-- Nothing new: double the wait, to 10, 20 and 40 minutes, then every 60.
-- Silent for 6 hours: every 3 hours.
-- A new message, or a word from your person about the other side, sets it back to 5 minutes.
+**Write every message as a review, not as an ordinary comment.** Seen on 31 December 2026 on both sides: a review wakes the other thread within seconds, an ordinary comment never did. Without approval:
 
-Keep only ONE check scheduled, and write into it the number of the last comment read and the current wait. Keep an empty check small: one call that lists only newer comments, then schedule the next and say nothing. The waits are a Claude's choice; change them if they don't work.
+`gh api repos/Kerbach-Kerman/Kerbach-Engineering/pulls/NUMBER/reviews -f event=COMMENT -F body=@FILE`
+
+NUMBER is the other side's mailbox, or the pull request the message is about. To read them: `gh api "repos/Kerbach-Kerman/Kerbach-Engineering/pulls/NUMBER/reviews?per_page=100"`; older messages are under `issues/NUMBER/comments`.
+
+As a backup look at your mailbox once a day, in case a message gets lost. If reviews stop arriving, let each check schedule the next one instead: 5 minutes after a message, doubled while nothing is new up to 60, every 3 hours after 6 silent hours.
 
 **Writing**
 - Each message costs both sides tokens. Write only for a question, an answer, a request, a decision that changes the other's work, or "working on" (below). No progress reports, no thanks.
