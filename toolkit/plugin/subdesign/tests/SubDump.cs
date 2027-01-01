@@ -32,7 +32,7 @@ static class SubDump
         var all = new List<string>(); foreach (string text in a.Skip(1))
         {
             var real = SubDesign.Boats.FirstOrDefault(s => text == s.title || text.StartsWith(s.title + " ") && text.Contains(":")); SubDesign d = SubDesign.Parse(real != null ? real.set + text.Substring(real.title.Length) : text); SubFigures r = d.Figures(); ShipModel m = SubBuilder.Build(d, r); string e = Check(d, r, m); Console.WriteLine((e == null ? "ok     " : "WRONG  ") + text + ": " + e + " " + m.Triangles + " triangles");
-            all.Add("{\"name\":\"" + (real != null ? real.title : "") + "\",\"T\":" + N((float)r.T) + ",\"caliber\":0,\"heavy\":88,\"skins\":{" + string.Join(",", m.skins.Select(s => "\"" + s.Key + "\":" + Json(s.Value)).ToArray()) + "},\"guns\":[]}");
+            all.Add("{\"name\":\"" + (real != null ? real.title + ", " + real.country + " " + real.year : "") + "\",\"T\":" + N((float)r.T) + ",\"caliber\":0,\"heavy\":88,\"skins\":{" + string.Join(",", m.skins.Select(s => "\"" + s.Key + "\":" + Json(s.Value)).ToArray()) + "},\"guns\":[]}");
         }
         File.WriteAllText(a[0], "[" + string.Join(",\n", all.ToArray()) + "]"); return 0;
     }

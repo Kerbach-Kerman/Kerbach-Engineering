@@ -199,12 +199,12 @@ namespace KerbachEngineering.Design
             return new List<Dial> { dial("Weight", r.w, " t", 0, -1), dial("Speed", r.kn, " kn", 1, 1), dial("Speed dived", r.knd, " kn", 1, 1), dial("Range dived", d.Far(r, quiet), " nm", 0, 1), dial("Dives in", r.dive, " s", 0, -1), dial("Safe depth", r.safe, " m", 0, 1),
                 dial("Torpedoes", d.load, "", 0, 1), dial("Heard from", Math.Round(r.heard / 50) * 50, " m", 0, -1), dial("Turning circle", r.turn, " m", 0, -1), dial("Hit points", r.hp, "", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
         }
-        static readonly string[] Loads = { "Hull", "Engines", "Battery", "Fuel", "Arms", "Crew", "Ballast" }; static readonly int[] LoadColors = { 0xa9b5a0, 0xa8533c, 0x4f86b0, 0xd08a3a, 0xc9b84a, 0x9a8fb0, 0x6b7fa0 };
+        static readonly string[] Loads = { "Hull", "Drive", "Fuel", "Arms", "Stores", "Lead" }; static readonly int[] LoadColors = { 0xa9b5a0, 0xa8533c, 0xd08a3a, 0xc9b84a, 0x9a8fb0, 0x6b7fa0 };
         public override List<RoomBar> Bars(string design)
         {
             SubDesign d = D(design); SubFigures r = ran; double spare = r.lead - .01 * r.w, free = r.room - r.rooms, mark = Math.Min(r.gm < .15 ? r.gm / .15 * .18 : .18 + (r.gm - .15) / .6 * .5, r.bg < .05 ? r.bg / .05 * .18 : .18 + (r.bg - .05) / .5 * .6); string steady = r.gm < .15 ? "would roll over" : r.bg < .05 ? "turns over dived" : mark < .3 ? "tender" : "steady";
             return new List<RoomBar> {
-                new RoomBar { title = "Weight", room = r.w, uses = Loads, use = new[] { r.shell + r.outer, r.diesels + r.motors, r.battery, r.fuel, r.torps + r.guns + r.hangar, r.outfit + r.crewT, Math.Max(0, r.lead) }, colors = LoadColors, form = "#,0", say = spare < 0 ? "<color=#ff9955>" + Many(Math.Max(1, -spare)) + " t too much</color>" : Many(spare) + " t spare" },
+                new RoomBar { title = "Weight", room = r.w, uses = Loads, use = new[] { r.shell + r.outer, r.diesels + r.motors + r.battery, r.fuel, r.torps + r.guns + r.hangar, r.outfit + r.crewT, Math.Max(0, r.lead) }, colors = LoadColors, form = "#,0", say = spare < 0 ? "<color=#ff9955>" + Many(Math.Max(1, -spare)) + " t too much</color>" : Many(spare) + " t spare" },
                 new RoomBar { title = "Rooms", room = Math.Max(1, r.room), uses = new[] { "Used" }, use = new[] { r.rooms }, colors = new[] { 0x6fb35a }, say = r.rooms > r.room * 1.005 ? "<color=#ff9955>" + M(r.rooms - r.room) + " too short</color>" : M(Math.Max(0, free)) + " free" },
                 new RoomBar { title = "Steady", room = 1, uses = new[] { "", "", "" }, use = new[] { .18, .12, .70 }, colors = new[] { 0xa8533c, 0xc9a23c, 0x5f8f50 }, mark = Math.Max(0, Math.Min(1, mark)), say = steady } };
         }

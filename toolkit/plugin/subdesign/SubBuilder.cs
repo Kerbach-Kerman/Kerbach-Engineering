@@ -10,10 +10,10 @@ namespace KerbachEngineering.Design
 {
     public class SubBuilder : ShipKit
     {
-        readonly SubDesign d; readonly SubFigures r; readonly SubForm f; readonly string sty; readonly bool fair;
+        readonly SubDesign d; readonly SubFigures r; readonly SubForm f; readonly string sty; readonly bool fair, old;      // old: of the First World War
         float deck, tip, tail, tz, tx, mid, th, tw, tl;         // deck over the keel; where bow and stern of the casing end; the tower's place, half its length and width, its height over the deck
         const float Bare = .04f;                                // between a flat marking and what it lies on
-        SubBuilder(SubDesign d, SubFigures r) { this.d = d; this.r = r; f = r.form; sty = d.sty; fair = d.skin == "fair"; }
+        SubBuilder(SubDesign d, SubFigures r) { this.d = d; this.r = r; f = r.form; sty = d.sty; fair = d.skin == "fair"; old = sty == "old" || sty == "e14"; }
         public static ShipModel Build(SubDesign d, SubFigures r) { return new SubBuilder(d, r).All(); }
 
         protected override bool RaftsOn(Vector3 way) { return false; }
@@ -22,7 +22,7 @@ namespace KerbachEngineering.Design
         {
             deck = m.deck = F(r.deck); tip = F(d.len) / 2 - f.shift; tail = -F(d.len) / 2 - f.shift; th = F(r.tower) - deck; mid = F(.25 + d.ph * d.Tall / 2);
             tz = f.L * (sty == "us" ? .055f : sty == "uk" ? .04f : sty == "jp" ? .06f : sty == "fr" ? .04f : .025f); tx = d.planes > 1 ? -F(d.beam) * .1f : 0;
-            tl = (fair ? .085f : sty == "us" ? .062f : sty == "jp" ? .07f : sty == "fr" ? .065f : sty == "old" ? .045f : .055f) * f.L; tl = Mathf.Clamp(tl, 2.2f, 8.5f); tw = Mathf.Min(F(d.beam) * (fair ? .15f : .2f), fair ? 1.15f : 1.75f);
+            tl = (fair ? .085f : sty == "us" ? .062f : sty == "jp" ? .07f : sty == "fr" ? .065f : old ? .045f : .055f) * f.L; tl = Mathf.Clamp(tl, 2.2f, 8.5f); tw = Mathf.Min(F(d.beam) * (fair ? .15f : .2f), fair ? 1.15f : 1.75f);
             Body(); Casing(); DeckThings(); if (d.planes > 0) Hangar(); if (fair) Sail(); else Tower(); Guns(); Doors(); Planes(); Stern(); Solids(); return Done();
         }
 
@@ -38,18 +38,34 @@ namespace KerbachEngineering.Design
             Prism("bottom", new[] { new Vector2(-.32f, f.Stern * .42f), new Vector2(.32f, f.Stern * .42f), new Vector2(.32f, f.Bow * .6f), new Vector2(-.32f, f.Bow * .6f) }, .0f, .3f);
         }
 
-        /// <summary>Height of the casing's deck here: a little sheer towards the bow, falling towards the stern.</summary>
-        float Y(float z) { float v = z > 0 ? z / tip : z / -tail; return v > 0 ? deck + (fair ? .1f : sty == "us" || sty == "uk" || sty == "jp" ? .75f : .45f) * v * v * v : deck - f.top * (fair ? .2f : .14f) * v * v * v * v; }
+        /// <summary>Height of the casing's deck here: a little sheer towards the bow, falling towards the stern. The fast boats' casing bends down to a rounded nose; outside tubes lift the T class's into a hump.</summary>
+        float Y(float z)
+        {
+            float v = z > 0 ? z / tip : z / -tail; if (v <= 0 && z <= 0 && v < 0) v = -v; if (z <= 0) return deck - f.top * (fair ? .2f : .14f) * v * v * v * v;
+            if (fair) { float e = Mathf.Max(0, (v - .88f) / .12f); return deck + .1f * v * v * v - (deck - f.T) * .5f * e * e; }
+            float rise = sty == "us" ? 1.15f : sty == "jp" ? 1.25f : sty == "uk" ? .6f : sty == "de" ? .45f : sty == "ru" ? .6f : sty == "fr" ? .5f : .35f, y = deck + rise * v * v * v; if (sty == "uk" && d.ext > 0) { float k = Mathf.Clamp01((v - .66f) / .14f), g = Mathf.Clamp01((1 - v) / .10f); y += .55f * k * k * (3 - 2 * k) * Mathf.Sqrt(g) - .25f * (1 - g); } return y;
+        }
         /// <summary>Half the casing's width here.</summary>
         float W(float z)
         {
-            float v = z > 0 ? z / tip : z / -tail, a = Mathf.Abs(v), most = F(d.beam) * (fair ? .22f : sty == "us" || sty == "jp" ? .34f : sty == "fr" ? .36f : sty == "uk" ? .30f : .27f); if (d.form == "two") most *= .8f;
-            return a >= 1 ? 0 : most * (1 - Mathf.Pow(a, v > 0 ? (sty == "us" ? 4.5f : 3.2f) : 2.6f));
+            float v = z > 0 ? z / tip : z / -tail, a = Mathf.Abs(v), most = F(d.beam) * (fair ? .22f : sty == "us" || sty == "jp" ? .34f : sty == "fr" ? .36f : sty == "uk" ? .30f : sty == "e14" ? .2f : .27f); if (d.form == "two") most *= .8f;
+            return a >= 1 ? 0 : most * (1 - Mathf.Pow(a, v > 0 ? Full : 2.6f));
         }
+        // how long the deck stays wide towards the bow: the Japanese boats flare out to it, the T class is blunt round her outside tubes
+        float Full { get { return fair ? 4.5f : sty == "us" ? 4.5f : sty == "jp" ? 6 : sty == "uk" ? d.ext > 0 ? 8 : 4 : sty == "fr" ? 4 : 3.2f; } }
         float Mid(float v) { return (f.Low(v) + f.High(v)) / 2; }
-        // the stem rises from the body's foremost point, slightly bent
-        Vector3[] Bend() { Vector3 low = V(0, f.Low(1) + .02f, f.Bow - .06f), nose = V(0, Y(tip), tip); return new[] { low, V(0, Mathf.Lerp(low.y, nose.y, .45f), Mathf.Lerp(low.z, nose.z, .28f)), nose }; }
-        float Stem(float z) { Vector3[] b = Bend(); int i = z < b[1].z ? 0 : 1; return Mathf.Lerp(b[i].y, b[i + 1].y, (z - b[i].z) / Mathf.Max(.01f, b[i + 1].z - b[i].z)); }
+        // the stem rises from the body's foremost point; each country has its own line: how far forward, how far up, 0 to 1
+        float[] Line { get { switch (fair ? "fair" : sty) {
+            case "fair": return new[] { .55f, .2f, .84f, .45f, .97f, .75f };            // round
+            case "jp": return new[] { .1f, .38f, .32f, .7f, .64f, .89f };              // hollow, sweeping out to the deck
+            case "us": return new[] { .2f, .22f, .5f, .58f, .78f, .84f };              // a round knuckle below, straight above
+            case "uk": return new[] { .5f, .2f, .86f, .5f, .98f, .8f };                // blunt
+            case "fr": return new[] { .45f, .3f, .75f, .62f, .92f, .86f };
+            case "ru": return new[] { .12f, .25f, .42f, .6f, .72f, .84f };
+            case "e14": return new[] { .6f, .25f, .9f, .55f, .99f, .82f };              // upright, rounded below
+            default: return new[] { .28f, .45f, .5f, .62f, .76f, .82f }; } } }
+        Vector3[] bent; Vector3[] Bend() { if (bent != null) return bent; Vector3 low = V(0, f.Low(1) + .02f, f.Bow - .06f), nose = V(0, Y(tip), tip); float[] q = Line; return bent = new[] { low, V(0, Mathf.Lerp(low.y, nose.y, q[1]), Mathf.Lerp(low.z, nose.z, q[0])), V(0, Mathf.Lerp(low.y, nose.y, q[3]), Mathf.Lerp(low.z, nose.z, q[2])), V(0, Mathf.Lerp(low.y, nose.y, q[5]), Mathf.Lerp(low.z, nose.z, q[4])), nose }; }
+        float Stem(float z) { Vector3[] b = Bend(); int i = 0; while (i < b.Length - 2 && z > b[i + 1].z) i++; return Mathf.Lerp(b[i].y, b[i + 1].y, (z - b[i].z) / Mathf.Max(.01f, b[i + 1].z - b[i].z)); }
         // where the casing's side comes down onto the body
         Vector3 Foot(float z, int s)
         {
@@ -59,7 +75,7 @@ namespace KerbachEngineering.Design
 
         void Casing()
         {
-            const int N = 64; var z = new List<float>(); foreach (float q in SubForm.Stations(N)) z.Add(Mathf.Lerp(tail, tip, (q + 1) / 2)); z.Add(f.Bow - .01f); z.Add(f.Bow); z.Add(f.Stern + .01f); z.Sort(); string top = sty == "old" && !fair ? "steel" : "deck";
+            const int N = 64; var z = new List<float>(); foreach (float q in SubForm.Stations(N)) z.Add(Mathf.Lerp(tail, tip, (q + 1) / 2)); z.Add(f.Bow - .01f); z.Add(f.Bow); z.Add(f.Stern + .01f); foreach (Vector3 b in Bend()) if (b.z > f.Bow && b.z < tip) z.Add(b.z); z.Sort(); string top = old && !fair ? "steel" : "deck";
             for (int i = 0; i + 1 < z.Count; i++) foreach (int s in new[] { -1, 1 })
                 {
                     Vector3 a = V(s * W(z[i]), Y(z[i]), z[i]), b = V(s * W(z[i + 1]), Y(z[i + 1]), z[i + 1]), p = Foot(z[i], s), q = Foot(z[i + 1], s); var o = V(s, 0, (z[i] + z[i + 1]) / (tip - tail) * .5f); Split(o, p, q, b, a);
@@ -67,7 +83,7 @@ namespace KerbachEngineering.Design
                     float e = .82f; Vector3 c = V(a.x * e, a.y, a.z), g = V(b.x * e, b.y, b.z); Face("steel", Vector3.up, a, b, g); Face("steel", Vector3.up, a, g, c); Face(top, Vector3.up, c, g, V(0, g.y, g.z)); Face(top, Vector3.up, c, V(0, g.y, g.z), V(0, c.y, c.z));
                 }
             // the stem, and the water's way in and out of the casing
-Vector3[] bend = Bend(); for (int i = 0; i < 2; i++) { Vector3 a = bend[i], b = bend[i + 1]; float t = Mathf.Clamp01((f.T - a.y) / (b.y - a.y)); Vector3 c = Vector3.Lerp(a, b, t); if (t > 0) Bar("bottom", a, c, .14f, 6); if (t < 1) Bar("side", c, b, .14f, 6); }
+            Vector3[] bend = Bend(); for (int i = 0; i + 1 < bend.Length; i++) { Vector3 a = bend[i], b = bend[i + 1]; float t = Mathf.Clamp01((f.T - a.y) / (b.y - a.y)); Vector3 c = Vector3.Lerp(a, b, t); if (t > 0) Bar("bottom", a, c, .14f, 6); if (t < 1) Bar("side", c, b, .14f, 6); }
             float from = f.Stern * .82f, to = f.Bow * .86f, step = sty == "us" ? 1.05f : 1.35f; int k = 0;
             for (float x = from; x < to; x += step, k++) foreach (int s in new[] { -1, 1 })
                 {
@@ -102,7 +118,7 @@ Vector3[] bend = Bend(); for (int i = 0; i < 2; i++) { Vector3 a = bend[i], b = 
             float az = f.Bow * .84f; Vector3 p = Foot(az, 1); Vector3 t = V(W(az), Y(az), az); Vector3 c = Vector3.Lerp(p, t, .35f) + V(.07f, 0, 0); Bar("dark", c + V(0, -.45f, 0), c + V(0, .45f, .05f), .12f, 6); Bar("dark", c + V(0, -.42f, -.38f), c + V(0, -.42f, .38f), .14f, 6);
             if (sty == "old") { Vector3 n = V(0, Y(tip * .985f), tip * .985f); Bar("steel", n + V(0, -.1f, -2.4f), n + V(0, 1.15f, .15f), .1f, 4); for (int i = 0; i < 6; i++) { float k = .25f + .13f * i; Vector3 a = Vector3.Lerp(n + V(0, -.1f, -2.4f), n + V(0, 1.15f, .15f), k); Face("steel", Vector3.right, a, a + V(0, .05f, .34f), a + V(0, .26f, .1f)); Face("steel", -Vector3.right, a, a + V(0, .05f, .34f), a + V(0, .26f, .1f)); } }      // net cutter
             // wires from bow and stern to the tower guide nets and mines past her, and carry the radio
-            if (!fair) { float up = deck + th * (sty == "us" ? 1.3f : 1.02f); foreach (int s in sty == "de" || sty == "old" ? new[] { -1, 1 } : new[] { 0 }) { Wires(V(tx + s * tw * .55f, up, tz - tl * .55f), V(0, Y(tail * .93f) + .1f, tail * .93f)); } if (sty != "us" && d.planes == 0) Wires(V(tx, up, tz + tl * .5f), V(0, Y(tip * .95f) + .1f, tip * .95f)); }
+            if (!fair) { float up = deck + th * (sty == "us" ? 1.3f : 1.02f); foreach (int s in sty == "de" || old ? new[] { -1, 1 } : new[] { 0 }) { Wires(V(tx + s * tw * .55f, up, tz - tl * .55f), V(0, Y(tail * .93f) + .1f, tail * .93f)); } if (sty != "us" && d.planes == 0) Wires(V(tx, up, tz + tl * .5f), V(0, Y(tip * .95f) + .1f, tip * .95f)); }
         }
         void Wires(Vector3 a, Vector3 b) { const int N = 6; Vector3 last = a; for (int i = 1; i <= N; i++) { float k = i / (float)N; Vector3 p = Vector3.Lerp(a, b, k) - Vector3.up * (4 * k * (1 - k) * .22f); Wire("steel", last, p, .045f); last = p; } foreach (float k in new[] { .06f, .09f, .93f }) { Vector3 p = Vector3.Lerp(a, b, k) - Vector3.up * (4 * k * (1 - k) * .22f); Bar("dark", p - (b - a).normalized * .14f, p + (b - a).normalized * .14f, .13f, 6); } }
         float GunGap() { return d.gun > 150 ? 7.5f : d.planes > 0 && sty == "jp" ? 3 : 3.1f + F(d.gun) * .006f; }
@@ -158,6 +174,14 @@ Vector3[] bend = Bend(); for (int i = 0; i < 2; i++) { Vector3 a = bend[i], b = 
                         Vector2[] o = Ring(-tl * .75f, tl * .85f, tw * .8f, 2); Prism("house", o, deck - .4f, floor, "steel", false); Platform(-tl * 1.15f, tl * .9f, tw * .92f, floor + .06f, true); Parapet(Ring(tl * .0f, tl * .92f, tw * .93f, 2.2f), floor + .06f, 1.05f); Ports(Ring(-tl * .75f, tl * .855f, tw * .803f, 2), floor - .6f, 1.3f); foreach (int s in new[] { 0, 1 }) Scope(tx, tz + tl * (.12f - .3f * s), floor, 3.3f - .5f * s, .18f);
                         Bar("steel", V(tx, floor, tz + tl * .6f), V(tx, floor + 1.3f, tz + tl * .6f), .24f, 8); break;
                     }
+                case "e14":
+                    {
+                        // the E class: a low, round conning tower inside a long light bridge deck on posts, a canvas screen only in front, two stout standards for the periscopes
+                        float low = deck + (floor - deck) * .8f; Vector2[] o = Ring(-tl * .5f, tl * .55f, tw * .72f, 2); Prism("house", o, deck - .4f, low, "steel", false); Prism("house", Ring(-tl * .9f, tl * 1.0f, tw * .98f, 2.3f), deck - .4f, deck + .55f, "steel", false);
+                        Platform(-tl * 1.35f, tl * .72f, tw * .8f, low + .05f, true); foreach (int s in new[] { -1, 1 }) foreach (float q in new[] { -1.15f, -.8f }) Bar("steel", V(tx + s * tw * .5f, deck - .1f, tz + tl * q), V(tx + s * tw * .5f, low, tz + tl * q), .09f, 5); Vector2[] w = Ring(-tl * .05f, tl * .74f, tw * .82f, 2.1f); Parapet(w, low + .05f, 1.05f);
+                        foreach (int s in new[] { 0, 1 }) { float z = tz + tl * (.16f - .42f * s); Bar("house", V(tx, low, z), V(tx, low + 1.9f, z), .5f, 10, .36f); Scope(tx, z, low + 1.8f, 2.4f - .5f * s, .17f); } Ports(Ring(-tl * .5f, tl * .555f, tw * .723f, 2), low - .5f, 1.4f);
+                        Bar("steel", V(tx + .3f, low, tz + tl * .62f), V(tx + .3f, low + 1.25f, tz + tl * .62f), .24f, 8); Bar("steel", V(tx, low, tz - tl * 1.25f), V(tx, low + 3.4f, tz - tl * 1.25f), .09f, 5, .05f); break;
+                    }
                 default:
                     {
                         // the German boats of 1941: a slim oval with a lip half way up and one at the top, which throw the spray aside, and the winter garden for the gun behind
@@ -194,12 +218,12 @@ Vector3[] bend = Bend(); for (int i = 0; i < 2; i++) { Vector3 a = bend[i], b = 
             {
                 if (q > 150) Turret(tz + tl + 5.2f, q); else
                 {
-                    bool aft = d.planes > 0 && sty == "jp"; float ahead = tz + tl * (sty == "de" || sty == "old" ? .75f : 1) + GunGap(), astern = tz - tl * 1.25f - GunGap(), first = aft ? astern : ahead; bool high = sty == "uk"; if (high) { first = tz + tl * .85f + 1.3f; Prism("house", Oval(0, first, tw * 1.9f, 3.4f, 16, 2.2f), deck - .4f, deck + 1.1f, "deck", false); Parapet(Oval(0, first, tw * 1.9f, 3.4f, 16, 2.2f), deck + 1.1f, .55f); }
+                    bool aft = d.planes > 0 && sty == "jp"; float ahead = tz + tl * (sty == "de" || old ? .75f : 1) + GunGap(), astern = tz - tl * 1.25f - GunGap(); if (aft) { float from, to; HangarAt(out from, out to); astern = Mathf.Min(astern, from - 5f); } float first = aft ? astern : ahead; bool high = sty == "uk"; if (high) { first = tz + tl * .85f + 1.3f; Prism("house", Oval(0, first, tw * 1.9f, 3.4f, 16, 2.2f), deck - .4f, deck + 1.1f, "deck", false); Parapet(Oval(0, first, tw * 1.9f, 3.4f, 16, 2.2f), deck + 1.1f, .55f); }
                     DeckGun(V(0, high ? deck + 1.1f : Y(first), first), q, aft ? 180 : 0, 0); if (d.guns > 1) { float z = aft ? astern - 4 : astern; DeckGun(V(0, Y(z), z), q, 180, 0); }
                 }
             }
             if (fair) return; float y = deck + th - 1.15f; var place = new List<Vector3>(); float low = sty == "us" ? deck + th * .45f : sty == "uk" ? deck + th * .5f : sty == "jp" ? deck + th * .55f : sty == "fr" ? deck + th * .6f : sty == "ru" ? deck + th * .52f : y;
-            float back = sty == "de" ? -.85f : sty == "old" ? -.9f : -.72f; place.Add(V(tx, low, tz + tl * back)); if (sty == "us" || sty == "ru") place.Add(V(tx, low, tz + tl * .74f)); if (sty == "fr" || sty == "jp") { place.Add(V(tx - .8f, low, tz - tl * .55f)); place.Add(V(tx + .8f, low, tz - tl * .55f)); }
+            float back = sty == "de" ? -.85f : old ? -.9f : -.72f; place.Add(V(tx, low, tz + tl * back)); if (sty == "us" || sty == "ru") place.Add(V(tx, low, tz + tl * .74f)); if (sty == "fr" || sty == "jp") { place.Add(V(tx - .8f, low, tz - tl * .55f)); place.Add(V(tx + .8f, low, tz - tl * .55f)); }
             place.Add(V(0, Y(tz - tl * 1.6f), tz - tl * 1.6f)); place.Add(V(0, Y(tz - tl * 2.1f), tz - tl * 2.1f)); if (d.planes == 0) place.Add(V(0, Y(tz + tl * 1.35f), tz + tl * 1.35f)); int n = 0; for (int i = 0; i < d.mb && n < place.Count; i += 2) { DeckGun(place[n], 40, place[n].z < tz ? 180 : 0, 0, Mathf.Min(2, d.mb - i)); n++; }
             for (int i = 0; i < d.lb && n < place.Count; i += 2) { int two = Mathf.Min(2, d.lb - i); DeckGun(place[n], 20, place[n].z < tz ? 180 : 0, two > 1 ? 0 : 2, two); n++; }
         }
