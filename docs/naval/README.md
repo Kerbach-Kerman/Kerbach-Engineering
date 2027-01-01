@@ -6,7 +6,7 @@ Nothing naval is built yet except seaplane floats and small boat hulls. What com
 
 ## Start
 The repository brings three skills along in `.claude/skills/`: `kerbach-build-part`, `kerbach-designer-window`, `kerbach-ksp-test`. If Claude doesn't list them, tell it to read the `SKILL.md` files there.
-Read this page, `toolkit/plugin/water/README.md` and the scope page `docs/research/ship-designer-scope.md` (first round, not agreed yet). Build nothing before the scope is agreed.
+Read this page, `toolkit/plugin/water/README.md` and the scope page `docs/research/ship-designer-scope.md` (second round, not agreed yet). Build nothing before the scope is agreed.
 
 ## The direction (decided by the mod's owner)
 - One base part with a designer window, real examples as presets, not a long list of single parts. Naval systems use the same window and drawing as engines, guns and tanks.
