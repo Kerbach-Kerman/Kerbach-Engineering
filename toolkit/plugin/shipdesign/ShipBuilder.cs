@@ -120,7 +120,7 @@ namespace KerbachEngineering.Design
             // quarters before and behind it, as far as the hull below is wide enough, then pillars under the ends of the flight deck
             foreach (int way in new[] { -1, 1 })
             {
-                float from = way < 0 ? z0 : z1, to = from; while (Mathf.Abs(to) < f.L * .47f && f.Half(to + way * 2, f.top) > 5.5f) to += way * 2; if (Mathf.Abs(to - from) < 3) continue; float w = Mathf.Min(x * .8f, f.Half(to, f.top) - .6f), v = X(from) * .9f;
+                float from = way < 0 ? z0 : z1, to = from; while (Mathf.Abs(to) < f.L * .47f && f.Half(to + way * 2, f.top) > 5.5f) to += way * 2; if (way > 0) nose = to; if (Mathf.Abs(to - from) < 3) continue; float w = Mathf.Min(x * .8f, f.Half(to, f.top) - .6f), v = X(from) * .9f;
                 Prism("house", way < 0 ? new[] { new Vector2(-w, to), new Vector2(w, to), new Vector2(v, from), new Vector2(-v, from) } : new[] { new Vector2(-v, from), new Vector2(v, from), new Vector2(w, to), new Vector2(-w, to) }, floor, under, null, false);
                 float end = mid + way * (half - 3); if (d.bow == "closed" && way > 0) continue;
                 for (float z = to + way * 7; way * (end - z) > 0 && Mathf.Abs(z) < Mathf.Abs(way < 0 ? stern : bow) - 4; z += way * 9) foreach (int s in new[] { -1, 1 }) { float px = Mathf.Min(f.Half(z, f.top) - .8f, body * .38f); if (px > 1) Bar("house", V(s * px, f.top, z), V(s * Mathf.Min(body * .4f, px + 2), under, z), .9f); }
@@ -174,13 +174,14 @@ namespace KerbachEngineering.Design
         float Edge { get { return Way * (d.ang > 0 ? wide - 4 * Way : wide); } }
 
         /// <summary>Six metres of room along the deck edge that guns keep clear of: funnels at the side, the French funnel chamber. x: the side, z: the middle, y: half the length.</summary>
+        float nose;                                               // how far ahead the quarters under the flight deck reach
         readonly List<Vector3> busy = new List<Vector3>();
 
         // The island in the style of a country (ShipDesign.Styles says after which ships). Looks only: island length and funnel place decide weight, height and room, whatever the style.
         // Every style stands on the same piece of deck, l by w; the funnel is in the island, by itself behind a short island, or at the deck's side.
         void Island()
         {
-            if (d.fun == "side") SideFunnels(); if (d.side == "none") return;
+            if (d.fun == "side") SideFunnels(); if (d.side == "none") { Flush(); return; }
             float l = Il, z = Ix, w = Mathf.Min(6.4f, 3.6f + l * .1f), x = Edge - Way * (w / 2 + .4f), y = fd; bool apart = d.fun == "apart", stack = d.fun == "island"; m.island = V(x, y, z);
             if (apart) { float back = z - l / 2, n = l * .58f; Funnel(x, back + n / 2, w, n, y, y + .4f); z += l / 2; l = Mathf.Max(6, l * .3f); z -= l / 2; }
             float mz = z, foot = y + 9.9f, hz = z - l * .12f, hy = y + 6;       // the mast and what it stands on; where the height radar stands
@@ -275,6 +276,45 @@ namespace KerbachEngineering.Design
             foreach (int s in new[] { -1, 1 }) Face("dark", Vector3.forward, V(x + s * .9f * size - .3f, a + .7f * size, z + 1.17f * size), V(x + s * .9f * size + .3f, a + .7f * size, z + 1.17f * size), V(x + s * .9f * size + .3f, a + 1.1f * size, z + 1.17f * size), V(x + s * .9f * size - .3f, a + 1.1f * size, z + 1.17f * size)); Bar("steel", V(x, b, z - .5f * size), V(x, b + .15f, z - .5f * size), .8f * size, 10);
             if (d.sty == "us" && d.radar > 0) { Bar("steel", V(x, b, z), V(x, b + .5f, z), .3f, 6); foreach (int s in new[] { 0, 1 }) { float h = b + .45f + .75f * s; for (int i = 0; i < 4; i++) { float p = (-60 + 30 * i) * Mathf.Deg2Rad, q = p + 30 * Mathf.Deg2Rad; Vector3 e = V(0, h + .36f * Mathf.Sin(p), z + .4f - .36f * Mathf.Cos(p)), g = V(0, h + .36f * Mathf.Sin(q), z + .4f - .36f * Mathf.Cos(q)), half_ = V(1.2f, 0, 0); foreach (int t in new[] { -1, 1 }) Face("steel", V(0, 0, t), V(x, 0, 0) + e - half_, V(x, 0, 0) + e + half_, V(x, 0, 0) + g + half_, V(x, 0, 0) + g - half_); } } }      // two troughs over each other
         }
+        // ---- without an island, as on Ryujo, Zuiho and Hosho: a glazed bridge under the front of the flight deck, platforms at the deck's edge from where the flying is directed, and radio masts that fold down outwards
+        void Flush()
+        {
+            float y1 = fd - 1; bool closed = d.bow == "closed";
+            if (!closed)
+            {
+                float y0 = Mathf.Max(floor, y1 - 3.1f), z = Mathf.Min(nose + 1, mid + half - 8), w = Mathf.Min(f.Half(nose, f.top) * 2 + 5, body * .84f), l = 11, a = y0 + (y1 - y0) * .34f, b = y0 + (y1 - y0) * .8f; Vector2[] o = Oval(0, z, w, l, 32, 3.2f);
+                Prism("house", o, y0, a, null, false); Prism("dark", Oval(0, z, w * .985f, l * .97f, 32, 3.2f), a, b, null, false); Panes(o, a, b); Prism("house", o, b, y1, null, false); Vector2[] walk = Oval(0, z + .4f, w * 1.07f, l * 1.16f, 32, 3.2f); Prism("house", walk, y0 - .3f, y0, "steel"); Rail(Oval(0, z + .4f, w * 1.055f, l * 1.14f, 32, 3.2f), y0);
+                if (y0 - floor > 2) { Vector2[] under = Oval(0, z - .8f, w * .84f, l * .8f, 32, 3.2f); Prism("house", under, floor, y0 - .3f, null, false); Openings(under, floor, Mathf.Min(1.9f, y0 - floor - .8f), false); Gussets(under, y0 - .3f, w * .1f); }
+                foreach (int s in new[] { -1, 1 }) Light(s * w * .5f, z - l * .3f, y0, V(s, .1f, .6f));
+            }
+            // starboard: a glazed room under an open platform, with the director and a searchlight; longer where the bow is closed and the bridge moves in here
+            float at = Clear(1, Ix, closed ? 9.5f : 7), len = closed ? 17 : 11.5f, e = Rim(1, at, closed ? 9.2f : 6.3f), x = e + 1.75f; Vector2[] room = Oval(x, at, 3.5f, len, 24, 5), top = Oval(x + .15f, at, 4.2f, len * 1.08f, 24, 5); float low = fd - 4, deck = fd - 1.15f;
+            Prism("house", room, low, low + 1.05f); Prism("dark", Oval(x, at, 3.4f, len * .985f, 24, 5), low + 1.05f, low + 2.1f, null, false); Panes(room, low + 1.05f, low + 2.1f); Prism("house", room, low + 2.1f, deck - .2f, null, false); Prism("house", top, deck - .2f, deck, "steel"); Parapet(top, deck, 1.05f); Props(1, e, at, len, low);
+            Director(x + .1f, at + len * .3f, deck, .9f, .8f); Light(x + .5f, at - len * .36f, deck, V(1, .15f, -.2f)); Posts(Oval(x + .9f, at - len * .03f, 1.6f, len * .24f, 8, 5), deck); foreach (float q in new[] { -.16f, .12f }) Wire("steel", V(x + 1.6f, deck, at + len * q), V(x + 1.6f, deck + 4.2f, at + len * q), .09f); busy.Add(V(1, len / 2 + .6f, at));
+            // port: a lookout's platform
+            at = Clear(-1, Ix + 8, 4); e = Rim(-1, at, 3.5f); x = -(e + 1.3f); top = Oval(x, at, 2.6f, 6.5f, 20, 5); Prism("house", top, deck - .3f, deck, "steel"); Parapet(top, deck, 1.05f); Props(-1, e, at, 6.5f, deck - .3f); Light(x, at - 1.9f, deck, V(-1, .15f, -.2f)); Posts(Oval(x - .2f, at + 1.2f, 1.2f, 2.6f, 8, 5), deck); busy.Add(V(-1, 3.6f, at));
+            // the masts: a lattice of two chords, hinged at the deck's edge and lowered for flying
+            foreach (int s in new[] { -1, 1 }) foreach (float share in new[] { .52f, -.5f })
+                {
+                    float z = Clear(s, mid + half * share, 1.2f), h = Rim(s, z, 1); Vector3 foot = V(s * (h - .6f), fd - 1.5f, z), way = V(s, .13f, 0).normalized, wide_ = V(0, 0, .55f); const float Long = 15; Box("steel", Mathf.Min(s * (h - .6f), s * (h + .6f)), Mathf.Max(s * (h - .6f), s * (h + .6f)), fd - 2, fd - 1, z - .9f, z + .9f);
+                    Func<float, int, Vector3> p = (k, t) => foot + way * Long * k + wide_ * t * (1 - .75f * k); foreach (int t in new[] { -1, 1 }) Wire("steel", p(0, t), p(1, t), .16f); for (int i = 0; i < 9; i++) { int t = i % 2 > 0 ? 1 : -1; Wire("steel", p(i / 9f, t), p((i + 1) / 9f, -t), .08f); } Wire("steel", p(.72f, 0) - V(0, 0, 1.6f), p(.72f, 0) + V(0, 0, 1.6f), .12f); Wire("steel", V(foot.x, fd - 4, z), p(.3f, 0), .12f); busy.Add(V(s, 1.1f, z));
+                }
+        }
+        // how far the flight deck reaches to one side, at its widest between z - l and z + l
+        float Rim(int s, float z, float l)
+        {
+            float far = 0; for (int i = 0; i < m.flat.Length; i++) { Vector3 a = m.flat[i], b = m.flat[(i + 1) % m.flat.Length]; if (Mathf.Abs(a.z - z) <= l) far = Mathf.Max(far, a.x * s); foreach (float q in new[] { z - l, z + l }) if (a.z > q != b.z > q) far = Mathf.Max(far, (a.x + (b.x - a.x) * (q - a.z) / (b.z - a.z)) * s); } return far;
+        }
+        // like Free, on a side of its own choice
+        float Clear(int s, float z, float long_) { for (int i = 0; i < 120; i++) { float p = z + (i % 2 > 0 ? -1 : 1) * ((i + 1) / 2) * 1.5f; if (m.lifts.All(q => q.x * s < wide * .8f || Mathf.Abs(q.z - p) > long_ + F(d.lsz) / 2 + .3f) && busy.All(q => q.x != s || Mathf.Abs(q.z - p) > long_ + q.y)) return p; } return z; }
+        // a wall breast high round a platform
+        void Parapet(Vector2[] o, float y, float high)
+        {
+            Vector2 c = Vector2.zero; foreach (Vector2 p in o) c += p / o.Length; Func<Vector2, Vector2> inner = p => p - (p - c).normalized * .08f;      // both faces in one place would share their shading and turn black
+            for (int i = 0; i < o.Length; i++) { Vector2 a = o[i], b = o[(i + 1) % o.Length], g = new Vector2(b.y - a.y, a.x - b.x), p = inner(a), q = inner(b); if (Area(o) < 0) g = -g; var way = V(g.x, 0, g.y); Face("house", way, V(a.x, y, a.y), V(b.x, y, b.y), V(b.x, y + high, b.y), V(a.x, y + high, a.y)); Face("house", -way, V(p.x, y, p.y), V(q.x, y, q.y), V(q.x, y + high, q.y), V(p.x, y + high, p.y)); Face("house", Vector3.up, V(a.x, y + high, a.y), V(b.x, y + high, b.y), V(q.x, y + high, q.y), V(p.x, y + high, p.y)); }
+        }
+        // struts from a platform at the deck's edge down to the ship
+        void Props(int s, float edge, float z, float l, float y) { for (int i = -1; i < 2; i++) Bar("house", V(s * (edge + 2.4f), y + .1f, z + i * l * .36f), V(s * Mathf.Min(edge - 1, body / 2 - 1.2f), y - 2.6f, z + i * l * .36f), .3f, 6); }
         // ---- small things on an island: all thin, seen from near by
         class Spot { public Vector3 at, way; }
         /// <summary>Places along an outline, step apart, each with the way it faces.</summary>
