@@ -386,7 +386,7 @@ namespace KerbachQA
                 Vector3 shot = ((Transform[])Reach.Get(gun, "fireTransforms"))[0].forward, muzzle = ((Transform[])Reach.Get(gun, "fireTransforms"))[0].position, up = own.upAxis;
                 Vector3 nose = side == "front" ? -shot : Vector3.Cross(-up, -shot);
                 box.vessel.SetRotation(Quaternion.LookRotation(-up, nose));
-                box.vessel.SetPosition(muzzle + shot * 50);
+                box.vessel.SetPosition(muzzle + shot * 50 - (side == "right" ? .35f : 0) * up);      // the side is struck in the middle of its upper plate, not at the edge
                 for (int i = 0; i < 20; i++) yield return new WaitForFixedUpdate();
                 float before = (float)Reach.Get(life, "Hitpoints");
                 double had = rounds.amount;

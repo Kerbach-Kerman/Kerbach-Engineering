@@ -10,7 +10,7 @@ namespace KerbachEngineering.Marks
     public class HitMarks : MonoBehaviour
     {
         class One { public Mark kind; public Vector3 at; public float size; public Patch patch; }
-        class Sheet { public Transform on; public Mesh mesh; public readonly List<One> marks = new List<One>(); public bool dirty; }
+        class Sheet { public Transform on; public Mesh mesh; public MeshRenderer look; public readonly List<One> marks = new List<One>(); public bool dirty; }
 
         readonly List<Sheet> sheets = new List<Sheet>(); readonly List<KeyValuePair<Sheet, One>> order = new List<KeyValuePair<Sheet, One>>();
         /// <summary>How many marks of each kind the part wears, by the enum's numbers. For the test plugin.</summary>
@@ -25,7 +25,7 @@ namespace KerbachEngineering.Marks
             if (sheet == null)
             {
                 var go = new GameObject("KerbachHitMarks") { layer = on.gameObject.layer }; go.transform.SetParent(on, false); sheet = new Sheet { on = on, mesh = new Mesh() }; sheet.mesh.MarkDynamic(); go.AddComponent<MeshFilter>().sharedMesh = sheet.mesh;
-                var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = MarkQueue.Paint; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; sheets.Add(sheet);
+                var r = go.AddComponent<MeshRenderer>(); sheet.look = r; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; sheets.Add(sheet);
             }
             var one = new One { kind = kind, at = here, size = size, patch = patch }; sheet.marks.Add(one); sheet.dirty = true; order.Add(new KeyValuePair<Sheet, One>(sheet, one));
             for (int i; (i = MarkStyle.Spare(Places(sheet), Sizes(sheet))) >= 0;) { One o = sheet.marks[i]; sheet.marks.RemoveAt(i); order.RemoveAll(x => x.Value == o); }
@@ -40,13 +40,15 @@ namespace KerbachEngineering.Marks
         {
             foreach (Sheet s in sheets)
             {
-                if (!s.dirty) continue; s.dirty = false; v.Clear(); n.Clear(); uv.Clear(); t.Clear();
-                int[] layer = MarkStyle.Layers(Places(s), Sizes(s)); int at = 0;
-                foreach (One o in s.marks) { int first = v.Count; float lift = MarkStyle.Step * layer[at++]; for (int i = 0; i < o.patch.v.Count; i++) v.Add(o.patch.v[i] + o.patch.up[i] * lift); n.AddRange(o.patch.n); uv.AddRange(o.patch.uv); foreach (int i in o.patch.t) t.Add(first + i); }
-                s.mesh.Clear(); if (v.Count > 65000) s.mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; s.mesh.SetVertices(v); s.mesh.SetNormals(n); s.mesh.SetUVs(0, uv); s.mesh.SetTriangles(t, 0); s.mesh.RecalculateBounds();
+                if (!s.dirty) continue; s.dirty = false; v.Clear(); n.Clear(); uv.Clear(); foreach (List<int> one in t) one.Clear();
+                int[] layer = MarkStyle.Layers(Places(s), Sizes(s)); int at = 0, layers = 1; foreach (int i in layer) layers = Mathf.Max(layers, i + 1); layers = Mathf.Min(layers, t.Length);
+                foreach (One o in s.marks) { int first = v.Count, high = Mathf.Min(layer[at++], t.Length - 1); float lift = MarkStyle.Step * high; for (int i = 0; i < o.patch.v.Count; i++) v.Add(o.patch.v[i] + o.patch.up[i] * lift); n.AddRange(o.patch.n); uv.AddRange(o.patch.uv); foreach (int i in o.patch.t) t[high].Add(first + i); }
+                s.mesh.Clear(); if (v.Count > 65000) s.mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32; s.mesh.SetVertices(v); s.mesh.SetNormals(n); s.mesh.SetUVs(0, uv); s.mesh.subMeshCount = layers; for (int i = 0; i < layers; i++) s.mesh.SetTriangles(t[i], i); s.mesh.RecalculateBounds();
+                // one draw for each layer, lowest first: the paint lays down the depth of a whole mesh before it colors it, so in one draw the top mark would wipe out those under it even where it is clear
+                if (s.look.sharedMaterial == null || s.look.sharedMaterials.Length != layers) { var p = new Material[layers]; Array.Copy(MarkQueue.Paint, p, layers); s.look.sharedMaterials = p; }
             }
         }
-        static readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); static readonly List<Vector2> uv = new List<Vector2>(); static readonly List<int> t = new List<int>();
+        static readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); static readonly List<Vector2> uv = new List<Vector2>(); static readonly List<int>[] t = NewLists(); static List<int>[] NewLists() { var all = new List<int>[MarkStyle.Top + 1]; for (int i = 0; i < all.Length; i++) all[i] = new List<int>(); return all; }
 
         void OnDestroy() { foreach (Sheet s in sheets) if (s.mesh != null) Destroy(s.mesh); }
     }
@@ -59,7 +61,8 @@ namespace KerbachEngineering.Marks
 
         const int Longest = 300; const double Budget = 1.5; const float Far = .4f;     // ms a picture; m between collision shape and skin
         public static int PerPart = 60; public static float Plate = 12; public static bool On = true;
-        public static Material Paint; static readonly Queue<Hit> waiting = new Queue<Hit>(); static readonly Dictionary<int, SkinMesh> skins = new Dictionary<int, SkinMesh>(); static bool told;
+        /// <summary>One for each layer, all alike but for their turn.</summary>
+        public static Material[] Paint; static readonly Queue<Hit> waiting = new Queue<Hit>(); static readonly Dictionary<int, SkinMesh> skins = new Dictionary<int, SkinMesh>(); static bool told;
         /// <summary>For the test plugin: marks laid on the skin, laid flat because no skin was found, dropped; the slowest picture in ms.</summary>
         public static int Laid, Flat, Dropped; public static double Slowest;
 
@@ -69,7 +72,7 @@ namespace KerbachEngineering.Marks
             string shader = "KSP/Alpha/Translucent"; foreach (ConfigNode n in GameDatabase.Instance.GetConfigNodes("KERBACH_HITMARKS")) { n.TryGetValue("on", ref On); n.TryGetValue("perPart", ref PerPart); n.TryGetValue("plate", ref Plate); n.TryGetValue("shader", ref shader); }
             Texture picture = GameDatabase.Instance.GetTexture("KerbachEngineering/Damage/hitmarks", false); Shader s = Shader.Find(shader);
             if (picture == null || s == null) { On = false; Debug.LogWarning("[KerbachMarks] no " + (s == null ? "shader " + shader : "picture") + ": BDArmory's own marks stay"); return; }
-            Paint = new Material(s) { name = "kerbach_hitmarks", mainTexture = picture, renderQueue = 3010 };      // after the glass of a canopy, or a hole in it would be drawn under it
+            Paint = new Material[MarkStyle.Top + 1]; for (int i = 0; i < Paint.Length; i++) Paint[i] = new Material(s) { name = "kerbach_hitmarks" + i, mainTexture = picture, renderQueue = 3010 + i };      // after the glass of a canopy, or a hole in it would be drawn under it
         }
 
         void OnDestroy() { waiting.Clear(); skins.Clear(); }
