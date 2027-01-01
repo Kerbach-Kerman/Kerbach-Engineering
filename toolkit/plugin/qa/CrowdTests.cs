@@ -13,6 +13,7 @@ namespace KerbachQA
     {
         // craft (several) = path from KSP's folder, only read, taken in turn; count (several, rising) = how many craft; seconds = length of each measurement
         // mode = standing: set down on the grass, more and more; at the end once more with Physics Range Extender's range at range km
+        // rounds (with fighting, needs KerbachBattle.dll) = how often to compare that add-on off, on, and on with nothing drawn, seconds each; screen = e.g. 5120x2160; view = fighter: seen from a craft in the fight
         // mode = fighting: in the air with BDArmory's AI, first just flying, then two teams against each other with their guns
         public static IEnumerator Run(ConfigNode node, Report.Result result, Report report, Action alive)
         {
@@ -31,6 +32,8 @@ namespace KerbachQA
             {
                 if (meter != null) meter.Stop();
                 if (profile != null) profile.Stop();
+                if (compare) { Force(-1); Cameras(true); Screen.SetResolution(1280, 720, false); }
+                compare = false;
                 profile = null;
                 QualitySettings.vSyncCount = oldSync;
                 Application.targetFrameRate = oldRate;
@@ -39,9 +42,16 @@ namespace KerbachQA
             };
             int errors = report.ErrorCount;
             yield return Scenes.Runway(crafts[0], 1);
+            compare = node.HasValue("rounds");
+            rounds = (int)FlightTests.Number(node, "rounds", 0);
+            fromFighter = node.GetValue("view") == "fighter";
+            string[] size = (node.GetValue("screen") ?? "").Split('x');
+            if (size.Length == 2) { Screen.SetResolution(int.Parse(size[0]), int.Parse(size[1]), false); yield return Wait(2, alive); }
+            result.Notes.Add("window " + Screen.width + " x " + Screen.height);
             // the measurement must not wait for the screen
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
+            if (compare) Force(0);
             meter = Meter.Start(detail == 0);
             if (detail > 0) { profile = Profile.Start("BDArmory", detail, alive); result.Notes.Add(profile.Counted); }
             result.Notes.Add(string.Format("{0}, {1} threads; physics range {2} km; methods timed: {3}", SystemInfo.processorType, SystemInfo.processorCount, oldRange, meter.Counted));
@@ -63,6 +73,65 @@ namespace KerbachQA
         }
 
         static Profile profile;
+        static bool compare, fromFighter;
+        static int rounds;
+
+        // KerbachBattle.dll: 0 = off, 1 = on, -1 = as KSP's settings say
+        static void Force(int on) { Crowd.Put(Crowd.Named("KerbachEngineering.Battle"), "Force", on); }
+
+        static readonly List<Camera> dark = new List<Camera>();
+        static void Cameras(bool on)
+        {
+            if (!on) foreach (Camera c in Camera.allCameras) { c.enabled = false; dark.Add(c); }
+            else { foreach (Camera c in dark) if (c != null) c.enabled = true; dark.Clear(); }
+        }
+
+        class Sum { public double Step, Mod, Took, Game, Frames, Fired; public int Steps, Lit; }
+
+        // The same fight by turns with the add-on off, on, and on with no camera drawing, so that what changes in the fight hits all three alike.
+        static IEnumerator Compare(Meter meter, Report report, string name, List<Vessel> all, float seconds, Action alive)
+        {
+            Report.Result own = report.Add(name);
+            string[] names = { "add-on off", "add-on on", "on, nothing drawn" };
+            var sums = names.Select(n => new Sum()).ToArray();
+            var each = names.Select(n => new List<string>()).ToArray();
+            float began = Time.realtimeSinceStartup;
+            string told = "";
+            for (int round = 0; round < rounds; round++)
+                for (int k = 0; k < 3; k++)
+                {
+                    int way = (round + k) % 3;
+                    Force(way == 0 ? 0 : 1);
+                    Cameras(way != 2);
+                    yield return Wait(1, alive);
+                    meter.Clear();
+                    float real = Time.realtimeSinceStartup, game = Time.time;
+                    int frames = 0;
+                    double full = all.Sum(v => Rounds(v));
+                    while (Time.realtimeSinceStartup - real < seconds) { alive(); yield return null; frames++; }
+                    Sum s = sums[way];
+                    double took = Time.realtimeSinceStartup - real, went = Time.time - game;
+                    s.Took += took; s.Game += went; s.Frames += frames;
+                    s.Steps += meter.Steps.Count; s.Step += meter.Steps.Sum(); s.Mod += meter.InStep(0);
+                    s.Lit = Math.Max(s.Lit, Camera.allCamerasCount);
+                    s.Fired += full - all.Sum(v => Rounds(v));
+                    each[way].Add(string.Format("{0:0}%", 100 * went / took));
+                    if (way == 1) told = (string)Reach.CallStatic(Crowd.Named("KerbachEngineering.Battle"), "Told");
+                }
+            Cameras(true);
+            Force(0);
+            own.Seconds = Time.realtimeSinceStartup - began;
+            for (int way = 0; way < 3; way++)
+            {
+                Sum s = sums[way];
+                if (s.Steps == 0 || s.Frames == 0) { own.Fail("test: no physics step was timed"); continue; }
+                own.Notes.Add(string.Format("{0}: game speed {1:0}% (by turns {2}), {3:0.0} pictures a second; physics step {4:0.00} ms, of it BDArmory {5:0.00}; not physics {6:0.0} ms a picture; cameras {7}; {8:0} rounds fired and lost for each second of the game",
+                    names[way], 100 * s.Game / s.Took, string.Join(", ", each[way].ToArray()), s.Frames / s.Took, s.Step / s.Steps, s.Mod / s.Steps, (s.Took * 1000 - s.Step) / s.Frames, s.Lit, s.Game > 0 ? s.Fired / s.Game : 0));
+            }
+            own.Notes.Add(told);
+            if (!told.StartsWith("patched True")) own.Fail("test: the add-on did not get hold of BDArmory");
+            report.Write();
+        }
 
         static IEnumerator Standing(Vessel anchor, List<string> crafts, int[] counts, float seconds, Meter meter, Report.Result result, Report report, Action alive)
         {
@@ -146,7 +215,9 @@ namespace KerbachQA
                 for (float from = Time.time; Time.time - from < 40 && all.Sum(v => Rounds(v)) > rounds - 1;) { alive(); yield return null; }
                 double before = all.Sum(v => Rounds(v));
                 if (before > rounds - 1) result.Fail("test: " + count + " craft fired no gun within 40 s, so what follows is no fight");
-                yield return Measure(meter, report, result.Name + ": " + count + " fighting", seconds, alive);
+                if (compare && fromFighter && all[0] != null) { FlightGlobals.ForceSetActiveVessel(all[0]); yield return Wait(2, alive); }
+                if (compare) yield return Compare(meter, report, result.Name + ": " + count + " fighting", all, seconds, alive);
+                else yield return Measure(meter, report, result.Name + ": " + count + " fighting", seconds, alive);
                 Report.Result last = report.Results.Last();
                 last.Notes.Add(string.Format("{0} of {1} craft left at the end", all.Count(v => v != null && v.state != Vessel.State.DEAD && v.parts.Count > 0), count));
                 last.Notes.Add(string.Format("rounds fired and lost while measuring: {0:0}", before - all.Sum(v => Rounds(v))));
