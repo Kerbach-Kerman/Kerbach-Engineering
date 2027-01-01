@@ -93,7 +93,7 @@ namespace KerbachEngineering.Design
             }
             double half = d.lsz / 2; Action<double, double, int> lift = (x, y, color) => t.Box("hangar", color, X(x) - half, X(x) + half, y - half * .9, y + half * .9);
             foreach (double x in new[] { new double[0], new double[] { 0 }, new[] { .46, -.5 }, new[] { .5, .02, -.52 }, new[] { .5, .02, -.52 } }[d.lc]) lift(x * F, 0, 0x3b4239);
-            double[][] edge = d.ang > 0 ? new[] { new[] { .33, -1 }, new[] { -.1, -1 }, new[] { -.42, -1 }, new[] { .44, 1 } } : new[] { new[] { .05, 1 }, new[] { -.35, -1 }, new[] { .35, -1 }, new[] { -.55, 1 } }; for (int i = 0; i < d.le; i++) lift(edge[i][0] * F, edge[i][1] * ((edge[i][1] < 0 ? star : port) + half * .7), 0x4b554a);
+            double[][] edge = d.ang > 0 ? new[] { new[] { .33, -1 }, new[] { -.1, -1 }, new[] { -.42, -1 }, new[] { .44, 1 } } : new[] { new[] { .05, 1 }, new[] { -.35, -1 }, new[] { .35, -1 }, new[] { -.55, 1 } }; for (int i = 0; i < d.le; i++) { double s = edge[i][1] * (d.ang == 0 && d.side == "port" ? -1 : 1); lift(edge[i][0] * F, s * ((s < 0 ? star : port) + half * .7), 0x4b554a); }
             for (int i = 0; i < d.nc; i++) { double y = i < 2 ? (d.nc < 2 ? .3 : i > 0 ? -.34 : .34) * Math.Min(w, body / 2) : body / 2 + (i - 2) * 9 + 2, x = i < 2 ? F * .96 : F * .4, len = d.cat == "steam" ? 76 : 30; t.Line("air", open == "air" ? Yellow : 0xe8ece0, X(x), y, X(x - len), y - (i > 1 ? len * Math.Sin(an) * .9 : 0), 1.8f); }
             if (island)
             {

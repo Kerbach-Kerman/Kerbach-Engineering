@@ -284,8 +284,8 @@ namespace KerbachEngineering.Design
         {
             D(design); ShipFigures r = ran; Func<string, double, string, int, int, Dial> dial = (title, v, unit, places, better) => new Dial(title, (float)v, unit, places) { better = better };
             Func<string, double, Dial> wait = (title, v) => { Dial o = dial(title, v, " min", 0, -1); o.text = double.IsInfinity(v) ? "never" : Span(v); return o; };
-            return new List<Dial> { dial("Weight", r.t, " t", 0, -1), dial("Speed", r.kn, " kn", 1, 1), dial("Turning circle", r.turn, " m", 0, -1), dial("Aircraft", r.air, "", 0, 1), wait("Launch a strike", r.launch), wait("Land it again", r.land),
-                dial("Hit points", r.hp, "", 0, 1), dial("Takes torpedoes", r.torps, "", 0, 1), dial("Crew works at", r.eff * 100, " %", 0, 1), dial("Attack warning", r.warn, " min", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
+            return new List<Dial> { dial("Weight", r.t, " t", 0, -1), dial("Speed", r.kn, " kn", 1, 1), dial("Turning circle", r.turn, " m", 0, -1), dial("Aircraft", r.air, "", 0, 1), wait("Launch strike", r.launch), wait("Land it again", r.land),
+                dial("Hit points", r.hp, "", 0, 1), dial("Torpedoes", r.torps, "", 0, 1), dial("Crew works at", r.eff * 100, " %", 0, 1), dial("Attack warning", r.warn, " min", 0, 1), dial("Parts", r.parts, "", 0, -1), dial("Cost", r.cost / 1e6, " M", 2, -1) };
         }
 
         static readonly string[] Loads = { "Hull", "Armor", "Machinery", "Fuel", "Guns", "Aircraft", "Ballast" };

@@ -158,7 +158,7 @@ namespace KerbachEngineering.Design
             float[][] edges = d.ang > 0 ? new[] { new[] { .33f, 1f }, new[] { -.1f, 1f }, new[] { -.42f, 1f }, new[] { .44f, -1f } } : new[] { new[] { .05f, -1f }, new[] { -.35f, 1f }, new[] { .35f, 1f }, new[] { -.55f, -1f } };
             for (int i = 0; i < d.le; i++)
             {
-                float s = edges[i][1], z = edges[i][0] * half + mid, x = d.ang > 0 ? (s > 0 ? wide - 4 : wide + 4) : wide, w = l * .8f; m.lifts.Add(V(s * (x + w / 2), fd, z)); Box("side", Mathf.Min(s * x, s * (x + w)), Mathf.Max(s * x, s * (x + w)), fd - .8f, fd, z - l / 2, z + l / 2, "deck");
+                float s = edges[i][1] * (d.ang > 0 ? 1 : Way), z = edges[i][0] * half + mid, x = d.ang > 0 ? (s > 0 ? wide - 4 : wide + 4) : wide, w = l * .8f; m.lifts.Add(V(s * (x + w / 2), fd, z)); Box("side", Mathf.Min(s * x, s * (x + w)), Mathf.Max(s * x, s * (x + w)), fd - .8f, fd, z - l / 2, z + l / 2, "deck");
                 foreach (float e in new[] { -.42f, 0, .42f }) Bar("house", V(s * (x - 2), fd - 5.5f, z + e * l), V(s * (x + w * .85f), fd - .8f, z + e * l), .5f);
             }
             // catapults
@@ -167,11 +167,12 @@ namespace KerbachEngineering.Design
 
         float Ix { get { float il = Il; return Mathf.Min(F(d.lwl) * .06f, half + mid - il / 2 - 4); } }
         float Il { get { return Mathf.Min(F(d.il), F(r.fl) * .3f); } }
-        float Edge { get { return d.ang > 0 ? wide - 4 : wide; } }
+        float Way { get { return d.side == "port" ? -1 : 1; } }
+        float Edge { get { return Way * (d.ang > 0 ? wide - 4 * Way : wide); } }
 
         void Island()
         {
-            float l = Il, z = Ix, w = Mathf.Min(6.4f, 3.6f + l * .1f), x = Edge - w / 2 - .4f, y = fd;
+            float l = Il, z = Ix, w = Mathf.Min(6.4f, 3.6f + l * .1f), x = Edge - Way * (w / 2 + .4f), y = fd;
             if (d.side != "none")
             {
                 m.island = V(x, y, z); Prism("house", Oval(x, z, w, l, 20, 5), y, y + 2.8f, "steel", false); Prism("house", Oval(x, z, w * .96f, l * .97f, 20, 5), y + 2.8f, y + 6, "steel", false);
@@ -185,7 +186,7 @@ namespace KerbachEngineering.Design
                 float mz = bz - bl * .34f; foreach (float[] leg in new[] { new[] { 0f, 0f }, new[] { -1.5f, -2.6f }, new[] { 1.5f, -2.6f } }) Bar("house", V(x + leg[0], y + 9.9f, mz + leg[1]), V(x, y + 20, mz), .7f, 6, .5f); Bar("house", V(x, y + 19, mz), V(x, y + 29, mz), .5f, 6, .2f); foreach (float h in new[] { 17f, 20, 24 }) Bar("house", V(x - 3.4f + (h - 17) * .15f, y + h, mz), V(x + 3.4f - (h - 17) * .15f, y + h, mz), .22f, 4); Prism("house", Oval(x, mz, 2.6f, 2.6f, 8, 2), y + 19.6f, y + 20, "steel");
                 if (d.radar > 0) Net(x, y + 22.4f, mz + 1, 5.2f, 2.6f, y + 20); if (d.radar > 1) { Net(x, y + 16.6f, z - l * .12f, 3, 4.6f, y + 6); Net(x, y + 27, mz + .8f, 7, 2, y + 25.5f); }
             }
-            if (d.fun == "side") foreach (float a in new[] { -.055f, -.125f }) { float fz = a * F(d.lwl); Vector3 p = V(Edge - 1, fd - 3.5f, fz), q = V(Edge + 3.2f, fd - 1.6f, fz); Bar("house", p, q, 3.4f, 14); Bar("dark", q, q + (q - p).normalized * .25f, 2.9f, 14); }
+            if (d.fun == "side") foreach (float a in new[] { -.055f, -.125f }) { float fz = a * F(d.lwl); Vector3 p = V(Edge - Way, fd - 3.5f, fz), q = V(Edge + Way * 3.2f, fd - 1.6f, fz); Bar("house", p, q, 3.4f, 14); Bar("dark", q, q + (q - p).normalized * .25f, 2.9f, 14); }
         }
         // a radar's net: a frame with bars
         void Net(float x, float y, float z, float w, float h, float foot)
@@ -204,10 +205,10 @@ namespace KerbachEngineering.Design
                 if (heavy) { m.guns.Add(new GunPlace { kind = i < d.h1 ? "single" : "twin", barrels = i < d.h1 ? 1 : 2, at = V(x + s * .4f, fd - drop, z), way = s * 90 }); continue; }
                 int k = i - edged, four = forties / bat + (k < forties % bat ? 1 : 0), two = twenties / bat + (k < twenties % bat ? 1 : 0); if (four > 0) m.guns.Add(new GunPlace { kind = "forty", barrels = 4, count = four, at = V(x, fd - drop, z + 3.2f), way = s * 90 }); if (two > 0) m.guns.Add(new GunPlace { kind = "twenty", barrels = 1, count = two, at = V(x, fd - drop, z - 3.2f), way = s * 90 });
             }
-            float q0 = d.bc > 0 ? F(r.ring) / 6 : 0; if (d.side != "none" && d.h2p == "isl") for (int i = 0; i < d.h2; i++) { int way = i % 2 == 1 ? -1 : 1; m.guns.Add(new GunPlace { kind = "twin", barrels = 2, at = V(Edge - 3.6f, fd + (i / 2 == 0 ? 2.2f : 0), Ix + way * (Il / 2 + 5 + i / 2 * 9 + (d.bi > 0 ? 26 * q0 : 0))), way = way > 0 ? 0 : 180 }); if (i / 2 == 0) Prism("house", Oval(Edge - 3.6f, m.guns[m.guns.Count - 1].at.z, 5, 5, 16, 2), fd, fd + 2.2f, "steel", false); }
+            float q0 = d.bc > 0 ? F(r.ring) / 6 : 0; if (d.side != "none" && d.h2p == "isl") for (int i = 0; i < d.h2; i++) { int way = i % 2 == 1 ? -1 : 1; m.guns.Add(new GunPlace { kind = "twin", barrels = 2, at = V(Edge - Way * 3.6f, fd + (i / 2 == 0 ? 2.2f : 0), Ix + way * (Il / 2 + 5 + i / 2 * 9 + (d.bi > 0 ? 26 * q0 : 0))), way = way > 0 ? 0 : 180 }); if (i / 2 == 0) Prism("house", Oval(Edge - Way * 3.6f, m.guns[m.guns.Count - 1].at.z, 5, 5, 16, 2), fd, fd + 2.2f, "steel", false); }
             if (d.bc <= 0) return; float pitch = 6 + 3 * F(r.ring), fore = Mathf.Max(f.T + 2, Mathf.Min(f.top + 1.7f, fd - 3));
             for (int i = 0; i < d.bo; i++) { float foot = fore + (d.bo - 1 - i) * 2.6f * q0, z = half + mid + pitch * (i + .5f); Prism("house", Oval(0, z, F(r.ring), F(r.ring), 20, 2), f.top - 1, foot, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(0, foot, z) }); }
-            for (int i = 0; i < d.bi; i++) { int way = i % 2 == 1 ? -1 : 1, k = i / 2; float foot = fd + (k > 0 ? 0 : 3.5f * q0), x = Edge - F(r.ring) * .6f - 1, z = Ix + way * (Il / 2 + 8 * q0 + k * 14 * q0); Prism("house", Oval(x, z, F(r.ring), F(r.ring), 20, 2), fd - .5f, foot + .05f, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(x, foot, z), way = way > 0 ? 0 : 180 }); }
+            for (int i = 0; i < d.bi; i++) { int way = i % 2 == 1 ? -1 : 1, k = i / 2; float foot = fd + (k > 0 ? 0 : 3.5f * q0), x = Edge - Way * (F(r.ring) * .6f + 1), z = Ix + way * (Il / 2 + 8 * q0 + k * 14 * q0); Prism("house", Oval(x, z, F(r.ring), F(r.ring), 20, 2), fd - .5f, foot + .05f, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(x, foot, z), way = way > 0 ? 0 : 180 }); }
             for (int i = 0; i < d.bs; i++) { int s = i % 2 == 1 ? 1 : -1; float z = -f.L / 2 * .35f - i / 2 * 11 * q0, y = Mathf.Max(f.T + 1, f.top - 1); m.guns.Add(new GunPlace { kind = "big", barrels = 1, at = V(s * f.Half(z, y), y, z), way = s * 90 }); }
         }
         // a sponson: floor, a low wall round it, and a bracket down to the hull
