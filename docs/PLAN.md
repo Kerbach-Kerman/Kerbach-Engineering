@@ -55,9 +55,9 @@ Sizes as in the stages below: S is one job, M two to four, L five or more. All a
 8. **Jet designer, then rotary and inline engines (L).** Depends on nothing else, so it can fill any gap.
 9. **Mixed battle (M).**
 
-### First playable cut (proposal)
+### First playable cut
 
-Steps 1 to 4 and a small mixed battle already make a game: **an airfield against a carrier group**.
+Steps 1 to 4 and a small mixed battle already make a game: **an airfield against a carrier group**. The owner chose this cut on 1 January 2027.
 
 - **Airfield:** runway, hangar with stored aircraft, flak, one quay.
 - **Ships:** Essex, Fletcher and Type VIIC, with guns, flak and torpedoes that work. Aircraft go below and come back as they do now, without moving elevators.
@@ -72,9 +72,8 @@ Each finished piece leaves written instructions that work without KSP as well. I
 
 ### Open questions
 
-1. Is the airfield against a carrier group the right first playable cut?
-2. Must computer-flown aircraft land on carriers, or is it enough that they take off and the player lands by hand? The proposal is by hand first, because BDArmory's pilot may not manage a moving deck.
-3. Does "full engine designers" mean jets, rotary and inline engines on top of radial and V? The proposal is yes, and that rockets, turboprops and H engines stay ready-made parts.
+1. Must computer-flown aircraft land on carriers, or is it enough that they take off and the player lands by hand? The proposal is by hand first, because BDArmory's pilot may not manage a moving deck.
+2. Does "full engine designers" mean jets, rotary and inline engines on top of radial and V? The proposal is yes, and that rockets, turboprops and H engines stay ready-made parts.
 
 ## The whole plan in short
 
