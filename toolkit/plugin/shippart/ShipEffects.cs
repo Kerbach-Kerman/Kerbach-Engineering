@@ -38,7 +38,7 @@ namespace KerbachEngineering
 
         // ---- fire
 
-        static readonly Color[] Flame = { new Color(1, .95f, .75f, 0), new Color(1, .82f, .45f, .85f), new Color(1, .58f, .2f, .8f), new Color(.75f, .3f, .1f, .45f), new Color(.25f, .12f, .08f, 0) };
+        static readonly Color[] Flame = { new Color(1, .95f, .75f, .75f), new Color(1, .82f, .45f, .85f), new Color(1, .58f, .2f, .8f), new Color(.75f, .3f, .1f, .45f), new Color(.25f, .12f, .08f, 0) };
         static readonly Color[] Black = { new Color(.10f, .08f, .07f, .55f), new Color(.06f, .055f, .05f, .85f), new Color(.09f, .09f, .09f, .7f), new Color(.15f, .15f, .15f, .38f), new Color(.25f, .25f, .25f, 0) };
         static readonly Color[] Gray = { new Color(.35f, .34f, .33f, 0), new Color(.33f, .33f, .33f, .45f), new Color(.38f, .38f, .38f, .32f), new Color(.45f, .45f, .45f, .14f), new Color(.5f, .5f, .5f, 0) };
         static readonly float[] Usual = { .04f, -.2f, .24f };      // where she burns if no bomb has told it: shares of her length ahead of the middle
@@ -53,7 +53,7 @@ namespace KerbachEngineering
                 // under water nothing burns
                 Site s = sites[i]; bool dry = FlightGlobals.getAltitudeAtPos((Vector3d)s.at.position, sea) > 0, smokes = i < want && dry, burns = smokes && !wreck; int step = burns ? level : smokes ? -1 : 0; s.smoke.worldVelocity = up * 6;
                 if (burns && top == 0) { top = 1; bright = s; } if (step == s.level) continue; s.level = step; s.burns = burns; s.smokes = smokes; float big = size * (.55f + .15f * level);
-                s.flame.minSize = big * .8f; s.flame.maxSize = big * 1.5f; s.flame.minEmission = 8 + 2 * level; s.flame.maxEmission = 11 + 3 * level; s.flame.emit = burns; s.flame.SetDirty();
+                s.flame.minSize = big * .6f; s.flame.maxSize = big * 1.2f; s.flame.minEmission = 8 + 2 * level; s.flame.maxEmission = 11 + 3 * level; s.flame.emit = burns; s.flame.SetDirty();
                 s.smoke.minSize = big * 1.3f; s.smoke.maxSize = big * 2.3f; s.smoke.minEmission = wreck ? 2 : 4 + level; s.smoke.maxEmission = wreck ? 3 : 6 + level; s.smoke.colorAnimation = wreck ? Gray : Black; s.smoke.emit = smokes; s.smoke.SetDirty();
             }
             if (glow == null) return; glow.enabled = bright != null; if (bright != null) { glow.transform.SetParent(bright.at, false); glow.transform.localPosition = new Vector3(0, 0, -size * 1.5f); glow.range = size * (7 + 3 * level); }
@@ -64,8 +64,8 @@ namespace KerbachEngineering
             Material hot = Look("KSP/Particles/Alpha Blended", "Explosions/kerbach_blast_fire"), dark = Look("KSP/Particles/Alpha Blended", "Explosions/kerbach_blast_smoke"); if (hot == null || dark == null) return false; size = Mathf.Clamp(ship.beam * .3f, 2, 11);
             foreach (float a in Usual)
             {
-                var at = new GameObject("KerbachShipFire") { layer = ship.gameObject.layer }; at.transform.SetParent(ship.HullFrame, false); at.transform.localPosition = new Vector3(0, a * ship.length, -ship.deck - size * .2f); var spread = new Vector3(ship.beam * .16f, ship.length * .03f, .5f);
-                var s = new Site { at = at.transform }; s.flame = Add(at.transform, "Flame", hot, spread, .6f, 1.2f, new Vector3(0, 0, -size * 1.1f), size * .18f, .3f, Flame, false); s.smoke = Add(at.transform, "Smoke", dark, spread, 9, 14, Vector3.zero, 1.3f, .14f, Black, true); sites.Add(s);
+                var at = new GameObject("KerbachShipFire") { layer = ship.gameObject.layer }; at.transform.SetParent(ship.HullFrame, false); at.transform.localPosition = new Vector3(0, a * ship.length, -ship.deck + size * .1f); var spread = new Vector3(ship.beam * .16f, ship.length * .03f, .5f);
+                var s = new Site { at = at.transform }; s.flame = Add(at.transform, "Flame", hot, spread, .6f, 1.2f, new Vector3(0, 0, -size * .7f), size * .18f, .3f, Flame, false); s.smoke = Add(at.transform, "Smoke", dark, spread, 9, 14, Vector3.zero, 1.3f, .14f, Black, true); sites.Add(s);
             }
             var lamp = new GameObject("KerbachShipGlow"); lamp.transform.SetParent(sites[0].at, false); glow = lamp.AddComponent<Light>(); glow.type = LightType.Point; glow.color = new Color(1, .6f, .28f); glow.shadows = LightShadows.None; glow.enabled = false; return true;
         }

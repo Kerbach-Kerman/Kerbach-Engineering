@@ -34,6 +34,8 @@ namespace KerbachEngineering
         [KSPField(guiActiveEditor = true, guiName = "Paint"), UI_ChooseOption(scene = UI_Scene.Editor)] public string color = "Haze gray";
         [KSPField(isPersistant = true, guiActive = true, guiName = "Flooding and fire, times real speed"), UI_FloatRange(minValue = 1, maxValue = 60, stepIncrement = 1)] public float hurry = 30;
         [KSPField(isPersistant = true, guiActive = true, guiName = "Engines"), UI_Toggle(enabledText = "Astern", disabledText = "Ahead")] public bool astern;
+        [KSPField(isPersistant = true, guiActive = true, guiName = "Anchor"), UI_Toggle(enabledText = "Down: stops and holds her", disabledText = "Up")] public bool anchored;
+        [KSPField(guiActive = true, guiName = "Saving the game")] public string saveText = "";
         [KSPField(guiActive = true, guiName = "List")] public string listText = "";
         [KSPField(guiActive = true, guiName = "Water inside")] public string waterText = "";
         [KSPField(guiActive = true, guiName = "Power")] public string engineText = "";
@@ -87,6 +89,9 @@ namespace KerbachEngineering
         public float length { get { return plan.length; } } public float weight { get { return plan.weight; } } public float deck { get { return plan.deck; } } public float beam { get { return plan.beam; } } public float depth { get { return body == null ? plan.deck : body.Top; } } public float keel { get { return plan.keel; } }
 
         // ---- the design
+
+        [KSPAction("Anchor up or down")]
+        public void TurnAnchor(KSPActionParam p) { anchored = !anchored; }
 
         [KSPEvent(guiActive = false, guiActiveEditor = true, guiName = "Design ship")]
         public void DesignShip() { ShipDesigner.Open(part); }
@@ -231,12 +236,24 @@ namespace KerbachEngineering
             }
             inside = body.Weigh(out moment); float g = KerbachWater.Gravity(frame.position, vessel.mainBody);
             if (inside > 0) part.AddTorque(frame.TransformDirection(Vector3.Cross(moment / inside - frame.InverseTransformPoint(part.rb.worldCenterOfMass), up * (-inside * g))));
-            float ask = throttle > -5 ? throttle : vessel.ctrlState.mainThrottle * (astern ? -1 : 1), turn = steer > -5 ? steer : vessel.ctrlState.yaw; angle = Mathf.MoveTowards(angle, Mathf.Clamp(turn, -1, 1) * 35, 5 * step);
+            Moor(part.rb.velocity + Krakensbane.GetFrameVelocityV3f(), frame.TransformDirection(up));
+            float ask = anchored ? 0 : throttle > -5 ? throttle : vessel.ctrlState.mainThrottle * (astern ? -1 : 1), turn = steer > -5 ? steer : vessel.ctrlState.yaw; angle = Mathf.MoveTowards(angle, Mathf.Clamp(turn, -1, 1) * 35, 5 * step);
             Vector3 move = frame.InverseTransformDirection(part.rb.velocity + Krakensbane.GetFrameVelocityV3f()), spin = frame.InverseTransformDirection(part.rb.angularVelocity); ahead = move.y;
             // velocity: of the centre of mass; its difference to the keel is too small for engines and planes
             body.Push(new WaterState { up = up, height = height, velocity = move, spin = spin, gravity = g, density = (float)vessel.mainBody.oceanDensity, step = step, mass = part.rb.mass }, ask, (at, push) => part.AddForceAtPosition(frame.TransformDirection(push), frame.TransformPoint(at)));
             spent += watch.Elapsed.TotalMilliseconds; spentSteps++;
         }
+
+        // the anchor: first she stops, then the place where she has nearly stopped is hers. Near the ground KSP holds the planet still and moves only the world's origin, so a place seen from the planet's middle stays
+        void Moor(Vector3 speed, Vector3 up)
+        {
+            if (!anchored) { held = false; return; } Vector3d here = (Vector3d)part.rb.worldCenterOfMass - vessel.mainBody.position; if (!held && Vector3.ProjectOnPlane(speed, up).magnitude < Anchor.Slow) { held = true; place = here; }
+            Vector3 off = held ? (Vector3)(here - place) : Vector3.zero; if (off.magnitude > 200) { held = false; return; }       // moved by someone else
+            part.rb.AddForce(Anchor.Hold(up, speed, off, held), ForceMode.Acceleration); part.rb.AddTorque(Anchor.Still(part.rb.angularVelocity), ForceMode.Acceleration);
+        }
+        bool held; Vector3d place;
+        /// <summary>Does she lie so still that KSP saves? It refuses while a craft moves over the ground or water.</summary>
+        public bool Steady { get { return vessel.srfSpeed < .1; } }
 
         // flight only: the thin lines on deck, by the camera's distance
         void Fade()
@@ -265,7 +282,7 @@ namespace KerbachEngineering
             if (listening && frame != null && body != null && vessel != null && vessel.mainBody != null) { Afloat(); if (Time.frameCount % 3 == 0) Fade(); }
             if (!listening || frame == null || vessel == null || vessel.mainBody == null || Time.frameCount % 15 != 0) return; float list = List, trim = Trim; Blaze b = body.blaze;
             listText = Mathf.Abs(list).ToString("0.0") + "° to " + (list >= 0 ? "starboard" : "port") + ", " + Mathf.Abs(trim).ToString("0.0") + "° by the " + (trim >= 0 ? "bow" : "stern");
-            waterText = inside.ToString("N0") + " t, " + body.Holed + " compartments holed"; engineText = Power <= 0 ? "none" : (Mathf.Abs(body.drive.now) * 100).ToString("0") + " % " + (body.drive.now < 0 ? "astern" : "ahead") + (Power < 1 ? ", half the machinery is out" : "") + (body.drive.Left < body.drive.screws.Length ? ", " + body.drive.Left + " propellers left" : "");
+            waterText = inside.ToString("N0") + " t, " + body.Holed + " compartments holed"; saveText = Steady ? "lies still" : "moves, " + vessel.srfSpeed.ToString("0.0") + " m/s" + (anchored ? ", stopping" : ": drop the anchor"); engineText = anchored && Power > 0 ? "stopped, the anchor is down" : Power <= 0 ? "none" : (Mathf.Abs(body.drive.now) * 100).ToString("0") + " % " + (body.drive.now < 0 ? "astern" : "ahead") + (Power < 1 ? ", half the machinery is out" : "") + (body.drive.Left < body.drive.screws.Length ? ", " + body.drive.Left + " propellers left" : "");
             leftText = b.left.ToString("N0") + " of " + b.full.ToString("N0") + (b.BurntOut ? ", burnt out" : ""); fireText = b.fire <= 0 ? "none" : (b.fire * 100).ToString("0") + " %";
         }
 
@@ -287,14 +304,14 @@ namespace KerbachEngineering
         }
 
         /// <summary>An explosion on or in her, above water. y: metres ahead of her middle; info: the bomb's part, if it is known.</summary>
-        public void Explodes(AvailablePart info, string from, float tnt, float y)
+        public BombKind Explodes(AvailablePart info, string from, float tnt, float y)
         {
             float kilograms = 0, pierces = 0, own = Charge(info);
             if (info != null) { if (info.partPrefab != null) kilograms = info.partPrefab.mass * 1000; if (info.partConfig != null && info.partConfig.HasValue("kerbachPierces")) float.TryParse(info.partConfig.GetValue("kerbachPierces"), NumberStyles.Float, CultureInfo.InvariantCulture, out pierces); }
             BombKind kind = Bomb.Kind(pierces, own > 0 ? own : tnt, kilograms); var lashed = part.FindModuleImplementing<KerbachShipParking>(); BombHit h = body.Bombed(kind, pierces, tnt, y, lashed != null && lashed.Count > 0);
             // not Keep() yet: BDArmory takes its own damage after this, and with 1 % on the bar that destroyed the burnt-out wreck. ShipHits.After does it
-            var b = new Burst { Name = info == null ? "unknown" : info.title, Kind = kind == BombKind.ArmorPiercing ? "armor-piercing" : "high-explosive", Where = h.where, From = from, Tnt = tnt, Kilograms = kilograms, Along = y, HitPoints = h.hitPoints, Fire = h.fire }; if (Bursts.Count >= 500) return; Bursts.Add(b);
-            Debug.Log(string.Format("[KerbachShips] {0} ({1}, known by {2}, {3:0} kg with {4:0} kg TNT) bursts in the {5} {6:0} m ahead: {7:0} hit points, fire {8:0.00}", b.Name, b.Kind, from, kilograms, tnt, b.Where, y, b.HitPoints, b.Fire));
+            var b = new Burst { Name = info == null ? "unknown" : info.title, Kind = kind == BombKind.ArmorPiercing ? "armor-piercing" : "high-explosive", Where = h.where, From = from, Tnt = tnt, Kilograms = kilograms, Along = y, HitPoints = h.hitPoints, Fire = h.fire }; if (Bursts.Count >= 500) return kind; Bursts.Add(b);
+            Debug.Log(string.Format("[KerbachShips] {0} ({1}, known by {2}, {3:0} kg with {4:0} kg TNT) bursts in the {5} {6:0} m ahead: {7:0} hit points, fire {8:0.00}", b.Name, b.Kind, from, kilograms, tnt, b.Where, y, b.HitPoints, b.Fire)); return kind;
         }
         /// <summary>kg of TNT in the bomb's own .cfg, 0 if unknown. What kind it is must not depend on the blast BDArmory reports: a 500 kg bomb that burst with 1 kg was taken for armor-piercing.</summary>
         static float Charge(AvailablePart info)
@@ -306,7 +323,7 @@ namespace KerbachEngineering
         public void Torpedoed(float tnt) { body.Torpedoed(tnt); }
 
         /// <summary>Without a weapon, for the tests: a torpedo at this place of the side.</summary>
-        public void Torpedo(bool starboard, float y) { Struck("Torpedo", frame.TransformPoint(body.Side(starboard, y)), 300, 0, 0); Torpedoed(300); }
+        public void Torpedo(bool starboard, float y) { Vector3 at = frame.TransformPoint(body.Side(starboard, y)); Struck("Torpedo", at, 300, 0, 0); Torpedoed(300); ShipScars.Torpedo(this, at, 300); }
         public void Mend() { body.Mend(); struck = "none"; }
     }
 

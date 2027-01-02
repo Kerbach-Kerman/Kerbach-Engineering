@@ -9,6 +9,8 @@
 | ShipBody.cs | A design turned into what floats: hull, rooms, pumps, engines, hit points. No calls into the game |
 | Flooding.cs, Drive.cs, Fire.cs, Stow.cs, Lashing.cs, CraftList.cs | Water in the rooms, engines and propellers, bombs and fire, an aircraft written down, lashings, a saved craft's size and weight. No calls into the game |
 | ShipEffects.cs, Wake.cs | For the eye only: flames and smoke while she burns, smoke from a burnt-out wreck, foam along her sides and behind her. Wake.cs makes the foam's shape without calls into the game |
+| ShipScars.cs | The holes that bombs and torpedoes leave on the skin, drawn by ../marks |
+| Anchor.cs | Stops her and holds her on her place. No calls into the game |
 | ShipHits.cs | BDArmory's explosions and shells become holes, fire and lost hit points |
 | ShipHangar.cs, ShipParking.cs | Takes an aircraft below deck and brings it back; lashes down what stands on deck with its brakes on |
 | ../../ship_designer_parts.py | Writes the model, its pictures and the .cfg |
@@ -27,7 +29,7 @@ The part, its window and ShipPart.cs serve every kind. A saved design that begin
 Made so far: destroyers ([../destroyerdesign](../destroyerdesign/README.md)) and submarines ([../subdesign](../subdesign/README.md), [../subpart](../subpart/README.md)).
 
 ## Checks without KSP
-- `tests/run.sh REPO`: the eleven ready-made ships on a simulated sea. They lie as deep, are as steady and run as fast as the window says; one torpedo doesn't sink any; enough of them do. `CASES=wake` checks the foam's shape.
+- `tests/run.sh REPO`: the eleven ready-made ships on a simulated sea. They lie as deep, are as steady and run as fast as the window says; one torpedo doesn't sink any; enough of them do. `CASES="wake anchor"` checks the foam's shape and the anchor.
 - `tests/compile.sh REPO UNITY HARMONY_DLL`: compiles against Unity's real interface and hand-written stand-ins for KSP and BDArmory. The real build can still find more.
 
 ## Torpedoes on one side, amidships first, that each ship survives
@@ -48,6 +50,9 @@ Made so far: destroyers ([../destroyerdesign](../destroyerdesign/README.md)) and
 | Forrestal | 8 | 12 | 838 s |
 
 Flooding is tuned by three numbers in ShipBody.cs: `leak`, `through` and the pumps, which grow with the ship's weight. The rule in the window is simpler. It still promises too much for Midway and Forrestal.
+
+## Anchor and saving
+KSP refuses to save while a craft moves over the water, and a large ship takes minutes to run out. "Anchor: down" in her menu (also an action for a key) stops her at no more than .6 m/s2, 34 s and some 220 m from 16 m/s, then holds her on her place and calms her rolling. The engines rest meanwhile. "Saving the game" says whether she lies still. The anchor is saved too. Hit marks are not: a loaded ship has clean skin, but her damage inside is kept.
 
 ## Lines on deck, foam and fire
 - From a few hundred metres the white and dark stripes on a flight deck are thinner than a dot of the screen. Then only single dots hit them, and the deck sparkles. So stripes have surfaces of their own, `mark` and `wire`, whose color fades into the deck's between one dot and a quarter of a dot, and then they aren't drawn.

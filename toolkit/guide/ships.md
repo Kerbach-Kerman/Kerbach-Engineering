@@ -30,6 +30,7 @@ Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesign
 - A line of a kind that this version doesn't know stays as it is; a carrier stands in for her.
 - Weight, draft and steadiness of the drawn ship, the floating ship and the window are the same figures. A change to one is checked against the others.
 - Countries and styles are looks. They change no figure.
+- Put the anchor down before saving the game at sea; KSP refuses to save a moving craft.
 - Fire, smoke and foam are only for the eye (`shippart/ShipEffects.cs`, `Wake.cs`). They follow the ship's own fire and speed and change nothing.
 - Flooding runs at 60 times real speed in the KSP tests, or a sinking takes hours.
 

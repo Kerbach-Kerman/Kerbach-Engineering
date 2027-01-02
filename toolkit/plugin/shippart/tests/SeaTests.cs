@@ -54,6 +54,18 @@ public static partial class SeaTests
 
     static void Hit(ShipAfloat b, bool starboard, float y) { b.Struck("Torpedo", b.Side(starboard, y), 300, 0, 0, 0, true); }
 
+    // the anchor: from full speed, with a steady push from the side, and turning
+    static int Anchors()
+    {
+        foreach (float push in new[] { 0f, .02f }) foreach (float speed in new[] { 16f, 2, 0 })
+            {
+                Vector3 up = new Vector3(0, 0, -1), v = new Vector3(0, speed, 0), at = Vector3.zero, place = at, spin = new Vector3(.01f, 0, .03f); bool held = false; float still = -1, far = 0, most = 0; const float dt = .02f;
+                for (float t = 0; t < 180; t += dt) { if (!held && v.magnitude < Anchor.Slow) { held = true; place = at; } Vector3 a = Anchor.Hold(up, v, held ? at - place : Vector3.zero, held); most = Mathf.Max(most, a.magnitude); v += (a + new Vector3(push, 0, 0)) * dt; at += v * dt; spin += Anchor.Still(spin) * dt; if (held) far = Mathf.Max(far, (at - place).magnitude); if (v.magnitude >= .1f) still = -1; else if (still < 0) still = t; }
+                Check(still >= 0 && still < 60 && v.magnitude < .01f && far < 3 && most <= Anchor.Most + 1e-4f && spin.magnitude < 1e-3f, F("anchor from {0} m/s, pushed by {1} m/s2: still after {2:0} s and {3:0} m, then within {4:0.0} m of her place", speed, push, still, at.y, far));
+            }
+        return bad ? 1 : 0;
+    }
+
     // the foam: she runs straight, then turns; z points down, as in the hull
     static int Wakes(string only, string file)
     {
@@ -76,7 +88,7 @@ public static partial class SeaTests
     public static int Main(string[] a)
     {
         Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-        if (a[0] == "figures") return Figures(); if (a[0] == "wake") return Wakes(a.Length > 1 ? a[1] : null, a.Length > 2 ? a[2] : null);
+        if (a[0] == "figures") return Figures(); if (a[0] == "anchor") return Anchors(); if (a[0] == "wake") return Wakes(a.Length > 1 ? a[1] : null, a.Length > 2 ? a[2] : null);
         ShipBody b = Of(a[1]); string name = a[1].Length > 20 ? a[1].Substring(0, 20) : a[1]; Sea s;
         if (a[0] == "sail")
         {

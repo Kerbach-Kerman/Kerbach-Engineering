@@ -64,7 +64,7 @@ namespace KerbachEngineering.Marks
         }
 
         /// <summary>Cuts a square of the skin out round a point of the world. top: where the picture's upper edge points. uv: the picture's place on the sheet.</summary>
-        public Patch Cut(Matrix4x4 world, Matrix4x4 back, Vector3 at, Vector3 normal, Vector3 top, float size, Rect uv)
+        public Patch Cut(Matrix4x4 world, Matrix4x4 back, Vector3 at, Vector3 normal, Vector3 top, float size, Rect uv, float lift = Lift)
         {
             Vector3 right = Vector3.Cross(top, normal).normalized, up = Vector3.Cross(normal, right); float h = size / 2, deep = Mathf.Max(.03f, size * .35f), turn = Mirrored(ref world) ? -1 : 1; Patch o = new Patch();
             Near(ref back, at, Mathf.Sqrt(2 * h * h + deep * deep));
@@ -77,7 +77,7 @@ namespace KerbachEngineering.Marks
                 if (one.Count < 3) continue; int s = o.v.Count; if (o.t.Count > 3 * Most) return null;
                 foreach (Corner p in one)
                 {
-                    Vector3 w = p.n.normalized; o.v.Add(back.MultiplyPoint3x4(at + p.v + w * Lift)); o.up.Add(back.MultiplyVector(w)); o.n.Add(Turned(ref world, w).normalized);
+                    Vector3 w = p.n.normalized; o.v.Add(back.MultiplyPoint3x4(at + p.v + w * lift)); o.up.Add(back.MultiplyVector(w)); o.n.Add(Turned(ref world, w).normalized);
                     o.uv.Add(new Vector2(uv.x + uv.width * (p.a / size + .5f), uv.y + uv.height * (p.b / size + .5f)));
                 }
                 for (int k = 2; k < one.Count; k++) { o.t.Add(s); o.t.Add(s + k - 1); o.t.Add(s + k); }

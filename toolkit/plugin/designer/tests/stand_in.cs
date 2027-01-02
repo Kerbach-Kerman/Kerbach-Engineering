@@ -14,6 +14,7 @@ public struct Color32 { public byte r,g,b,a; public Color32(byte r,byte g,byte b
  public static Color32 Lerp(Color32 p,Color32 q,float t){return Color.Lerp(p,q,t);} }
 public struct Quaternion { public float x,y,z,w; public Quaternion(float a,float b,float c,float d){x=a;y=b;z=c;w=d;} public static Quaternion identity{get{return new Quaternion(0,0,0,1);}} public static Quaternion AngleAxis(float angle,Vector3 axis){axis=axis.normalized;float h=angle*Mathf.Deg2Rad/2,s=Mathf.Sin(h);return new Quaternion(axis.x*s,axis.y*s,axis.z*s,Mathf.Cos(h));}
  public static Vector3 operator*(Quaternion q,Vector3 v){var u=new Vector3(q.x,q.y,q.z);Vector3 t=Vector3.Cross(u,v)*2;return v+t*q.w+Vector3.Cross(u,t);} public static Quaternion operator*(Quaternion a,Quaternion b){return new Quaternion(a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z);} }
-public struct Matrix4x4 { public static Matrix4x4 identity{get{return new Matrix4x4();}} }
+public struct Matrix4x4 { public float m00,m01,m02,m03,m10,m11,m12,m13,m20,m21,m22,m23,m30,m31,m32,m33; public static Matrix4x4 identity{get{var m=new Matrix4x4();m.m00=m.m11=m.m22=m.m33=1;return m;}}
+ public Vector3 MultiplyVector(Vector3 v){return new Vector3(m00*v.x+m01*v.y+m02*v.z,m10*v.x+m11*v.y+m12*v.z,m20*v.x+m21*v.y+m22*v.z);} public Vector3 MultiplyPoint3x4(Vector3 v){return MultiplyVector(v)+new Vector3(m03,m13,m23);} }
 public struct Ray { Vector3 o,d; public Ray(Vector3 origin,Vector3 way){o=origin;d=way.normalized;} public Vector3 origin{get{return o;}} public Vector3 direction{get{return d;}} public Vector3 GetPoint(float t){return o+d*t;} }
 }
