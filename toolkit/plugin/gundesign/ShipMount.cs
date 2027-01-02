@@ -27,7 +27,7 @@ namespace KerbachEngineering.Design
 
         void TidyShip()
         {
-            era = Mathf.Clamp(era, 0, 4); cal = Mathf.Round(Mathf.Clamp(cal, SmallestNaval, LargestNaval)); bar = Mathf.Clamp(Mathf.Round(bar * 10) / 10, 30, 60); nx = Mathf.Clamp(nx, 1, 2); ny = 1; gx = Mathf.Round(Size * 1000) / 1000; gy = .2f;
+            era = Mathf.Clamp(era, 0, 4); cal = Mathf.Round(Mathf.Clamp(cal, SmallestNaval, LargestNaval)); bar = Mathf.Clamp(Mathf.Round(bar * 10) / 10, 30, 65); nx = Mathf.Clamp(nx, 1, 2); ny = 1; gx = Mathf.Round(Size * 1000) / 1000; gy = .2f;
             muz = "plain"; cool = "bare"; feed = "hand"; side = "both"; ring = 1; drum = 10; trace = trace <= 0 ? 0 : Mathf.Clamp(trace, 1, 10); drive = One(Drives, drive, "elec"); house = One(Houses, house, "shield"); tilt = Mathf.Clamp(Mathf.Round(tilt), 20, 85);
             var order = belt.Split(',').Where(r => r == "HE" || r == "AP").Take(10).ToArray(); belt = order.Length > 0 ? string.Join(",", order) : "HE";
         }

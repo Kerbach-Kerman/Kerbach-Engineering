@@ -14,7 +14,7 @@ Whole rounds: 102 mm 28.8 kg (given). Added up from shell and cartridge: 120 mm 
 
 ## What the designer makes of them
 
-- Between these calibers it interpolates. Speed follows the square root of the barrel's length: that turns the American 792 m/s at 38 calibers into 908 at 50 (real Japanese: 915).
+- Between these calibers it interpolates. Speed follows the square root of the barrel's length: that turns the American 792 m/s at 38 calibers into 908 at 50 (real Japanese: 915). The longest barrel offered is 65 calibers, as on the Japanese 100 mm Type 98; the rule gives it 974 m/s, real 1,000 to 1,030.
 - Weight, and shots a minute, follow the rules of the destroyer designer, so that a ship weighs the same with real mounts on her deck. Weight: within 15 % of all six mounts.
 - `guns.sh MANAGED - shiptest` compares the designer with this table: speed within 3 %, weight within 15 %, the rest inside the real range or close to it.
 - Guesses: filling of 102 mm (1.6 kg) and 120 mm (2.3 kg) shells, which the source doesn't give; hit points; spread (.2°, 8 of 10 shots within 22 m at 5 km, tighter than real ones so that a fight ends); price.
