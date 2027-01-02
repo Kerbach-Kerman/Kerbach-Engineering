@@ -76,7 +76,9 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | 🧪 | Guided bombs, early anti-aircraft missiles and radars | Hit their targets in automatic tests, from a few distances only |
 | 🧪 | Hit marks and the new camouflage | Seen working in test runs, not yet in long battles |
 | 🧪 | Torpedoes | Built; a full run under water has not been tested |
-| 📋 | Ships, submarines, artillery, wheeled vehicles and bases | Planned, not started |
+| 🧪 | Carriers, destroyers and submarines | In testing, not yet in the download. They sail, burn and sink; their guns don't fire yet |
+| 🧪 | Bases | A trial passed: buildings, a runway and launch sites. No building window yet |
+| 📋 | Cruisers, battleships, artillery and wheeled vehicles | Planned, not started |
 
 ## The plan
 
@@ -101,7 +103,7 @@ The parts are also made to fit **Kerbals of Iron**, a strategy mod in early deve
 
 <!-- parts-list: written by toolkit/parts_list.py -->
 
-**284 parts** so far. Click a heading to open its list.
+**289 parts** so far. Click a heading to open its list.
 
 <details>
 <summary><b>Engine designer</b> (15)</summary>
@@ -127,33 +129,38 @@ The parts are also made to fit **Kerbals of Iron**, a strategy mod in early deve
 </details>
 
 <details>
-<summary><b>Gun designer</b> (25)</summary>
+<summary><b>Gun designer</b> (30)</summary>
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
 | Designed Gun (WWI) |  | WWI | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
 | Designed Gun Mount (WWI) |  | WWI | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
 | Designed Gun with Loader (WWI) |  | WWI | A gun of your own design above 57 mm, with a kerbal inside the aircraft who loads it. |
+| Designed Ship Gun (WWI) |  | WWI | One or two long guns of 100 to 150 mm on a mount for a ship's deck, of your own design. |
 | Designed Turret (WWI) |  | WWI | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
 | Designed Turret for Two (WWI) |  | WWI | A turret of your own design for guns above 57 mm, with a gunner and a second kerbal who loads. |
 | Designed Gun (Interwar) |  | Interwar | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
 | Designed Gun Mount (Interwar) |  | Interwar | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
 | Designed Gun with Loader (Interwar) |  | Interwar | A gun of your own design above 57 mm, with a kerbal inside the aircraft who loads it. |
+| Designed Ship Gun (Interwar) |  | Interwar | One or two long guns of 100 to 150 mm on a mount for a ship's deck, of your own design. |
 | Designed Turret (Interwar) |  | Interwar | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
 | Designed Turret for Two (Interwar) |  | Interwar | A turret of your own design for guns above 57 mm, with a gunner and a second kerbal who loads. |
 | Designed Gun (Early WWII) |  | WWII, to 1942 | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
 | Designed Gun Mount (Early WWII) |  | WWII, to 1942 | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
 | Designed Gun with Loader (Early WWII) |  | WWII, to 1942 | A gun of your own design above 57 mm, with a kerbal inside the aircraft who loads it. |
+| Designed Ship Gun (Early WWII) |  | WWII, to 1942 | One or two long guns of 100 to 150 mm on a mount for a ship's deck, of your own design. |
 | Designed Turret (Early WWII) |  | WWII, to 1942 | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
 | Designed Turret for Two (Early WWII) |  | WWII, to 1942 | A turret of your own design for guns above 57 mm, with a gunner and a second kerbal who loads. |
 | Designed Gun (Late WWII) |  | WWII, from 1943 | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
 | Designed Gun Mount (Late WWII) |  | WWII, from 1943 | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
 | Designed Gun with Loader (Late WWII) |  | WWII, from 1943 | A gun of your own design above 57 mm, with a kerbal inside the aircraft who loads it. |
+| Designed Ship Gun (Late WWII) |  | WWII, from 1943 | One or two long guns of 100 to 150 mm on a mount for a ship's deck, of your own design. |
 | Designed Turret (Late WWII) |  | WWII, from 1943 | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
 | Designed Turret for Two (Late WWII) |  | WWII, from 1943 | A turret of your own design for guns above 57 mm, with a gunner and a second kerbal who loads. |
 | Designed Gun (Postwar) |  | Postwar | A gun of your own design, or several side by side in one part, from 7.5 to 120 mm. |
 | Designed Gun Mount (Postwar) |  | Postwar | Guns of your own design on a mount without a seat: a ball mount, an empty ring, or a turret under remote control. |
 | Designed Gun with Loader (Postwar) |  | Postwar | A gun of your own design above 57 mm, with a kerbal inside the aircraft who loads it. |
+| Designed Ship Gun (Postwar) |  | Postwar | One or two long guns of 100 to 150 mm on a mount for a ship's deck, of your own design. |
 | Designed Turret (Postwar) |  | Postwar | A powered turret of your own design with a kerbal in it: a dome or a ball that fits itself round the guns you choose, or an open ring aimed by hand. |
 | Designed Turret for Two (Postwar) |  | Postwar | A turret of your own design for guns above 57 mm, with a gunner and a second kerbal who loads. |
 
@@ -175,7 +182,7 @@ The parts are also made to fit **Kerbals of Iron**, a strategy mod in early deve
 
 | Part | Country | Era | About |
 | --- | --- | --- | --- |
-| Designed Ship |  | WWI | An aircraft carrier of your own design, in one part. |
+| Designed Ship |  | WWI | A warship of your own design, in one part: aircraft carrier, destroyer or submarine. |
 
 </details>
 

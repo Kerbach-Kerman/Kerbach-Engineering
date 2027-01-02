@@ -1,6 +1,6 @@
 """The parts behind the gun designer (plugin/gunpart), the ammunition for calibers that no finished gun has, and the ammo box that fills itself.
 
-python gun_designer_parts.py GameData/KerbachEngineering [--cfg]    writes Parts/gun_design.mu, turret_design.mu, turret_iva_designed.mu (not with --cfg; needs Blender's bpy), Parts/designed_guns.cfg, Spaces/turret_iva_designed.cfg, Ammo/designed_ammo.cfg
+python gun_designer_parts.py GameData/KerbachEngineering [--cfg or --ship]    writes Parts/gun_design.mu, turret_design.mu, turret_iva_designed.mu (not with --cfg; needs Blender's bpy), ship_gun.mu (alone with --ship; needs no Blender), Parts/designed_guns.cfg, Spaces/turret_iva_designed.cfg, Ammo/designed_ammo.cfg
 gun_design.mu is only a frame: one mesh and one collision box for the plugin to fill, and the group "Barrel" (where a shot, its flash and its smoke start), which the plugin copies for each barrel.
 turret_design.mu is the frame for every mount that aims, with the names BDArmory, the paints and the fairing look for; turret_iva_designed.mu is the view from inside, whose meshes the plugin copies from the part.
 Five parts for each era: fixed guns, a turret with a gunner, a mount or turret without one, and for guns that a second kerbal loads, fixed guns and a turret with a seat more (KSP reads a part's crew from its .cfg, so the plugin can't change it). One part for each era, because a part has one set of tags and one name for a strategy mod to unlock. The parts list shows one of them. Option parts do nothing: the window greys an option out while its part can't be had."""
@@ -10,8 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 ERAS = dict(ww1=('WWI', 'cal:7.7 bar:79 muz:plain cool:water belt:Ball,Ball,INC'), interwar=('Interwar', 'cal:7.7 bar:79 muz:plain cool:jacket belt:AP,INC'), ww2early=('Early WWII', 'cal:12.7 bar:72 muz:cone cool:jacket belt:AP,API,INC'),
     ww2late=('Late WWII', 'cal:12.7 bar:72 muz:cone cool:jacket belt:AP,API,INC'), postwar=('Postwar', 'cal:20 bar:80 muz:plain cool:bare belt:HE,API'))
 OPTIONS = [('gunFlashCone', 'Flash Cone'), ('gunBrake', 'Muzzle Brake'), ('gunHeavyBarrel', 'Heavy Barrel'), ('gunRoundsAP', 'Armor-Piercing Rounds'), ('gunRoundsAPI', 'Armor-Piercing Incendiary Rounds'), ('gunRoundsMine', 'Mine Shells'),
-    ('gunDome', 'Dome Turret'), ('gunBall', 'Ball Turret'), ('gunElectric', 'Electric Turret Drive'), ('gunHydraulic', 'Hydraulic Turret Drive'), ('gunRemote', 'Remote Turret Control'), ('gunAutoloader', 'Autoloader')]
-TECH = dict(gunElectric='electrics', gunRemote='unmannedTech', gunAutoloader='electrics')      # KSP's own tree; the others come with the guns
+    ('gunDome', 'Dome Turret'), ('gunBall', 'Ball Turret'), ('gunElectric', 'Electric Turret Drive'), ('gunHydraulic', 'Hydraulic Turret Drive'), ('gunRemote', 'Remote Turret Control'), ('gunAutoloader', 'Autoloader'), ('gunShipMount', 'Ship Mount'), ('gunShipLarge', 'Ship Guns above 120 mm')]
+TECH = dict(gunElectric='electrics', gunRemote='unmannedTech', gunAutoloader='electrics', gunShipMount='precisionEngineering', gunShipLarge='advancedMotors')      # KSP's own tree; the others come with the guns
 # mm: kg of a whole round, as in plugin/gundesign/GunDesign.cs (tests/GunWindowPreview.cs compares the names)
 REAL = {7.7: .024, 11: .07, 12.7: .117, 13.2: .125, 15: .165, 20: .21, 23: .33, 30: .48, 37: .9, 40: 1.8, 50: 4.1, 57: 5.56, 75: 11.9, 102: 24, 120: 38}; SHARED = {7.7, 12.7, 13.2, 20, 23, 30, 37, 40, 50, 57, 75, 102, 120}
 
@@ -229,6 +229,52 @@ def gun(era, k):
 '''
 
 
+SHIP_SKINS = dict(house=(12, .2), steel=(12, .15), dark=(24, .05))      # metres that kerbach_ship_plate.png shows on it, shine: as on the ships (ship_designer_parts.py)
+
+
+def ship_frame(out):
+    """The frame of a ship's mount, for the plugin to fill (gunpart/DesignedMount.cs). y up from the deck, z along the guns. Written without Blender; flash and smoke come from turret_design.mu."""
+    import yj93_mufile as mu
+    old = mu.read(f'{out}/turret_design.mu'); nodes = [n for n, _ in mu.walk(old['root'])]; barrel = next(n for n in nodes if n['name'] == 'Barrel'); eject = next(n for n in nodes if n['name'] == 'shellEject')
+    v = [(0, .05, 0), (.05, -.05, -.05), (-.05, -.05, -.05), (0, -.05, .05)]; f = [(0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)]; lump = dict(verts=v, normals=[tuple(c/math.sqrt(sum(x*x for x in p)) for c in p) for p in v], uv=[(.5, .5)]*4, tangents=[(1, 0, 0, 1)]*4, tris=f)
+    def node(name, *children, **more): return dict(name=name, children=list(children), **more)
+    def skin(name, kind): return node(name, mesh=lump, materials=[list(SHIP_SKINS).index(kind)])
+    # the two emitters keep their bytes but for the last four, the number of their material
+    mine = [dict(name='kerbach_ship_gun_'+s, shader='KSP/Specular', props=[('_Color', 0, (.455, .493, .523, 1) if s == 'house' else (.379, .407, .428, 1) if s == 'steel' else (.118, .125, .133, 1)), ('_SpecColor', 0, (shine, shine, shine, 1)), ('_Shininess', 3, .3), ('_MainTex', 4, (0, 1/size))]) for s, (size, shine) in SHIP_SKINS.items()]; textures = [('kerbach_ship_plate', 0)]
+    for n in (c for c in barrel['children'] if 'particles' in c):
+        m = old['materials'][int.from_bytes(n['particles'][-4:], 'little')]; assert 'Particles' in m['shader']
+        if m['name'] not in [q['name'] for q in mine]:
+            props = [(key, t, (len(textures), v[1][0]) if t == 4 else v) for key, (t, v) in m['props'].items()]; textures.append(old['textures'][m['props']['_MainTex'][1][0]]); mine.append(dict(name=m['name'], shader=m['shader'], props=props))
+        n['particles'] = n['particles'][:-4]+[q['name'] for q in mine].index(m['name']).to_bytes(4, 'little')
+    root = node('ship_gun', node('turretBase', skin('ShipStand', 'steel'), node('yawTransform', skin('ShipHouse', 'house'), skin('ShipSteel', 'steel'), skin('ShipDark', 'dark'), node('HouseHull', collider=lump),
+        node('pitchTransform', skin('ShipCradle', 'steel'), node('GunSlide', skin('ShipGuns', 'steel'), skin('ShipBores', 'dark')), node('GunHull', collider=lump), barrel, eject, pos=(0, 1.55, 0)))))
+    mu.write(f'{out}/ship_gun.mu', 'ship_gun', root, mine, textures); back = mu.read(f'{out}/ship_gun.mu'); assert not back['leftover'] and [n['name'] for n, _ in mu.walk(back['root'])] == [n['name'] for n, _ in mu.walk(root)]; print('ship_gun.mu:', [m['name'] for m in back['materials']])
+
+
+SHIP_STARTS = dict(ww1='cal:102 bar:50 mount:ship house:bare drive:hand tilt:20', interwar='cal:120 bar:45 mount:ship house:shield drive:hand tilt:40', ww2early='cal:120 bar:45 nx:2 mount:ship house:shield drive:elec tilt:40', ww2late='cal:127 bar:38 mount:ship house:box drive:hyd tilt:85', postwar='cal:127 bar:38 nx:2 mount:ship house:box drive:hyd tilt:85')
+
+
+def ship(era, k):
+    """A ship's mount: the turret's part on another frame, without a seat, without a fairing, and no water of its own: the ship floats for it."""
+    one = gun(era, k); tur = turret(era, k, 'remote'); swing = tur[tur.index('\tMODULE\n\t{\n\t\tname = ModuleTurret\n'):tur.index('\tMODULE\n\t{\n\t\tname = ModuleWeapon\n')]
+    for a, b in ((f'name = kerbachDesign_gun_{era}\n', f'name = kerbachShipGun_{era}\n'), ('Parts/gun_design\n', 'Parts/ship_gun\n'), (f'Designed Gun ({ERAS[era][0]})', f'Designed Ship Gun ({ERAS[era][0]})'), ('bdacategory = Guns', 'bdacategory = Gun turrets'), ('TechRequired = precisionEngineering\n\tentryCost = 350\n\tcost = 200\n', 'TechRequired = precisionEngineering\n\tentryCost = 2500\n\tcost = 3300\n'),
+            (f'\t\tdesign = {ERAS[era][1]}\n', f'\t\tdesign = belt:HE {SHIP_STARTS[era]}\n\t\tkind = 5\n'), ('\tmass = 0.03\n', '\tmass = 18\n\tbuoyancy = 0\n\tbreakingForce = 1E+07\n\tbreakingTorque = 1E+07\n'), ('maxTargetingRange = 4500', 'maxTargetingRange = 16000'), ('maxEffectiveDistance = 2800', 'maxEffectiveDistance = 9000'), ('autoProxyTrackRange = 1200', 'autoProxyTrackRange = 3000'),
+            ('\tMODULE\n\t{\n\t\tname = ModuleWeapon\n', swing+'\tMODULE\n\t{\n\t\tname = ModuleWeapon\n')): assert one.count(a) == 1, a; one = one.replace(a, b)
+    one = re.sub(r'(?m)^\tdescription = .*', '\tdescription = One or two long guns of 100 to 150 mm on a mount for a ship\'s deck, of your own design. The ship designer puts them on deck and aims them clear of her own bridge. Standing on anything else, it takes its shells from a self-filling ammo box. Warranty void if the ship is smaller than the gun.', one)
+    return re.sub(r'(?m)^\ttags = .*', '\ttags = gun turret ship naval navy deck mount destroyer designer custom caliber weapon cannon artillery kerbach', one)
+
+
+# ships' ammunition has names of its own: a 120 mm round for a ship's gun weighs less than the tank's of that caliber. mm: kg of a whole round, as Naval in GunDesign (ShipMount.cs)
+NAVAL = {102: 28.8, 120: 36.5, 127: 37.7, 150: 68.8}
+
+
+def ship_ammo(mm):
+    known = sorted(NAVAL); j = 1
+    while j < len(known)-1 and known[j] < mm: j += 1
+    a, b = known[j-1], known[j]; kg = NAVAL[a]*(NAVAL[b]/NAVAL[a])**(math.log(mm/a)/math.log(b/a)); one = ammo(mm)
+    return re.sub(r'density = .*', f'density = {kg/1000:.6f}', one.replace(f'Kerbach{mm*10}Ammo', f'KerbachShip{mm}Ammo').replace(f'title = {mm:g} mm Ammo', f'title = {mm:g} mm Ship Shells'))
+
+
 def option(name, title):
     return f'''PART:NEEDS[BDArmory]
 {{
@@ -298,11 +344,13 @@ def box(root):
 
 if __name__ == '__main__':
     from strategy_tags import tagged; root = sys.argv[1]
+    if '--ship' in sys.argv: ship_frame(root+'/Parts'); sys.exit()
     if '--frame' in sys.argv: dict(gun=frame, turret=turret_frame, interior=interior_frame)[sys.argv[-1]](root+'/Parts'); sys.exit()
     if '--cfg' not in sys.argv:
         import subprocess; [subprocess.run([sys.executable, __file__, root, '--frame', f], check=True) for f in ('gun', 'turret', 'interior')]        # the .mu add-on can only be started once per run
+    ship_frame(root+'/Parts')
     open(root+'/Spaces/turret_iva_designed.cfg', 'w').write(INTERIOR+INTERIOR[INTERIOR.index('INTERNAL'):].replace('kerbachTurret_designed', 'kerbachTurret_designed2').replace(SEAT, SEAT+SEAT.replace('= Seat', '= Seat2'))+LOADER)
     note = '// Written by toolkit/gun_designer_parts.py. Needs BDArmory Plus and Module Manager; skipped without them.\n'
-    open(root+'/Parts/designed_guns.cfg', 'w').write(tagged(note+''.join(gun(e, k) for k, e in enumerate(ERAS))+''.join(loaded(e, k) for k, e in enumerate(ERAS))+''.join(turret(e, k, q) for q in TURRETS for k, e in enumerate(ERAS))+''.join(option(*o) for o in OPTIONS)))
-    open(root+'/Ammo/designed_ammo.cfg', 'w').write(tagged(note+box(root)+''.join(map(ammo, calibers()))))
+    open(root+'/Parts/designed_guns.cfg', 'w').write(tagged(note+''.join(gun(e, k) for k, e in enumerate(ERAS))+''.join(loaded(e, k) for k, e in enumerate(ERAS))+''.join(turret(e, k, q) for q in TURRETS for k, e in enumerate(ERAS))+''.join(ship(e, k) for k, e in enumerate(ERAS))+''.join(option(*o) for o in OPTIONS)))
+    open(root+'/Ammo/designed_ammo.cfg', 'w').write(tagged(note+box(root)+''.join(map(ammo, calibers()))+''.join(map(ship_ammo, range(100, 151)))))
     print(len(ERAS), 'guns,', len(OPTIONS), 'options,', len(calibers()), 'calibers with ammunition of their own')

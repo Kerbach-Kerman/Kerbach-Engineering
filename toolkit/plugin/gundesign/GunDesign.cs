@@ -24,7 +24,7 @@ namespace KerbachEngineering.Design
             // BK 7,5 and the Ansaldo of the Piaggio P.108A, as our finished ones; 120 mm never flew: a guess that follows on from them
             new[] { 75, 41, 790, 6.8f, .68f, 30, 1000, 11.9f }, new[] { 102, 35, 700, 13.75f, 1.1f, 15, 1500, 24 }, new[] { 120, 35, 690, 22, 1.9f, 10, 2250, 38 } };
         public static readonly string[] Eras = { "WWI", "Interwar", "Early WWII", "Late WWII", "Postwar" }, Muzzles = { "plain", "cone", "brake", "boost" }, Coolings = { "bare", "jacket", "fins", "heavy", "water" },
-            Rounds = { "Ball", "AP", "API", "INC", "HE", "MINE" }, Feeds = { "belt", "drum", "hand", "auto" }, Mounts = { "fixed", "ring", "sock", "dome", "ball" }, Drives = { "hand", "elec", "hyd" }, Sides = { "both", "left", "right" };
+            Rounds = { "Ball", "AP", "API", "INC", "HE", "MINE" }, Feeds = { "belt", "drum", "hand", "auto" }, Mounts = { "fixed", "ring", "sock", "dome", "ball", "ship" }, Drives = { "hand", "elec", "hyd" }, Sides = { "both", "left", "right" };
         static readonly float[] Good = { 8, 10, 13.2f, 23, 45 };                                 // an era's guns are at their best up to this caliber
         // heat it holds, heat it loses a second, extra weight (water: see Extra), extra cost, spread
         static readonly float[][] Cool = { new[] { .6f, 360, 0, 1, 1 }, new[] { 1, 300, .08f, 1.1f, 1 }, new[] { 1.1f, 380, .25f, 1.3f, 1 }, new[] { 2.2f, 200, .35f, 1.4f, .85f }, new[] { 2.6f, 520, .8f, 1.8f, 1 } };
@@ -41,7 +41,7 @@ namespace KerbachEngineering.Design
         public override string ToString()
         {
             return "era:" + era + " cal:" + N(cal) + " bar:" + N(bar) + " muz:" + muz + " cool:" + cool + " feed:" + feed + " belt:" + belt + " drum:" + drum + " trace:" + trace + " nx:" + nx + " ny:" + ny + " gx:" + N(gx) + " gy:" + N(gy)
-                + " mount:" + mount + " ring:" + N(ring) + " drive:" + drive + " crew:" + (inside ? "in" : "out") + " tilt:" + N(tilt) + " side:" + side;
+                + " mount:" + mount + " ring:" + N(ring) + " drive:" + drive + " crew:" + (inside ? "in" : "out") + " tilt:" + N(tilt) + " side:" + side + (Ship ? " house:" + house : "");
         }
 
         /// <summary>Reads a design; what is missing or can't be read keeps its usual value.</summary>
@@ -54,7 +54,7 @@ namespace KerbachEngineering.Design
                 string k = word.Substring(0, at), v = word.Substring(at + 1); float f; bool number = float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out f) && !float.IsNaN(f) && !float.IsInfinity(f);
                 switch (k)
                 {
-                    case "muz": d.muz = v; break; case "cool": d.cool = v; break; case "feed": d.feed = v; break; case "belt": d.belt = v; break; case "mount": d.mount = v; break; case "drive": d.drive = v; break; case "crew": d.inside = v != "out"; break; case "side": d.side = v; break;
+                    case "muz": d.muz = v; break; case "cool": d.cool = v; break; case "feed": d.feed = v; break; case "belt": d.belt = v; break; case "mount": d.mount = v; break; case "drive": d.drive = v; break; case "crew": d.inside = v != "out"; break; case "side": d.side = v; break; case "house": d.house = v; break;
                     default:
                         if (!number) break;
                         switch (k) { case "era": d.era = (int)f; break; case "cal": d.cal = f; break; case "bar": d.bar = f; break; case "drum": d.drum = (int)f; break; case "trace": d.trace = (int)f; break; case "nx": d.nx = (int)f; break; case "ny": d.ny = (int)f; break;
@@ -72,6 +72,7 @@ namespace KerbachEngineering.Design
         /// <summary>Keeps the choices possible: guns never overlap, a turret's ring is never too small for them.</summary>
         public void Tidy()
         {
+            if (Ship) { TidyShip(); return; }
             era = Mathf.Clamp(era, 0, 4); cal = Snap(Mathf.Clamp(cal, 7.5f, LargestCaliber)); if (!Real.Any(r => r[0] == cal)) cal = Snap(cal > 60 ? Mathf.Round(cal) : Mathf.Round(cal * 2) / 2);
             // written with three decimals, so kept with three
             Func<float, float> three = f => Mathf.Round(f * 1000) / 1000; bar = three(bar); gx = three(gx); gy = three(gy); ring = three(ring); tilt = Mathf.Round(tilt);
@@ -90,8 +91,8 @@ namespace KerbachEngineering.Design
         // ---- sizes
         float Between(int i)
         {
-            int j = 1; while (j < Real.Length - 1 && Real[j][0] < cal) j++;
-            float[] a = Real[j - 1], b = Real[j]; float t = Mathf.Log(Mathf.Max(cal, 7) / a[0]) / Mathf.Log(b[0] / a[0]);
+            float[][] real = Table; int j = 1; while (j < real.Length - 1 && real[j][0] < cal) j++;
+            float[] a = real[j - 1], b = real[j]; float t = Mathf.Log(Mathf.Max(cal, 7) / a[0]) / Mathf.Log(b[0] / a[0]);
             return a[i] * Mathf.Pow(b[i] / a[i], t);
         }
         public GunBody Body { get { return GunBody.For(cal); } }
@@ -140,7 +141,7 @@ namespace KerbachEngineering.Design
         /// <summary>A kerbal turns with the guns. Remote turrets, ball mounts and an empty ring have none.</summary>
         public bool Crewed { get { return Ringed && inside; } }
         /// <summary>A second kerbal hands in the rounds: beside a fixed gun he is inside the aircraft, in a turret he sits across the guns from the gunner, or behind him when that one sits between them.</summary>
-        public bool Loader { get { return OneByOne && feed == "hand" && (!Turns || Closed && inside); } }
+        public bool Loader { get { return !Ship && OneByOne && feed == "hand" && (!Turns || Closed && inside); } }
         public const float Person = .44f;
         /// <summary>The gunner sits between the guns.</summary>
         public bool Astride { get { return Parted(mount); } }
@@ -165,16 +166,19 @@ namespace KerbachEngineering.Design
         {
             var d = (GunDesign)MemberwiseClone(); change(d); d.cal = Snap(d.cal); d.gx = Mathf.Max(d.gx, d.Gap); d.gy = Mathf.Max(d.gy, d.Rise); return d;
         }
+        // a ship gun as what it would become on another mount
+        GunDesign Ashore(string on) { return Parse(this + " mount:" + on); }
         static bool Handheld(string on) { return on == "ring" || on == "sock"; }
         static float Largest(string on) { return on == "sock" ? LargestBall : LargestRing; }
         bool Heavy(string on) { return Handheld(on) && GunWeight * Guns > ByHand; }
-        bool Fits(string on) { return !Heavy(on) && Need(on) <= Largest(on) + 1e-4f; }
+        bool Fits(string on) { return OnShip(on) || Ship ? OnShip(on) || Ashore(on).Fits(on) : !Heavy(on) && Need(on) <= Largest(on) + 1e-4f; }
         /// <summary>For the button of a mount that these guns can't go on, or null.</summary>
-        public string Stuck(string on) { return Fits(on) ? null : Heavy(on) ? "too heavy, why?" : "too big, why?"; }
+        public string Stuck(string on) { return Ship && !OnShip(on) ? Ashore(on).Stuck(on) : Fits(on) ? null : Heavy(on) ? "too heavy, why?" : "too big, why?"; }
 
         /// <summary>By how much the guns fail on that mount, and each single change that would let them pass (User, 2026-12-30), or null.</summary>
         public string Why(string on)
         {
+            if (Ship && !OnShip(on)) return Ashore(on).Why(on);
             if (Fits(on)) return null;
             string text = ""; Func<float, string> cm = f => Mathf.RoundToInt(f * 100) + " cm"; float kg = GunWeight * Guns, need = Need(on), most = Largest(on);
             if (Heavy(on)) text += "The guns weigh " + Mathf.RoundToInt(kg) + " kg, a gunner can swing " + ByHand + " kg: " + Mathf.CeilToInt(kg - ByHand) + " kg too heavy. ";
@@ -192,7 +196,7 @@ namespace KerbachEngineering.Design
 
         // ---- figures
         // how far the caliber is beyond what its time did well. The real big guns in the table are late WWII ones, so only earlier technology does worse than they did
-        float Large { get { return Mathf.Max(0, Mathf.Log(cal / Good[era])) - Mathf.Max(0, Mathf.Log(cal / Mathf.Max(Good[era], Good[3]))); } }
+        float Large { get { return Ship ? 0 : Mathf.Max(0, Mathf.Log(cal / Good[era])) - Mathf.Max(0, Mathf.Log(cal / Mathf.Max(Good[era], Good[3]))); } }
         float[] C { get { return Cool[Array.IndexOf(Coolings, cool)]; } }
         float[] Z { get { return Muzzle[Array.IndexOf(Muzzles, muz)]; } }
         float Longer { get { return bar / Between(1); } }
@@ -212,18 +216,19 @@ namespace KerbachEngineering.Design
             float kg = Closed ? .1f * (guns + mounting) : (Turns ? guns : share * GunWeight * Guns) - mounting;
             return Mathf.Max(0, kg * (muz == "brake" ? .78f : 1));
         }
-        public float Speed { get { return Between(2) * Mathf.Exp(-.4f * Large) * Mathf.Pow(Longer, .22f); } }
+        public float Speed { get { return Ship ? NavalSpeed : Between(2) * Mathf.Exp(-.4f * Large) * Mathf.Pow(Longer, .22f); } }
         /// <summary>BDArmory's maxDeviation, degrees.</summary>
-        public float Deviation { get { return .18f * Mathf.Pow(Longer, -.5f) * Z[0] * C[4] * (cal > 28 ? 1.3f : 1); } }
+        public float Deviation { get { return Ship ? .2f : .18f * Mathf.Pow(Longer, -.5f) * Z[0] * C[4] * (cal > 28 ? 1.3f : 1); } }
 
         // compared with the finished 45 to 75 mm cannons
         static float Price(float kg) { return kg < 100 ? 5 * kg : 500 * Mathf.Pow(kg / 100, .53f); }
 
         /// <summary>Rounds a minute of all barrels. The 75 mm of the table had an autoloader, the 102 mm was loaded by hand.</summary>
-        public float Rate { get { return Between(5) * Mathf.Exp(-.6f * Large) * Z[2] * Guns * (feed == "auto" ? Mathf.Lerp(1, 1.5f, (cal - 75) / 27) : feed == "hand" ? Mathf.Lerp(.6f, 1, (cal - 75) / 27) : 1); } }
+        public float Rate { get { return Ship ? NavalRate * Guns : Between(5) * Mathf.Exp(-.6f * Large) * Z[2] * Guns * (feed == "auto" ? Mathf.Lerp(1, 1.5f, (cal - 75) / 27) : feed == "hand" ? Mathf.Lerp(.6f, 1, (cal - 75) / 27) : 1); } }
 
         public GunFigures Figures()
         {
+            if (Ship) return NavalFigures();
             var f = new GunFigures { rate = Rate };
             Times(f);
             f.spread = Mathf.Tan(Deviation * Mathf.Deg2Rad) * 1.285f * 300;

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Submarine and destroyer designer</title>
+<meta name="claude:search" content="The ship designer window of a game mod, clickable in the browser, with submarines and destroyers, and carriers too. A visitor picks a real ship, changes its hull, engines and weapons, sees the drawing and figures follow, and tests damage such as depth charges. Green instrument panel with black dials and yellow buttons. Also called warship builder or boat designer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Race;src:url(data:font/ttf;base64,@RACE@)}
+body{margin:0;background:#11130f;color:#f2f2ea;color-scheme:dark;font:16px/1.5 Bahnschrift,"Barlow","Segoe UI","Helvetica Neue","DejaVu Sans",sans-serif}
+main{max-width:890px;margin:0 auto;padding:16px 12px 40px}p{margin:0 0 12px;color:#c3cbbb;max-width:70ch}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+nav button{font:inherit;color:inherit;min-height:44px;padding:6px 18px;background:#2b302a;border:1px solid #65725f;border-radius:4px;cursor:pointer}
+nav button:hover{background:#3b4239}nav button[aria-pressed=true]{background:#f2c230;border-color:#f2c230;color:#1c1f1b}
+button:focus-visible{outline:2px solid #f2c230;outline-offset:2px}
+.win{position:relative}canvas{display:block;user-select:none;-webkit-user-select:none}
+.win input{position:absolute;box-sizing:border-box;background:#191b18;color:#f2f2ea;border:1px solid #65725f;border-radius:2px;font-family:inherit;outline:none}.win input:focus{border-color:#f2c230}
+</style></head><body><main>
+<p>The same window code that is meant for the game, running in the browser. Click a tab or a piece of the ship, drag the sliders, or test damage in the last tab. None of this has run in KSP yet, and guns and torpedoes are shapes and weight only.</p>
+<nav><button id="sub">Submarine</button><button id="dd">Destroyer</button><button id="cv">Aircraft carrier</button></nav>
+<div class="win" id="win"><canvas id="c" aria-label="Ship designer window"></canvas></div>
+</main>
+<script>@H5@</script>
+<script>@SHIPS@</script>
+<script>{
+const cv=document.getElementById('c'),g=cv.getContext('2d'),win=document.getElementById('win'),D=Designer,KEY='ke-ship-designer';
+const FONT='Bahnschrift,"Barlow","Segoe UI","Helvetica Neue","DejaVu Sans Condensed","DejaVu Sans",sans-serif',now=()=>performance.now()/1000;
+let ops=[],k=1,mouse={x:-1,y:-1},down=false,asked=0;const boxes={};
+let kept={};try{kept=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+// a real text box lies over each field of the window; text: what the window has, which wins if it isn't what it got from here
+D.Typing((at,text)=>{let b=boxes[at];if(!b){const e=document.createElement('input');e.autocomplete='off';e.hidden=true;e.setAttribute('aria-label','Text');e.addEventListener('input',soon);win.append(e);b=boxes[at]={e,given:''}}if(b.e.hidden||text!==b.given){b.given=text;b.e.value=text}else b.given=b.e.value;return b.given});
+for(const[n,d]of kept.presets||[])D.Preset(n,d);
+try{D.Start(kept.design||'')}catch(e){D.Start('')}
+function keep(){try{localStorage.setItem(KEY,JSON.stringify({design:D.Design(),presets:D.Presets()}))}catch(e){}}
+
+// H5 wraps numbers and yes/no values that C# keeps as plain objects
+function raw(v){return v&&v.$boxed?v.v:Array.isArray(v)&&typeof v[0]!=='number'?v.map(raw):v}
+// text with the game's <b>, <color=#...> and <size=...>
+function runs(text,color,size){const out=[],b=[0],c=[color],s=[size];for(const part of text.split(/(<\/?(?:b|color|size)(?:=[^>]*)?>)/)){let m;if(part==='<b>')b.push(1);else if(part==='</b>')b.pop();else if(m=/^<color=(.*)>$/.exec(part))c.push(m[1]);else if(part==='</color>')c.pop();else if(m=/^<size=(.*)>$/.exec(part))s.push(+m[1]);else if(part==='</size>')s.pop();else if(part)out.push({t:part,f:(b.at(-1)?'600 ':'')+s.at(-1)+'px '+FONT,c:c.at(-1)})}return out}
+function write(text,x,y,w,color,centre){const all=runs(text,color,13);let wide=0;for(const r of all){g.font=r.f;r.w=g.measureText(r.t).width;wide+=r.w}const f=Math.min(1,w/Math.max(1,wide));g.save();g.translate(centre?x-wide*f/2:x,y);g.scale(f,1);g.textBaseline='middle';let at=0;for(const r of all){g.font=r.f;g.fillStyle=r.c;g.fillText(r.t,at,0);at+=r.w}g.restore()}
+function plate(x,y,w,h,r,fill,rim,t){g.beginPath();g.roundRect(x+t/2,y+t/2,Math.max(0,w-t),Math.max(0,h-t),r);g.fillStyle=fill;g.fill();g.lineWidth=t;g.strokeStyle=rim;g.stroke()}
+function sketch(list,x,y){g.save();g.translate(x,y);g.fillStyle='#191b18';g.fillRect(0,0,636,236);let cut=false;g.lineJoin='miter';g.miterLimit=3;
+ for(const o of list){if(o[0]==='view'){if(cut)g.restore();g.save();cut=true;g.beginPath();g.rect(o[1],o[2],o[3],o[4]);g.clip();continue}
+  g.beginPath();for(const l of o[4]){for(let i=0;i<l.length;i+=2)i?g.lineTo(l[i],l[i+1]):g.moveTo(l[i],l[i+1]);if(o[1])g.closePath()}
+  if(o[1]){g.fillStyle=o[1];g.fill('evenodd')}g.strokeStyle=o[2];g.lineWidth=Math.max(1/k,o[3]);g.stroke()}
+ if(cut)g.restore();g.restore()}
+function paint(){const dpr=devicePixelRatio||1,w=ops.find(o=>o[0]==='window'),high=w?w[4]:0;cv.style.width=660*k+'px';cv.style.height=high*k+'px';cv.width=Math.round(660*k*dpr);cv.height=Math.round(high*k*dpr);g.setTransform(k*dpr,0,0,k*dpr,0,0);
+ let clip=null,hand=false,fields=new Set;
+ for(let i=0;i<ops.length;i++){const[n,x,y,W,h,text,on,tint,can]=ops[i],over=can&&mouse.x>=x&&mouse.y>=y&&mouse.x<x+W&&mouse.y<y+h&&(!clip||mouse.x>=clip[1]&&mouse.y>=clip[2]&&mouse.x<clip[1]+clip[3]&&mouse.y<clip[2]+clip[4]);
+  if(n==='window')plate(0,0,W,h,4,'#4a5647','#23291f',1);
+  else if(n==='header'){g.fillStyle='#1c1f1b';g.fillRect(1,1,658,29);g.font='17px Race,sans-serif';g.textBaseline='middle';g.fillStyle='#f2f2ea';g.fillText(text,12,16)}
+  else if(n==='label'){const c=tint==='rgba(255,255,255,1)'?'#f2f2ea':tint;write(text,x+3,y+12.5,W-3,c)}
+  else if(n==='box')plate(x,y,W,h,3,'#191b18','#2f352d',2);
+  else if(n==='button'){hand=hand||over;g.globalAlpha=can?1:.45;plate(x,y,W,h,3,on?over?'#ffd75a':'#f2c230':over?down?'#1c1f1b':'#3b4239':'#2b302a',on?'#f2c230':over?down?'#f2c230':'#8d9a84':'#65725f',1);const ink=on?'#1c1f1b':'#f2f2ea',l=text.split('\n');l.forEach((t,j)=>write(t,x+W/2,y+h/2+(j-(l.length-1)/2)*16,W-6,ink,true));g.globalAlpha=1}
+  else if(n==='row'){hand=hand||over;g.globalAlpha=can?1:.5;plate(x,y,W,h,3,on||over?'#2b302a':'#191b18',on?'#f2c230':over?'#8d9a84':'#2f352d',2);g.globalAlpha=1}
+  else if(n==='rect'){const s=k*dpr,r=v=>Math.round(v*s)/s;g.fillStyle=tint;g.fillRect(r(x),r(y),Math.max(1/s,r(x+W)-r(x)),Math.max(1/s,r(y+h)-r(y)))}
+  else if(n==='line'){g.strokeStyle=tint;g.lineWidth=1;g.beginPath();g.moveTo(x,y);g.lineTo(x+W,y+h);g.stroke()}
+  else if(n==='slider'){hand=hand||over;const at=x+text*(W-12);g.fillStyle='#191b18';g.fillRect(x,y+5,W,4);plate(at,y-1,12,h+2,2,on?'#f2c230':over?'#ffd75a':'#f2f2ea','#23291f',1)}
+  else if(n==='scroll'){plate(x,y,W,h,4,'#191b18','#191b18',1);plate(x+2,y+ +text,10,on,3,over?'#8d9a84':'#65725f','#65725f',1)}
+  else if(n==='field'){const key=x+','+y,b=boxes[key];if(b){fields.add(key);b.e.hidden=false;b.e.maxLength=on;Object.assign(b.e.style,{left:x*k+'px',top:y*k+'px',width:W*k+'px',height:h*k+'px',fontSize:13*k+'px',padding:'0 '+6*k+'px'})}}
+  else if(n==='clip'){clip=ops[i];g.save();g.beginPath();g.rect(x,y,W,h);g.clip()}
+  else if(n==='unclip'){clip=null;g.restore()}
+  else if(n==='sketch'){hand=hand||over;sketch(ops[++i],x,y)}}
+ cv.style.cursor=hand?'pointer':'default';
+ for(const key in boxes)if(!fields.has(key))boxes[key].e.hidden=true;
+ const kind=D.Kind();for(const[id,v]of[['sub','sub'],['dd','dd'],['cv','']])document.getElementById(id).setAttribute('aria-pressed',kind===v&&D.IsOpen())}
+function draw(){asked=0;ops=D.Draw(now()).map(o=>o.map(raw));paint();if(!asked&&D.Moves(now())){asked=1;setTimeout(()=>requestAnimationFrame(draw),60)}}
+function soon(){if(!asked){asked=1;requestAnimationFrame(draw)}}
+function at(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/k,y:(e.clientY-r.top)/k}}
+function send(kind,e,wheel){mouse=at(e);D.Pointer(kind,mouse.x,mouse.y,wheel||0,now())}
+cv.addEventListener('pointerdown',e=>{if(e.button)return;document.activeElement?.blur();down=true;send('down',e);if(e.pointerType!=='touch'||D.Held())cv.setPointerCapture(e.pointerId);soon()});
+cv.addEventListener('pointermove',e=>{if(down){send('drag',e);soon()}else{mouse=at(e);if(!asked)paint()}});
+cv.addEventListener('pointerup',e=>{if(!down)return;down=false;send('up',e);if(e.pointerType==='touch')mouse={x:-1,y:-1};keep();soon()});
+cv.addEventListener('pointercancel',()=>{if(!down)return;down=false;D.Pointer('up',-99,-99,0,now());soon()});
+cv.addEventListener('pointerleave',()=>{if(!down){mouse={x:-1,y:-1};paint()}});
+cv.addEventListener('touchstart',e=>{if(D.Held())e.preventDefault()},{passive:false});
+cv.addEventListener('wheel',e=>{const m=at(e);if(ops.some(o=>o[0]==='scroll')&&ops.some(o=>o[0]==='clip'&&m.x>=o[1]&&m.y>=o[2]&&m.x<o[1]+o[3]+14&&m.y<o[2]+o[4])){e.preventDefault();send('wheel',e,e.deltaMode?e.deltaY*30:e.deltaY);soon()}},{passive:false});
+for(const[id,v]of[['sub','sub'],['dd','dd'],['cv','']])document.getElementById(id).addEventListener('click',()=>{D.Show(v);keep();soon()});
+const size=()=>{k=Math.max(.5,Math.min(1.35,win.clientWidth/660,Math.max(.95,(innerHeight-16)/830)));soon()};new ResizeObserver(size).observe(win);addEventListener('resize',size);size();document.fonts.ready.then(soon);
+}</script></body></html>

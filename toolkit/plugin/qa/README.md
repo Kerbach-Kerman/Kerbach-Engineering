@@ -45,6 +45,15 @@ Not part of the mod. Never put it in a release: it lives in GameData/KerbachQA, 
 
 `type = bases` (BaseTests.cs) is the trial of our own bases, ../basetrial: `check = hangar` (launch list), `stand`, `damage` (tank gun against two bunkers, then the save and a new game), `speed` (fifty bunkers off and on), `water`, `load` (after a restart of KSP). `site` in a `flight` test names another launch site.
 
+## Looking at the pictures: look.py
+Don't open the pictures one by one. `python3 toolkit/plugin/qa/look.py RUN --good GOOD` (Pillow and numpy, no KSP; any two folders of pictures) compares each picture with the last good one of the same name and puts only new and changed views, cropped and numbered, on sheets in /tmp/look; it prints what each number shows. Read the sheets once; open a picture itself only where something looks odd, and cut it out first.
+- `--zoom 'ship_afloat*'`: of these screen pictures only the middle, for a craft far away. At sea everything counts as changed, because the waves move. `--only NAME ...` takes some pictures, `--row 400` makes them larger.
+- "BLACK AREA": a large black rectangle, such as a window that draws nothing. It may also be a dark cockpit: look. "EMPTY VIEW": the part is not there.
+- `--keep NAME ...` makes pictures the good ones, after you have seen them. Never keep one that shows a fault, or the fault is not shown again. Kerbals move, so a crewed part always shows some change.
+- Names must mean the same in both runs: `ship_views_5` is another ship when the list of tests changed.
+- Seen once, now measured in KSP: tank belts on end (`Belts` in TankDesignTests.cs), and white specks: Photo.Views draws each view twice with another near limit of the camera, and what differs is surfaces too close together. It writes a note "FLICKER ..." from 0.2 % of the part's pixels on. That limit is a guess until a run has shown it on the Essex's deck.
+- After a change to look.py: `python3 toolkit/plugin/qa/test_look.py`.
+
 Files: Runner.cs (start, time limits, closing), Scenes.cs (save and scenes), Tests.cs, SetDownTests.cs (and Crowd, many craft at once), CrowdTests.cs (and Meter), FairingTests.cs, GuidedTests.cs, SamTests.cs, FlightTests.cs, MountTests.cs, SeatTests.cs, FlapTests.cs, GunTests.cs, GunDesignTests.cs, TurretDesignTests.cs, ClimbTests.cs, TankTests.cs, EngineWindowTests.cs, FireTests.cs, RadarTests.cs, WindowTests.cs, ModuleTests.cs (and Reach, for other mods' classes by name), CowlTests.cs, ShapeTests.cs, SolidTests.cs, PilotTests.cs, BayTests.cs, SteadyTests.cs (both with Aloft.cs, which hangs a craft in the air), TurretTests.cs, FittingTests.cs, ReadyTests.cs, DesignerTests.cs, CamouflageTests.cs, UnitTests.cs and DialTests.cs (the tests; a new kind is one case and one coroutine), Photo.cs (pictures), Report.cs (report.json and the log).
 
 Build: `build.sh MANAGED OUTDIR`. Install: KerbachQA.dll to GameData/KerbachQA/Plugins (never while KSP runs), run.cfg to KerbachQA, the .bat beside KSP_x64.exe.

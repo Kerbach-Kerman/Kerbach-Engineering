@@ -111,6 +111,8 @@ namespace KerbachQA
                                    e => result.Fail(e.ToString()));
                 try { Tests.Afterwards(); } catch (Exception e) { result.Fail("test: the settings were not put back: " + e.Message); }
                 Tests.Afterwards = () => { };
+                result.Notes.AddRange(Photo.Noticed);
+                Photo.Noticed.Clear();
                 result.Seconds = Time.realtimeSinceStartup - began;
                 report.Write();
             }

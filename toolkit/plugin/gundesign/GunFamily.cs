@@ -23,7 +23,11 @@ namespace KerbachEngineering.Design
             new GunPreset("Scarff ring, two Lewis", 0, "Britain", "cal:7.7 bar:79 muz:plain cool:bare belt:Ball,Ball,INC feed:drum drum:95 nx:2 gx:.2 mount:ring ring:.95 drive:hand"), new GunPreset("Nose ball mount, .50", 2, "USA", Fast + "mount:sock tilt:40"),
             new GunPreset("Boulton Paul, four .303", 2, "Britain", "cal:7.7 bar:79 muz:cone cool:jacket belt:AP,INC nx:2 ny:2 gx:.6 gy:.14 mount:dome ring:1.1"), new GunPreset("Martin dome, two .50", 2, "USA", Fast + "nx:2 gx:.6 mount:dome ring:1.12"),
             new GunPreset("Sperry ball, two .50", 2, "USA", Fast + "nx:2 gx:.6 mount:ball ring:1.12"), new GunPreset("HDL 151, one 20 mm", 2, "Germany", "cal:20 bar:80 muz:plain cool:bare belt:HE,API mount:dome ring:1 drive:hyd"),
-            new GunPreset("Remote dome, two .50", 3, "USA", Fast + "nx:2 gx:.25 mount:dome crew:out ring:.9") };
+            new GunPreset("Remote dome, two .50", 3, "USA", Fast + "nx:2 gx:.25 mount:dome crew:out ring:.9"),
+            // ships' guns: docs/research/ship-gun-figures.md
+            new GunPreset("5 inch Mk 30, one 127 mm", 3, "USA", "cal:127 bar:38 mount:ship house:box drive:hyd tilt:85 belt:HE"), new GunPreset("5 inch Mk 38, two 127 mm", 3, "USA", "cal:127 bar:38 nx:2 mount:ship house:box drive:hyd tilt:85 belt:HE"),
+            new GunPreset("Type C, two 127 mm", 2, "Japan", "cal:127 bar:50 nx:2 mount:ship house:slope drive:hand tilt:55 belt:HE"), new GunPreset("CP Mk XIX, two 120 mm", 2, "Britain", "cal:120 bar:45 nx:2 mount:ship house:shield drive:elec tilt:40 belt:HE"),
+            new GunPreset("Mk XIX, two 102 mm", 2, "Britain", "cal:102 bar:45 nx:2 mount:ship house:shield drive:elec tilt:80 belt:HE"), new GunPreset("15 cm Tbts C/36", 3, "Germany", "cal:150 bar:48 mount:ship house:shield drive:elec tilt:30 belt:HE") };
     }
 
     public class GunFamily : DesignFamily
@@ -36,9 +40,9 @@ namespace KerbachEngineering.Design
         public override string FirstTab { get { return "cal"; } }
         public static string PartName(int era) { return "kerbachDesign_gun_" + new[] { "ww1", "interwar", "ww2early", "ww2late", "postwar" }[era]; }
 
-        /// <summary>Which of an era's five parts a design needs: 0 fixed guns, 1 a mount without a gunner in it, 2 a turret with one, 3 fixed guns with a loader, 4 a turret with gunner and loader. A part has its crew from its .cfg, so these are parts of their own.</summary>
-        public static int Kind(GunDesign d) { return !d.Turns ? d.Loader ? 3 : 0 : d.Loader ? 4 : d.Crewed ? 2 : 1; }
-        public static string PartName(int era, int kind) { string e = PartName(era).Substring(18); return kind == 0 ? PartName(era) : kind == 3 ? PartName(era) + "_loader" : "kerbachDesign_" + e + (kind == 1 ? "_remote_turret" : kind == 2 ? "_turret" : "_loader_turret"); }
+        /// <summary>Which of an era's five parts a design needs: 0 fixed guns, 1 a mount without a gunner in it, 2 a turret with one, 3 fixed guns with a loader, 4 a turret with gunner and loader, 5 a ship's mount. A part has its crew from its .cfg, so these are parts of their own.</summary>
+        public static int Kind(GunDesign d) { return d.Ship ? 5 : !d.Turns ? d.Loader ? 3 : 0 : d.Loader ? 4 : d.Crewed ? 2 : 1; }
+        public static string PartName(int era, int kind) { string e = PartName(era).Substring(18); return kind == 5 ? "kerbachShipGun_" + e : kind == 0 ? PartName(era) : kind == 3 ? PartName(era) + "_loader" : "kerbachDesign_" + e + (kind == 1 ? "_remote_turret" : kind == 2 ? "_turret" : "_loader_turret"); }
         public static string PartName(GunDesign d) { return PartName(d.era, Kind(d)); }
 
         static string N(float f, string form = "0.###") { return f.ToString(form, CultureInfo.InvariantCulture); }
@@ -81,7 +85,7 @@ namespace KerbachEngineering.Design
 
         const string Research = "kerbachOption_gun";
         static readonly Dictionary<string, string> Locks = new Dictionary<string, string> { { "cone", "FlashCone" }, { "brake", "Brake" }, { "heavy", "HeavyBarrel" }, { "AP", "RoundsAP" }, { "API", "RoundsAPI" }, { "MINE", "RoundsMine" },
-            { "dome", "Dome" }, { "ball", "Ball" }, { "elec", "Electric" }, { "hyd", "Hydraulic" }, { "out", "Remote" }, { "auto", "Autoloader" } };
+            { "dome", "Dome" }, { "ball", "Ball" }, { "elec", "Electric" }, { "hyd", "Hydraulic" }, { "out", "Remote" }, { "auto", "Autoloader" }, { "ship", "ShipMount" }, { "large", "ShipLarge" } };
         static string Lock(string value) { string name; return Locks.TryGetValue(value, out name) ? Research + name : null; }
         static Row Pick(string key, string title, params Option[] options) { return new Row { key = key, title = title, options = options.ToList() }; }
         static Row Slide(string key, string title, float least, float most, float step, string text) { return new Row { key = key, title = title, least = least, most = most, step = step, text = text }; }
@@ -90,7 +94,7 @@ namespace KerbachEngineering.Design
         /// <summary>The parts that unlock what this design uses, for strategy mods.</summary>
         public List<string> Used(string design)
         {
-            GunDesign d = GunDesign.Parse(design); return new[] { d.muz, d.cool, d.mount, d.feed }.Concat(d.Closed ? new[] { d.drive, d.inside ? "in" : "out" } : new string[0]).Concat(d.Order).Select(Lock).Where(l => l != null).Distinct().ToList();
+            GunDesign d = GunDesign.Parse(design); return new[] { d.muz, d.cool, d.mount, d.feed }.Concat(d.Closed ? new[] { d.drive, d.inside ? "in" : "out" } : d.Ship ? new[] { d.drive, d.cal > GunDesign.LargestLight ? "large" : "" } : new string[0]).Concat(d.Order).Select(Lock).Where(l => l != null).Distinct().ToList();
         }
 
         /// <summary>Rounds that aren't researched become plain ones, because a preset may bring them. said: what was changed, or null.</summary>
@@ -100,7 +104,7 @@ namespace KerbachEngineering.Design
             string[] gone = order.Where((r, i) => may[i] != r).Distinct().Select(r => GunDesign.RoundWords[Array.IndexOf(GunDesign.Rounds, r)]).ToArray();
             said = gone.Length == 0 ? null : string.Join(", ", gone) + " rounds not researched yet, replaced"; d.belt = string.Join(",", may);
             // a turret takes the best motor there is, or the gunner's own arms
-            if (d.Closed && Lock(d.drive) != null && locked(Lock(d.drive)) != null) { string[] motors = { "elec", "hyd", "hand" }; string other = motors.First(m => Lock(m) == null || locked(Lock(m)) == null); if (other != "hand" || d.inside) d.drive = other; }
+            if ((d.Closed || d.Ship) && Lock(d.drive) != null && locked(Lock(d.drive)) != null) { string[] motors = { "elec", "hyd", "hand" }; string other = motors.First(m => Lock(m) == null || locked(Lock(m)) == null); if (other != "hand" || d.inside || d.Ship) d.drive = other; }
             // no autoloader yet: a loader, and where nobody can be, a gunner has to come first
             if (d.feed == "auto" && locked(Lock("auto")) != null)
             {
@@ -109,6 +113,8 @@ namespace KerbachEngineering.Design
             }
             // remote control must be researched, whatever a preset says (User, 2026-12-31)
             if (d.Closed && !d.inside && locked(Lock("out")) != null) { d.inside = true; said = (said == null ? "" : said + ". ") + "Remote control not researched yet, a gunner sits inside"; if (d.Stuck(d.mount) != null) { d.mount = "fixed"; said = "Remote control not researched yet, and there is no room for a gunner: fixed guns"; } }
+            if (d.Ship && locked(Lock("ship")) != null) { d.mount = "fixed"; d.inside = true; said = (said == null ? "" : said + ". ") + "Ship mounts not researched yet: fixed guns"; }
+            if (d.Ship && d.cal > GunDesign.LargestLight && locked(Lock("large")) != null) { d.cal = GunDesign.LargestLight; d.bar = Mathf.Max(d.bar, 45); said = (said == null ? "" : said + ". ") + "Ship guns above " + N(GunDesign.LargestLight) + " mm not researched yet: " + N(GunDesign.LargestLight) + " mm"; }
             d.Tidy(); return d.ToString();
         }
 
@@ -128,6 +134,7 @@ namespace KerbachEngineering.Design
             one.rows.Add(new Row { key = "preset", search = true, options = GunPreset.All.Select(p => new Option(p.design, p.name, GunDesign.CaliberName(GunDesign.Parse(p.design).cal), PartName(GunDesign.Parse(p.design))) { era = p.era, country = p.country })
                 .Concat(Own().Select(p => { GunDesign o = GunDesign.Parse(p.Value); return new Option(o.ToString(), p.Key, GunDesign.CaliberName(o.cal), PartName(o)) { era = o.era, country = "Yours" }; })).ToList() });
 
+            if (d.Ship) { ShipTabs(d, f, tab, with); return tabs; }
             one = tab("cal", "Caliber");
             one.rows.Add(Pick("era", "Technology", GunDesign.Eras.Select((e, i) => new Option(i, e, null, PartName(i, Kind(d)))).ToArray()));
             one.rows.Add(Slide("cal", "Caliber", 7.5f, GunDesign.LargestCaliber, .1f, "<b>" + N(d.cal, "0.0") + " mm</b>"));
@@ -164,10 +171,7 @@ namespace KerbachEngineering.Design
             one.rows.Add(Slide("ny", "Stacked", 1, 4, 1, "<b>" + d.ny + "</b>" + (d.Guns > 1 ? ", " + d.Guns + " guns in all" : ""))); one.rows.Add(Slide("gy", "Spacing", Mathf.Round(d.Rise * 100), most(d.Rise), 1, "<b>" + Cm(d.gy) + "</b>"));
 
             one = tab("mnt", "Mount");
-            titles = new[] { "Fixed", "Gun ring", "Ball mount", "Dome turret", "Ball turret" };
-            // a mount that the guns don't fit stays a button: it says by how much (User, 2026-12-30)
-            string[] says = { "forward", "by hand", "by hand", null, null };
-            one.rows.Add(Pick("mount", "Mount", GunDesign.Mounts.Select((m, i) => { string why = d.Why(m); return new Option(m, titles[i], why != null ? d.Stuck(m) : says[i] ?? "from " + Cm(d.Need(m)), Lock(m)) { why = why }; }).ToArray()));
+            one.rows.Add(MountRow(d));
             if (!d.Turns) { one.rows.Add(Say("Aim", "The guns point straight ahead, the pilot aims the aircraft")); one.rows.Add(Say("Strength", "<b>" + N(f.hits, "#,0") + "</b> hit points"));
                 if (f.frame >= 1) one.rows.Add(Say("Airframe", "<b>" + Kg(f.frame) + "</b> of the weight is mount and stronger airframe" + (d.muz == "brake" ? "" : ", a muzzle brake cuts it"))); return tabs; }
             float least = Mathf.Round(d.Need(d.mount) * 100), largest = GunDesign.LargestRing * 100; string size = d.mount == "ball" ? "Ball size" : "Ring size";
@@ -189,20 +193,48 @@ namespace KerbachEngineering.Design
             return tabs;
         }
 
+        // a mount that the guns don't fit stays a button: it says by how much (User, 2026-12-30)
+        static Row MountRow(GunDesign d)
+        {
+            string[] titles = { "Fixed", "Gun ring", "Ball mount", "Dome turret", "Ball turret", "Ship mount" }, says = { "forward", "by hand", "by hand", null, null, "on a deck" };
+            return Pick("mount", "Mount", GunDesign.Mounts.Select((m, i) => { string why = d.Why(m); return new Option(m, titles[i], why != null ? d.Stuck(m) : says[i] ?? "from " + Cm(d.Ship ? GunDesign.Parse(d + " mount:" + m).Need(m) : d.Need(m)), Lock(m)) { why = why }; }).ToArray());
+        }
+
+        // a ship's gun: fewer choices, and its own figures (ShipMount.cs)
+        static void ShipTabs(GunDesign d, GunFigures f, Func<string, string, DesignTab> tab, Func<Action<GunDesign>, GunDesign> with)
+        {
+            DesignTab one = tab("cal", "Caliber"); Func<float, string> large = c => c > GunDesign.LargestLight ? Lock("large") : null;
+            one.rows.Add(Pick("era", "Technology", GunDesign.Eras.Select((e, i) => new Option(i, e, null, PartName(i, 5))).ToArray()));
+            one.rows.Add(Slide("cal", "Caliber", GunDesign.SmallestNaval, GunDesign.LargestNaval, 1, "<b>" + N(d.cal) + " mm</b>"));
+            one.rows.Add(Pick("cal", "Presets", GunDesign.NavalCalibers.Select(c => new Option(N(c), N(c) + " mm", null, large(c))).ToArray()));
+            one.rows.Add(Say("Shells", Kg(d.Round("HE").kg) + " each, a whole round " + Kg(d.RoundWeight) + ", from the ship or an ammo box"));
+            one = tab("bar", "Barrel"); one.rows.Add(Slide("bar", "Length", 30, 60, 1, "<b>" + N(d.bar) + " calibers</b>, " + N(d.Barrel, "0.00") + " m, " + N(d.Speed, "0") + " m/s")); one.rows.Add(Say("Spread", "8 of 10 shots land within <b>" + N(f.spread / .3f * 5, "0") + " m</b> at 5 km"));
+            one = tab("belt", "Shells"); string[] order = d.Order;
+            one.rows.Add(new Row { key = "cut", title = "Order", tight = true, options = order.Select((r, i) => new Option(i, GunDesign.RoundWords[Array.IndexOf(GunDesign.Rounds, r)])).ToList() });
+            one.rows.Add(new Row { key = "add", title = "Add a shell", tall = true, options = new[] { "HE", "AP" }.Select(r => { GunRound g = d.Round(r); return new Option(r, GunDesign.RoundWords[Array.IndexOf(GunDesign.Rounds, r)], N(g.damage, "0") + " / " + N(g.steel, "0"), Lock(r), order.Length > 9 ? "ten shells are enough" : null); }).ToList() }); one.rows.Add(Say("", "Damage a hit / mm of steel. Click a shell in the order to take it out"));
+            one = tab("arr", "Array"); one.rows.Add(Pick("nx", "Barrels", new Option(1, "One"), new Option(2, "Two", "side by side"))); one.rows.Add(Say("Rate", "<b>" + N(f.rate, "0") + "</b> shots a minute" + (d.nx > 1 ? " in all" : "")));
+            one = tab("mnt", "Mount"); one.rows.Add(MountRow(d)); string[] titles = { "American house", "Japanese house", "Rounded house", "Shield", "Small shield" };
+            one.rows.Add(Pick("house", "Cover", GunDesign.Houses.Select((h, i) => new Option(h, titles[i], N(with(x => x.house = h).MountTonnes, "0.0") + " t")).ToArray()));
+            one.rows.Add(Slide("tilt", "Highest aim", 20, 85, 1, "<b>" + N(d.tilt) + "\u00b0</b>" + (d.High ? ", made against aircraft too" : ", from " + N(GunDesign.Skyward) + "\u00b0 up it is made against aircraft: faster and heavier")));
+            string[] motors = { "By hand", "Electric", "Hydraulic" }; one.rows.Add(Pick("drive", "Drive", GunDesign.Drives.Select((m, i) => new Option(m, motors[i], N(with(x => x.drive = m).Swing.x, "0") + "\u00b0 a second", Lock(m))).ToArray()));
+            one.rows.Add(Say("Strength", "<b>" + N(f.hits, "#,0") + "</b> hit points"));
+        }
+
         public override List<Dial> Figures(string design)
         {
             GunDesign d = GunDesign.Parse(design); GunFigures f = d.Figures(); var rounds = d.Order.Select(d.Round).ToList();
+            if (d.Ship) return new List<Dial> { new Dial("Shell", rounds.Max(r => r.speed), " m/s"), new Dial("Turns", f.turn, "\u00b0/s"), new Dial("Rises", d.Swing.y, "\u00b0/s"), new Dial("Shots/min", Mathf.Round(f.rate)), new Dial("Damage/s", rounds.Average(r => r.damage) * f.rate / 60), new Dial("Pierces", rounds.Max(r => r.steel), " mm"), new Dial("Weight", f.kg, " kg"), new Dial("Cost", f.cost) };
             return new List<Dial> { new Dial("Overheats", f.hot, " s"), d.Turns ? new Dial("Turns", f.turn, "\u00b0/s") : new Dial("Cools in", f.ready, " s"), new Dial("Spread", f.spread, " m", 1), new Dial("Shots/min", Mathf.Round(f.rate / (f.rate < 100 ? 1 : 10)) * (f.rate < 100 ? 1 : 10)), new Dial("Damage/s", rounds.Average(r => r.damage) * f.rate / 60),
                 new Dial("Pierces", rounds.Max(r => r.steel), " mm"), new Dial("Weight", f.kg, " kg"), new Dial("Cost", f.cost) };
         }
 
-        public override string Note(string design) { GunDesign d = GunDesign.Parse(design); int n = d.Guns; if (d.Turns) return (n > 1 ? "One part instead of " + n + ". " : "") + (d.mount == "sock" ? "Aims straight out of the skin it sits on" : d.Loader ? "Seats a gunner and a loader" : d.Crewed ? "Seats one kerbal" : d.Closed ? "Nobody sits in it" : "Aimed by hand") + (d.Figures().frame >= 1 ? ". " + Kg(d.Figures().frame) + " of it braces the airframe" : ""); return (n > 1 ? "One part instead of " + n : "One gun") + (d.Loader ? ". Seats a loader, inside the aircraft" : ""); }
+        public override string Note(string design) { GunDesign d = GunDesign.Parse(design); int n = d.Guns; if (d.Ship) return "Stands on a deck. The crew is the ship's"; if (d.Turns) return (n > 1 ? "One part instead of " + n + ". " : "") + (d.mount == "sock" ? "Aims straight out of the skin it sits on" : d.Loader ? "Seats a gunner and a loader" : d.Crewed ? "Seats one kerbal" : d.Closed ? "Nobody sits in it" : "Aimed by hand") + (d.Figures().frame >= 1 ? ". " + Kg(d.Figures().frame) + " of it braces the airframe" : ""); return (n > 1 ? "One part instead of " + n : "One gun") + (d.Loader ? ". Seats a loader, inside the aircraft" : ""); }
         public override string Warning(string design) { return null; }
 
         // ---- the drawing, in centimetres: the muzzle at 0, the guns point to the left, y down
         public override Sketch Draw(string design)
         {
-            GunDesign d = GunDesign.Parse(design); var s = new Sketch { most = 4 }; SketchView v = s.side, w = s.front; const int Node = 0x7ed957;
+            GunDesign d = GunDesign.Parse(design); if (d.Ship) return DrawShip(d); var s = new Sketch { most = 4 }; SketchView v = s.side, w = s.front; const int Node = 0x7ed957;
             TurretShape u = d.Turns ? new TurretShape(d) : null; float k = d.Scale * 100, c = d.cal / 10, hu = d.Body.top * k, hd = -d.Body.under * k, h = d.HalfWidth * 100, B = d.Front * 100, RL = (d.Body.rear - d.Body.front) * k * (u == null ? 1 : u.fit), br = Mathf.Max(c * .85f, 1), drop = (d.ny - 1) * d.gy * 50, dw = d.DrumWide * 100, dh = d.DrumHigh * 100;
             float J = br * new[] { 1, 1.9f, 2.3f, 1.55f, 2.9f }[Array.IndexOf(GunDesign.Coolings, d.cool)], ball = Mathf.Max(2.1f, (B + RL) / 75), l = c * 5.5f; string[] order = d.Order; Color32 rim = SketchView.Rgb(0x8d9a84);
             if (u != null) Behind(d, u, v, w);
@@ -254,6 +286,20 @@ namespace KerbachEngineering.Design
             s.labels.Add(new SketchLabel("belt", d.feed == "drum" ? "Drum" : d.feed == "auto" ? "Autoloader" : d.OneByOne ? "Round" : "Belt", on, -drop - hu - (d.feed == "drum" ? dh : c * 6))); if (u != null) { s.labels.Add(new SketchLabel("arr", "Guns", B + RL * .5f, -drop - hu)); InFront(d, u, s); return s; }
             foreach (string t in new[] { "arr", "mnt" }) s.labels.Add(new SketchLabel(t, "Attachment point", B + RL * .5f, drop + hd + 4));
             return s;
+        }
+
+        static Sketch DrawShip(GunDesign d)
+        {
+            var s = new Sketch { most = 4 }; SketchView v = s.side, w = s.front; ShipMountModel m = ShipMountBuilder.Build(d); float from, q = d.Size * 100, end = m.muzzles[0].z * 100, lift = m.pivot.y * 100, c = d.cal / 10; Vector3[] o = ShipMountBuilder.Outline(d, out from); from *= q; const int House = 0x8a949b, Steel = 0x6f777c, Dark = 0x2a2e30;
+            // x: from the muzzle backwards; y: from the deck down
+            Func<float, float> x = z => end - z; float wide = (d.nx > 1 ? 4.1f : 3.1f) * q; float knee = Mathf.Lerp(from, end, .42f);
+            if (o == null) { v.Shape("mnt", Steel, x(.45f * q), -1.2f * q, x(-.45f * q), -1.2f * q, x(-.58f * q), -.28f * q, x(.58f * q), -.28f * q); v.Box("belt", Dark, x(-1.1f * q), -lift - .25f * q, .35f * q, .56f * q); v.Box("cal", Steel, x(.9f * q), -lift - .2f * q, 1.8f * q, .46f * q); }
+            v.Box("bar", 0x777d74, x(knee), -lift - c * 1.05f, knee - (o == null ? -.9f * q : from - .25f * q), c * 2.1f); v.Box("bar", 0x777d74, 0, -lift - c * .8f, end - knee, c * 1.6f); v.Box("cal", Dark, x(from + .28f * q), -lift - c * 1.4f, .5f * q, c * 2.8f);
+            if (o != null) { var p = new List<float>(); foreach (Vector3 k in o) { p.Add(x(k.x * q)); p.Add(-k.y * q); } v.Shape("mnt", House, p.ToArray()); }
+            else { float deep = d.house == "bare" ? -.1f : -.95f, tall = d.house == "bare" ? 2f : 2.45f; v.Shape("mnt", House, x(1.35f * q), -.45f * q, x(.95f * q), -tall * q, x((d.house == "bare" ? .3f : deep) * q), -tall * .94f * q, x((d.house == "bare" ? .5f : deep * .55f) * q), -.5f * q); }
+            v.Box("mnt", Steel, x(wide / 2), -.28f * q, wide, .28f * q); float back = 3 * q; v.frame = Rect.MinMaxRect(-4, -3.2f * q, end + back, 8); v.Box("real", 0x4a5358, 0, 0, end + back - 4, 5);
+            float half = d.nx > 1 ? 2.25f * q : 1.55f * q, high = (o != null ? 2.8f : d.house == "bare" ? 2 : 2.45f) * q; if (o == null) half *= .8f; w.Box("mnt", House, -half, -high, half * 2, high - .28f * q); w.Box("mnt", Steel, -wide / 2, -.28f * q, wide, .28f * q); foreach (Vector3 k in m.muzzles) { float a = k.x * 100; w.Box("arr", Dark, a - c * 1.9f, -Mathf.Min(high, lift + .9f * q), c * 3.8f, Mathf.Min(high, lift + .9f * q) - lift + c * 2); w.Round("bar", 0x777d74, a, -lift, c * 1.1f); w.Round("bar", 0x0d0f0c, a, -lift, c / 2); } float across = Mathf.Max(half, wide / 2) + 5; w.frame = Rect.MinMaxRect(-across, -high - 5, across, 8);
+            s.labels.Add(new SketchLabel("cal", "Caliber", x(from), -lift - c)); s.labels.Add(new SketchLabel("bar", "Barrel", end * .3f, -lift - c)); s.labels.Add(new SketchLabel("mnt", "Mount", x(-.3f * q), -2.3f * q)); s.labels.Add(new SketchLabel("arr", "Barrels", x(from) * .8f, -lift + c)); return s;
         }
 
         // from the side, as GunBuilder.Cannon and Breech build it

@@ -1,6 +1,6 @@
 # Primer for a Claude that is new to this mod
 
-What the build guides don't say: the direction, the rules, what has been decided or dropped, and the lessons that cost the most. State: 31 December 2026. Where this page and the code or a guide differ, they are right; correct this page.
+What the build guides don't say: the direction, the rules, what has been decided or dropped, and the lessons that cost the most. State: 1 January 2027. Where this page and the code or a guide differ, they are right; correct this page.
 
 "The User" is the owner of the mod. The person you work for may be someone else. Marks used here: **[User]** = decided by the User, only the User changes it. **[Claude]** = chosen by a Claude while building; change it if you have a better reason, and say so. **[Unproven]** = not yet seen working in KSP.
 
@@ -53,8 +53,8 @@ Looks are judged first and most strictly. Show pictures before installing.
 - **Engine**: bare and cowled looks on one part, and parts can be attached to its sides in every look.
 - **Turret**: the kerbal inside must be able to aim, so guns sit beside the sight or on both sides of it. A gun ring's seat faces up, also under a belly. Large calibers need a loader unless they have an autoloader.
 - **Anything that stands on the ground by itself** has its own power and control, and stands still without tipping or sliding.
-- **Ships** (decided, nothing built yet): carriers first, sizes up to super battleships and early supercarriers, realistic sinking as the goal, role tag `ke_ship`. Details: `docs/naval/README.md`.
-- **Bases** (decided, nothing built yet): a system of our own for placing buildings and launch sites, to which we hold the rights. Kerbal Konstructs is inspiration only: copy no code, models, textures or text from it, and don't open its source code while writing ours. Role tag `ke_base`. Details: stage 5 in `docs/PLAN.md`.
+- **Ships** (carriers, destroyers and submarines are in testing, not yet on main): carriers first, sizes up to super battleships and early supercarriers, realistic sinking as the goal, role tag `ke_ship`. Details: `docs/naval/README.md`.
+- **Bases** (a trial passed, see `toolkit/plugin/basetrial`; the real system is not built yet): a system of our own for placing buildings and launch sites, to which we hold the rights. Kerbal Konstructs is inspiration only: copy no code, models, textures or text from it, and don't open its source code while writing ours. Role tag `ke_base`. Details: stage 5 in `docs/PLAN.md`.
 - **Role tags** for the other new families (decided): `ke_tank`, which tanks already carry, and `ke_vehicle`, which no script knows yet.
 - **Tank**: cast, welded and riveted armor look different. Hull, turret, engine and crew never share the same space. Each face has its own armor.
 - **Finished parts** keep their names, attachment points and muzzle positions forever.
@@ -121,10 +121,37 @@ For a release are still missing: a license file inside the mod folder, a `.versi
 ## How work goes well here
 - **Say what is a fact, what is an estimate and what is your own choice**, in the code and to your person. Ask only when a choice changes the goal; otherwise choose, build and say what you chose.
 - **Test only what is new, changed or failed.** A machine's pass is not a person's judgement of looks, sound or handling. Keep the two apart in your notes.
-- **Use few tokens.** One job for each conversation. Read the one guide you need, not all of them. Few previews, several on one sheet. One adjustable script for a family instead of many.
+- **Use few tokens.** See the next section.
 - **Keep the knowledge in the repository.** When a job ends, put how it works, the traps and what is open on the guide page of that part type, and replace what is out of date. Your own project's memory is invisible to everyone else.
 - **Push every finished step**, by pull request, and look first whether someone else is changing the same files.
 - **The repository is public**: no names, e-mail addresses, folder paths with a user name, keys, reference photos or drawings.
+
+## Working with few tokens
+How the owner's project keeps its use down. It is advice for any other project, except "Asking for a run in KSP", which both sides follow.
+
+**Threads**
+- One job, one short thread. A thread reads its whole history again on every turn, so a long one costs more with each message. Follow-up work gets a fresh thread.
+- Before it closes, a thread rewrites the guide page of its subject: how it works, the rules, dead ends, what is open. It replaces the old status instead of adding to it. The next thread reads that page and not the old thread.
+- Few threads at once. Those that stay open, such as a mailbox, are replaced about once a week.
+- What every thread loads at its start holds only rules and pointers. Details sit on pages that are read when needed, one for each subject.
+- Read the one guide you need, not all of them. Few previews, several on one sheet. One adjustable script for a family instead of many.
+
+**Models and waiting**
+- Simple jobs, such as lists, installing and small fixes, go to a smaller model (Sonnet). 3D models, plugin code and judging tests stay on Opus.
+- Don't keep checking. Look at a long run when it should be finished. Collect messages and questions, and send them as one.
+
+**Tests**
+- Measure first, look second. A fault that was found once becomes a check with a number in the test code, so nobody has to look for it again.
+- Put pictures on a few cropped sheets and open a full one only where something looks odd. `toolkit/plugin/qa/look.py` does this for runs in KSP and leaves out views that haven't changed. On old runs that cut the tokens for pictures to about a quarter or less (estimate). The first pictures of a new part are always looked at.
+- One thread judges one run in KSP. Its summary says what the pictures showed, so the next thread needn't open them.
+- Run only what is new, changed or failed last time, and test outside KSP first.
+
+**Asking for a run in KSP**
+- Several ships or parts in one request, at one commit. Leave that branch alone until the results are there.
+- Pass marks as numbers, the quickest test that could fail first.
+- Work out the time from the waits in the test code. The first guess for the submarines was 70 minutes; by the code it was 2 to 2.5 hours.
+- No window of KSP's own in front of what the pictures should show.
+- The full request goes on the pull request it is about, and one line in pull request 1 points to it. Without that line nobody is woken, and the request lies there unseen.
 
 ## Without KSP or local files (the teammate's side) [User]
 The teammate's side works only through GitHub: in cloud threads, by branch and pull request. It has no KSP, no mod folder and no copy of the repository on a PC.

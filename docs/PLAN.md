@@ -1,10 +1,76 @@
 # Kerbach Engineering: plan to completion
 
-State: 31 December 2026
+State: 1 January 2027
 
-> The mod's owner settled the main questions on 31 December 2026; they are listed under "Decisions by the owner". Whatever is called a proposal here can still change. Each step gets a short scope, agreed with the owner, before it is built.
+> The mod's owner set the finish line on 1 January 2027; it comes first below and wins where the older stages differ. The earlier decisions of 31 December 2026 are listed under "Decisions by the owner". Whatever is called a proposal here can still change. Each step gets a short scope, agreed with the owner, before it is built.
 
-## The plan in short
+## Finish line for the KSP version
+
+The owner set the finish line on 1 January 2027: full engine designers, working tanks, seaplanes, and ships with working guns, armor, radar and flak, from submarines to battleships. Carriers get a working hangar, flight deck and aircraft elevators. Bases can be built and store craft in a similar way.
+
+A good part of it exists. Engines, guns and tanks are the furthest along. Ships float, steam, burn and sink, but none of their guns fires yet. Bases have only passed a trial.
+
+### Checklist
+
+"Proved" means that it passed a test in KSP.
+
+| Item | Works already | Missing | Who |
+| --- | --- | --- | --- |
+| Engine designers | Radial and V engines, proved | Jets (rules and mock-up only), rotary and inline engines, a simple rocket engine designer | Owner's project; rockets: teammate |
+| Tanks | Five presets drove and fired, proved. After the later suspension repair only the Panther was driven again | New run for the other four | Owner's project |
+| Seaplanes | Floats and boat hulls; one floatplane took off and landed, proved | A complete flying boat, spray, a person's verdict | Owner's project |
+| Carriers | Essex sails, burns and sinks; a Spitfire parks on deck, goes below and comes back, proved | Working guns, crew seats, fuel use | Teammate |
+| Hangar, deck and elevators | One aircraft at a time from the ship's menu, proved | A window for all stored aircraft, places on deck, elevators that move, hook and wires, catapult, landings flown by the computer | Teammate; hook and folding wings: owner's project |
+| Destroyers | 6 of 7 tests passed; the seventh failed through the test itself | One repeat run, working guns, torpedo tubes, depth charges | Teammate |
+| Submarines | Dives and holds periscope depth, proved; holding 100 m failed | Repeat run with the correction, working torpedo tubes | Teammate |
+| Cruisers and battleships | Nothing of their own; hull, flooding and window can be reused | Everything else, the largest guns included | Teammate |
+| Ship guns | Gun and turret designer up to 120 mm, proved on aircraft | The ship's guns are shapes only; larger calibers; aiming at long range | Teammate, with the gun designer |
+| Ship armor | Armor by side on tanks, proved. On ships it counts in weight and steadiness, and the ship tells piercing bombs from explosive ones | Belt, deck and turrets that stop shells in KSP | Teammate |
+| Flak | BDArmory has fuzes that burst near an aircraft (read in its code) | Our shells burst only on impact; grouped batteries for ships and bases | Owner's project |
+| Radar | Seven ground sets; the Würzburg and the SCR-584 lock an aircraft 9.5 km away, proved | Ship radars, and radar that directs flak | Owner's project; on ships: teammate |
+| Bases | Trial: buildings, runway, launch sites on land and water, damage, proved | The building window, saving, real buildings, craft storage | Owner's project |
+
+Artillery, wheeled vehicles and more guided weapons are not on the owner's list. They come after the finish line.
+
+### Build each of these once
+
+- **Craft storage.** The carrier already writes an aircraft into the ship's own saved data and brings it back whole. That code becomes a shared store with one window, used by carrier hangars and base hangars. Only the doors differ: an elevator on a ship, a gate on a base.
+- **Guns.** Ships, bases and tanks use the gun designer's weapons. Ships don't get guns of their own kind.
+- **Flak.** One shell that bursts in the air and one grouped battery, for ships and bases.
+- **Radar.** One module that finds targets for guns, on a mast or on the ground.
+- **Armor.** The tank's rules for plates and shells, with a ship's plates.
+- **Launch sites.** The base system's start on water also puts ships to sea. Today that takes Vessel Mover or a cheat.
+
+### Build order
+
+Sizes as in the stages below: S is one job, M two to four, L five or more. All are rough guesses.
+
+1. **Close what is running (S).** Repeat runs for submarines and destroyers, a run for the four tanks. Then the ships go into the mod, each with the owner's yes.
+2. **Guns that fire on ships, and flak (L).** Destroyer first, then the carrier's batteries.
+3. **Bases: place, save and launch (M).** One airfield and one quay.
+4. **Shared craft storage (M).** Carrier and airfield together, with one window.
+5. **Carrier flight operations (L).** Moving elevators, hook, wires, folding wings, and aircraft that the computer lands on deck. First a trial with BDArmory's pilot on a moving ship; if it can't do it, we write a landing autopilot of our own.
+6. **Ship armor, then cruisers and battleships (L).**
+7. **Radar that directs guns (M).**
+8. **Jet designer, then rotary and inline engines, then a simple rocket engine designer (L).** The teammate makes the rocket designer. Turboprops and H engines stay ready-made parts. Depends on nothing else, so it can fill any gap.
+9. **Mixed battle (M).**
+
+### First playable cut
+
+Steps 1 to 4 and a small mixed battle already make a game: **an airfield against a carrier group**. The owner chose this cut on 1 January 2027.
+
+- **Airfield:** runway, hangar with stored aircraft, flak, one quay.
+- **Ships:** Essex, Fletcher and Type VIIC, with guns, flak and torpedoes that work. Aircraft go below and come back as they do now, without moving elevators. The computer takes off from the deck; landing is by hand until step 5.
+- **Land and air:** the five tanks, one floatplane, and aircraft from today's designers.
+- **Waiting for the full version:** cruisers and battleships, ship armor, moving elevators and arrestor wires, radar that directs guns, and the jet designer.
+
+Plan this battle for **about 10 craft**. In a later speed test, 20 aircraft ran at only 48 % after about a minute of fighting, below the 70 % this plan asks for. Ten ran at full speed in the first 15 seconds; longer fights and ships are not measured.
+
+### Skills to keep
+
+Each finished piece leaves written instructions that work without KSP as well. In this order: building a designer window, running automatic tests in a game, ships that float and sink, craft storage, and a base builder. The first two exist, but are written for this mod; a ship skill waits in the teammate's pull request 12.
+
+## The whole plan in short
 
 Kerbach Engineering is finished when a player can design, build and fight aircraft, land vehicles, gun positions, ships and submarines, with early guided weapons, from bases they have laid out themselves. The last proof is one battle with all of them at a playable speed.
 
@@ -31,7 +97,7 @@ Three steps wait for another lane: the fort needs emplacements, the naval base n
 
 **Kerbach Engineering (KE)** is the parts mod this plan is about. It adds real military machines from the First World War to the early 1950s to KSP 1.12.5, and uses BDArmory Plus for shooting and for the computer pilots.
 
-**Kerbals of Iron (KoI)** is a second mod that makes a strategy game out of KSP. The player leads a fictional country, researches equipment step by step from the First World War to the 1950s, designs units from KE's parts and sends them into battles in KSP. The computer drives and flies the units. KoI is in early development and paused until KE is feature complete, which means that stages 2 to 5 are finished and the mixed battle of stage 6 runs. It starts with land and air, and ships are to follow.
+**Kerbals of Iron (KoI)** is a second mod that makes a strategy game out of KSP. The player leads a fictional country, researches equipment step by step from the First World War to the 1950s, designs units from KE's parts and sends them into battles in KSP. The computer drives and flies the units. KoI is in early development and paused until KE is feature complete, which means that the finish line above is reached. It starts with land and air, and ships are to follow.
 
 ### What KoI needs from everything built in KE
 
@@ -44,7 +110,7 @@ Three steps wait for another lane: the fort needs emplacements, the naval base n
 
 ## Where the mod stands
 
-Aircraft are nearly complete, tanks have a first version, and ships, artillery, wheeled vehicles and bases have not been started.
+Aircraft are nearly complete, tanks have a first version, ships sail in tests without working guns, and bases have passed a trial. Artillery and wheeled vehicles have not been started.
 
 | Family | Works today | Still missing |
 | --- | --- | --- |
@@ -53,9 +119,9 @@ Aircraft are nearly complete, tanks have a first version, and ships, artillery, 
 | Tank and anti-tank guns | 14 guns on a turning mount | Field carriages, crew protection, anti-aircraft mounts |
 | Artillery | Nothing | Howitzers, and a way to fire over hills |
 | Wheeled vehicles | Nothing | Trucks, armored cars, half-tracks |
-| Ships and submarines | Water physics, floats and boat hulls up to 30 m, three air-dropped torpedoes | Ship hulls, propulsion, naval guns, flooding, diving |
+| Ships and submarines | Water physics, floats and boat hulls; designers for carriers, destroyers and submarines, tested in KSP but not yet part of the mod | Working guns and torpedo tubes, holding a depth, cruisers, battleships, armor |
 | Guided weapons | Fritz X, Azon, Wasserfall, Lark, seven ground radars | The rest of the list in stage 4 |
-| Bases | Nothing | Everything |
+| Bases | A trial: buildings, runway, launch sites | The building window, saving, craft storage |
 
 ## Balancing game, realism and performance
 
@@ -233,7 +299,7 @@ KoI needs work of its own before it can use bases. That is planned there, not he
 
 ## Who works on what
 
-The teammate takes the sea lane. The owner's project takes the others, one or two at a time.
+The teammate takes the sea lane and the rocket engine designer. The owner's project takes the rest, one or two at a time.
 
 | Lane | Starts with | Touches shared code when |
 | --- | --- | --- |
@@ -247,8 +313,8 @@ Each family has its own plugin, guide page and test file, so the lanes seldom me
 ## Main risks
 
 - **Too much at once.** Five unfinished families are worth less than two playable ones. No lane starts its next step until the last one is playable.
-- **Large ships in KSP.** Nobody has tried a hull over 30 m here, and the largest ships are about eleven times as long. Collisions, launching and the size of the hangar are all unknown. With carriers first, the whole sea lane depends on this trial.
-- **Carrier landings.** Computer-flown aircraft may not manage to land on a moving ship with BDArmory's pilot. If so, carriers launch aircraft in battle, and landing stays something the player does by hand.
+- **Large ships in KSP.** One-part hulls work: an Essex sailed, burned and sank at full game speed. Firing guns, several large ships at once and a full hangar are still unknown.
+- **Carrier landings.** Computer-flown aircraft may not manage to land on a moving ship with BDArmory's pilot. If so, we write a landing autopilot of our own. Until it works, the player lands by hand.
 - **Testing.** Looks and handling need the owner's eye, and that time is limited. Automatic tests should catch faults first.
 - **A base system of our own.** It is clearly more work than using an existing mod, and we have to keep it working ourselves. The first version therefore stays small: flat ground and three kinds of base.
 - **Dependence on BDArmory.** It can change. KE stays with one tested version.
@@ -266,7 +332,7 @@ Settled on 31 December 2026:
 - Bases get a system of our own, to which we hold the rights. Kerbal Konstructs is only the inspiration.
 - KoI stays paused until KE is feature complete.
 
-No question is open now.
+Added on 1 January 2027: the computer should land aircraft on carriers, with our own autopilot if BDArmory's can't. Jets are part of the engine designers, and the teammate makes a simple rocket engine designer. No question is open now.
 
 ## Sources
 
