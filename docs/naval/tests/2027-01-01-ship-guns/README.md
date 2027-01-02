@@ -1,6 +1,6 @@
 # A destroyer's main guns fire, first run in KSP
 
-**Result of the guns run: 1 of 3 tests passed. The guns work and hit. Two of the six failure lines are faults of the test and two are a false alarm of BDArmory's; the other two are real misses, mostly explained by where BDArmory aims. The mounts also wobble: the joint between ship and gun must become rigid.**
+**Result of the guns run: 1 of 3 tests passed. The guns work and hit. Of the seven failure lines three are faults of the test and two a false alarm of BDArmory's; the other two are real misses, mostly explained by where BDArmory aims. The mounts also wobble: the joint between ship and gun must become rigid.**
 
 Built at `eb6a5b5`, all plugins from that commit. KSP 1.12.5, 2027-01-01, 8:44 to 8:53 PM Pacific. Report, pictures and the estimate used below: `docs/naval/tests/2027-01-01-ship-guns` on branch `claude/project-thread-fsqd2t`.
 
@@ -13,7 +13,7 @@ Built at `eb6a5b5`, all plugins from that commit. KSP 1.12.5, 2027-01-01, 8:44 t
 | **Shells that really hit** ("Shot" lines in KSP.log) | **23** | **16** | **14** | **9** |
 | Middle shell off her hull (allowed) | 67 m (30) | 58 m (60), not valid | 1674 m (120), not valid | 88 m (60) |
 
-**Passed (fact):** guns on deck in the hangar, one gun less, weights, prices, undo, save and load; every gun fires, none hits her own ship, none passes its limits; she floats as designed; burnt out she falls silent; nothing exploded or broke off. Seen in the pictures: the right number of guns on each ship, all turned to the target, smoke at the muzzles, Arctic camouflage on the guns too. `gunRange`, `guardRange` and all four pilot names exist in BDArmory; the 9,000 and 16,000 m arrived.
+**Passed (fact):** guns on deck in the hangar, one gun less, weights, prices, undo, save and load; every gun fires, none hits her own ship, none passes its limits; she floats as designed; burnt out she falls silent; nothing exploded or broke off. Seen in the pictures: the right number of guns on each ship, all turned to the target, smoke at the muzzles, guns painted like the ship. `gunRange`, `guardRange` and all four pilot names exist in BDArmory; the 9,000 and 16,000 m arrived.
 
 **1. Required by the User: an extremely rigid joint between ship and gun**
 - **Fact:** the User watched the run and saw the mounts wobble. The test doesn't measure it: it checks the lean only in the hangar.
