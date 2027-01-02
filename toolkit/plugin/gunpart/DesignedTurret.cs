@@ -12,7 +12,7 @@ namespace KerbachEngineering
 {
     public partial class KerbachDesignedGun
     {
-        [KSPField] public int kind;                                         // GunFamily.Kind: 0 fixed guns, 1 a mount with nobody in it, 2 a turret with its gunner, 3 fixed guns with a loader, 4 a turret with both; the part's own
+        [KSPField] public int kind;                                         // GunFamily.Kind: 0 fixed guns, 1 a mount with nobody in it, 2 a turret with its gunner, 3 fixed guns with a loader, 4 a turret with both, 5 a ship's mount (DesignedMount.cs); the part's own
         [KSPField(isPersistant = true)] public string limits = "";          // the aim that the design allowed when the player last set the turret's sliders
         [KSPField] public string crew = "";                                 // where the gunner is seen from outside: read by KerbachCrew.dll
         [KSPField(isPersistant = true)] public int ringOn;                  // RingOn: how an open ring is mounted, which decides how its gunner's seat hangs
@@ -27,11 +27,12 @@ namespace KerbachEngineering
         // the design must go with the part: a craft file edited by hand could ask for anything
         void OfMyKind(GunDesign d)
         {
+            if (kind == 5) { d.mount = "ship"; return; }
             bool two = kind >= 3; if (!two) d.feed = d.feed == "hand" ? "auto" : d.feed;        // no seat for a loader
             if (kind == 0 || kind == 3) d.mount = "fixed";
             else if (kind == 4) { if (!d.Closed) d.mount = "dome"; d.inside = true; }
             else if (kind == 2) { if (!d.Ringed) d.mount = "dome"; d.inside = true; }
-            else { if (!d.Turns) d.mount = "ring"; if (d.mount != "sock") d.inside = false; }      // a ball mount has nobody either way, and remembers the gunner for the next dome
+            else { if (!d.Turns || d.Ship) d.mount = "ring"; if (d.mount != "sock") d.inside = false; }      // a ball mount has nobody either way, and remembers the gunner for the next dome
         }
 
         Transform One(string name) { Transform t = part.FindModelTransform(name); if (t == null) Debug.LogError("[KerbachGunDesigner] " + part.name + " has nothing called " + name); return t; }
@@ -115,7 +116,7 @@ namespace KerbachEngineering
         /// <summary>What BDArmory's turret may do. The player's own narrower limits stay for as long as the design allows the same aim.</summary>
         void Aim()
         {
-            ModuleTurret t = part.FindModuleImplementing<ModuleTurret>(); if (t == null || turret == null) return;
+            ModuleTurret t = part.FindModuleImplementing<ModuleTurret>(); if (t != null && mount != null && made.Ship) { AimMount(t); return; } if (t == null || turret == null) return;
             t.yawSpeedDPS = t.pitchSpeedDPS = Figures.turn;
             string now = string.Format(CultureInfo.InvariantCulture, "{0:0.#},{1:0.#},{2:0.#}", turret.least, turret.most, turret.yaw);
             if (now != limits) { t.minPitch = turret.least; t.maxPitch = turret.most; t.yawRange = turret.yaw; limits = now; }

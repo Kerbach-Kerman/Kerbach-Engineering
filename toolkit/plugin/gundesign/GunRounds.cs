@@ -49,6 +49,7 @@ namespace KerbachEngineering.Design
         /// <summary>BDArmory's maxHeat, heatLoss (a second) and heatPerShot (of one barrel).</summary>
         public void Heat(out float most, out float loss, out float shot)
         {
+            if (Ship) { most = 3600; loss = 1200; shot = 100; return; }        // fires as long as it is fed
             most = 3600 * C[0] * (.6f + .4f * Longer) * Mathf.Exp(-.35f * Large); loss = C[1] * Mathf.Exp(-.7f * Large) / Slow; shot = (most / Steady + loss) * 60 / Rate;
         }
 
@@ -65,15 +66,16 @@ namespace KerbachEngineering.Design
 
         // ---- ammunition: the finished guns' own where the caliber is theirs, else a resource for each half millimetre (Ammo/designed_ammo.cfg, by gun_designer_parts.py)
         static readonly Dictionary<float, string> Shared = new Dictionary<float, string> { { 7.7f, "303BritishAmmo" }, { 12.7f, "50CalAmmo" }, { 13.2f, "50CalAmmo" }, { 20, "20mmWW2Ammo" }, { 23, "23x152Ammo" }, { 30, "30x90Ammo" }, { 37, "37x145Ammo" }, { 40, "57mmWW2Ammo" }, { 50, "57mmWW2Ammo" }, { 57, "57mmWW2Ammo" }, { 75, "75mmWW2Ammo" }, { 102, "75mmWW2Ammo" }, { 120, "120mmTankAmmo" } };
-        public string Ammo { get { string name; return Shared.TryGetValue(cal, out name) ? name : "Kerbach" + Mathf.RoundToInt(cal * 10) + "Ammo"; } }
+        public string Ammo { get { string name; return Ship ? "KerbachShip" + Mathf.RoundToInt(cal) + "Ammo" : Shared.TryGetValue(cal, out name) ? name : "Kerbach" + Mathf.RoundToInt(cal * 10) + "Ammo"; } }
         /// <summary>kg of a whole round.</summary>
         public float RoundWeight { get { return Between(7); } }
 
         // ---- names
         static readonly Dictionary<float, string> Known = new Dictionary<float, string> { { 7.7f, ".303" }, { 12.7f, ".50 cal" } };
         public static string CaliberName(float cal) { string name; return Known.TryGetValue(cal, out name) ? name : cal.ToString("0.#", CultureInfo.InvariantCulture) + " mm"; }
+        public static IEnumerable<float> NavalCalibers { get { return Naval.Select(r => r[0]); } }
         public static IEnumerable<float> RealCalibers { get { return Real.Select(r => r[0]); } }
-        public string Name { get { return (Guns == 1 ? "" : ny > 1 ? nx + " x " + ny + ", " : nx + " x ") + CaliberName(cal) + (mount == "ring" ? " ring" : mount == "sock" ? " ball mount" : mount == "dome" ? " dome turret" : mount == "ball" ? " ball turret" : ""); } }
+        public string Name { get { return (Guns == 1 ? "" : ny > 1 ? nx + " x " + ny + ", " : nx + " x ") + CaliberName(cal) + (mount == "ring" ? " ring" : mount == "sock" ? " ball mount" : mount == "dome" ? " dome turret" : mount == "ball" ? " ball turret" : Ship ? " ship gun" : ""); } }
 
         /// <summary>For an era's guns above their best caliber: how much heavier, and how much slower the shell and the firing. 0, 0, 0 = none.</summary>
         public float[] Strain { get { return new[] { Mathf.Exp(.3f * Large) - 1, 1 - Mathf.Exp(-.4f * Large), 1 - Mathf.Exp(-.6f * Large) }; } }
