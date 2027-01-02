@@ -1,0 +1,20 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2027-01-01T17:23:37",
+ "written": "2027-01-01T17:24:45",
+ "loadSeconds": 22,
+ "passed": 1,
+ "failed": 0,
+ "results": [
+  {"name": "destroyers in the hangar", "ok": true, "seconds": 48.4, "problems": [], "notes": ["window open: 101 pictures a second", "kind:dd V class: 1478 t, costs 127000, 9 x 25 x 94 m, 20 collision shapes, built in 65 ms", "kind:dd Clemson: 1451 t, costs 152000, 15 x 23 x 95 m, 24 collision shapes, built in 69 ms", "kind:dd Fubuki: 2446 t, costs 287000, 10 x 28 x 119 m, 18 collision shapes, built in 51 ms", "kind:dd Le Fantasque: 3474 t, costs 385000, 12 x 30 x 132 m, 22 collision shapes, built in 60 ms", "kind:dd Gnevny: 2266 t, costs 215000, 10 x 26 x 113 m, 20 collision shapes, built in 70 ms", "kind:dd Soldati: 2409 t, costs 221000, 10 x 26 x 107 m, 15 collision shapes, built in 46 ms", "kind:dd Tribal: 2530 t, costs 227000, 11 x 27 x 115 m, 20 collision shapes, built in 51 ms", "kind:dd Hunt II: 1467 t, costs 125000, 10 x 26 x 85 m, 16 collision shapes, built in 59 ms", "kind:dd Z23: 3528 t, costs 371000, 12 x 28 x 126 m, 19 collision shapes, built in 63 ms", "kind:dd Akizuki: 3636 t, costs 318000, 12 x 32 x 136 m, 18 collision shapes, built in 47 ms", "kind:dd Gearing: 3414 t, costs 396000, 14 x 31 x 119 m, 19 collision shapes, built in 81 ms", "Essex: 42003 t, costs 2650000, 52 x 55 x 266 m, 14 collision shapes, built in 33 ms", "kind:dd Fletcher: 2951 t, costs 377000, 12 x 30 x 115 m, 22 collision shapes, built in 57 ms", "saved and loaded: the same design"], "pictures": ["ship_window.jpg", "ship_design_1.jpg", "ship_design_2.jpg", "ship_design_3.jpg", "ship_design_4.jpg", "ship_design_5.jpg", "ship_design_6.jpg", "ship_design_7.jpg", "ship_design_8.jpg", "ship_design_9.jpg", "ship_design_10.jpg", "ship_design_11.jpg", "ship_design_12.jpg", "ship_design_13.jpg"]}
+ ],
+ "log": [
+  {"times": 2, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachShipDesign.hull, index 7.\u000aNode 'ModuleTripLogger' found in loaded data, but 'ModuleSelfSealingTank' is defined in prefab.\u000aLooking for ModuleTripLogger in other indices..."},
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"}
+ ]
+}

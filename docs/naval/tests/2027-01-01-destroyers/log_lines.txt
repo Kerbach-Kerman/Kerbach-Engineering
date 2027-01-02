@@ -1,0 +1,27 @@
+# The ship's own lines and every exception of both logs; the full logs name folders of the PC and stay off GitHub
+== hangar
+[EXC 17:23:37.926] Exception: Terminating stock loader coroutine, this is intended and not an error
+[EXC 17:23:42.296] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       
+[LOG 17:23:53.153] [KerbachShips] 3 methods of BDArmory wrapped
+== sea
+[EXC 17:24:57.409] Exception: Terminating stock loader coroutine, this is intended and not an error
+[EXC 17:25:01.606] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       
+[LOG 17:25:12.116] [KerbachShips] 3 methods of BDArmory wrapped
+[LOG 17:42:13.429] kerbachBomb.gp250 (KerbachQA) Exploded!! - blast awesomeness: 1
+[LOG 17:42:13.443] [KerbachShips] Explosion, port 35 m astern of the middle, 7 m over the keel: hole of 0.7 x 0.5 m, 1 compartments (31 kg TNT, 0.6 m away)
+[LOG 17:42:13.445] [KerbachShips] 250 lb GP Bomb (high-explosive, known by the part itself, 112 kg with 31 kg TNT) bursts in the hull -35 m ahead: 285 hit points, fire 0.05
+[LOG 17:46:47.474] kerbachTorpedo.mark13 Exploded!! - blast awesomeness: 1
+[LOG 17:46:47.491] [KerbachShips] Explosion, starboard 5 m astern of the middle, 3 m over the keel: hole of 11.8 x 8.7 m, 8 compartments (354 kg TNT, 1.0 m away)
+[LOG 17:47:31.542] [KerbachShips] Torpedo, port 27 m astern of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 8 compartments (300 kg TNT, 0.0 m away)
+[LOG 17:47:31.542] [KerbachShips] Torpedo, port 11 m astern of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 8 compartments (300 kg TNT, 0.0 m away)
+[LOG 17:47:31.542] [KerbachShips] Torpedo, port 4 m ahead of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 8 compartments (300 kg TNT, 0.0 m away)
+[LOG 17:47:31.542] [KerbachShips] Torpedo, port 20 m ahead of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 8 compartments. Her back is broken (300 kg TNT, 0.0 m away)
+[LOG 17:47:31.543] [KerbachShips] Torpedo, port 34 m ahead of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 6 compartments (300 kg TNT, 0.0 m away)
+[LOG 17:48:20.760] kerbachTorpedo.mark13 Exploded!! - blast awesomeness: 1
+[LOG 17:48:20.798] [KerbachShips] Explosion, port 30 m ahead of the middle, 3 m over the keel: hole of 10.5 x 7.7 m, 6 compartments (354 kg TNT, 2.3 m away)
+[LOG 17:49:04.827] [KerbachShips] Torpedo, port 22 m astern of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 8 compartments (300 kg TNT, 0.0 m away)
+[LOG 17:49:04.827] [KerbachShips] Torpedo, port 9 m astern of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 12 compartments. Her back is broken (300 kg TNT, 0.0 m away)
+[LOG 17:49:04.827] [KerbachShips] Torpedo, port 4 m ahead of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 8 compartments (300 kg TNT, 0.0 m away)
+[LOG 17:49:04.827] [KerbachShips] Torpedo, port 17 m ahead of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 12 compartments (300 kg TNT, 0.0 m away)
+[LOG 17:49:04.827] [KerbachShips] Torpedo, port 28 m ahead of the middle, 2 m over the keel: hole of 11.8 x 8.7 m, 6 compartments (300 kg TNT, 0.0 m away)
+[EXC 17:49:26.061] NullReferenceException
