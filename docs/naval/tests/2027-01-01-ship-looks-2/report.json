@@ -1,0 +1,23 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2027-01-01T23:26:12",
+ "written": "2027-01-01T23:41:32",
+ "loadSeconds": 25,
+ "passed": 2,
+ "failed": 0,
+ "results": [
+  {"name": "Fletcher", "ok": true, "seconds": 457.2, "problems": [], "notes": ["2951 t in 1 part(s), 90 x 14 x 111 m as KSP sees her", "held 154 m up", "sea bed -891 m", "the sea weighs 1.000 t/m3 here, so she should lie 4.29 m deep", "held 0 m up", "KSP says SPLASHED 2 s after she was let go", "at 17.7 m/s: 1164 triangles of foam", "with foam: 100 pictures a second, the game runs at 100 % of real speed", "fire 0.14: burns in 1 places, 214 pictures of flames and smoke", "fire 0.67: burns in 3 places, 664 pictures of flames and smoke", "with foam, flames and smoke: 100 pictures a second, the game runs at 100 % of real speed", "120 shots at her side: 120 pieces of marks on the skin, 0 flat, 0 left out for want of skin, 0 dropped; slowest picture 10.0 ms", "anchor down at 17.5 m/s: still after 45 s", "at anchor: 0.032 m/s; to saving KSP says CLEAR", "20 s after the quickload: 0.0 m from her place, 0.001 m/s, rose or sank by at most 0.57 m, anchor down, KSP says SPLASHED", "[Warning, ours] [KSPCF:ModuleIndexingMismatch] Part \"kerbachShipDesign.hull\" configuration has changed. Synchronizing persisted modules..."], "pictures": ["looks_Fletcher_deck_90m.jpg", "looks_Fletcher_deck_180m.jpg", "looks_Fletcher_deck_394m.jpg", "looks_Fletcher_deck_900m.jpg", "looks_Fletcher_wake_quarter.jpg", "looks_Fletcher_wake_astern.jpg", "looks_Fletcher_wake_low.jpg", "looks_Fletcher_wake_turn.jpg", "looks_Fletcher_fire_20.jpg", "looks_Fletcher_fire_90.jpg", "looks_Fletcher_wreck.jpg", "looks_Fletcher_marks.jpg", "looks_Fletcher_marks_far.jpg", "looks_Fletcher_marks_low.jpg"]},
+  {"name": "Type VIIC", "ok": true, "seconds": 440.9, "problems": [], "notes": ["803 t in 1 part(s), 48 x 7 x 62 m as KSP sees her", "held 151 m up", "sea bed -891 m", "the sea weighs 1.000 t/m3 here, so she should lie 4.67 m deep", "held -2 m up", "KSP says SPLASHED 2 s after she was let go", "at 8.4 m/s: 1124 triangles of foam", "with foam: 100 pictures a second, the game runs at 100 % of real speed", "fire 0.15: burns in 1 places, 148 pictures of flames and smoke", "fire 0.68: burns in 3 places, 541 pictures of flames and smoke", "with foam, flames and smoke: 100 pictures a second, the game runs at 100 % of real speed", "120 shots at her side: 120 pieces of marks on the skin, 0 flat, 0 left out for want of skin, 0 dropped; slowest picture 2.1 ms", "anchor down at 8.1 m/s: still after 28 s", "at anchor: 0.028 m/s; to saving KSP says CLEAR", "20 s after the quickload: 0.1 m from her place, 0.014 m/s, rose or sank by at most 0.81 m, anchor down, KSP says SPLASHED", "[Warning, ours] [KSPCF:ModuleIndexingMismatch] Part \"kerbachShipDesign.hull\" configuration has changed. Synchronizing persisted modules..."], "pictures": ["looks_Type_VIIC_deck_54m.jpg", "looks_Type_VIIC_deck_107m.jpg", "looks_Type_VIIC_deck_235m.jpg", "looks_Type_VIIC_deck_537m.jpg", "looks_Type_VIIC_wake_quarter.jpg", "looks_Type_VIIC_wake_astern.jpg", "looks_Type_VIIC_wake_low.jpg", "looks_Type_VIIC_wake_turn.jpg", "looks_Type_VIIC_fire_20.jpg", "looks_Type_VIIC_fire_90.jpg", "looks_Type_VIIC_wreck.jpg", "looks_Type_VIIC_marks.jpg", "looks_Type_VIIC_marks_far.jpg", "looks_Type_VIIC_marks_low.jpg"]}
+ ],
+ "log": [
+  {"times": 2, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachShipDesign.hull, index 0.\u000aNode 'KerbachShip' found in loaded data, but 'ModuleCommand' is defined in prefab.\u000aLooking for KerbachShip in other indices..."},
+  {"times": 2, "text": "[Warning, ours] ...KerbachShip module found at index 1."},
+  {"times": 2, "text": "[Warning, ours] [KSPCF:ModuleIndexingMismatch] Part \"kerbachShipDesign.hull\" configuration has changed. Synchronizing persisted modules..."},
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"}
+ ]
+}
