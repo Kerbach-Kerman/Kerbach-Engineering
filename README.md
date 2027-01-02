@@ -76,7 +76,9 @@ The engine and the cockpit of this Spitfire are ready-made parts. Everything els
 | 🧪 | Guided bombs, early anti-aircraft missiles and radars | Hit their targets in automatic tests, from a few distances only |
 | 🧪 | Hit marks and the new camouflage | Seen working in test runs, not yet in long battles |
 | 🧪 | Torpedoes | Built; a full run under water has not been tested |
-| 📋 | Ships, submarines, artillery, wheeled vehicles and bases | Planned, not started |
+| 🧪 | Carriers, destroyers and submarines | In testing, not yet in the download. They sail, burn and sink; their guns don't fire yet |
+| 🧪 | Bases | A trial passed: buildings, a runway and launch sites. No building window yet |
+| 📋 | Cruisers, battleships, artillery and wheeled vehicles | Planned, not started |
 
 ## The plan
 
