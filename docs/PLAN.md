@@ -20,7 +20,7 @@ A good part of it exists. Engines, guns and tanks are the furthest along. Ships 
 | Tanks | Five presets drove and fired, proved. After the later suspension repair only the Panther was driven again | New run for the other four | Owner's project |
 | Seaplanes | Floats and boat hulls; one floatplane took off and landed, proved | A complete flying boat, spray, a person's verdict | Owner's project |
 | Carriers | Essex sails, burns and sinks; a Spitfire parks on deck, goes below and comes back, proved | Working guns, crew seats, fuel use | Teammate |
-| Hangar, deck and elevators | One aircraft at a time from the ship's menu, proved | A window for all stored aircraft, places on deck, elevators that move, hook and wires, catapult, landings flown by the computer | Teammate; hook and folding wings: owner's project |
+| Hangar, deck and elevators | One aircraft at a time from the ship's menu, proved | A window for all stored aircraft, places on deck, elevators that move, hook and wires, catapult, landings flown by the computer | Teammate; folding wings too; hook: owner's project |
 | Destroyers | 6 of 7 tests passed; the seventh failed through the test itself | One repeat run, working guns, torpedo tubes, depth charges | Teammate |
 | Submarines | Dives and holds periscope depth, proved; holding 100 m failed | Repeat run with the correction, working torpedo tubes | Teammate |
 | Cruisers and battleships | Nothing of their own; hull, flooding and window can be reused | Everything else, the largest guns included | Teammate |
@@ -49,7 +49,7 @@ Sizes as in the stages below: S is one job, M two to four, L five or more. All a
 2. **Guns that fire on ships, and flak (L).** Destroyer first, then the carrier's batteries.
 3. **Bases: place, save and launch (M).** One airfield and one quay.
 4. **Shared craft storage (M).** Carrier and airfield together, with one window.
-5. **Carrier flight operations (L).** Moving elevators, hook, wires, folding wings, and aircraft that the computer lands on deck. First a trial with BDArmory's pilot on a moving ship; if it can't do it, we write a landing autopilot of our own.
+5. **Carrier flight operations (L).** Moving elevators, hook, wires, folding wings (the teammate makes them), and aircraft that the computer lands on deck. First a trial with BDArmory's pilot on a moving ship; if it can't do it, we write a landing autopilot of our own.
 6. **Ship armor, then cruisers and battleships (L).**
 7. **Radar that directs guns (M).**
 8. **Jet designer, then rotary and inline engines, then a simple rocket engine designer (L).** The teammate makes the rocket designer. Turboprops and H engines stay ready-made parts. Depends on nothing else, so it can fill any gap.
