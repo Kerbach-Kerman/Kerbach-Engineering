@@ -738,14 +738,29 @@ namespace KerbachQA
 
         // ---- her main guns
 
-        class Flown { public Vector3 at; public float age, near = float.MaxValue; public Part gun; }
+        // way, went: where the shell was when last seen in the air, from the target's keel (across her, along her, up), and its way in a second; over: its path is settled, passed: where it goes through the upright plane along the target's middle
+        class Flown { public Vector3 at, way, went, passed; public float age, when, near = float.MaxValue; public bool over, through; public Part gun; }
 
-        // type = ship guns.  on, out, design as above: the ship with the guns; target = another design, without guns of her own; range = metres, each in turn, with near = how far off her hull the middle shell may pass and hits = how many must strike;
-        // seconds = how long she fires at each. First her guns are put on deck in the hangar, as for a player. BDArmory's weapon manager aims and fires, nothing is steered by hand. At the end she burns out, and the guns must stop.
+        // Shells fall at 1 to 5 degrees, so one that is a metre low drops into the sea 60 m short: the distance to the hull says little about the aim. So every shell's path is followed to the upright plane along the target,
+        // and a shell that meets the sea or her side before is carried on from there as if nothing had stood in its way. Shells have no drag in BDArmory.
+        static void Follow(Flown f, Vector3 now, float time, float sea)
+        {
+            if (f.over) return; Vector3 moved = now - f.way; float t = time - f.when; if (t <= 0 || moved.magnitude < 1) return; bool turned = f.went != Vector3.zero && Vector3.Angle(moved, f.went) > 3;
+            if (!turned && now.z > sea && f.way.x * now.x <= 0) { f.passed = Vector3.Lerp(f.way, now, f.way.x / (f.way.x - now.x)); f.through = f.over = true; return; }
+            if (turned || now.z <= sea) { if (f.went == Vector3.zero) f.went = moved / t; End(f); return; } f.way = now; f.went = moved / t; f.when = time;
+        }
+        static void End(Flown f) { if (f.over) return; f.over = true; if (f.went == Vector3.zero) return; float t = -f.way.x / f.went.x; if (f.went.x == 0 || t < 0 || t > 60) return; f.passed = f.way + f.went * t + Vector3.back * 4.9f * t * t; f.through = true; }
+
+        // Degrees between two turns. Quaternion.Angle calls everything under .16 degrees zero
+        static float Lean(Quaternion a, Quaternion b) { Quaternion q = Quaternion.Inverse(a) * b; return 2 * Mathf.Asin(Mathf.Clamp01(new Vector3(q.x, q.y, q.z).magnitude)) * Mathf.Rad2Deg; }
+        static IEnumerator Then(IEnumerator first, Action then) { yield return first; then(); }
+
+        // type = ship guns.  on, out, design as above: the ship with the guns; target = another design, without guns of her own; range = metres | aim | spread | hits, each in turn: how many metres the shells' mean may lie beside her centre of mass, where BDArmory aims, in height and to the side, how far they may scatter about that mean (standard deviation), and how many must strike;
+        // seconds = how long she fires at each; lean = degrees that a gun may lean against the deck when it fires, swing = at any time. First her guns are put on deck in the hangar, as for a player. BDArmory's weapon manager aims and fires, nothing is steered by hand. At the end she burns out, and the guns must stop.
         public static IEnumerator Guns(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             int errors = report.ErrorCount; AvailablePart info = Named(node.GetValue("on")); string design = Design(node.GetValue("design")), file = Path.Combine(report.Folder, "ship_guns.craft"), goal = Path.Combine(report.Folder, "ship_guns_target.craft"); object plan = Plan(design); var want = ((IEnumerable)Reach.Get(plan, "DeckGuns")).Cast<object>().ToList();
-            float[] ranges = node.GetValues("range").Select(l => Figure(l.Split('|')[0])).ToArray(), near = node.GetValues("range").Select(l => Figure(l.Split('|')[1])).ToArray(), hits = node.GetValues("range").Select(l => Figure(l.Split('|')[2])).ToArray(); float seconds = FlightTests.Number(node, "seconds", 60);
+            float[] ranges = node.GetValues("range").Select(l => Figure(l.Split('|')[0])).ToArray(), beside = node.GetValues("range").Select(l => Figure(l.Split('|')[1])).ToArray(), spread = node.GetValues("range").Select(l => Figure(l.Split('|')[2])).ToArray(), hits = node.GetValues("range").Select(l => Figure(l.Split('|')[3])).ToArray(); float steady = FlightTests.Number(node, "lean", .05f), swing = FlightTests.Number(node, "swing", .2f); float seconds = FlightTests.Number(node, "seconds", 60);
             Func<string, ConfigNode> alone = d => { ConfigNode c = Tests.OnePartCraft(info, Quaternion.AngleAxis(90, Vector3.right)), m = c.GetNode("PART").AddNode("MODULE"); m.AddValue("name", "KerbachShip"); m.AddValue("isEnabled", "True"); m.AddValue("design", d); return c; };
             Func<Part, bool> gun = p => Reach.Module(p, "KerbachDesignedGun") != null; alone(Design(node.GetValue("target"))).Save(goal); alone(design).Save(file);
 
@@ -753,10 +768,10 @@ namespace KerbachQA
             yield return Scenes.Editor(); EditorLogic.LoadShipFromFile(file); for (float from = Time.realtimeSinceStartup; Time.realtimeSinceStartup - from < 20 && (EditorLogic.fetch.ship == null || EditorLogic.fetch.ship.parts.Count(gun) < want.Count);) { alive(); yield return null; }
             yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive); List<Part> all = EditorLogic.fetch.ship.parts; if (all.Count(gun) != want.Count) { result.Fail("in the hangar " + all.Count(gun) + " guns stand on deck instead of " + want.Count); yield break; }
             float dry, fuel, mass = EditorLogic.fetch.ship.GetShipMass(out dry, out fuel), should = Number(plan, "weight"); result.Notes.Add(string.Format("hangar: {0} parts, {1:0} t, the design says {2:0}", all.Count, mass, should)); if (Mathf.Abs(mass / should - 1) > .01f) result.Fail("in the hangar she weighs " + mass.ToString("0") + " t instead of " + should.ToString("0"));
-            Part hull = all.First(p => Ship(p) != null); Transform frame = Frame(Ship(hull));
+            Part hull = all.First(p => Ship(p) != null); Transform frame = Frame(Ship(hull)); var stood = new Dictionary<int, Quaternion>(); var spot = new Dictionary<int, Vector3>();
             foreach (Part p in all.Where(gun))
             {
-                int place = (int)Reach.Get(Reach.Module(p, "KerbachDesignedGun"), "place"); object g = want.FirstOrDefault(w => (int)Reach.Get(w, "place") == place); if (g == null) { result.Fail("a gun on deck has the place " + place); continue; }
+                int place = (int)Reach.Get(Reach.Module(p, "KerbachDesignedGun"), "place"); stood[place] = Quaternion.Inverse(hull.transform.rotation) * p.transform.rotation; spot[place] = hull.transform.InverseTransformPoint(p.transform.position); object g = want.FirstOrDefault(w => (int)Reach.Get(w, "place") == place); if (g == null) { result.Fail("a gun on deck has the place " + place); continue; }
                 float off = Vector3.Distance(frame.InverseTransformPoint(p.transform.position), (Vector3)Reach.Get(g, "at")), lean = Vector3.Angle(p.transform.up, -frame.forward), t = p.mass, due = Number(g, "tonnes"); result.Notes.Add(string.Format("gun {0}: {1:0.0} t, {2:0.00} m from its place, leans {3:0.0} degrees", place + 1, t, off, lean));
                 if (off > .05f || lean > .5f) result.Fail("gun " + (place + 1) + " does not stand on its place"); if (Mathf.Abs(t / due - 1) > .03f) result.Fail(string.Format("gun {0} weighs {1:0.0} t instead of {2:0.0}", place + 1, t, due));
             }
@@ -772,6 +787,13 @@ namespace KerbachQA
             var crafts = new List<Vessel> { v }; yield return Crowd.Bring(goal, v.latitude, v.longitude, 150, crafts, result, alive); if (crafts.Count < 2) yield break; Vessel t_ = crafts[1]; PartModule aim = Ship(t_), other = Reach.Module(t_.rootPart, "MissileFire"); if (aim == null || other == null) { result.Fail("test: the target is no ship of ours, or has no weapon manager"); yield break; }
             Type teams = Crowd.Named("BDArmory.Competition.BDTeam"); Reach.Call(manager, "SetTeam", Reach.CallStatic(teams, "Get", "A")); Reach.Call(other, "SetTeam", Reach.CallStatic(teams, "Get", "B")); Transform there = Frame(aim), here = Frame(ship); object body = Reach.Get(aim, "Body"); var strikes = (IList)Reach.Get(aim, "Strikes"); var own = (IList)Reach.Get(ship, "Strikes");
             Type bullets = Crowd.Named("BDArmory.Bullets.PooledBullet");
+            // how firmly the guns stand: each against the hull as it stood in the hangar, after every physics step
+            int[] places = guns.Select(g => (int)Reach.Get(Reach.Module(g, "KerbachDesignedGun"), "place")).ToArray(); if (places.Any(p => !stood.ContainsKey(p))) { result.Fail("test: a gun's place is not known from the hangar"); yield break; } float[] leans = new float[guns.Count];
+            foreach (Part g in guns)
+            {
+                List<ConfigurableJoint> joints = g.GetComponents<ConfigurableJoint>().Where(j => j.connectedBody == ship.part.rb).Concat(ship.part.GetComponents<ConfigurableJoint>().Where(j => j.connectedBody == g.rb)).ToList(); Func<ConfigurableJoint, int> locked = j => new[] { j.xMotion, j.yMotion, j.zMotion, j.angularXMotion, j.angularYMotion, j.angularZMotion }.Count(m => m == ConfigurableJointMotion.Locked);
+                result.Notes.Add(string.Format("gun {0}: {1} joints to the hull, {2} of 6 directions locked, breaks at {3:0} kN", places[guns.IndexOf(g)] + 1, joints.Count, string.Join("/", joints.Select(j => locked(j).ToString()).ToArray()), joints.Count == 0 ? 0 : joints[0].breakForce)); if (joints.Count == 0 || joints.Any(j => locked(j) < 6)) result.Fail("gun " + (places[guns.IndexOf(g)] + 1) + " has no rigid joint to the hull");
+            }
             for (int r = 0; r < ranges.Length; r++)
             {
                 // abeam, broadside on, at rest and as deep as she should lie
@@ -783,29 +805,53 @@ namespace KerbachQA
                     t_.SetPosition((Vector3d)t_.transform.position + place - (Vector3d)there.position - (Vector3d)(high * Number(aim, "DraftHere"))); Aloft.Go(t_, Vector3d.zero); foreach (Part p in t_.parts) if (p.rb != null) p.rb.angularVelocity = Vector3.zero; yield return new WaitForFixedUpdate();
                 }
                 yield return Wait(t_, 4, "the target, let go", result, alive); if (result.Problems.Any(x => x.Contains("destroyed"))) yield break;
-                string what = ranges[r].ToString("0") + " m"; double had = left(); int struck = strikes.Count; var flying = new Dictionary<int, Flown>(); var shells = new List<Flown>(); float first = -1, began = Time.time, wide = 0; bool shot = false; if (!(bool)Reach.Get(manager, "guardMode")) Reach.Call(manager, "ToggleGuardMode");
+                string what = ranges[r].ToString("0") + " m"; double had = left(); int struck = strikes.Count; float[] worst = new float[guns.Count], atShot = new float[guns.Count]; float slid = 0; bool pictured = true; Vector3 aimed = Vector3.zero; var flying = new Dictionary<int, Flown>(); var shells = new List<Flown>(); float first = -1, began = Time.time, wide = 0; bool shot = false; if (!(bool)Reach.Get(manager, "guardMode")) Reach.Call(manager, "ToggleGuardMode");
                 // those still in the air when the time is up may land
                 while (Time.time - began < seconds + ranges[r] / 250)
                 {
                     alive(); if (Lost(v, what, result)) yield break; if (t_ == null || t_.state == Vessel.State.DEAD) { result.Notes.Add(what + ": the target is gone"); break; } if (Time.time - began > seconds && (bool)Reach.Get(manager, "guardMode")) Reach.Call(manager, "ToggleGuardMode");
+                    Vector3 zenith = (Vector3)((Vector3d)there.position - t_.mainBody.position).normalized, across = Vector3.ProjectOnPlane(there.right, zenith).normalized, along = Vector3.ProjectOnPlane(there.up, zenith).normalized; Func<Vector3, Vector3> seen = w => { Vector3 off = w - there.position; return new Vector3(Vector3.Dot(off, across), Vector3.Dot(off, along), Vector3.Dot(off, zenith)); };
+                    if (aimed == Vector3.zero) aimed = seen((Vector3)t_.CoM); float sea = Number(aim, "DraftNow"); var before = (float[])leans.Clone();
+                    for (int i = 0; i < guns.Count; i++) { Part g = guns[i]; if (g == null || g.rb == null) continue; Rigidbody deck = ship.part.rb; leans[i] = Lean(stood[places[i]], Quaternion.Inverse(deck.rotation) * g.rb.rotation); worst[i] = Mathf.Max(worst[i], leans[i]); slid = Mathf.Max(slid, Vector3.Distance(Quaternion.Inverse(deck.rotation) * (g.rb.position - deck.position), spot[places[i]])); }
                     foreach (UnityEngine.Object o in UnityEngine.Object.FindObjectsOfType(bullets))
                     {
-                        Part from = Reach.Get(o, "sourceWeapon") as Part; if (from == null || !guns.Contains(from)) continue; int id = o.GetInstanceID(); float age = (float)Reach.Get(o, "timeAlive"); Vector3 at = there.InverseTransformPoint(((Component)o).transform.position); Flown f;
-                        if (!flying.TryGetValue(id, out f) || age < f.age) { flying[id] = f = new Flown { at = at, gun = from }; shells.Add(f); if (first < 0) first = Time.time - began; }
+                        Part from = Reach.Get(o, "sourceWeapon") as Part; if (from == null || !guns.Contains(from)) continue; int id = o.GetInstanceID(); float age = (float)Reach.Get(o, "timeAlive"); Vector3 real = ((Component)o).transform.position, at = there.InverseTransformPoint(real); Flown f;
+                        if (!flying.TryGetValue(id, out f) || TurretDesignTests.Fresh(age, f.age))
+                        {
+                            if (f != null) End(f); flying[id] = f = new Flown { at = at, way = seen(real), when = Time.fixedTime, gun = from }; shells.Add(f); if (first < 0) first = Time.time - began;
+                            int n = guns.IndexOf(from); atShot[n] = Mathf.Max(atShot[n], before[n]); // as it stood in the step before: the shell itself kicks it
+                        }
+                        else Follow(f, seen(real), Time.fixedTime, sea);
                         // a shell flies several metres in a step: the way in between counts too. Far away the exact distance to her side doesn't matter
                         for (int k = 1; k <= 4; k++) { Vector3 q = Vector3.Lerp(f.at, at, k / 4f); if (q.magnitude < 400) f.near = Mathf.Min(f.near, (float)Reach.Call(body, "Away", q)); else f.near = Mathf.Min(f.near, q.magnitude); } f.at = at; f.age = age;
                     }
                     foreach (Part g in guns) { if (g == null) continue; PartModule m = Reach.Module(g, "KerbachDesignedGun"); Transform yaw = g.FindModelTransform("yawTransform"); if (yaw == null) continue; Vector3 look = g.transform.InverseTransformDirection(yaw.forward); float turned = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg; wide = Mathf.Max(wide, turned > 0 ? turned - Number(m, "starboard") : -turned - Number(m, "port")); }
-                    if (!shot && shells.Count > 3) { shot = true; yield return Shot(report, result, Named(node, "ship_guns_" + ranges[r].ToString("0")), v, 120, 12, Number(ship, "length") * 1.1f); } yield return new WaitForFixedUpdate();
+                    if (!shot && shells.Count > 3) { shot = true; pictured = false; HighLogic.fetch.StartCoroutine(Then(Shot(report, result, Named(node, "ship_guns_" + ranges[r].ToString("0")), v, 120, 12, Number(ship, "length") * 1.1f), () => pictured = true)); } yield return new WaitForFixedUpdate();
                 }
-                List<Flown> done = shells.Where(f => f.near < ranges[r] * .5f).OrderBy(f => f.near).ToList(); float middle = done.Count == 0 ? -1 : done[done.Count / 2].near; int hit = strikes.Count - struck; double used = had - left();
-                result.Notes.Add(string.Format("{0}: first shot after {1:0} s, {2} shells seen, {3:0} taken from the magazine, by gun {4}; {5} came near, the middle one passed {6:0} m from her hull, the best {7:0}, {8} struck", what, first, shells.Count, used, string.Join("/", guns.Select(g => shells.Count(f => f.gun == g).ToString()).ToArray()), done.Count, middle, done.Count == 0 ? -1 : done[0].near, hit));
-                if (shells.Count == 0) result.Fail(what + ": she did not fire"); else { for (int i = 0; i < guns.Count; i++) if (shells.Count(f => f.gun == guns[i]) < 3) result.Fail(what + ": gun " + (i + 1) + " fired " + shells.Count(f => f.gun == guns[i]) + " shells"); if (done.Count < shells.Count * .5f) result.Fail(what + ": only " + done.Count + " of " + shells.Count + " shells came near"); if (middle > near[r] || middle < 0) result.Fail(what + ": the middle shell passes " + middle.ToString("0") + " m off, allowed " + near[r]); if (hit < hits[r]) result.Fail(what + ": " + hit + " hits, wanted " + hits[r]); if (Math.Abs(used - shells.Count) > shells.Count * .15 + 2) result.Fail(what + ": " + shells.Count + " shells seen, but " + used.ToString("0") + " taken from the magazine"); }
+                for (float from = Time.realtimeSinceStartup; !pictured && Time.realtimeSinceStartup - from < 20;) { alive(); yield return null; }
+                foreach (Flown f in shells) End(f); int hit = strikes.Cast<object>().Skip(struck).Count(s => ((string)Reach.Get(s, "Kind")).StartsWith("Shot")); double used = had - left();
+                // those that went quite elsewhere, while a gun was still turning for instance, are counted, not averaged
+                List<Vector3> passes = shells.Where(f => f.through).Select(f => f.passed - aimed).Where(p => Mathf.Abs(p.y) < spread[r] * 10 && Mathf.Abs(p.z) < spread[r] * 10).ToList(); int astray = shells.Count - passes.Count; List<float> far = shells.Select(f => f.near).OrderBy(n => n).ToList();
+                float side = passes.Count == 0 ? 0 : passes.Average(p => p.y), height = passes.Count == 0 ? 0 : passes.Average(p => p.z), wideBy = passes.Count < 2 ? 0 : Mathf.Sqrt(passes.Sum(p => (p.y - side) * (p.y - side)) / (passes.Count - 1)), highBy = passes.Count < 2 ? 0 : Mathf.Sqrt(passes.Sum(p => (p.z - height) * (p.z - height)) / (passes.Count - 1));
+                result.Notes.Add(string.Format("{0}: first shot after {1:0} s, {2} shells seen, {3:0} taken from the magazine, by gun {4}; {5} hit her, the middle one came within {6:0} m of her hull", what, first, shells.Count, used, string.Join("/", guns.Select(g => shells.Count(f => f.gun == g).ToString()).ToArray()), hit, far.Count == 0 ? -1 : far[far.Count / 2]));
+                result.Notes.Add(string.Format("{0}: through the plane of the target {1:0.0} m {2} and {3:0.0} m {4} the aim point, which is {5:0.0} m from the sea's surface; scatter {6:0.0} m in height, {7:0.0} m to the side; {8} astray", what, Mathf.Abs(height), height < 0 ? "under" : "over", Mathf.Abs(side), side < 0 ? "astern of" : "ahead of", aimed.z - Number(aim, "DraftHere"), highBy, wideBy, astray));
+                result.Notes.Add(string.Format("{0}: lean of the guns at the shot {1} degrees, largest {2}, moved {3:0.0} mm from their places", what, string.Join("/", atShot.Select(a => a.ToString("0.000")).ToArray()), string.Join("/", worst.Select(a => a.ToString("0.000")).ToArray()), slid * 1000));
+                if (shells.Count == 0) result.Fail(what + ": she did not fire");
+                else
+                {
+                    for (int i = 0; i < guns.Count; i++) if (shells.Count(f => f.gun == guns[i]) < 3) result.Fail(what + ": gun " + (i + 1) + " fired " + shells.Count(f => f.gun == guns[i]) + " shells");
+                    if (astray > shells.Count * .05f + 1) result.Fail(what + ": " + astray + " of " + shells.Count + " shells went astray"); if (Mathf.Abs(height) > beside[r] || Mathf.Abs(side) > beside[r]) result.Fail(string.Format("{0}: on average the shells pass {1:0.0} m in height and {2:0.0} m to the side of the aim point, allowed {3}", what, height, side, beside[r]));
+                    if (highBy > spread[r] || wideBy > spread[r]) result.Fail(string.Format("{0}: the shells scatter by {1:0.0} m in height and {2:0.0} m to the side, allowed {3}", what, highBy, wideBy, spread[r])); if (hit < hits[r]) result.Fail(what + ": " + hit + " hits, wanted " + hits[r]); if (Math.Abs(used - shells.Count) > shells.Count * .03 + 2) result.Fail(what + ": " + shells.Count + " shells seen, but " + used.ToString("0") + " taken from the magazine");
+                    if (atShot.Max() > steady) result.Fail(string.Format("{0}: a gun leans {1:0.000} degrees when it fires, allowed {2}", what, atShot.Max(), steady)); if (worst.Max() > swing) result.Fail(string.Format("{0}: a gun swings {1:0.000} degrees, allowed {2}", what, worst.Max(), swing));
+                }
                 if (wide > 2) result.Fail(what + ": a gun turned " + wide.ToString("0") + " degrees past its limit"); if (own.Count > 0) { result.Fail(what + ": she hit herself: " + Reach.Get(own[0], "Told")); own.Clear(); } if (guns.Any(g => g == null)) { result.Fail(what + ": she lost a gun"); yield break; } Reach.Call(aim, "Mend"); report.Write();
             }
             // burnt out she must fall silent, with the target still there
             if (!(bool)Reach.Get(manager, "guardMode")) Reach.Call(manager, "ToggleGuardMode"); yield return Wait(v, 20, "before burning out", result, alive); Reach.Call(ship, "Try", 0f, 1f); yield return Wait(v, 5, "burnt out", result, alive); if (result.Problems.Any(x => x.Contains("destroyed"))) yield break; double rest = left(); yield return Wait(v, 20, "burnt out", result, alive);
-            result.Notes.Add(string.Format("burnt out: {0}, then {1:0} shells in 20 s", Reach.Get(ship, "BurntOut"), rest - left())); if (!(bool)Reach.Get(ship, "BurntOut")) result.Fail("she did not burn out"); if (rest - left() > .5) result.Fail("burnt out, she still fires"); Tests.LogProblems(report, errors, result);
+            result.Notes.Add(string.Format("burnt out: {0}, then {1:0} shells in 20 s", Reach.Get(ship, "BurntOut"), rest - left())); if (!(bool)Reach.Get(ship, "BurntOut")) result.Fail("she did not burn out"); if (rest - left() > .5) result.Fail("burnt out, she still fires");
+            // rigid or not, a mount can be shot away, and only that one
+            Part gone = guns[0]; PartModule life = Reach.Module(gone, "HitpointTracker"); if (life == null) result.Fail("a gun has no HitpointTracker"); else { Reach.Call(life, "AddDamage", 1e7f); yield return Wait(v, 5, "a gun shot away", result, alive); int left_ = guns.Count(g => g != null && g.vessel == v && g.State != PartStates.DEAD); result.Notes.Add("gun " + (places[0] + 1) + " shot away: " + left_ + " of " + guns.Count + " guns left, ship " + (v != null && Ship(v) != null ? "there" : "gone")); if (left_ != guns.Count - 1) result.Fail("one gun was shot away, " + left_ + " of " + guns.Count + " are left"); }
+            Tests.LogProblems(report, errors, result);
         }
 
         // ---- hits and sinking
