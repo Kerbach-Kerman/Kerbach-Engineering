@@ -1,6 +1,6 @@
 # Ship designer: destroyers
 
-**State, 2 January 2027: first run in KSP at `b6ad84b`, 6 of 7 tests passed: eleven ships in the hangar, Fletcher and V class afloat, at full speed, hit and sunk. Not yet shown in KSP: a destroyer that burns out and a bomb on the wreck (the test itself was wrong, corrected since), and the window with a destroyer's own tabs.** A destroyer is a design of the one ship part (../shippart), its line begins with `kind:dd`. How a kind of ship joins: [../shippart/README.md](../shippart/README.md). Real figures and sources: [destroyer-figures.md](../../../docs/research/destroyer-figures.md).
+**State, 2 January 2027: passed in KSP, first run at `b6ad84b` (6 of 7, the seventh was the test's own fault), rest at `9c41adf` (2 of 2): eleven ships in the hangar, the window with a destroyer's tabs, Fletcher and V class afloat, at full speed, hit and sunk, Fletcher bombed and burnt out. Not tested in KSP: a second bomb on a ship still alive, armor-piercing bombs in the machinery, the other ships at sea.** A destroyer is a design of the one ship part (../shippart), its line begins with `kind:dd`. How a kind of ship joins: [../shippart/README.md](../shippart/README.md). Real figures and sources: [destroyer-figures.md](../../../docs/research/destroyer-figures.md).
 
 | File | What it does |
 | --- | --- |

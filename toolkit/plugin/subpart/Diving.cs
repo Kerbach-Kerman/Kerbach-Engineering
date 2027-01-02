@@ -77,7 +77,7 @@ namespace KerbachEngineering.Ships
             {
                 float off = order - depth, want = Mathf.Clamp(off * .012f - rate * 1.5f, -.8f, .8f) * .01f * sub + heldFor; // what she weighs too much or too little shows in how much slower than wanted she rises or sinks
                 heldFor = Mathf.Clamp(heldFor + Mathf.Clamp(wished - rate, -.25f, .25f) * 1.5e-4f * sub * seconds, Mathf.Max(-most, trim - .0015f * sub), Mathf.Min(most, trim + .0015f * sub));      // never far ahead of what the pump has done
-                want = Mathf.Clamp(want, -most, most); if (want > trim) stream *= 3; else if (off < -3 && rate > 0 && bottles > 0) { stream *= 3; bottles = Mathf.Max(0, bottles - Mathf.Min(stream, trim - want) * p); }      // the sea runs in by itself; sinking too deep, air presses the water out faster than the pump
+                want = Mathf.Clamp(want, -most, most); if (want > trim) stream *= 3; else if (off < -3 && rate > 0 && bottles > 0) { stream *= 10; bottles = Mathf.Max(0, bottles - Mathf.Min(stream, trim - want) * p); }      // the sea runs in by itself; sinking too deep, air presses the water out faster than the pump
                 trim = Mathf.MoveTowards(trim, want, stream);
             }
             else if (rising) { trim = Mathf.MoveTowards(trim, 0, stream * 2); heldFor = 0; }
@@ -107,7 +107,8 @@ namespace KerbachEngineering.Ships
         public void Push(float depth, float rate, float climb, float turn, float speed, float rise, float wet, float seconds, Action<Vector3, Vector3> add, Action<Vector3> twist)
         {
             bool down = order > 1 && !blow; float limit = (crash ? 15 : depth > deck ? 10 : 6) * Mathf.Deg2Rad, u = Mathf.Abs(speed), sign = speed < 0 ? -1 : 1;
-            float goal = down ? order : 0, off = goal - depth, wish = Mathf.Clamp(off / 9, -u * Mathf.Sin(limit) - .05f, u * Mathf.Sin(limit) + .05f);     // m/s down
+            // a long, slow boat answers her planes late: nearing the depth ordered she levels off over 1.3 times the time she takes for her own length; once she leaves it again, the planes pull at full strength. Our own choice, tuned with the I-400
+            float goal = down ? order : 0, off = goal - depth, early = Mathf.Clamp(1.3f * length / Mathf.Max(1.5f, u), 9, 40), wish = Mathf.Clamp(off / Mathf.Lerp(9, early, Mathf.Clamp01(rate * Mathf.Sign(off) * 5f)), -u * Mathf.Sin(limit) - .05f, u * Mathf.Sin(limit) + .05f);     // m/s down
             if (!down && depth < deck) wish = 0; wished = wish; float lie = u > .6f ? -Mathf.Asin(Mathf.Clamp(wish / Mathf.Max(u, 1.2f), -Mathf.Sin(limit), Mathf.Sin(limit))) * sign : 0;
             if (down && depth > deck && Mathf.Abs(off) < 6) lie += Mathf.Clamp((rate - wish) * .06f, -.05f, .05f) * sign;
             float ends = Mathf.Clamp((lie - climb) * 4 - turn * 22, -1, 1) * 28, whole = Mathf.Clamp((rate - wish) * .9f / Mathf.Max(.5f, u * .25f), -1, 1) * 24; if (!down && depth < deck) whole = 0;

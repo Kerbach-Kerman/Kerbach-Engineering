@@ -2,7 +2,7 @@
 using System; using System.Collections.Generic; using System.Globalization; using System.Linq; using KerbachEngineering.Design; using KerbachEngineering.Ships; using KerbachEngineering.Water; using UnityEngine;
 class Dip
 {
-    public SubBody b; public float wrong; public float t, x, z, pitch, u, w, q, ask = 1, density, hurry = 1; float due; readonly WaterForce push = new WaterForce(); public Vector3 torque;     // wrong: m/s2 that the game takes off her weight and the water does not know of; z: of the centre of mass over the sea; u ahead, w up, in the hull's axes; pitch: bow up
+    public SubBody b; public float wrong, lazy = .055f, held, air; public float t, x, z, pitch, u, w, q, ask = 1, density, hurry = 1; float due; readonly WaterForce push = new WaterForce(); public Vector3 torque;     // lazy: her turning inertia over mass x length squared; held: share of her pitching that is lost each second; air: kN for each (m/s)2 that KSP's air takes, also under water. wrong: m/s2 that the game takes off her weight and the water does not know of; z: of the centre of mass over the sea; u ahead, w up, in the hull's axes; pitch: bow up
     public Dip(SubBody body, float density, float knots) { b = body; this.density = density; b.Sea(density); b.dive.air = b.dive.cap * 1.3f; u = knots * .5144f; z = b.mass - b.Floats(density); b.drive.now = knots > 0 ? 1 : 0; }
     public float Keel { get { return -(z - b.mass * Mathf.Cos(pitch)); } } public float Knots { get { return u / .5144f; } } public float Rise { get { return u * Mathf.Sin(pitch) + w * Mathf.Cos(pitch); } }
     public void Run(float seconds, Func<bool> till = null, Action each = null)
@@ -13,8 +13,8 @@ class Dip
             Vector3 moment; float inside = b.Weigh(out moment), m = b.weight + inside; var com = new Vector3(0, 0, -b.mass); var state = new WaterState { up = up, height = height, velocity = new Vector3(0, u, -w), spin = new Vector3(-q, 0, 0), gravity = 9.81f, density = density, step = dt, mass = m };
             // the origin moves otherwise than the centre of mass when she pitches; KSP's module gives the water the speed of the origin
             state.velocity += Vector3.Cross(state.spin, -com); b.hull.Push(state, push); Vector3 force = push.force; torque = push.torque - Vector3.Cross(com, push.force); b.Push(state, ask, (at, f) => { force += f; torque += Vector3.Cross(at - com, f); });
-            force -= up * (m * (9.81f - wrong)); if (inside > 0) torque += Vector3.Cross(moment / inside - com, up * (-inside * 9.81f));
-            float L = b.form.L, inertia = m * L * L * .055f; u += (force.y / m - q * w) * dt; w += (-force.z / m + q * u) * dt; q += -torque.x / inertia * dt; pitch += q * dt; z += (u * Mathf.Sin(pitch) + w * Mathf.Cos(pitch)) * dt; x += u * dt; if (each != null) each(); if (till != null && till()) return;
+            force.y -= air * u * Mathf.Abs(u); force -= up * (m * (9.81f - wrong)); if (inside > 0) torque += Vector3.Cross(moment / inside - com, up * (-inside * 9.81f));
+            float L = b.form.L, inertia = m * L * L * lazy; u += (force.y / m - q * w) * dt; w += (-force.z / m + q * u) * dt; q += -torque.x / inertia * dt; q *= 1 - held * dt; pitch += q * dt; z += (u * Mathf.Sin(pitch) + w * Mathf.Cos(pitch)) * dt; x += u * dt; if (each != null) each(); if (till != null && till()) return;
         }
     }
 }
@@ -56,6 +56,13 @@ static class DiveTests
             s.ask = 0; s.Run(120); float low2 = s.Keel, high2 = s.Keel; s.Run(60, null, () => { low2 = Mathf.Max(low2, s.Keel); high2 = Mathf.Min(high2, s.Keel); });
             Check((wrong == 0 ? Mathf.Abs(held - q.peri) < 1.5f && lowest < q.peri + 6 : held > q.peri - 2.2f && held < q.peri * 1.35f) && Math.Abs(fast / r.knd - 1) < .08 && low < deep + 4 && high > deep - 4 && low2 < deep + 4 && high2 > deep - 4, (wrong == 0 ? "the KSP test, right weight: " : wrong > 0 ? "half a percent too light: " : "half a percent too heavy: ") + N(held) + " m at periscope depth " + N(q.peri) + ", then between " + N(high) + " and " + N(low) + " m, stopped between " + N(high2) + " and " + N(low2) + ", " + N(deep, 0) + " ordered, " + N(fast) + " knots, " + N(s.pitch * 57.3f) + " degrees");
         }
+        // KSP's boats swung wider than these in the second run, the more the longer: most like one that is slower to begin and to stop pitching. She must settle with all of it
+        float over = 0, off = 0, swing = 0; foreach (var c in new[] { new[] { .15f, 0 }, new[] { .3f, 0 }, new[] { .3f, .1f } })
+        {
+            b = Body(name); q = b.dive; s = new Dip(b, 1, 0) { lazy = c[0], held = c[1], air = .2f * Mathf.Pow(b.form.L / 67, 2), ask = 0 }; s.Run(20); s.ask = 1; s.Run(60); q.order = q.peri; q.crash = true; s.Run(180, null, () => over = Mathf.Max(over, s.Keel - q.peri)); off = Mathf.Max(off, Mathf.Abs(s.Keel - q.peri));
+            float low = s.Keel, high = s.Keel; s.Run(150, null, () => { low = Mathf.Max(low, s.Keel); high = Mathf.Min(high, s.Keel); }); swing = Mathf.Max(swing, low - high);
+        }
+        Check(over < 4.5f && off < 1.3f && swing < 2.5f, "slow to pitch, as in KSP: " + N(over) + " m past periscope depth, " + N(off) + " m off after 180 s, then swings by " + N(swing) + " m");
         // blown up with everything, motors dead
         b = Body(name); q = b.dive; s = new Dip(b, 1, 3); q.order = Mathf.Min((float)r.safe, 80); s.ask = 1; s.Run(400); s.ask = 0; for (int i = 0; i < b.drive.lost.Length; i++) b.drive.lost[i] = true; float t0 = s.t, start = s.Keel; q.order = 0; q.blow = true; s.Run(400, () => s.Keel < q.deck - 1); Check(s.Keel < q.deck, "without engines blown up from " + N(start, 0) + " m in " + N(s.t - t0, 0) + " s");
         // a battery run flat brings her up by itself

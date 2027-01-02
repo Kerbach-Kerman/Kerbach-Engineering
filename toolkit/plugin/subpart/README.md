@@ -1,6 +1,6 @@
 # The designed submarine at sea
 
-**State, 2 January 2027: checked on a simulated sea. First run in KSP on 1 January (commit b6ad84b): all thirteen boats in the hangar passed. Type VIIC floated, dived and held periscope depth, then stopped at 77 to 82 m with 100 m ordered: KSP takes the planet's turning off her weight, half a percent, and our water did not know. Corrected since (`KerbachWater.Gravity`), and the crew trims faster; not run again yet.** The part is `kerbachShipDesign_hull` with a design that begins with `kind:sub`.
+**State, 2 January 2027. Second run in KSP (commit 9c41adf): Type VIIC, XXI and XXIII passed everything: periscope depth, 60 and 100 m held within .3 m, blown up in about a minute, Type XXIII crushed at 266 m. The I-400 swung between 19 and 27 m with 20.8 m ordered. All four swung 2 to 3 m wider than in the simulation. Corrected since, not run again yet: nearing the depth ordered, a long boat levels off earlier.** The part is `kerbachShipDesign_hull` with a design that begins with `kind:sub`.
 
 | File | What it does |
 | --- | --- |
@@ -37,4 +37,7 @@ Undamaged, every boat went less than 4 m past the depth ordered and never more t
 
 The water model (../water/WaterHull.cs) has a switch for this, `dives`. Off, it changes nothing for other ships.
 
-KSP runs: `../qa/run_submarines.cfg`, then `../qa/run_submarines_2.cfg`.
+## Simulation and KSP
+Boats in KSP are slower to begin and to stop pitching than `m L L .055` says. With .3 instead, a tenth of the pitching lost each second, and KSP's air drag (about 15 kN on the Type VIIC at 8.4 m/s, also under water), the simulation comes near the depths measured in KSP for the three smaller boats, and roughly for the I-400. That is a fit, not a cause: the shapes that KSP gets would give .045. `ship dives` now writes down KSP's real figure. `DiveTests` sails every boat with the quick and with three slow ones, and she must settle in all of them.
+
+KSP runs: `../qa/run_submarines.cfg`, `../qa/run_submarines_2.cfg`, then `../qa/run_submarines_3.cfg` for the change after the second run.

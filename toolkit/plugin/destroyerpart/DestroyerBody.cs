@@ -38,6 +38,7 @@ namespace KerbachEngineering.Ships
         public override Strike Struck(string kind, Vector3 at, float tnt, float away, float caliber, float pierces, bool under)
         {
             float wide, tall; int inward; if (caliber > 0) { wide = tall = caliber / 1000; inward = 0; } else { Hole.Size(tnt, under, out wide, out tall, out inward); float weaker = Mathf.Clamp01(1 - away / Mathf.Max(1, wide)) * DestroyerTrial.Torn(d); wide *= weaker; tall *= weaker; }
+            if (caliber <= 0 && Mathf.Min(wide, tall) < .05f) wide = tall = 0;      // the plates only dent. KSP, 2027-01-02: a bomb 1.3 m off gave a "hole of 0.0 x 0.0 m"
             var s = new Strike { Kind = kind, Tnt = tnt, Away = away, Wide = wide, Tall = tall, Along = at.y, Height = -at.z, Starboard = at.x >= 0, UnderWater = under };
             if (wide > 0 && -at.z < form.top) s.Opened = flooding.Hit(s.Starboard, at.y, Mathf.Clamp(-at.z, 0, form.top), wide, tall, inward);
             bool near = under && caliber <= 0 && tnt > 100 && away < 3, now = false; if (near && at.y < -.375f * form.L) drive.Lose(at);
