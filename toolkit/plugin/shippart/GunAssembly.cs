@@ -10,7 +10,7 @@ namespace KerbachEngineering
     /// <summary>A gun to add. at, turn: in the hull part's axes.</summary>
     public class NewGun { public DeckGun gun; public uint id, persistent; public Vector3 at; public Quaternion turn; public string coat = "", picture = ""; }
 
-    public static class ShipAssembly
+    public static class GunAssembly
     {
         /// <summary>How a gun is turned that looks so many degrees to starboard of ahead. Its own axes: y up, z along the barrels; the hull part's: y ahead, z down.</summary>
         public static Quaternion Facing(float way) { float a = way * Mathf.Deg2Rad; return Quaternion.LookRotation(new Vector3(Mathf.Sin(a), Mathf.Cos(a), 0), new Vector3(0, 0, -1)); }

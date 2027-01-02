@@ -74,6 +74,7 @@ namespace KerbachQA
                 case "ship burning": return ShipTests.Burning(node, result, report, alive);
                 case "ship speed": return ShipTests.Speed(node, result, report, alive);
                 case "ship deck": return ShipTests.Deck(node, result, report, alive);
+                case "ship guns": return ShipTests.Guns(node, result, report, alive);
                 case "ship hits": return ShipTests.Hits(node, result, report, alive);
                 case "spinner ring": return DesignerTests.Rings(node, result, report, alive);
                 case "portraits": return HangarTests.Portraits(node, result, report, alive);

@@ -5,6 +5,7 @@
 |---|---|
 | ShipPart.cs | The part's module `KerbachShip`: shape, weight and price from the design; in flight engines, rudder, water inside, fire, saving |
 | ShipDesigner.cs | The window in the hangar, undo, own presets, the list of saved aircraft |
+| ShipGuns.cs, GunAssembly.cs | The main guns as parts of their own: which stand on deck, their place, paint and limits, the hull's weight without them, the magazine. GunAssembly.cs writes them into the craft's text, without calls into the game |
 | ShipAfloat.cs | What any kind of ship is at sea: the calls that ShipPart.cs makes. A kind inherits it and overrides what differs |
 | ShipBody.cs | A design turned into what floats: hull, rooms, pumps, engines, hit points. No calls into the game |
 | Flooding.cs, Drive.cs, Fire.cs, Stow.cs, Lashing.cs, CraftList.cs | Water in the rooms, engines and propellers, bombs and fire, an aircraft written down, lashings, a saved craft's size and weight. No calls into the game |
@@ -14,6 +15,7 @@
 | ../../ship_designer_parts.py | Writes the model, its pictures and the .cfg |
 | build.sh | KerbachShips.dll. Build ../water first: this needs its KerbachWater.dll, and BDArmory needs to be installed |
 | ../qa/run_ship_looks.cfg | Three ships for the eye: lines on deck from near and far, foam, flames, smoke, and whether KSP calls her splashed |
+| ../qa/run_ship_guns.cfg | Guns put on deck in the hangar, then fired by BDArmory at 2, 4 and 8 km |
 | ../qa/run_ship_designed.cfg | Eight tests for KerbachQA: the window, floating, speed, aircraft on deck and below, bombs, torpedoes and sinking |
 
 ## Several kinds of ship
@@ -28,6 +30,7 @@ Made so far: destroyers ([../destroyerdesign](../destroyerdesign/README.md)) and
 
 ## Checks without KSP
 - `tests/run.sh REPO`: the eleven ready-made ships on a simulated sea. They lie as deep, are as steady and run as fast as the window says; one torpedo doesn't sink any; enough of them do. `CASES=wake` checks the foam's shape.
+- `tests/mounts.sh MANAGED`: every destroyer's guns read by the real gun designer: same weight, price, shells and size, room to turn, right way round; guns put on a craft's text and taken off. With a file's name it writes ships for the picture script.
 - `tests/compile.sh REPO UNITY HARMONY_DLL`: compiles against Unity's real interface and hand-written stand-ins for KSP and BDArmory. The real build can still find more.
 
 ## Torpedoes on one side, amidships first, that each ship survives

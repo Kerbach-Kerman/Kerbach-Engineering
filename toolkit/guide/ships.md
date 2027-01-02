@@ -36,4 +36,13 @@ Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesign
 ## Checks without KSP, for all kinds together
 `shipdesign/tests/kinds.sh`, `shippart/tests/compile.sh`, then each kind's own scripts, listed on its page.
 
-NOT BUILT YET: guns, torpedo tubes and depth charges that work (they are shapes and weight), crew seats, fuel use, options locked by research, spray, funnel smoke, engine sound.
+## Guns that fire: destroyers' main guns, not yet run in KSP
+- Each main gun of 100 to 150 mm is a part of its own, a ship mount of the gun designer (`guns.md`, SHIPS' GUNS). The window puts them on deck when the ship is put down and changes them with the design; "Put the guns on deck" does it again, also for ships saved before. One Ctrl+Z takes back the design and its guns.
+- `ShipPlan.DeckGuns` says which guns a design has: place, limits of turning, weight, shells. A kind that wants firing guns overrides it and `Model(apart)`. So far only destroyers do (`DestroyerShipPlan.cs`).
+- The hull gives the weight and price of every gun on deck up, so the whole ship weighs and floats as designed. Where no gun stands she draws the plain one.
+- The shells lie in the hull (`KerbachShip127Ammo` and so on). A burnt-out ship's magazine is shut. A gun that was shot away is gone with its weight.
+- The guns need the research options `kerbachOption_gunShipMount` and, above 120 mm, `kerbachOption_gunShipLarge`. Until then they stay shapes.
+- The hull has BDArmory's weapon manager and ship pilot, set to 9 km for guns and 16 km for looking.
+- Without KSP: `shippart/tests/mounts.sh`. In KSP: `qa/run_ship_guns.cfg`.
+
+NOT BUILT YET: carriers' and submarines' guns, light guns, torpedo tubes and depth charges that work (they are shapes and weight), crew seats, fuel use, options locked by research other than the guns, spray, funnel smoke, engine sound.

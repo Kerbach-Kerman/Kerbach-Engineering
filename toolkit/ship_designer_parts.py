@@ -73,7 +73,7 @@ PART:NEEDS[BDArmory]
 	bulkheadProfiles = srf
 	title = Designed Ship
 	manufacturer = Kerbach Engineering
-	description = A warship of your own design, in one part: aircraft carrier, destroyer or submarine. Its window sets hull, engines, weapons and everything inside, starting from real ships. She floats, steams, floods room by room, lists, burns and sinks; submarines dive, too. Guns and torpedoes are only shapes so far.
+	description = A warship of your own design, in one part: aircraft carrier, destroyer or submarine. Its window sets hull, engines, weapons and everything inside, starting from real ships. She floats, steams, floods room by room, lists, burns and sinks; submarines dive, too. The main guns of a destroyer stand on deck as parts of their own and fire; all other guns and the torpedoes are only shapes so far.
 	tags = ship carrier aircraft designer custom naval navy hull boat vessel sea warship destroyer submarine essex kerbach
 	mass = 36960
 	vesselType = Ship
@@ -126,6 +126,21 @@ PART:NEEDS[BDArmory]
 		maxSupportedArmor = 500
 		SelectedArmorType = Mild Steel
 		ExplodeMode = Never
+	}
+	// BDArmory's weapon manager and its pilot for ships, set to the reach of her own guns (m). Without figures of their own they stop at 2.5 and 4 km. The plugin tells the pilot her speed (ShipGuns.cs)
+	MODULE
+	{
+		name = MissileFire
+		gunRange = 9000
+		guardRange = 16000
+	}
+	MODULE
+	{
+		name = BDModuleSurfaceAI
+		SurfaceTypeName = Water
+		MaxEngagementRange = 9000
+		MinEngagementRange = 1500
+		BroadsideAttack = True
 	}
 	RESOURCE
 	{

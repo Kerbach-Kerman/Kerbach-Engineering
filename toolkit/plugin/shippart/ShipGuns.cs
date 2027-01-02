@@ -65,7 +65,7 @@ namespace KerbachEngineering
             if (!HighLogic.LoadedSceneIsEditor) return;
             foreach (var h in Standing())
             {
-                DeckGun g = plan.DeckGuns.FirstOrDefault(w => w.place == h.Key); Part p = h.Value; PartModule m = Gun(p); if (g == null) continue; Vector3 at = Foot(g); Quaternion turn = ShipAssembly.Facing(g.way);
+                DeckGun g = plan.DeckGuns.FirstOrDefault(w => w.place == h.Key); Part p = h.Value; PartModule m = Gun(p); if (g == null) continue; Vector3 at = Foot(g); Quaternion turn = GunAssembly.Facing(g.way);
                 p.attPos0 = at; p.attPos = Vector3.zero; p.attRotation0 = turn; p.attRotation = Quaternion.identity; p.transform.position = part.transform.TransformPoint(at); p.transform.rotation = part.transform.rotation * turn;
                 if (Read(m, "design", "") != g.design && p.partInfo.name.Replace('.', '_') == g.part) Order(m, "Take", g.design, false); Order(m, "Settle", g.port, g.starboard, Coat, CoatPicture);
             }

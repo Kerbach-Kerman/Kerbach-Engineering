@@ -43,4 +43,4 @@ Pictures: [from ahead](../../../previews/destroyers_bow.jpg), [from the side, on
 - The rudder's area at sea is about half a real one's. That is a correction of the water model, which was made for full hulls and lets slender ones turn too easily; with it she turns in the window's circle.
 
 ## Not built yet
-Guns, torpedo tubes, depth charges and mines are shapes and weight only. No crew seats, no fuel use, no research locks; the same as on the carriers.
+Light guns, torpedo tubes, depth charges and mines are shapes and weight only. The main guns are built as parts that fire (../../guide/ships.md) but haven't been run in KSP. No crew seats, no fuel use, no research locks but the guns'; the same as on the carriers.
