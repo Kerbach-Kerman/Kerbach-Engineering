@@ -1,6 +1,6 @@
 # The designed submarine at sea
 
-**State, 1 January 2027: checked on a simulated sea, never run in KSP.** The part is `kerbachShipDesign_hull` with a design that begins with `kind:sub`.
+**State, 2 January 2027: checked on a simulated sea. First run in KSP on 1 January (commit b6ad84b): all thirteen boats in the hangar passed. Type VIIC floated, dived and held periscope depth, then stopped at 77 to 82 m with 100 m ordered: KSP takes the planet's turning off her weight, half a percent, and our water did not know. Corrected since (`KerbachWater.Gravity`), and the crew trims faster; not run again yet.** The part is `kerbachShipDesign_hull` with a design that begins with `kind:sub`.
 
 | File | What it does |
 | --- | --- |
@@ -37,4 +37,4 @@ Undamaged, every boat went less than 4 m past the depth ordered and never more t
 
 The water model (../water/WaterHull.cs) has a switch for this, `dives`. Off, it changes nothing for other ships.
 
-KSP run, prepared: `../qa/run_submarines.cfg`.
+KSP runs: `../qa/run_submarines.cfg`, then `../qa/run_submarines_2.cfg`.

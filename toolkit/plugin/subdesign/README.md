@@ -1,6 +1,6 @@
 # Ship designer: submarines
 
-**State, 1 January 2027: rules, shapes, window and the boat at sea are written and checked outside KSP. Nothing here has run in KSP.** A submarine is a design of the one ship part (../shippart), its line begins with `kind:sub`. How a kind of ship joins: [../shippart/README.md](../shippart/README.md). How she dives: [../subpart/README.md](../subpart/README.md). Real figures and sources: [submarine-figures.md](../../../docs/research/submarine-figures.md).
+**State, 2 January 2027: all thirteen boats passed the hangar test in KSP (weight, price, size, undo, saving). Their looks were hidden by a message in the pictures. The boat at sea: see ../subpart.** A submarine is a design of the one ship part (../shippart), its line begins with `kind:sub`. How a kind of ship joins: [../shippart/README.md](../shippart/README.md). How she dives: [../subpart/README.md](../subpart/README.md). Real figures and sources: [submarine-figures.md](../../../docs/research/submarine-figures.md).
 
 | File | What it does |
 | --- | --- |
