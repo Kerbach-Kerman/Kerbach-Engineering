@@ -348,7 +348,8 @@ namespace KerbachQA
         }
         static IEnumerator Shot(Report report, Report.Result result, string name, Vessel v, float heading, float pitch, float far)
         {
-            FlightCamera c = FlightCamera.fetch; FlightCamera.SetMode(FlightCamera.Modes.FREE); c.SetDistanceImmediate(far); c.camHdg = (TankTests.Heading(v) + heading) * Mathf.Deg2Rad; c.camPitch = pitch * Mathf.Deg2Rad; GameEvents.onHideUI.Fire();
+            FlightCamera c = FlightCamera.fetch; FlightCamera.SetModeImmediate(FlightCamera.Modes.FREE); c.SetDistanceImmediate(far); c.camHdg = (TankTests.Heading(v) + heading) * Mathf.Deg2Rad; c.camPitch = pitch * Mathf.Deg2Rad; GameEvents.onHideUI.Fire();
+            // not SetMode: that takes some 20 s to change over, and meanwhile sets camHdg back in every picture
             // in free flight the camera's zero does not turn with the ship: see where it stands, and go on until it stands right
             for (int i = 0; i < 10; i++) yield return null; float sign = 1, off = Aside(v, heading);
             for (int n = 0; n < 5 && Mathf.Abs(off) > 4; n++) { c.camHdg += sign * off * Mathf.Deg2Rad; for (int i = 0; i < 15; i++) yield return null; float now = Aside(v, heading); if (Mathf.Abs(now) > Mathf.Abs(off)) sign = -sign; off = now; }
@@ -743,9 +744,10 @@ namespace KerbachQA
 
         // Shells fall at 1 to 5 degrees, so one that is a metre low drops into the sea 60 m short: the distance to the hull says little about the aim. So every shell's path is followed to the upright plane along the target,
         // and a shell that meets the sea or her side before is carried on from there as if nothing had stood in its way. Shells have no drag in BDArmory.
-        static void Follow(Flown f, Vector3 now, float time, float sea)
+        static void Follow(Flown f, Vector3 now, float time, float sea, float radius)
         {
-            if (f.over) return; Vector3 moved = now - f.way; float t = time - f.when; if (t <= 0 || moved.magnitude < 1) return; bool turned = f.went != Vector3.zero && Vector3.Angle(moved, f.went) > 3;
+            if (f.over) return; sea -= (now.x * now.x + now.y * now.y) / (2 * radius);      // the planet is round: 8 km off the sea lies 53 m lower, and a destroyer's muzzles would be under it
+            Vector3 moved = now - f.way; float t = time - f.when; if (t <= 0 || moved.magnitude < 1) return; bool turned = f.went != Vector3.zero && Vector3.Angle(moved, f.went) > 3;
             if (!turned && now.z > sea && f.way.x * now.x <= 0) { f.passed = Vector3.Lerp(f.way, now, f.way.x / (f.way.x - now.x)); f.through = f.over = true; return; }
             if (turned || now.z <= sea) { if (f.went == Vector3.zero) f.went = moved / t; End(f); return; } f.way = now; f.went = moved / t; f.when = time;
         }
@@ -806,11 +808,12 @@ namespace KerbachQA
                 }
                 yield return Wait(t_, 4, "the target, let go", result, alive); if (result.Problems.Any(x => x.Contains("destroyed"))) yield break;
                 string what = ranges[r].ToString("0") + " m"; double had = left(); int struck = strikes.Count; float[] worst = new float[guns.Count], atShot = new float[guns.Count]; float slid = 0; bool pictured = true; Vector3 aimed = Vector3.zero; var flying = new Dictionary<int, Flown>(); var shells = new List<Flown>(); float first = -1, began = Time.time, wide = 0; bool shot = false; if (!(bool)Reach.Get(manager, "guardMode")) Reach.Call(manager, "ToggleGuardMode");
+                // the axes stay as they are at the start: if they turned with the target, a shell 4 km off would seem to drift
+                Vector3 zenith = (Vector3)((Vector3d)there.position - t_.mainBody.position).normalized, across = Vector3.ProjectOnPlane(there.right, zenith).normalized, along = Vector3.ProjectOnPlane(there.up, zenith).normalized; Func<Vector3, Vector3> seen = w => { Vector3 off = w - there.position; return new Vector3(Vector3.Dot(off, across), Vector3.Dot(off, along), Vector3.Dot(off, zenith)); };
                 // those still in the air when the time is up may land
                 while (Time.time - began < seconds + ranges[r] / 250)
                 {
                     alive(); if (Lost(v, what, result)) yield break; if (t_ == null || t_.state == Vessel.State.DEAD) { result.Notes.Add(what + ": the target is gone"); break; } if (Time.time - began > seconds && (bool)Reach.Get(manager, "guardMode")) Reach.Call(manager, "ToggleGuardMode");
-                    Vector3 zenith = (Vector3)((Vector3d)there.position - t_.mainBody.position).normalized, across = Vector3.ProjectOnPlane(there.right, zenith).normalized, along = Vector3.ProjectOnPlane(there.up, zenith).normalized; Func<Vector3, Vector3> seen = w => { Vector3 off = w - there.position; return new Vector3(Vector3.Dot(off, across), Vector3.Dot(off, along), Vector3.Dot(off, zenith)); };
                     if (aimed == Vector3.zero) aimed = seen((Vector3)t_.CoM); float sea = Number(aim, "DraftNow"); var before = (float[])leans.Clone();
                     for (int i = 0; i < guns.Count; i++) { Part g = guns[i]; if (g == null || g.rb == null) continue; Rigidbody deck = ship.part.rb; leans[i] = Lean(stood[places[i]], Quaternion.Inverse(deck.rotation) * g.rb.rotation); worst[i] = Mathf.Max(worst[i], leans[i]); slid = Mathf.Max(slid, Vector3.Distance(Quaternion.Inverse(deck.rotation) * (g.rb.position - deck.position), spot[places[i]])); }
                     foreach (UnityEngine.Object o in UnityEngine.Object.FindObjectsOfType(bullets))
@@ -821,7 +824,7 @@ namespace KerbachQA
                             if (f != null) End(f); flying[id] = f = new Flown { at = at, way = seen(real), when = Time.fixedTime, gun = from }; shells.Add(f); if (first < 0) first = Time.time - began;
                             int n = guns.IndexOf(from); atShot[n] = Mathf.Max(atShot[n], before[n]); // as it stood in the step before: the shell itself kicks it
                         }
-                        else Follow(f, seen(real), Time.fixedTime, sea);
+                        else Follow(f, seen(real), Time.fixedTime, sea, (float)t_.mainBody.Radius);
                         // a shell flies several metres in a step: the way in between counts too. Far away the exact distance to her side doesn't matter
                         for (int k = 1; k <= 4; k++) { Vector3 q = Vector3.Lerp(f.at, at, k / 4f); if (q.magnitude < 400) f.near = Mathf.Min(f.near, (float)Reach.Call(body, "Away", q)); else f.near = Mathf.Min(f.near, q.magnitude); } f.at = at; f.age = age;
                     }
@@ -836,6 +839,7 @@ namespace KerbachQA
                 result.Notes.Add(string.Format("{0}: first shot after {1:0} s, {2} shells seen, {3:0} taken from the magazine, by gun {4}; {5} hit her, the middle one came within {6:0} m of her hull", what, first, shells.Count, used, string.Join("/", guns.Select(g => shells.Count(f => f.gun == g).ToString()).ToArray()), hit, far.Count == 0 ? -1 : far[far.Count / 2]));
                 result.Notes.Add(string.Format("{0}: through the plane of the target {1:0.0} m {2} and {3:0.0} m {4} the aim point, which is {5:0.0} m from the sea's surface; scatter {6:0.0} m in height, {7:0.0} m to the side; {8} astray", what, Mathf.Abs(height), height < 0 ? "under" : "over", Mathf.Abs(side), side < 0 ? "astern of" : "ahead of", aimed.z - Number(aim, "DraftHere"), highBy, wideBy, astray));
                 result.Notes.Add(string.Format("{0}: lean of the guns at the shot {1} degrees, largest {2}, moved {3:0.0} mm from their places", what, string.Join("/", atShot.Select(a => a.ToString("0.000")).ToArray()), string.Join("/", worst.Select(a => a.ToString("0.000")).ToArray()), slid * 1000));
+                if (astray > 0) result.Notes.Add(what + ": astray " + string.Join(", ", shells.Where(f => !f.through || !passes.Contains(f.passed - aimed)).Take(8).Select(f => string.Format("gun {0} {1}", guns.IndexOf(f.gun) + 1, f.through ? string.Format("{0:0} m in height, {1:0} m to the side", f.passed.z - aimed.z, f.passed.y - aimed.y) : "path not known")).ToArray()));
                 if (shells.Count == 0) result.Fail(what + ": she did not fire");
                 else
                 {
