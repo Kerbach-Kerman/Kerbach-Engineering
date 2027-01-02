@@ -340,10 +340,20 @@ namespace KerbachQA
         // ---- what one sees of her
 
         // heading and pitch: degrees, as KSP's free camera counts them, heading from her own course; far: metres
+        // heading: the way the camera looks, clockwise from her own way: 0 from astern, -90 from starboard to port. Degrees that are still missing, from her hull and the camera's real place
+        static float Aside(Vessel v, float heading)
+        {
+            Camera eye = FlightCamera.fetch.mainCamera; PartModule ship = Ship(v); if (eye == null || ship == null) return 0; Transform hull = Frame(ship); Vector3 up = v.upAxis, ahead = Vector3.ProjectOnPlane(hull.up, up), from = Vector3.ProjectOnPlane(eye.transform.position - hull.position, up);
+            return ahead.sqrMagnitude < .01f ? 0 : Mathf.DeltaAngle(Vector3.SignedAngle(ahead, from, up), heading + 180);
+        }
         static IEnumerator Shot(Report report, Report.Result result, string name, Vessel v, float heading, float pitch, float far)
         {
             FlightCamera c = FlightCamera.fetch; FlightCamera.SetMode(FlightCamera.Modes.FREE); c.SetDistanceImmediate(far); c.camHdg = (TankTests.Heading(v) + heading) * Mathf.Deg2Rad; c.camPitch = pitch * Mathf.Deg2Rad; GameEvents.onHideUI.Fire();
-            for (int i = 0; i < 40; i++) yield return null; yield return new WaitForEndOfFrame(); Photo.Screen(Path.Combine(report.Folder, name + ".jpg")); result.Pictures.Add(name + ".jpg"); GameEvents.onShowUI.Fire();
+            // in free flight the camera's zero does not turn with the ship: see where it stands, and go on until it stands right
+            for (int i = 0; i < 10; i++) yield return null; float sign = 1, off = Aside(v, heading);
+            for (int n = 0; n < 5 && Mathf.Abs(off) > 4; n++) { c.camHdg += sign * off * Mathf.Deg2Rad; for (int i = 0; i < 15; i++) yield return null; float now = Aside(v, heading); if (Mathf.Abs(now) > Mathf.Abs(off)) sign = -sign; off = now; }
+            if (Mathf.Abs(off) > 15) result.Fail("test: the camera stands " + off.ToString("0") + " degrees beside its place for " + name);
+            for (int i = 0; i < 30; i++) yield return null; yield return new WaitForEndOfFrame(); Photo.Screen(Path.Combine(report.Folder, name + ".jpg")); result.Pictures.Add(name + ".jpg"); GameEvents.onShowUI.Fire();
         }
 
         // type = ship looks.  on, out, design as above. The lines on deck from near and far, KSP's word for her, the foam at full speed and in a turn, flames, smoke, the smoke of a burnt-out wreck, hit marks, the anchor, and her place after a quicksave and quickload. Most of it is for the eye: look at the pictures
@@ -380,7 +390,7 @@ namespace KerbachQA
                 }
                 yield return new WaitForSeconds(3); laid = count("Laid") - laid; flat = count("Flat") - flat; missed = count("Missed") - missed; dropped = count("Dropped") - dropped; result.Notes.Add(string.Format("{0} shots at her side: {1} pieces of marks on the skin, {2} flat, {3} left out for want of skin, {4} dropped; slowest picture {5:0.0} ms", shots, laid, flat, missed, dropped, Reach.Static(queue, "Slowest")));
                 if (shots < 60 || laid < shots * .8f || flat > 0 || missed > shots * .1f || dropped > 0) result.Fail("hit marks don't lie on her as they should"); Reach.Call(ship, "Torpedo", true, size * .1f); yield return Wait(v, 2, "hit", result, alive); Reach.Call(ship, "Mend");
-                yield return Shot(report, result, name + "marks", v, -90, 6, size * .45f); yield return Shot(report, result, name + "marks_far", v, -90, 10, size * 1.2f); report.Write();
+                yield return Shot(report, result, name + "marks", v, -90, 6, size * .45f); yield return Shot(report, result, name + "marks_far", v, -90, 10, size * 1.2f); yield return Shot(report, result, name + "marks_low", v, -70, -6, size * .3f); report.Write();
             }
 
             // the anchor, then saved and loaded as she lies
