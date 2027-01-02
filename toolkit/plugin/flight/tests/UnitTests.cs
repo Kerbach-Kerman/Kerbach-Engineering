@@ -24,10 +24,11 @@ namespace KerbachEngineering
 
         static int Main()
         {
-            const SpeedUnit ms = SpeedUnit.MetresPerSecond, kmh = SpeedUnit.KilometresPerHour, mph = SpeedUnit.MilesPerHour;
+            const SpeedUnit ms = SpeedUnit.MetresPerSecond, kmh = SpeedUnit.KilometresPerHour, mph = SpeedUnit.MilesPerHour, kt = SpeedUnit.Knots;
             // KSP's and Ferram's plain surface speed: from the exact speed, not from the rounded text
             Same(SpeedUnits.Rewritten("100.0m/s", "m/s", 100.04, kmh), "360.1km/h", "km/h");
             Same(SpeedUnits.Rewritten("100.0m/s", "m/s", 100, mph), "223.7mph", "mph");
+            Same(SpeedUnits.Rewritten("100.0m/s", "m/s", 100, kt), "194.4kt", "knots");
             Same(SpeedUnits.Rewritten("0.0m/s", "m/s", 0.004, mph), "0.0mph", "standing still");
             Same(SpeedUnits.Rewritten("2400.0m/s", "m/s", 2400, kmh), "8640.0km/h", "fast");
             // Ferram's indicated airspeed in m/s: the number that is shown
@@ -35,21 +36,22 @@ namespace KerbachEngineering
             // left alone
             Same(SpeedUnits.Rewritten("100.0m/s", "m/s", 100, ms), null, "m/s chosen");
             Same(SpeedUnits.Rewritten("0.812", "m/s", 270, mph), null, "Mach");
-            Same(SpeedUnits.Rewritten("194.4 knots", "m/s", 100, mph), null, "knots");
+            Same(SpeedUnits.Rewritten("194.4 knots", "m/s", 100, mph), null, "Ferram's own knots");
             Same(SpeedUnits.Rewritten("360.0km/h", "m/s", 100, mph), null, "Ferram's own km/h, or our text of the last frame");
             Same(SpeedUnits.Rewritten("Mach m/s", "m/s", 100, mph), null, "no number");
             Same(SpeedUnits.Rewritten("", "m/s", 0, mph), null, "empty");
             Same(SpeedUnits.Rewritten(null, null, 0, mph), null, "nothing");
             // other languages
             Same(SpeedUnits.Rewritten("100,0\u043c/\u0441", "\u043c/\u0441", 100, kmh), "360,0km/h", "Russian");
-            // the choice: remembered, told once, round in three clicks
+            // the choice: remembered, told once, round in four clicks
             int told = 0; SpeedUnits.Changed += () => told++;
             Same(SpeedUnits.Current, ms, "at first"); Same(SpeedUnits.From(10), 10.0, "10 m/s");
             SpeedUnits.Current = SpeedUnits.After(SpeedUnits.Current); Same(SpeedUnits.Current, kmh, "one click"); Same(SpeedUnits.From(10), 36.0, "in km/h"); Same(SpeedUnits.Label, "km/h", "label");
             SpeedUnits.Current = kmh; Same(told, 1, "told");
             SpeedUnits.Current = SpeedUnits.After(SpeedUnits.Current); Same(SpeedUnits.Current, mph, "two clicks"); Same(Math.Round(SpeedUnits.From(44.704), 6), 100.0, "100 mph");
             Forget(typeof(SpeedUnits)); Same(SpeedUnits.Current, mph, "loaded again");
-            SpeedUnits.Current = SpeedUnits.After(SpeedUnits.Current); Same(SpeedUnits.Current, ms, "three clicks"); Same(told, 3, "told three times");
+            SpeedUnits.Current = SpeedUnits.After(SpeedUnits.Current); Same(SpeedUnits.Current, kt, "three clicks"); Same(Math.Round(SpeedUnits.From(1852.0 / 36), 6), 100.0, "100 kt");
+            SpeedUnits.Current = SpeedUnits.After(SpeedUnits.Current); Same(SpeedUnits.Current, ms, "four clicks"); Same(told, 4, "told four times");
             foreach (SpeedUnit u in Enum.GetValues(typeof(SpeedUnit))) Same(SpeedUnits.Named(SpeedUnits.LabelOf(u)), u, "name");
             Same(SpeedUnits.Named(null), ms, "no file"); Same(SpeedUnits.Named("furlongs"), ms, "a broken file");
 

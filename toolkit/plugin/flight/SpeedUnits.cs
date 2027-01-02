@@ -5,12 +5,12 @@ using System.Globalization;
 
 namespace KerbachEngineering
 {
-    public enum SpeedUnit { MetresPerSecond, KilometresPerHour, MilesPerHour }
+    public enum SpeedUnit { MetresPerSecond, KilometresPerHour, MilesPerHour, Knots }
 
     public static class SpeedUnits
     {
-        static readonly string[] Labels = { "m/s", "km/h", "mph" };
-        static readonly double[] Factors = { 1, 3.6, 3600 / 1609.344 };
+        static readonly string[] Labels = { "m/s", "km/h", "mph", "kt" };
+        static readonly double[] Factors = { 1, 3.6, 3600 / 1609.344, 3600 / 1852.0 };
         const double Shown = .06;                           // a readout with one decimal is this near to the real speed
 
         static SpeedUnit? current;
@@ -37,7 +37,7 @@ namespace KerbachEngineering
         /// <summary>A speed in metres per second, in the chosen unit.</summary>
         public static double From(double metresPerSecond) { return metresPerSecond * Factor(Current); }
 
-        /// <summary>m/s, km/h, mph, and round again.</summary>
+        /// <summary>m/s, km/h, mph, kt, and round again.</summary>
         public static SpeedUnit After(SpeedUnit unit) { return (SpeedUnit)(((int)unit + 1) % Labels.Length); }
 
         internal static SpeedUnit Named(string label) { return (SpeedUnit)Math.Max(0, Array.IndexOf(Labels, label)); }

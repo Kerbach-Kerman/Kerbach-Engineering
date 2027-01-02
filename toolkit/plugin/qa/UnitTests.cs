@@ -1,4 +1,4 @@
-// The two unit tabs of KerbachFlight.dll: the navball's speed in m/s, km/h or mph, and the altimeter in metres or feet. Read as the player sees them, at the end of a frame.
+// The two unit tabs of KerbachFlight.dll: the navball's speed in m/s, km/h, mph or knots, and the altimeter in metres or feet. Read as the player sees them, at the end of a frame.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -36,7 +36,7 @@ namespace KerbachQA
             foreach (Part p in vessel.parts) p.rb.constraints = RigidbodyConstraints.FreezeAll;
             yield return new WaitForSeconds(3);
 
-            Report.Result high = report.Add("altimeter in metres and feet"), fast = report.Add("navball in m/s, km/h and mph");
+            Report.Result high = report.Add("altimeter in metres and feet"), fast = report.Add("navball in m/s, km/h, mph and knots");
             int errors = report.ErrorCount;
             AltitudeTumbler altimeter = AltitudeTumbler.Instance;
             KSP.UI.Screens.Tumbler drums = altimeter.tumbler;
@@ -145,9 +145,9 @@ namespace KerbachQA
         {
             Aloft.Release(vessel, 60);
             FlightGlobals.SetSpeedMode(FlightGlobals.SpeedDisplayModes.Surface);
-            string[] units = { "MetresPerSecond", "KilometresPerHour", "MilesPerHour" }, ends = { "m/s", "km/h", "mph" };
-            double[] times = { 1, 3.6, 2.23694 };
-            for (int u = 0; u < 3; u++)
+            string[] units = { "MetresPerSecond", "KilometresPerHour", "MilesPerHour", "Knots" }, ends = { "m/s", "km/h", "mph", "kt" };
+            double[] times = { 1, 3.6, 2.23694, 1.94384 };
+            for (int u = 0; u < units.Length; u++)
             {
                 alive();
                 Choose(Speeds, units[u]);
