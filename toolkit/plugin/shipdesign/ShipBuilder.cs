@@ -17,16 +17,16 @@ namespace KerbachEngineering.Design
         void Hood(float x, float z, float y, float r) { Hood(x, z, y, r, d.sty == "de"); }
 
         public static ShipModel Build(ShipDesign d) { return new ShipBuilder(d, d.Figures()).All(); }
-        /// <summary>armed: with plain shapes of the guns on their places; they don't fire.</summary>
-        public static ShipModel Build(ShipDesign d, ShipFigures r, bool armed = false) { return new ShipBuilder(d, r) { armed = armed }.All(); }
+        /// <summary>armed: with plain shapes of the guns on their places; they don't fire. apart: which of the heavy guns are parts of their own and not drawn here, or null.</summary>
+        public static ShipModel Build(ShipDesign d, ShipFigures r, bool armed = false, ICollection<int> apart = null) { return new ShipBuilder(d, r) { armed = armed, apart = apart }.All(); }
         public static bool Watch;                                 // for the tests
-        bool armed; ShipBuilder(ShipDesign d, ShipFigures r) { this.d = d; this.r = r; }
+        bool armed; ICollection<int> apart; ShipBuilder(ShipDesign d, ShipFigures r) { this.d = d; this.r = r; }
 
         // ---- the ship
         ShipModel All()
         {
             m.form = f = new HullForm(d, r); fd = m.deck = F(d.hgt); half = F(r.fl) / 2; wide = F(d.fw) / 2; mid = -F(r.cut) / 2; floor = f.top; bow = f.End(f.top, true); stern = -f.End(f.top, false); body = d.ang > 0 ? Mathf.Min(F(d.bwl) * 1.05f, F(d.fw)) : F(d.fw);
-            Hull(); Hangar(); Deck(); if (Watch) m.isle = new List<Vector3>(); Island(); List<Vector3> seen = m.isle; m.isle = null; Guns(); if (armed) foreach (GunPlace g in m.guns) Gun(g, F(d.hc), F(d.bc)); Stern(); Solids(); m.isle = seen;
+            Hull(); Hangar(); Deck(); if (Watch) m.isle = new List<Vector3>(); Island(); List<Vector3> seen = m.isle; m.isle = null; Guns(); Limits(); if (armed) { int k = 0; foreach (GunPlace g in m.guns) if (!g.Heavy || apart == null || !apart.Contains(k++)) Gun(g, F(d.hc), F(d.bc)); } Stern(); Solids(); m.isle = seen;
             return Done();
         }
 
@@ -288,19 +288,86 @@ namespace KerbachEngineering.Design
         // ---- guns: places for the gun parts, and what carries them
         void Guns()
         {
-            int edged = d.h1 + (d.h2p == "isl" ? 0 : d.h2), bat = r.bat, n = edged + bat; float hi = d.ang > 0 ? body * .5f + 4 : wide; int forties = Mathf.CeilToInt(d.mb / 4f), twenties = d.lb, each = Mathf.Max(1, (n + 1) / 2);
+            int edged = d.h1 + (d.h2p == "isl" ? 0 : d.h2), bat = r.bat, n = edged + bat, forties = Mathf.CeilToInt(d.mb / 4f), twenties = d.lb, each = Mathf.Max(1, (n + 1) / 2); float[] zs = Along(n, edged, each);
             for (int i = 0; i < n; i++)
             {
-                bool heavy = i < edged; int s = i % 2 == 1 ? 1 : -1; float z = half * (.9f - 1.8f * (i / 2 + .5f) / each), edge = s < 0 && d.ang > 0 && Mathf.Abs(z) < half * .55f ? wide + 4 : hi; z += mid;
-                float w = heavy ? 6.4f : 4.6f, l = heavy ? 9 : 13, drop = heavy ? 3.2f : 2.2f, x = s * (edge + w / 2 - .8f), off = F(d.lsz) / 2 + l / 2 + .5f; foreach (Vector3 q in m.lifts) if (Mathf.Abs(q.x) > wide * .8f && Mathf.Sign(q.x) == s && Mathf.Abs(q.z - z) < off) z = q.z + (z < q.z ? -off : off); foreach (Vector3 q in busy) if (q.x == s && Mathf.Abs(q.z - z) < q.y + l / 2) z = q.z + (z < q.z ? -1 : 1) * (q.y + l / 2); Tub(x, fd - drop, z, w, l, s, edge);
-                if (heavy) { m.guns.Add(new GunPlace { kind = i < d.h1 ? "single" : "twin", barrels = i < d.h1 ? 1 : 2, at = V(x + s * .4f, fd - drop, z), way = s * 90 }); continue; }
-                int k = i - edged, four = forties / bat + (k < forties % bat ? 1 : 0), two = twenties / bat + (k < twenties % bat ? 1 : 0); if (four > 0) m.guns.Add(new GunPlace { kind = "forty", barrels = 4, count = four, at = V(x, fd - drop, z + 3.2f), way = s * 90 }); if (two > 0) m.guns.Add(new GunPlace { kind = "twenty", barrels = 1, count = two, at = V(x, fd - drop, z - 3.2f), way = s * 90 });
+                bool heavy = i < edged; int s = i % 2 == 1 ? 1 : -1; float z = zs[i];
+                float w = heavy ? Mathf.Max(6.4f, Round(i)) : 4.6f, l = Long(i, edged), edge = d.ang > 0 ? Rim(s, z, l / 2) : wide, drop = heavy ? 3.2f : 2.2f, x = s * (edge + w / 2 - .8f); Tub(x, fd - drop, z, w, l, s, edge);
+                if (heavy) { m.guns.Add(new GunPlace { kind = i < d.h1 ? "single" : "twin", barrels = i < d.h1 ? 1 : 2, at = V(x + s * .4f, fd - drop, z), way = s * 90 }); tubs.Add(new Block(x, z, w, l, fd - drop - .3f, fd - drop + (heavy ? 2.9f * F(d.hc) / 127 : 2))); continue; }
+                tubs.Add(new Block(x, z, w, l, fd - drop - .3f, fd - drop + 2)); int k = i - edged, four = forties / bat + (k < forties % bat ? 1 : 0), two = twenties / bat + (k < twenties % bat ? 1 : 0); if (four > 0) m.guns.Add(new GunPlace { kind = "forty", barrels = 4, count = four, at = V(x, fd - drop, z + 3.2f), way = s * 90 }); if (two > 0) m.guns.Add(new GunPlace { kind = "twenty", barrels = 1, count = two, at = V(x, fd - drop, z - 3.2f), way = s * 90 });
             }
             float q0 = d.bc > 0 ? F(r.ring) / 6 : 0; if (d.side != "none" && d.h2p == "isl") for (int i = 0; i < d.h2; i++) { int way = i % 2 == 1 ? -1 : 1; m.guns.Add(new GunPlace { kind = "twin", barrels = 2, at = V(Edge - Way * 3.6f, fd + (i / 2 == 0 ? 2.2f : 0), Ix + way * (Il / 2 + 5 + i / 2 * 9 + (d.bi > 0 ? 26 * q0 : 0))), way = way > 0 ? 0 : 180 }); if (i / 2 == 0) Prism("house", Oval(Edge - Way * 3.6f, m.guns[m.guns.Count - 1].at.z, 5, 5, 16, 2), fd, fd + 2.2f, "steel", false); }
             if (d.bc <= 0) return; float pitch = 6 + 3 * F(r.ring), fore = Mathf.Max(f.T + 2, Mathf.Min(f.top + 1.7f, fd - 3));
             for (int i = 0; i < d.bo; i++) { float foot = fore + (d.bo - 1 - i) * 2.6f * q0, z = half + mid + pitch * (i + .5f); Prism("house", Oval(0, z, F(r.ring), F(r.ring), 20, 2), f.top - 1, foot, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(0, foot, z) }); }
             for (int i = 0; i < d.bi; i++) { int way = i % 2 == 1 ? -1 : 1, k = i / 2; float foot = fd + (k > 0 ? 0 : 3.5f * q0), x = Edge - Way * (F(r.ring) * .6f + 1), z = Ix + way * (Il / 2 + 8 * q0 + k * 14 * q0); Prism("house", Oval(x, z, F(r.ring), F(r.ring), 20, 2), fd - .5f, foot + .05f, "steel", false); m.guns.Add(new GunPlace { kind = "big", barrels = d.bt, at = V(x, foot, z), way = way > 0 ? 0 : 180 }); }
             for (int i = 0; i < d.bs; i++) { int s = i % 2 == 1 ? 1 : -1; float z = -f.L / 2 * .35f - i / 2 * 11 * q0, y = Mathf.Max(f.T + 1, f.top - 1); m.guns.Add(new GunPlace { kind = "big", barrels = 1, at = V(s * f.Half(z, y), y, z), way = s * 90 }); }
+        }
+
+        float Round(int i) { return 2 * d.Swing(i >= d.h1) + 1.2f; }
+        float Long(int i, int edged) { return i < edged ? Mathf.Max(9, Round(i)) : 13; }
+        /// <summary>Where the sponsons stand along the deck edge: evenly, odd ones to starboard, and moved as far as needed to stand clear of each other, of lifts and of funnels. Beside those a heavy gun gets room to turn past them, as much as there is.</summary>
+        readonly HashSet<int> cramped = new HashSet<int>();
+        float[] Along(int n, int edged, int each)
+        {
+            var even = Enumerable.Range(0, n).Select(i => half * (.9f - 1.8f * (i / 2 + .5f) / each) + mid).ToArray(); var at = (float[])even.Clone();
+            foreach (int s in new[] { -1, 1 })
+            {
+                List<int> mine = Enumerable.Range(0, n).Where(i => (i % 2 == 1 ? 1 : -1) == s).ToList(); List<Vector2> shut = m.lifts.Where(q => Mathf.Abs(q.x) > wide * .8f && Mathf.Sign(q.x) == s).Select(q => new Vector2(q.z, F(d.lsz) / 2 + .5f)).Concat(busy.Where(q => q.x == s).Select(q => new Vector2(q.z, q.y))).ToList(); bool good = false;
+                foreach (float room in new[] { 8f, 6, 4, 2, 0 })
+                {
+                    foreach (int i in mine) at[i] = even[i];
+                    for (int turn = 0; turn < 400 && !good; turn++)
+                    {
+                        good = true;
+                        for (int k = 0; k + 1 < mine.Count; k++) { int a = mine[k], b = mine[k + 1]; float over = (Long(a, edged) + Long(b, edged)) / 2 + .4f - (at[a] - at[b]); if (over > .02f) { at[a] += over / 2; at[b] -= over / 2; good = false; } }
+                        foreach (int i in mine) { foreach (Vector2 q in shut) { float need = q.y + Long(i, edged) / 2 + (i < edged ? room : 0), off = at[i] - q.x; if (Mathf.Abs(off) > need - .02f) continue; at[i] = q.x + (even[i] < q.x ? -need : need); good = false; } float z = Mathf.Clamp(at[i], mid - half * .88f, mid + half * .88f); if (Mathf.Abs(z - at[i]) > .02f) good = false; at[i] = z; }
+                    }
+                    if (good) break;
+                }
+                if (good) continue;
+                // crowded: close together from the bow on. What then has no place left keeps its old one, as a shape that doesn't fire
+                float from = mid + half * .88f; foreach (int i in mine) { float l = Long(i, edged) / 2, z = from - l; foreach (Vector2 q in shut.OrderByDescending(q => q.x)) if (Mathf.Abs(z - q.x) < q.y + l) z = q.x - q.y - l; if (z < mid - half * .9f) { at[i] = even[i]; cramped.Add(i); } else { at[i] = z; from = z - l - .4f; } }
+            }
+            return at;
+        }
+
+        // ---- where the heavy guns may turn. BDArmory holds fire only where a collision shape is in the way, and a carrier has none for hangar walls, funnels and platforms. So each gun stops where a level shot would pass through her
+
+        /// <summary>Something that a shot must not pass through: a box, from y0 to y1.</summary>
+        class Block { public readonly float x, z, w, l, y0, y1; public Block(float x, float z, float w, float l, float y0, float y1) { this.x = x; this.z = z; this.w = w; this.l = l; this.y0 = y0; this.y1 = y1; } }
+        readonly List<Block> tubs = new List<Block>();
+
+        void Limits()
+        {
+            float q = F(d.hc) / 127, q0 = d.bc > 0 ? F(r.ring) / 6 : 0; var all = new List<Block>(tubs);
+            if (d.side != "none") all.Add(new Block(m.island.x, m.island.z, 6.8f, Il, fd, fd + 25));
+            for (int i = 0; i < d.le; i++) { Vector3 c = m.lifts[d.lc + i]; all.Add(new Block(c.x, c.z, F(d.lsz) * .8f, F(d.lsz), fd - 5.5f, fd)); }
+            foreach (Vector3 b in busy) { float x = Rim((int)b.x, b.z, b.y); all.Add(new Block(b.x * (x + 2.5f), b.z, 7, b.y * 2, fd - 8, fd + 5)); }
+            var own = new Dictionary<GunPlace, Block>(); int t = 0; foreach (GunPlace g in m.guns)
+            {
+                if (g.Heavy && g.at.y < fd - 1) { own[g] = tubs[t++]; continue; }
+                if (!g.Heavy && g.kind != "big") continue; float w = g.Heavy ? 2 * d.Swing(g.kind == "twin") : F(r.ring) * 1.6f; all.Add(own[g] = new Block(g.at.x, g.at.z, w, w, g.at.y, g.at.y + (g.Heavy ? 2.9f * q : 3.8f * q0)));
+            }
+            foreach (GunPlace g in m.guns)
+            {
+                if (!g.Heavy) continue; float bore = g.at.y + 1.55f * q, lane = (g.kind == "twin" ? .5f * q : 0) + .35f; List<Block> near = all.Where(b => b != own[g] && b.y0 < bore + .2f && b.y1 > bore - .2f).ToList(); bool under = bore < fd + .2f;
+                Func<int, bool> free = a => { float way = (g.way + a) * Mathf.Deg2Rad; var to = new Vector2(Mathf.Sin(way), Mathf.Cos(way)); return !near.Any(b => Crosses(g.at, to, lane, b)) && !(under && Under(g.at, to, lane)); };
+                Func<int, int> turn = way => { int n = 0; while (n < 180 && free(way * (n + 1))) n++; return n; }; g.port = turn(-1); g.starboard = turn(1); if (g.at.y < fd - 1 && cramped.Contains(m.guns.IndexOf(g))) g.port = g.starboard = 0;      // the edge's heavy guns come first in both lists
+            }
+        }
+        // does a shot this way, as wide as lane to each side, meet the box?
+        static bool Crosses(Vector3 from, Vector2 to, float lane, Block b)
+        {
+            float a = -1e9f, e = 1e9f; foreach (Vector3 k in new[] { new Vector3(b.x - from.x, to.x, b.w / 2 + lane), new Vector3(b.z - from.z, to.y, b.l / 2 + lane) }) { if (Mathf.Abs(k.y) < 1e-6f) { if (Mathf.Abs(k.x) > k.z) return false; continue; } float p = (k.x - k.z) / k.y, q = (k.x + k.z) / k.y; a = Mathf.Max(a, Mathf.Min(p, q)); e = Mathf.Min(e, Mathf.Max(p, q)); } return e > a && e > 0;
+        }
+        // does it pass under the flight deck, where the hangar is?
+        bool Under(Vector3 from, Vector2 to, float lane)
+        {
+            foreach (float off in new[] { -lane, 0, lane })
+            {
+                var p = new Vector2(from.x + to.y * off, from.z - to.x * off); for (int i = 0; i < m.flat.Length; i++) { Vector3 a = m.flat[i], b = m.flat[(i + 1) % m.flat.Length]; var s = new Vector2(b.x - a.x, b.z - a.z); float k = to.x * s.y - to.y * s.x; if (Mathf.Abs(k) < 1e-6f) continue; var o = new Vector2(a.x - p.x, a.z - p.y); float far = (o.x * s.y - o.y * s.x) / k, along = (o.x * to.y - o.y * to.x) / k; if (far > 0 && along >= 0 && along <= 1) return true; }
+            }
+            return false;
         }
 
         // a sponson: floor, a low wall round it, and a bracket down to the hull

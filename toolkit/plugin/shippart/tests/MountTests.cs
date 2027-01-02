@@ -15,7 +15,7 @@ static class MountTests
 {
     static int wrong; static void Ok(bool good, string what) { if (!good) { wrong++; if (wrong < 25) Console.WriteLine("WRONG  " + what); } }
     static string S(string form, params object[] with) { return string.Format(CultureInfo.InvariantCulture, form, with); }
-    static Dictionary<string, float> shells;
+    static Dictionary<string, float> shells; static int cramped;
 
     static string Check(string who, DestroyerShipPlan plan)
     {
@@ -34,6 +34,29 @@ static class MountTests
         ShipModel full = plan.Model(), bare = plan.Model(guns.Select(x => x.place).ToList()), one_ = plan.Model(new[] { 0 }); Ok((guns.Count == 1 || bare.Triangles < one_.Triangles) && one_.Triangles < full.Triangles, who + ": the hull still draws its guns"); Ok(full.solids.Count - bare.solids.Count == guns.Count && full.solids.Count - one_.solids.Count == 1, who + ": collision shapes " + full.solids.Count + ", without guns " + bare.solids.Count);
         return S("{0}: {1} x {2}, {3:0.0} t each, {4} shells = {5:0} t, {6}, {7}/{8} triangles", who, guns.Count, g.Name, guns[0].tonnes, guns.Sum(x => x.rounds), shell, string.Join(" ", guns.Select(x => x.port + "/" + x.starboard).ToArray()), bare.Triangles, full.Triangles);
     }
+
+    // carriers: single and twin mounts on one ship, each with limits of its own. Worked out again here: a shot, level and as wide as the barrels, along every degree that the gun may turn to
+    static string Check(string who, CarrierPlan plan, bool ready)
+    {
+        ShipDesign d = plan.d; List<DeckGun> guns = plan.DeckGuns; int cal = (int)Math.Round(d.hc); if (cal < 100) { Ok(guns.Count == 0, who + ": guns of " + cal + " mm"); return who + ": " + cal + " mm guns stay shapes"; }
+        if (!ready) cramped += d.h1 + d.h2 - guns.Count; else Ok(guns.Count == d.h1 + d.h2, who + ": " + guns.Count + " guns instead of " + (d.h1 + d.h2)); if (guns.Count == 0) return who + ": none"; ShipModel full = plan.Model(), bare = plan.Model(guns.Select(x => x.place).ToList()), less = plan.Model(new[] { 0 }); List<GunPlace> places = full.guns.Where(g => g.Heavy).ToList(); var said = new List<string>(); double shell = 0, all = 0; float top = full.deck;
+        Ok((guns.Count == 1 || bare.Triangles < less.Triangles) && less.Triangles < full.Triangles, who + ": the hull still draws its guns"); Ok(full.solids.Count == bare.solids.Count, who + ": collision shapes change with the guns");
+        foreach (DeckGun one in guns)
+        {
+            GunPlace at = places[one.place]; bool two = at.kind == "twin"; GunDesign g = GunDesign.Parse(one.design); g.Tidy(); GunFigures f = g.Figures(); ShipMountModel m = ShipMountBuilder.Build(g); string gun = who + ": gun " + (one.place + 1); Ok(g.ToString() == one.design, gun + ": the gun designer reads\n       " + one.design + " as\n       " + g); Ok(g.nx == (two ? 2 : 1) && g.High && g.Housed == ((two ? d.e2 : d.e1) > 0), gun + ": " + g.Name);
+            Ok(Math.Abs(f.kg / 1000 - one.tonnes) < .001f * one.tonnes, gun + S(" weighs {0} t there, {1} here", f.kg / 1000, one.tonnes)); Ok(Math.Abs(f.cost - one.cost) < .002f * f.cost, gun + " costs " + f.cost + ", here " + one.cost); Ok(g.Ammo == one.ammo && shells.ContainsKey(g.Ammo), gun + " fires " + g.Ammo); Ok(one.part == "kerbachShipGun_" + new[] { "ww1", "interwar", "ww2early", "ww2late", "postwar" }[g.era], gun + ": part " + one.part);
+            shell += one.rounds * shells[one.ammo]; all += one.tonnes; float round = m.body.Max(v => Mathf.Sqrt(v.x * v.x + v.z * v.z)), reach = m.muzzles.Max(v => v.z); Ok(round < d.Swing(two) + .2f, gun + S(" turns in {0:0.00} m, the ship left {1:0.00}", round, d.Swing(two)));
+            Quaternion turn = GunAssembly.Facing(one.way); double a = at.way * Math.PI / 180; Ok((turn * Vector3.up - new Vector3(0, 0, -1)).magnitude < 1e-3f && (turn * Vector3.forward - new Vector3((float)Math.Sin(a), (float)Math.Cos(a), 0)).magnitude < 1e-3f, gun + " looks the wrong way");
+            // clear of her own flight deck while it turns, and of the deck and the lifts when it fires
+            bool low = -one.at.z < top - 1; float gap = low ? Beside(full.flat, new Vector2(one.at.x, one.at.y)) : 99; Ok(gap > round, gun + S(" stands {0:0.00} m from the flight deck and turns in {1:0.00}", gap, round));
+            foreach (int deg in new[] { -(int)one.port, (int)one.starboard }) for (float out_ = reach; low && out_ < 300; out_ += 1) { double w = (one.way + deg) * Math.PI / 180; var p = new Vector2(one.at.x + out_ * (float)Math.Sin(w), one.at.y + out_ * (float)Math.Cos(w)); if (Within(full.flat, p)) { Ok(false, gun + " fires under the flight deck at " + deg + " degrees"); break; } if (full.lifts.Skip(d.lc).Any(l => Math.Abs(l.x - p.x) < d.lsz * .4 && Math.Abs(l.z - p.y) < d.lsz / 2)) { Ok(false, gun + " fires through a lift at " + deg + " degrees"); break; } }
+            foreach (DeckGun o in guns) if (o.place != one.place) { float far = new Vector2(o.at.x - one.at.x, o.at.y - one.at.y).magnitude; Ok(far > round + d.Swing(places[o.place].kind == "twin") || Math.Abs(o.at.z - one.at.z) > 3, gun + S(" and {0} are {1:0.0} m apart", o.place + 1, far)); }
+            if (ready) Ok(one.port >= 40 && one.starboard >= 40, gun + S(" turns only {0} and {1}", one.port, one.starboard)); said.Add(one.port + "/" + one.starboard);
+        }
+        Ok(shell + all < plan.r.guns + .008f * plan.weight, who + S(": guns and shells of {0:0} t, the ship counted {1:0}", shell + all, plan.r.guns)); return S("{0}: {1} single, {2} twin of {3} mm, {4:0} t, {5} shells = {6:0} t of {7:0}, {8}, {9}/{10} triangles", who, d.h1, d.h2, cal, all, guns.Sum(x => x.rounds), shell, plan.r.guns, string.Join(" ", said.ToArray()), bare.Triangles, full.Triangles);
+    }
+    static float Beside(Vector3[] o, Vector2 p) { float best = 1e9f; for (int i = 0; i < o.Length; i++) { Vector3 a = o[i], b = o[(i + 1) % o.Length]; var s = new Vector2(b.x - a.x, b.z - a.z); float t = Mathf.Clamp01(((p.x - a.x) * s.x + (p.y - a.z) * s.y) / s.sqrMagnitude); best = Mathf.Min(best, new Vector2(a.x + s.x * t - p.x, a.z + s.y * t - p.y).magnitude); } return Within(o, p) ? -best : best; }
+    static bool Within(Vector3[] o, Vector2 v) { bool odd = false; for (int i = 0, j = o.Length - 1; i < o.Length; j = i++) if ((o[i].z > v.y) != (o[j].z > v.y) && v.x < (o[j].x - o[i].x) * (v.y - o[i].z) / (o[j].z - o[i].z) + o[i].x) odd = !odd; return odd; }
 
     static ConfigNode Hull()
     {
@@ -57,7 +80,7 @@ static class MountTests
     }
 
     // the hull without its plain guns and the real ones on their places, for ../../shipdesign/tests/ship_preview.py. turned: degrees from rest, up to each gun's limit
-    static string Json(DestroyerShipPlan plan, string name, float turned)
+    static string Json(ShipPlan plan, string name, float turned)
     {
         ShipModel hull = plan.Model(plan.DeckGuns.Select(g => g.place).ToList()); foreach (DeckGun g in plan.DeckGuns)
         {
@@ -74,15 +97,23 @@ static class MountTests
 
     static int Main(string[] a)
     {
-        if (a.Length > 2) { File.WriteAllText(a[1], "[" + string.Join(",", a.Skip(2).Select(w => { string[] q = w.Split('@'); return Json(new DestroyerShipPlan(DestroyerDesign.Of(q[0]).ToString()), q[0], q.Length > 1 ? float.Parse(q[1], CultureInfo.InvariantCulture) : 0); }).ToArray()) + "]"); return 0; }
+        if (a.Length > 2) { File.WriteAllText(a[1], "[" + string.Join(",", a.Skip(2).Select(w => { string[] q = w.Split('@'); return Json(ShipDesign.Ships.Any(s => s.title == q[0]) ? (ShipPlan)new CarrierPlan(ShipDesign.Of(q[0]).ToString()) : new DestroyerShipPlan(DestroyerDesign.Of(q[0]).ToString()), q[0], q.Length > 1 ? float.Parse(q[1], CultureInfo.InvariantCulture) : 0); }).ToArray()) + "]"); return 0; }
         shells = new Dictionary<string, float>(); string name = ""; foreach (string l in File.ReadAllLines(a[0] + "/Ammo/designed_ammo.cfg")) { string[] w = l.Split('='); if (w[0].Trim() == "name") name = w[1].Trim(); if (w[0].Trim() == "density") shells[name] = float.Parse(w[1], CultureInfo.InvariantCulture); }
-        foreach (var s in DestroyerDesign.Ships) { int was = wrong; string said = Check(s.title, new DestroyerShipPlan(DestroyerDesign.Of(s.title).ToString())); Console.WriteLine((was == wrong ? "ok     " : "WRONG  ") + said); } Craft();
+        foreach (var s in DestroyerDesign.Ships) { int was = wrong; string said = Check(s.title, new DestroyerShipPlan(DestroyerDesign.Of(s.title).ToString())); Console.WriteLine((was == wrong ? "ok     " : "WRONG  ") + said); }
+        foreach (var s in ShipDesign.Ships) { int was = wrong; string said = Check(s.title, new CarrierPlan(ShipDesign.Of(s.title).ToString()), true); Console.WriteLine((was == wrong ? "ok     " : "WRONG  ") + said); } Craft();
+        if (a.Length > 1 && a[1] == "ready") return wrong == 0 ? 0 : 1;
         string[] keys = { "mc", "mk", "enc", "dp", "gf", "gm", "ga", "gmp", "rnd", "sty", "lwl", "bwl", "deck", "fcl" }; int n = 0; var r = new System.Random(3);
         for (int i = 0; i < 400; i++)
         {
             DestroyerDesign d = DestroyerDesign.Of(DestroyerDesign.Ships[i % 12].title); for (int k = 0; k < 3 + i % 5; k++) { string key = keys[r.Next(keys.Length)], was = d.Get(key); double v; if (key == "sty") was = DestroyerDesign.Styles[r.Next(DestroyerDesign.Styles.Length)].key; else if (key == "gmp") was = r.Next(2) == 0 ? "line" : "side"; else if (key == "deck") was = new[] { "flush", "fore", "long" }[r.Next(3)]; else if (key == "mc") was = (76 + 76 * r.NextDouble()).ToString("0.#", CultureInfo.InvariantCulture); else if (double.TryParse(was, NumberStyles.Float, CultureInfo.InvariantCulture, out v)) was = (key == "mk" ? 1 + r.Next(2) : key == "enc" || key == "dp" ? r.Next(2) : key[0] == 'g' ? r.Next(4) : v * (.8 + .4 * r.NextDouble())).ToString("0.###", CultureInfo.InvariantCulture); d.Put(key, was); }
             d.Tidy(); if (d.Faults(d.Figures()).Count > 0) continue; n++; Check(d.ToString(), new DestroyerShipPlan(d.ToString()));
         }
-        Console.WriteLine((wrong == 0 ? "ok     " : "WRONG  ") + n + " other ships, " + wrong + " faults in all"); return wrong == 0 ? 0 : 1;
+        string[] own = { "hc", "h1", "h2", "h2p", "e1", "e2", "sty", "fun", "le", "lsz", "side", "bow", "bi", "ang" }; int c = 0; double least = 360;
+        for (int i = 0; i < 300; i++)
+        {
+            ShipDesign d = ShipDesign.Of(ShipDesign.Ships[i % 11].title); for (int k = 0; k < 2 + i % 5; k++) { string key = own[r.Next(own.Length)]; d.Put(key, key == "sty" ? ShipDesign.Styles[r.Next(7)].key : key == "h2p" ? new[] { "edge", "isl" }[r.Next(2)] : key == "fun" ? new[] { "island", "side", "apart" }[r.Next(3)] : key == "side" ? new[] { "star", "port", "none" }[r.Next(3)] : key == "bow" ? new[] { "open", "closed" }[r.Next(2)] : key == "hc" ? new[] { "88", "100", "105", "114", "120", "127", "133" }[r.Next(7)] : key == "h1" || key == "h2" ? r.Next(15).ToString() : key == "lsz" ? (12 + r.Next(8)).ToString() : key == "ang" ? (r.Next(2) * 9).ToString() : r.Next(key == "le" ? 4 : key == "bi" ? 1 : 2).ToString()); }
+            d.Tidy(); if (d.Faults(d.Figures()).Count > 0) continue; c++; var plan = new CarrierPlan(d.ToString()); Check(d.ToString(), plan, false); foreach (DeckGun g in plan.DeckGuns) least = Math.Min(least, g.port + g.starboard);
+        }
+        Console.WriteLine((wrong == 0 ? "ok     " : "WRONG  ") + c + " other carriers, the least a gun of theirs turns is " + least + " degrees, " + cramped + " guns have no room and stay shapes"); Console.WriteLine((wrong == 0 ? "ok     " : "WRONG  ") + n + " other ships, " + wrong + " faults in all"); return wrong == 0 ? 0 : 1;
     }
 }

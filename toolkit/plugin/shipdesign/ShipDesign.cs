@@ -47,6 +47,18 @@ namespace KerbachEngineering.Design
         public int pbi = 0, psw = 0, psf = 0, pbf = 55, ptb = 36, ptw = 0, pjt = 0, phj = 0; public double str = 10;
         /// <summary>Saved craft: name;span;height;length;tonnes;how many, one after another with a comma between.</summary>
         public string craft = "";
+        /// <summary>Heavy guns against aircraft, single and twin mounts: 0 open, 1 in a closed house. No part of the ship's own figures: a house is heavier and leaves less for shells (CarrierPlan).</summary>
+        public int e1 = 0, e2 = 1;
+
+        // her heavy guns as the gun designer's mounts: CarrierPlan makes them, the builder leaves room for them
+        const int Least = 100, Most = 150;                      // mm, the gun designer's limits for ships. Other calibers stay shapes
+        public int Mm { get { return (int)Math.Round(hc); } }
+        public bool Fires { get { return Mm >= Least && Mm <= Most; } }
+        /// <summary>Length of a heavy gun's barrel in calibers, after the guns that such carriers had: American L/38, in closed single mounts L/54 (Midway, Forrestal); British 114 mm L/45; Japanese 127 mm L/40 and 100 mm L/65; the others ESTIMATE.
+        /// Lexington's real ones were L/25, shorter than the gun designer makes them: she gets L/38.</summary>
+        public int Calibers(bool twin) { return sty == "us" ? twin || e1 == 0 ? 38 : 54 : sty == "jp" ? Mm < 105 ? 65 : 40 : sty == "de" ? 65 : 45; }
+        /// <summary>Metres from the middle of a heavy mount to the far corner of its house or shield.</summary>
+        public float Swing(bool twin) { return (float)hc / 127 * ((twin ? e2 : e1) > 0 ? twin ? 3.52f : 2.9f : twin ? 2.6f : 2.2f); }
 
         static readonly FieldInfo[] Fields = typeof(ShipDesign).GetFields(BindingFlags.Instance | BindingFlags.Public).Where(f => f.FieldType == typeof(string) || f.FieldType == typeof(double) || f.FieldType == typeof(int)).ToArray();
         static readonly Dictionary<string, FieldInfo> Named = Fields.ToDictionary(f => f.Name);
@@ -86,7 +98,7 @@ namespace KerbachEngineering.Design
             lwl = Clamp(lwl, 60, 330); bwl = Clamp(bwl, 8, 45); cb = Clamp(cb, .4, .75); hgt = Clamp(hgt, 8, 40); ball = Clamp(ball, 0, 20); fl = Clamp(fl, 60, 380); fw = Clamp(fw, 10, 90); ang = Clamp(ang, 0, 12); hh = Clamp(hh, 3, 9); hl = Clamp(hl, 15, 300); hw = Clamp(hw, 6, 44);
             lsz = Clamp(lsz, 6, 26); il = Clamp(il, 4, 60); belt = Clamp(belt, 0, 500); fd = Clamp(fd, 0, 200); hdk = Clamp(hdk, 0, 200); mdk = Clamp(mdk, 0, 300); tb = Clamp(tb, 0, 120); shp = Clamp(shp, 1000, 320000); range = Clamp(range, 1000, 30000); hc = Clamp(hc, 76, 133); str = Clamp(str, 0, 30);
             if (bc != 0) bc = Clamp(bc, 127, 460); lev = In(lev, 1, 2); lc = In(lc, 0, 4); le = In(le, 0, 4); radar = In(radar, 0, 2); lay = In(lay, 0, 5); bulk = In(bulk, 4, 32); pump = In(pump, 0, 2); skill = In(skill, 1, 3); shafts = In(shafts, 1, 4); units = In(units, 0, 1);
-            h1 = In(h1, 0, 24); h2 = In(h2, 0, 16); mb = In(mb, 0, 200); lb = In(lb, 0, 200); bt = In(bt, 1, 3); bi = In(bi, 0, 4); bo = In(bo, 0, 3); bs = In(bs, 0, 12); nc = In(nc, 0, 4); wires = In(wires, 0, 18); barr = In(barr, 0, 1); park = In(park, 0, 1);
+            h1 = In(h1, 0, 24); h2 = In(h2, 0, 16); e1 = In(e1, 0, 1); e2 = In(e2, 0, 1); mb = In(mb, 0, 200); lb = In(lb, 0, 200); bt = In(bt, 1, 3); bi = In(bi, 0, 4); bo = In(bo, 0, 3); bs = In(bs, 0, 12); nc = In(nc, 0, 4); wires = In(wires, 0, 18); barr = In(barr, 0, 1); park = In(park, 0, 1);
             bow = One(bow, "open", "closed"); sides = One(sides, "open", "closed"); side = One(side, "star", "port", "none"); fun = One(fun, "island", "side", "apart"); sty = One(sty, Styles.Select(x => x.key).ToArray()); eng = One(eng, "turb", "recip", "high"); h2p = One(h2p, "edge", "isl"); cat = One(cat, "none", "hyd", "steam");
             foreach (Plane p in Types) Named[p.key].SetValue(this, In((int)Named[p.key].GetValue(this), 0, 200));
             if (cat == "none") nc = 0; else if (nc == 0) nc = 1;
@@ -127,12 +139,12 @@ namespace KerbachEngineering.Design
             S("Ark Royal", "UK", 1938, 2, Base + "sty:uk bow:closed lev:2 sides:closed hh:4.9 lc:3 belt:114 mdk:89 tb:38 lay:3 bulk:16 skill:1 shafts:3 range:9500 hc:114 h2:8 mb:32 lb:32 cat:hyd nc:2 wires:8 park:0 lsz:13.7 psw:36 psf:24 lwl:219.9 bwl:28.9 cb:0.51 hgt:28.9 fl:243.8 fw:28.9 hl:160 hw:18.3 shp:102000", 28164, 8.47, 31, 1580, 7600),
             S("Yorktown", "USA", 1937, 1, Base + "lc:3 radar:0 belt:102 mdk:38 tb:19 lay:3 bulk:16 range:12500 h1:8 mb:16 lb:24 cat:hyd nc:3 lsz:14.6 psf:67 ptb:23 lwl:234.7 bwl:25.4 cb:0.539 hgt:24.9 fl:244.6 fw:29.9 hl:166.4 hw:19.2 shp:120000", 25900, 7.9, 32.5, 2217, 12500),
             S("Illustrious", "UK", 1940, 2, Base + "sty:uk bow:closed fd:76 sides:closed hh:4.9 belt:114 hdk:51 tb:38 lay:3 bulk:16 shafts:3 range:9000 hc:114 h2:8 mb:48 cat:hyd nc:1 wires:6 park:0 lsz:13.7 psw:24 psf:12 lwl:216.4 bwl:29.2 cb:0.517 hgt:20.9 fl:229.5 fw:29 hl:139 hw:18.9 shp:111000", 29465, 8.8, 30, 1299, 10700),
-            S("Shōkaku", "Japan", 1941, 2, Base + "sty:jp lev:2 sides:closed hh:4.8 lc:3 il:14 fun:side radar:0 belt:46 mdk:90 tb:50 lay:3 bulk:18 range:13000 h2:8 lb:36 wires:10 park:0 lsz:13 psf:45 ptb:27 lwl:250 bwl:26 cb:0.543 hgt:23.7 fl:242.2 fw:29 hl:175 hw:20 shp:160000", 32105, 8.87, 34.5, 1660, 9700),
+            S("Shōkaku", "Japan", 1941, 2, Base + "sty:jp lev:2 sides:closed hh:4.8 lc:3 il:14 fun:side radar:0 belt:46 mdk:90 tb:50 lay:3 bulk:18 range:13000 h2:8 lb:36 wires:10 park:0 lsz:13 psf:45 ptb:27 lwl:250 bwl:26 cb:0.543 hgt:23.7 fl:242.2 fw:29 hl:175 hw:20 shp:160000 e2:0", 32105, 8.87, 34.5, 1660, 9700),
             S("Essex", "USA", 1942, 3, Base + "le:1 belt:102 hdk:64 mdk:38 tb:19 lay:4 bulk:20 units:1 range:20000 h1:4 h2:4 mb:32 lb:46 cat:hyd nc:1 wires:12 lsz:14.6 pbf:55 ptb:36 h2p:isl lwl:249.9 bwl:28.3 cb:0.607 hgt:26.2 fl:262.8 fw:32.9 hl:199.4 hw:21.3 shp:150000", 36960, 8.4, 33, 2631, 20000),
             S("Lexington", "USA", 1927, 1, Base + "bow:closed sides:closed hh:6.1 il:50 fun:apart radar:0 belt:150 mdk:51 tb:19 lay:4 bulk:16 range:8000 h1:12 lb:8 cat:hyd nc:1 wires:8 barr:0 lsz:13.7 pbi:42 psw:36 bc:203 bi:4 lwl:259.1 bwl:32.1 cb:0.55 hgt:26.7 fl:264 fw:32.3 hl:181 hw:22.6 shp:180000", 43746, 9.3, 33.25, 2791, 10000),
-            S("Shinano", "Japan", 1944, 3, Base + "sty:jp bow:closed fd:75 sides:closed hh:5 belt:300 mdk:190 tb:75 lay:3 bulk:16 pump:0 skill:1 range:14000 h2:8 lb:105 wires:15 park:0 lsz:14.5 psf:20 pbf:27 lwl:256 bwl:36.3 cb:0.709 hgt:24 fl:256 fw:40 hl:163.4 hw:29 shp:150000", 73000, 10.8, 28, 2400, 10000),
-            S("Midway", "USA", 1945, 3, Base + "fd:89 le:1 belt:185 hdk:51 mdk:51 tb:38 lay:5 bulk:24 units:1 range:15000 h1:18 mb:84 lb:28 cat:hyd nc:2 wires:12 lsz:17 pbf:97 ptb:33 lwl:274.6 bwl:34.4 cb:0.6 hgt:26.3 fl:281.6 fw:34.4 hl:210.9 hw:28.9 shp:212000", 60963, 10.5, 33, 4104, 15000),
-            S("Forrestal", "USA", 1955, 4, Base + "bow:closed fd:45 ang:10.5 hh:7.6 lc:0 le:4 il:36 radar:2 belt:150 hdk:37 mdk:37 tb:76 lay:5 bulk:28 eng:high units:1 range:12000 h1:8 cat:steam nc:4 wires:6 lsz:19 pjt:76 phj:8 lwl:301.7 bwl:39.4 cb:0.62 hgt:29.6 fl:310.2 fw:73 hl:225.5 hw:30.8 shp:280000", 82300, 10.9, 34, 4378, 12000),
+            S("Shinano", "Japan", 1944, 3, Base + "sty:jp bow:closed fd:75 sides:closed hh:5 belt:300 mdk:190 tb:75 lay:3 bulk:16 pump:0 skill:1 range:14000 h2:8 lb:105 wires:15 park:0 lsz:14.5 psf:20 pbf:27 lwl:256 bwl:36.3 cb:0.709 hgt:24 fl:256 fw:40 hl:163.4 hw:29 shp:150000 e2:0", 73000, 10.8, 28, 2400, 10000),
+            S("Midway", "USA", 1945, 3, Base + "fd:89 le:1 belt:185 hdk:51 mdk:51 tb:38 lay:5 bulk:24 units:1 range:15000 h1:18 mb:84 lb:28 cat:hyd nc:2 wires:12 lsz:17 pbf:97 ptb:33 lwl:274.6 bwl:34.4 cb:0.6 hgt:26.3 fl:281.6 fw:34.4 hl:210.9 hw:28.9 shp:212000 e1:1", 60963, 10.5, 33, 4104, 15000),
+            S("Forrestal", "USA", 1955, 4, Base + "bow:closed fd:45 ang:10.5 hh:7.6 lc:0 le:4 il:36 radar:2 belt:150 hdk:37 mdk:37 tb:76 lay:5 bulk:28 eng:high units:1 range:12000 h1:8 cat:steam nc:4 wires:6 lsz:19 pjt:76 phj:8 lwl:301.7 bwl:39.4 cb:0.62 hgt:29.6 fl:310.2 fw:73 hl:225.5 hw:30.8 shp:280000 e1:1", 82300, 10.9, 34, 4378, 12000),
         };
         public static ShipDesign Of(string title) { return Parse(Ships.First(s => s.title == title).set); }
 

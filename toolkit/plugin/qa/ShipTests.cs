@@ -843,6 +843,12 @@ namespace KerbachQA
                 result.Notes.Add(string.Format("{0}: through the plane of the target {1:0.0} m {2} and {3:0.0} m {4} the aim point, which is {5:0.0} m from the sea's surface; scatter {6:0.0} m in height, {7:0.0} m to the side; {8} astray", what, Mathf.Abs(height), height < 0 ? "under" : "over", Mathf.Abs(side), side < 0 ? "astern of" : "ahead of", aimed.z - Number(aim, "DraftHere"), highBy, wideBy, astray));
                 result.Notes.Add(string.Format("{0}: lean of the guns at the shot {1} degrees, largest {2}, moved {3:0.0} mm from their places", what, string.Join("/", atShot.Select(a => a.ToString("0.000")).ToArray()), string.Join("/", worst.Select(a => a.ToString("0.000")).ToArray()), slid * 1000));
                 if (astray > 0) result.Notes.Add(what + ": astray " + string.Join(", ", shells.Where(f => !f.through || !passes.Contains(f.passed - aimed)).Take(8).Select(f => string.Format("gun {0} {1}", guns.IndexOf(f.gun) + 1, f.through ? string.Format("{0:0} m in height, {1:0} m to the side", f.passed.z - aimed.z, f.passed.y - aimed.y) : "path not known")).ToArray()));
+                // the target lies abeam to starboard: every gun whose limits reach that far has to fire, and no other
+                for (int i = 0; i < guns.Count; i++)
+                {
+                    object g = want.First(w => (int)Reach.Get(w, "place") == places[i]); float turn = Mathf.DeltaAngle(Number(g, "way"), 90); bool bears = turn <= Number(g, "starboard") - 3 && -turn <= Number(g, "port") - 3, fired = shells.Any(f => f.gun == guns[i]);
+                    if (bears && !fired) result.Fail(what + ": gun " + (places[i] + 1) + " can reach the target but did not fire"); if (fired && !bears && (turn > Number(g, "starboard") + 3 || -turn > Number(g, "port") + 3)) result.Fail(what + ": gun " + (places[i] + 1) + " fired past its limit");
+                }
                 if (shells.Count == 0) result.Fail(what + ": she did not fire");
                 else
                 {

@@ -8,7 +8,8 @@ using UnityEngine;
 namespace KerbachEngineering.Design
 {
     /// <summary>A place for a gun part: kind "big", "single", "twin", "forty" or "twenty"; way: degrees from ahead, to starboard.</summary>
-    public class GunPlace { public string kind; public Vector3 at; public float way; public int barrels, count = 1; }
+    /// <summary>port, starboard: degrees it may turn to each side from way without aiming at its own ship. Worked out for heavy guns only (single, twin).</summary>
+    public class GunPlace { public string kind; public Vector3 at; public float way, port = 180, starboard = 180; public int barrels, count = 1; public bool Heavy { get { return kind == "single" || kind == "twin"; } } }
 
     public class ShipModel
     {

@@ -7,7 +7,8 @@
 | ShipDesign.cs | A ship as one line of text, the eleven ready-made carriers, and all figures. Taken over from mockup/ship-rules.js |
 | ShipDamage.cs | The window's quick damage test, and faults with their cures |
 | HullForm.cs | The lines of the hull: how wide she is at any place. Drawing, floating and hits are to use this one shape |
-| ShipBuilder.cs | Meshes, places for guns, convex collision shapes |
+| ShipBuilder.cs | Meshes, places for guns and how far each may turn, convex collision shapes |
+| ShipPlan.cs | What the real part needs to know; `CarrierPlan.DeckGuns` makes her heavy guns real ones |
 | ShipFamily.cs, ShipSketch.cs | The window's tabs and its drawing |
 | mockup/ | The clickable mock-up. Change a rule there and here; tests/rules.sh finds the difference |
 
