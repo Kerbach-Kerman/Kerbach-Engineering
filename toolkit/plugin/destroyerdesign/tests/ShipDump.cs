@@ -25,13 +25,23 @@ static class ShipDump
     static string Stands(DestroyerDesign d, DestroyerFigures r)
     {
         var big = r.plan.items.Where(i => i.kind == "gun" || i.kind == "tubes" || i.kind == "funnel" || i.kind == "bridge").ToList(); foreach (DeckItem a in big) foreach (DeckItem b in big) if (big.IndexOf(a) < big.IndexOf(b)) { double la = Math.Abs(a.way) == 90 ? a.w : a.l, lb = Math.Abs(b.way) == 90 ? b.w : b.l, wa = Math.Abs(a.way) == 90 ? a.l : a.w, wb = Math.Abs(b.way) == 90 ? b.l : b.w; if (Math.Abs(a.z - b.z) < (la + lb) / 2 - .35 && Math.Abs(a.x - b.x) < (wa + wb) / 2 - .05) return a.kind + " stands in " + b.kind + " at " + N((float)a.z) + " and " + N((float)b.z); }
-        foreach (DeckItem a in big) if (Math.Abs(a.x) + (Math.Abs(a.way) == 90 ? 1 : a.w / 2) > r.plan.Half(a.z) + .9) return a.kind + " stands over the side at " + N((float)a.z); return null;
+        foreach (DeckItem a in big) if (Math.Abs(a.x) + (Math.Abs(a.way) == 90 ? 1 : a.w / 2) > r.plan.Half(a.z) + .9) return a.kind + " stands over the side at " + N((float)a.z); return Turning(d, r.plan);
+    }
+    // every main gun turns from its rest to both sides, fires abeam, and meets no light gun on the way round
+    static string Turning(DestroyerDesign d, DestroyerPlan p)
+    {
+        foreach (DestroyerPlan.Arc a in p.Arcs())
+        {
+            string which = "gun " + (a.gun.n + 1); if (a.Port < 60 || a.Starboard < 60) return which + " turns only " + a.Port + " degrees to port and " + a.Starboard + " to starboard"; if (!(a.gun.x > -1 && a.Fires(90)) && !(a.gun.x < 1 && a.Fires(270))) return which + " can't fire abeam"; if (a.gun.x == 0 && a.Fires(90) != a.Fires(270)) return which + " fires to one side only";
+            foreach (DeckItem i in p.items.Where(i => i.kind == "mb" || i.kind == "lb")) { double r = i.kind == "lb" ? .9 : i.n > 2 ? 1.9 : 1.55, far = Math.Sqrt((i.x - a.gun.x) * (i.x - a.gun.x) + (i.z - a.gun.z) * (i.z - a.gun.z)); if (far < p.Swing + r && i.foot + 1.8 > a.gun.foot + .2 && i.foot < a.gun.foot + a.gun.h) return which + " turns into a light gun at " + N((float)i.z); }
+        }
+        return null;
     }
     static int Main(string[] a)
     {
         string said; if (a[1] == "test")
         {
-            int share = a.Length > 2 ? int.Parse(a[2]) : 0, of = a.Length > 2 ? int.Parse(a[3]) : 1, failed = 0, n = 0, most = 0; var dice = new System.Random(7); if (share == 0) foreach (var s in DestroyerDesign.Ships) { DestroyerDesign d = DestroyerDesign.Of(s.title); DestroyerFigures r = d.Figures(); ShipModel m = DestroyerBuilder.Build(d, r); string e = Check(d, r, m, out said); if (e != null) failed++; Console.WriteLine((e == null ? "ok     " : "WRONG  ") + s.title + ": " + (e ?? said) + "; " + m.Triangles + " triangles"); }
+            int share = a.Length > 2 ? int.Parse(a[2]) : 0, of = a.Length > 2 ? int.Parse(a[3]) : 1, failed = 0, n = 0, most = 0; var dice = new System.Random(7); if (share == 0) foreach (var s in DestroyerDesign.Ships) { DestroyerDesign d = DestroyerDesign.Of(s.title); DestroyerFigures r = d.Figures(); ShipModel m = DestroyerBuilder.Build(d, r); string e = Check(d, r, m, out said); int set = r.plan.items.Where(i => i.kind == "mb").Sum(i => i.n), low = r.plan.items.Where(i => i.kind == "lb").Sum(i => i.n); if (e == null && (set != d.mb || low != d.lb)) e = "only " + set + " of " + d.mb + " medium and " + low + " of " + d.lb + " light guns have a place"; if (e != null) failed++; Console.WriteLine((e == null ? "ok     " : "WRONG  ") + s.title + ": " + (e ?? said) + "; " + m.Triangles + " triangles"); }
             string[] keys = new DestroyerDesign().ToString().Split(' ').Skip(1).Select(x => x.Split(':')[0]).ToArray(); var clock = System.Diagnostics.Stopwatch.StartNew(); int built = 0; for (int i = 0; i < 480; i++)
             {
                 if (i % of != share) continue;

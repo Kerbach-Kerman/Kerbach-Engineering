@@ -223,7 +223,7 @@ namespace KerbachEngineering.Design
         }
         void Gun(DeckItem g)
         {
-            var at = Place(g); float q = F(d.mc) / 127, bore = F(d.mc) / 1000; bool two = d.mk > 1, us = sty == "us" || d.dp > 0 && sty != "jp" && sty != "uk"; float cal = us ? 38 : sty == "jp" && d.mc < 105 ? 65 : d.mc < 110 ? 45 : 50, len = cal * bore, lift = 1.55f * q, rise = .06f; string h = "house";
+            var at = Place(g); float q = F(d.mc) / 127, bore = F(d.mc) / 1000; bool two = d.mk > 1, us = DestroyerPlan.American(d); float cal = F(DestroyerPlan.Calibers(d)), len = cal * bore, lift = 1.55f * q, rise = .06f; string h = "house";
             Action<float, float> barrel = (from, b) => { Vector3 a = at(from, b, lift + from * rise), e = at(from + len * .8f, b, lift + (from + len * .8f) * rise), c = Vector3.Lerp(a, e, .42f); Bar("dark", at(from - .25f * q, b, lift + from * rise), at(from + .28f * q, b, lift + (from + .28f) * rise), bore * 3.6f, 8, bore * 2.6f); Bar("steel", a, c, bore * 2.3f, 10, bore * 1.9f); Bar("steel", c, e, bore * 1.75f, 10, bore * 1.45f); Bar("dark", e, e + (e - a).normalized * .015f, bore * .95f, 8); };
             float[] bs = two ? new[] { -.5f * q, .5f * q } : new[] { 0f }; float cy = F(g.foot); Prism("steel", Oval(F(g.x), F(g.z), (two ? 4.1f : 3.1f) * q, (two ? 4.1f : 3.1f) * q, 20, 2), cy - .05f, cy + .28f);
             if (d.enc > 0)
