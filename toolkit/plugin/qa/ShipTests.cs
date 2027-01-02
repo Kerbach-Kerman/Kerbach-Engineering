@@ -346,7 +346,7 @@ namespace KerbachQA
             for (int i = 0; i < 40; i++) yield return null; yield return new WaitForEndOfFrame(); Photo.Screen(Path.Combine(report.Folder, name + ".jpg")); result.Pictures.Add(name + ".jpg"); GameEvents.onShowUI.Fire();
         }
 
-        // type = ship looks.  on, out, design as above. The lines on deck from near and far, KSP's word for her, the foam at full speed and in a turn, flames, smoke, and the smoke of a burnt-out wreck. Most of it is for the eye: look at the pictures
+        // type = ship looks.  on, out, design as above. The lines on deck from near and far, KSP's word for her, the foam at full speed and in a turn, flames, smoke, the smoke of a burnt-out wreck, hit marks, the anchor, and her place after a quicksave and quickload. Most of it is for the eye: look at the pictures
         public static IEnumerator Looks(ConfigNode node, Report.Result result, Report report, Action alive)
         {
             int errors = report.ErrorCount; string name = "looks_" + new string(node.GetValue("name").Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()) + "_"; yield return Launch(node, Path.Combine(report.Folder, "ship_looks.craft"), null, result, report, alive); if (result.Problems.Count > 0) yield break;
@@ -361,12 +361,38 @@ namespace KerbachQA
 
             foreach (float fire in new[] { .2f, .9f })
             {
-                Reach.Call(ship, "Try", Number(ship, "Left"), fire); yield return Wait(v, 20, "burning", result, alive); if (result.Problems.Count > 0) yield break; int places = (int)Number(show, "Burning"); result.Notes.Add(string.Format("fire {0:0.00}: burns in {1} places", Number(ship, "Fire"), places)); if (places < 1) result.Fail("a fire of " + fire + " doesn't show");
+                Reach.Call(ship, "Try", Number(ship, "Left"), fire); yield return Wait(v, 20, "burning", result, alive); if (result.Problems.Count > 0) yield break; int places = (int)Number(show, "Burning"); result.Notes.Add(string.Format("fire {0:0.00}: burns in {1} places, {2} pictures of flames and smoke", Number(ship, "Fire"), places, (int)Number(show, "Drawn"))); if (places < 1 || Number(show, "Drawn") < 10) result.Fail("a fire of " + fire + " doesn't show");
                 yield return Shot(report, result, name + "fire_" + (fire * 100).ToString("0"), v, 70, 8, size * 1.6f);
             }
             yield return Pace(8, "with foam, flames and smoke", result, alive); Reach.Call(ship, "Try", 0f, 0f); Reach.Set(ship, "throttle", 0f); yield return Wait(v, 25, "burnt out", result, alive); if (result.Problems.Count > 0) yield break;
             if (Number(show, "Burning") > 0 || Number(show, "Smoking") < 1) result.Fail("burnt out she should smoke without flames"); yield return Shot(report, result, name + "wreck", v, 70, 8, size * 1.6f);
-            Reach.Call(ship, "Mend"); yield return Wait(v, 3, "mended", result, alive); if (Number(show, "Smoking") > 0) result.Fail("mended she still smokes"); Tests.LogProblems(report, errors, result);
+            Reach.Call(ship, "Mend"); yield return Wait(v, 3, "mended", result, alive); if (Number(show, "Smoking") > 0) result.Fail("mended she still smokes"); report.Write();
+
+            // hit marks: shots at her side, as BDArmory would report them, then the ship's own torpedo
+            Type queue = WindowTests.Find("MarkQueue"); if (queue == null) result.Fail("no hit marks: KerbachMarks.dll is missing");
+            else
+            {
+                Transform f = Frame(ship); var dice = new System.Random(3); int shots = 0; float deck = Number(ship, "deck"), beam = Number(ship, "beam"); float[] guns = { 12.7f, 20, 40, 127, 203 }; Func<string, int> count = n => Convert.ToInt32(Reach.Static(queue, n)); int laid = count("Laid"), flat = count("Flat"), missed = count("Missed"), dropped = count("Dropped");
+                for (int i = 0; i < 600 && shots < 120; i++)
+                {
+                    Vector3 way = f.TransformDirection(new Vector3(-1, (float)dice.NextDouble() * .6f - .3f, .1f)).normalized, at = f.TransformPoint(new Vector3(beam / 2, ((float)dice.NextDouble() - .5f) * .8f * size, -deck * (.5f + .7f * (float)dice.NextDouble())));
+                    foreach (RaycastHit hit in Physics.RaycastAll(at - way * 60, way, 120).OrderBy(h => h.distance)) { if (hit.collider.gameObject.GetComponentInParent<Part>() != ship.part) continue; shots++; int kind = new[] { 0, 1, 2, 3, 5 }[shots % 5]; Reach.CallStatic(queue, "Add", ship.part, hit.collider.transform, hit.point, way, hit.normal, Enum.ToObject(WindowTests.Find("Mark"), kind), guns[dice.Next(5)]); break; }
+                }
+                yield return new WaitForSeconds(3); laid = count("Laid") - laid; flat = count("Flat") - flat; missed = count("Missed") - missed; dropped = count("Dropped") - dropped; result.Notes.Add(string.Format("{0} shots at her side: {1} pieces of marks on the skin, {2} flat, {3} left out for want of skin, {4} dropped; slowest picture {5:0.0} ms", shots, laid, flat, missed, dropped, Reach.Static(queue, "Slowest")));
+                if (shots < 60 || laid < shots * .8f || flat > 0 || missed > shots * .1f || dropped > 0) result.Fail("hit marks don't lie on her as they should"); Reach.Call(ship, "Torpedo", true, size * .1f); yield return Wait(v, 2, "hit", result, alive); Reach.Call(ship, "Mend");
+                yield return Shot(report, result, name + "marks", v, -90, 6, size * .45f); yield return Shot(report, result, name + "marks_far", v, -90, 10, size * 1.2f); report.Write();
+            }
+
+            // the anchor, then saved and loaded as she lies
+            Reach.Set(ship, "throttle", 1f); yield return Wait(v, 60, "under way again", result, alive); if (result.Problems.Count > 0) yield break; double quick = v.srfSpeed; Reach.Set(ship, "anchored", true); from = Time.time; Reach.Set(ship, "throttle", 0f);
+            while (!(bool)Reach.Get(ship, "Steady") && Time.time - from < 120) { alive(); if (Lost(v, "stopping", result)) yield break; yield return new WaitForFixedUpdate(); } result.Notes.Add(string.Format("anchor down at {0:0.0} m/s: still after {1:0} s", quick, Time.time - from)); if (!(bool)Reach.Get(ship, "Steady")) { result.Fail("the anchor does not stop her"); yield break; }
+            yield return Wait(v, 15, "at anchor", result, alive); result.Notes.Add("at anchor: " + v.srfSpeed.ToString("0.000") + " m/s; to saving KSP says " + Reach.CallStatic(typeof(FlightGlobals), "ClearToSave")); if (v.srfSpeed > .1) result.Fail("at anchor she drifts");
+            double lat = v.latitude, lon = v.longitude, high = Number(ship, "DraftNow"); Guid id = v.id; GamePersistence.SaveGame("kerbachqa_quicksave", HighLogic.SaveFolder, SaveMode.OVERWRITE); Game game = GamePersistence.LoadGame("kerbachqa_quicksave", HighLogic.SaveFolder, true, false); if (game == null || game.flightState == null) { result.Fail("test: the quicksave can't be read"); yield break; }
+            HighLogic.CurrentGame = game; GamePersistence.UpdateScenarioModules(game); GamePersistence.SaveGame(game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE); FlightDriver.StartAndFocusVessel(game, game.flightState.activeVesselIdx);
+            for (float wait = Time.realtimeSinceStartup; ;) { yield return null; alive(); Vessel now = FlightGlobals.fetch == null ? null : FlightGlobals.ActiveVessel; if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ready && now != null && now != v && !now.packed) break; if (Time.realtimeSinceStartup - wait > 90) { result.Fail("test: the quickload did not come back to flight in 90 s"); yield break; } }
+            v = FlightGlobals.ActiveVessel; ship = Ship(v); if (v.id != id || ship == null) { result.Fail("after the quickload the view is not on the ship"); yield break; } float wild = 0; for (from = Time.time; Time.time - from < 20;) { alive(); if (Lost(v, "after the quickload", result)) yield break; wild = Mathf.Max(wild, Mathf.Abs(Number(ship, "DraftNow") - (float)high)); yield return new WaitForFixedUpdate(); }
+            double off = Math.Sqrt(Math.Pow(v.latitude - lat, 2) + Math.Pow((v.longitude - lon) * Math.Cos(lat * Math.PI / 180), 2)) * Math.PI / 180 * v.mainBody.Radius; result.Notes.Add(string.Format("20 s after the quickload: {0:0.0} m from her place, {1:0.000} m/s, rose or sank by at most {2:0.00} m, anchor {3}, KSP says {4}", off, v.srfSpeed, wild, (bool)Reach.Get(ship, "anchored") ? "down" : "up", v.situation));
+            if (off > 3 || v.srfSpeed > .1 || wild > 1) result.Fail("loaded, she does not lie where and as she lay"); if (!(bool)Reach.Get(ship, "anchored")) result.Fail("the anchor was not saved"); Tests.LogProblems(report, errors, result);
         }
 
         // ---- submarines

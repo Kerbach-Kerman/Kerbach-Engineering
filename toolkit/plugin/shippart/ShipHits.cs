@@ -76,8 +76,8 @@ namespace KerbachEngineering
                 ShipAfloat.Strike s = __state.Struck("Explosion", at, Convert.ToSingle(power), away, 0);
                 if (s == null || !(from is Vector3)) return;
                 if (__state.Away((Vector3)from) > 4) return;                      // a near miss; its water or splinters are not worked out
-                if (s.UnderWater) { __state.Torpedoed(s.Tnt); return; }
-                string how; AvailablePart bomb = Who(__instance, out how); __state.Explodes(bomb, how, s.Tnt, s.Along);
+                if (s.UnderWater) { __state.Torpedoed(s.Tnt); ShipScars.Torpedo(__state, at, s.Tnt); return; }
+                string how; AvailablePart bomb = Who(__instance, out how); ShipScars.Bomb(__state, (Vector3)from, s.Tnt, __state.Explodes(bomb, how, s.Tnt, s.Along) == BombKind.ArmorPiercing);
             }
             catch (Exception e) { Once(e.ToString()); }
         }
