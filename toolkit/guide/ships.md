@@ -37,14 +37,14 @@ Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesign
 ## Checks without KSP, for all kinds together
 `shipdesign/tests/kinds.sh`, `shippart/tests/compile.sh`, then each kind's own scripts, listed on its page.
 
-## Guns that fire: destroyers' main guns, run in KSP once
+## Guns that fire: destroyers' main guns, run in KSP
 - Each main gun of 100 to 150 mm is a part of its own, a ship mount of the gun designer (`guns.md`, SHIPS' GUNS). The window puts them on deck when the ship is put down and changes them with the design; "Put the guns on deck" does it again, also for ships saved before. One Ctrl+Z takes back the design and its guns.
 - `ShipPlan.DeckGuns` says which guns a design has: place, limits of turning, weight, shells. A kind that wants firing guns overrides it and `Model(apart)`. So far only destroyers do (`DestroyerShipPlan.cs`).
 - The hull gives the weight and price of every gun on deck up, so the whole ship weighs and floats as designed. Where no gun stands she draws the plain one.
 - The shells lie in the hull (`KerbachShip127Ammo` and so on). A burnt-out ship's magazine is shut. A gun that was shot away is gone with its weight.
 - The guns need the research options `kerbachOption_gunShipMount` and, above 120 mm, `kerbachOption_gunShipLarge`. Until then they stay shapes.
 - The hull has BDArmory's weapon manager and ship pilot, set to 9 km for guns and 16 km for looking.
-- First KSP run, 2027-01-01: all guns fire and hit at 2, 4 and 8 km, nothing breaks, she floats as designed, burnt out she falls silent. But the mounts wobbled, so they now have a rigid joint to the deck (`guns.md`), which has not run yet.
+- First KSP run, 2027-01-01: all guns fire and hit at 2, 4 and 8 km, nothing breaks, she floats as designed, burnt out she falls silent. The mounts wobbled, so they got a rigid joint to the deck (`guns.md`). Second run the same day: lean .000 degrees, mounts move less than 2 mm, 30, 25 and 10 of Fletcher's 85 shells hit at 2, 4 and 8 km, 13 of Fubuki's 42 at 4 km. The test's figures to the side were wrong beyond 2 km and are corrected, not yet run.
 - BDArmory aims at the target's centre of mass, on a destroyer about 3 m over the keel and just under water. At 2 km a shell falls at 1 degree, so about half must fall short. Judge aim by height and side where the path crosses the upright plane through the target, never by the distance to her hull.
 - A shell that strikes counts twice on a ship: its hole by caliber, and its charge as a small bomb of unknown kind.
 - Without KSP: `shippart/tests/mounts.sh`. In KSP: `qa/run_ship_guns.cfg`.
