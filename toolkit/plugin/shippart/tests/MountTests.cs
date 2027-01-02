@@ -112,7 +112,7 @@ static class MountTests
         for (int i = 0; i < 300; i++)
         {
             ShipDesign d = ShipDesign.Of(ShipDesign.Ships[i % 11].title); for (int k = 0; k < 2 + i % 5; k++) { string key = own[r.Next(own.Length)]; d.Put(key, key == "sty" ? ShipDesign.Styles[r.Next(7)].key : key == "h2p" ? new[] { "edge", "isl" }[r.Next(2)] : key == "fun" ? new[] { "island", "side", "apart" }[r.Next(3)] : key == "side" ? new[] { "star", "port", "none" }[r.Next(3)] : key == "bow" ? new[] { "open", "closed" }[r.Next(2)] : key == "hc" ? new[] { "88", "100", "105", "114", "120", "127", "133" }[r.Next(7)] : key == "h1" || key == "h2" ? r.Next(15).ToString() : key == "lsz" ? (12 + r.Next(8)).ToString() : key == "ang" ? (r.Next(2) * 9).ToString() : r.Next(key == "le" ? 4 : key == "bi" ? 1 : 2).ToString()); }
-            d.Tidy(); if (d.Faults(d.Figures()).Count > 0) continue; c++; var plan = new CarrierPlan(d.ToString()); Check(d.ToString(), plan, false); foreach (DeckGun g in plan.DeckGuns) least = Math.Min(least, g.port + g.starboard);
+            d.lf = i % 2; d.Tidy(); if (d.Faults(d.Figures()).Count > 0) continue; c++; var plan = new CarrierPlan(d.ToString()); Check(d.ToString(), plan, false); foreach (DeckGun g in plan.DeckGuns) least = Math.Min(least, g.port + g.starboard);
         }
         Console.WriteLine((wrong == 0 ? "ok     " : "WRONG  ") + c + " other carriers, the least a gun of theirs turns is " + least + " degrees, " + cramped + " guns have no room and stay shapes"); Console.WriteLine((wrong == 0 ? "ok     " : "WRONG  ") + n + " other ships, " + wrong + " faults in all"); return wrong == 0 ? 0 : 1;
     }

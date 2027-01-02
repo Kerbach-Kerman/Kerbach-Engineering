@@ -148,8 +148,9 @@ namespace KerbachEngineering.Design
             if (fw < hw + 1) bad("deck", "The flight deck is narrower than the hangar").Cure(true, Math.Ceiling(hw + 1) + " m wide", "fw", Math.Ceiling(hw + 1));
             double most = Math.Min(.44 * lwl, .58 * lwl - r.mags), hp = Math.Floor(shp * most / r.plant / 1000) * 1000;
             if (r.plant > most) bad("mach", "Machinery" + (r.mags > 1 ? " and big-gun magazines take " : " takes ") + Nearest(r.plant + r.mags) + " m of the hull, " + Nearest(most + r.mags) + " at most").Cure(hp >= 5000, hp.ToString("#,0", Plain) + " horsepower", "shp", hp).Cure(r.mags > 1, "No big guns", "bc", 0);
-            double edge = (h1 + (h2p == "isl" ? 0 : h2)) * 9 + r.bat * 8 + le * 21;
-            if (edge > 1.55 * r.fl) bad("guns", "Not enough deck edge for these guns and lifts").Cure(h1 > 0, "Fewer single mounts", "h1", Math.Max(0, Math.Floor(h1 - (edge - 1.55 * r.fl) / 9))).Cure(h2 > 0 && h2p == "edge" && side != "none", "Twins beside the island", "h2p", "isl").Cure(le > 0, "One edge lift less", "le", le - 1).Cure(h2 > 0, "Fewer twins", "h2", h2 - 1).Cure(mb + lb > 0, "Half the light guns", "mb", mb > 1 ? mb / 4 * 2 : 0);
+            double edge = (h1 + (h2p == "isl" ? 0 : h2)) * 9 + r.bat * 8 + (lf > 0 ? 0 : le * 21); int out_ = lf > 0 ? SideLifts(r).Count(q => !q.within) : 0;
+            if (out_ > 0) bad("hangar", "No room within the deck for " + (out_ == le ? le > 1 ? "the side lifts" : "the side lift" : out_ + " of the " + le + " side lifts")).Cure(true, "Let them stick out", "lf", 0).Cure(lc + le > 1, "One side lift less", "le", le - 1).Cure(lsz > 15, "Smaller lifts", "lsz", Math.Floor(lsz * .85));
+            if (edge > 1.55 * r.fl) bad("guns", "Not enough deck edge for these guns and lifts").Cure(h1 > 0, "Fewer single mounts", "h1", Math.Max(0, Math.Floor(h1 - (edge - 1.55 * r.fl) / 9))).Cure(h2 > 0 && h2p == "edge" && side != "none", "Twins beside the island", "h2p", "isl").Cure(le > 0 && lf == 0, "Side lifts within the deck", "lf", 1).Cure(le > 0 && lf == 0, "One edge lift less", "le", le - 1).Cure(h2 > 0, "Fewer twins", "h2", h2 - 1).Cure(mb + lb > 0, "Half the light guns", "mb", mb > 1 ? mb / 4 * 2 : 0);
             return o;
         }
         // a saved craft has no number of its own: the whole line of craft is written anew without it

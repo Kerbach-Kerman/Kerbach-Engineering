@@ -57,4 +57,9 @@ Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesign
 - Parts on the ready-made ships: most on Midway, 18 guns and the hull.
 - In KSP: `qa/run_carrier_guns.cfg`.
 
+### Side lifts within the deck, NOT RUN IN KSP YET
+- The word `lf` at the end of the saved line: lifts at the deck's edge stick out (0, as in every older line) or lie within the deck with their outer side flush with its edge (1).
+- `ShipDesign.SideLifts` says where they are, for the builder, the drawing and the faults. A lift within the deck moves from the usual place to the nearest one clear of other lifts, the island and the guns beside it, catapults and barrier, with the hangar beneath. If neither side has one it sticks out, and the window shows a fault.
+- It takes no room for guns at the edge and doesn't limit their fire. Gun platforms leave its opening in the side free while there is room. It counts .85 of a lift that sticks out, and one in the middle .62 (our choice): it takes some of the deck the flying needs.
+
 NOT BUILT YET: submarines' guns, carriers' big guns, light guns, torpedo tubes and depth charges that work (they are shapes and weight), crew seats, fuel use, options locked by research other than the guns, spray, funnel smoke, engine sound.
