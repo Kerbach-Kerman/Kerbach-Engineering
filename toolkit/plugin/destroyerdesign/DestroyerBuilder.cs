@@ -13,7 +13,9 @@ namespace KerbachEngineering.Design
         protected override bool RadarOnDirectors { get { return d.radar > 1; } }
         protected override bool RaftsOn(Vector3 way) { return false; }
         public static ShipModel Build(DestroyerDesign d) { return Build(d, d.Figures()); }
-        public static ShipModel Build(DestroyerDesign d, DestroyerFigures r) { return new DestroyerBuilder(d, r).All(); }
+        /// <summary>apart: places of main guns that are parts of their own and not drawn here, or null.</summary>
+        public static ShipModel Build(DestroyerDesign d, DestroyerFigures r, ICollection<int> apart = null) { return new DestroyerBuilder(d, r) { apart = apart }.All(); }
+        ICollection<int> apart; bool Apart(DeckItem g) { return apart != null && apart.Contains(p.Guns.IndexOf(g)); }
         DestroyerBuilder(DestroyerDesign d, DestroyerFigures r) { this.d = d; this.r = r; p = r.plan; sty = d.sty; }
 
         /// <summary>The closed hull up to the main deck: what floats. A forecastle on top of it is drawn, but holds no water back.</summary>
@@ -25,7 +27,7 @@ namespace KerbachEngineering.Design
         ShipModel All()
         {
             m.form = f = Form(d, r); L = f.L; B = f.B; lines = new HullForm(L, B, f.T, f.cb, F(p.Deck(L / 2)), End(d), d.bow == "plumb" ? .008f : d.bow == "clipper" ? .052f : .036f, d.bow == "clipper" ? 1.35f : d.bow == "plumb" ? 1 : 1.12f, d.bow == "clipper" ? 1.25f : d.bow == "plumb" ? .35f : .8f, d.stern == "round" ? .03f : 0); m.deck = F(d.hgt);
-            Hull(); Forward(); Bridge(); foreach (DeckItem h in p.Houses) House(h); foreach (DeckItem g in p.Funnels) Funnel(g); foreach (DeckItem g in p.Guns) Gun(g); foreach (DeckItem t in p.Tubes) Tubes(t); foreach (DeckItem a in p.items.Where(i => i.kind == "mb" || i.kind == "lb")) Small(a);
+            Hull(); Forward(); Bridge(); foreach (DeckItem h in p.Houses) House(h); foreach (DeckItem g in p.Funnels) Funnel(g); foreach (DeckItem g in p.Guns) if (Apart(g)) Lockers(g); else Gun(g); foreach (DeckItem t in p.Tubes) Tubes(t); foreach (DeckItem a in p.items.Where(i => i.kind == "mb" || i.kind == "lb")) Small(a);
             Masts(); Boats(); Charges(); Quarterdeck(); Gear(); Solids(); return Done();
         }
 
@@ -243,8 +245,12 @@ namespace KerbachEngineering.Design
             foreach (int s in new[] { -1, 1 }) both(right * s, bare ? new[] { at(1.35f * q, s * u * q, .45f * q), at(.95f * q, s * u * .92f * q, tall * q), at(.3f * q, s * u * 1.05f * q, tall * .9f * q), at(.5f * q, s * u * 1.1f * q, .5f * q) } : new[] { at(1.35f * q, s * u * q, .45f * q), at(.95f * q, s * u * .92f * q, tall * q), at(deep * q, s * u * q, tall * .96f * q), at(deep * .55f * q, s * u * 1.06f * q, .5f * q) });
             if (!bare) both(Vector3.up, new[] { at(.95f * q, -u * .92f * q, tall * q), at(.95f * q, u * .92f * q, tall * q), at(deep * q, u * q, tall * .96f * q), at(deep * q, -u * q, tall * .96f * q) });
             foreach (int s in new[] { -1, 1 }) { float e = (two ? 1.3f : .75f) * s; Vector3 a = at(1.29f * q, (e - .16f) * q, 1.55f * q), b = at(1.29f * q, (e + .16f) * q, 1.55f * q); Face("dark", fore, a, b, b + Vector3.up * .32f * q - fore * .02f, a + Vector3.up * .32f * q - fore * .02f); Bar("steel", at(-.3f * q, s * u * .62f * q, .28f), at(-.3f * q, s * u * .62f * q, 1.1f * q), .25f, 6); }
-            // ready shells stand in a ring of lockers behind
-            if (!g.raised) foreach (int s in new[] { -1, 1 }) { Vector3 c = at(-3.1f * q, s * 1.2f, 0); Box("house", c.x - .45f, c.x + .45f, cy, cy + .9f, c.z - .35f, c.z + .35f); }
+            Lockers(g);
+        }
+        // ready shells stand in lockers behind an open mount
+        void Lockers(DeckItem g)
+        {
+            if (d.enc > 0 || g.raised) return; var at = Place(g); float q = F(d.mc) / 127, cy = F(g.foot); foreach (int s in new[] { -1, 1 }) { Vector3 c = at(-3.1f * q, s * 1.2f, 0); Box("house", c.x - .45f, c.x + .45f, cy, cy + .9f, c.z - .35f, c.z + .35f); }
         }
 
         // ---- torpedo tubes, resting along the middle line with their mouths aft
@@ -353,7 +359,7 @@ namespace KerbachEngineering.Design
         {
             const int N = 8; for (int i = 0; i < N; i++) { var c = new List<Vector3>(); float a = -1 + 2f * i / N, b = -1 + 2f * (i + 1) / N; foreach (float v in new[] { a, (a + b) / 2, b }) foreach (float h in new[] { 0, .12f * f.T, .45f * f.T, f.T, -1 }) foreach (int s in new[] { -1, 1 }) { float z = v * L / 2; Vector3 q = lines.On(v, h < 0 ? Deck(Mathf.Min(z, L / 2)) : h, s); q.x = s * Mathf.Max(.05f, Mathf.Abs(q.x)); c.Add(q); } m.solids.Add(c.ToArray()); }
             Action<float, float, float, float, float, float> box = (x, z, w, l, y0, y1) => m.solids.Add(new[] { y0, y1 }.SelectMany(y => new[] { V(x - w / 2, y, z - l / 2), V(x + w / 2, y, z - l / 2), V(x + w / 2, y, z + l / 2), V(x - w / 2, y, z + l / 2) }).ToArray());
-            DeckItem g = p.bridge; box(0, F(g.z), F(g.w), F(g.l), F(g.foot) - .2f, roof); foreach (DeckItem h in p.Houses) if (h.l > .8) box(0, F(h.z), F(h.w), F(h.l), F(h.foot) - .2f, F(h.foot + h.h)); foreach (DeckItem h in p.Funnels) box(0, F(h.z), F(h.w), F(h.l), F(h.foot), FunnelTop); foreach (DeckItem h in p.Guns) { bool across = Mathf.Abs(h.way) == 90; box(F(h.x), F(h.z), F(across ? h.l : h.w), F(across ? h.w : h.l), F(h.foot), F(h.foot + h.h)); }
+            DeckItem g = p.bridge; box(0, F(g.z), F(g.w), F(g.l), F(g.foot) - .2f, roof); foreach (DeckItem h in p.Houses) if (h.l > .8) box(0, F(h.z), F(h.w), F(h.l), F(h.foot) - .2f, F(h.foot + h.h)); foreach (DeckItem h in p.Funnels) box(0, F(h.z), F(h.w), F(h.l), F(h.foot), FunnelTop); foreach (DeckItem h in p.Guns) { if (Apart(h)) continue; bool across = Mathf.Abs(h.way) == 90; box(F(h.x), F(h.z), F(across ? h.l : h.w), F(across ? h.w : h.l), F(h.foot), F(h.foot + h.h)); }
         }
     }
 }

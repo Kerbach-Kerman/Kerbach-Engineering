@@ -1,0 +1,6 @@
+#!/bin/sh
+# mounts.sh MANAGED: the guns that a designed ship puts on deck, without KSP (needs Mono): MountTests.cs reads each with the real gun designer and compares weight, price, shells, size and limits with the ship's own, and puts them on a saved craft and takes them off.
+# MANAGED: KSP's Managed folder, or what ../../designer/tests/stand_in.sh makes.
+set -e; H=$(cd "$(dirname "$0")" && pwd); P=$H/../..; T=$(mktemp -d); trap 'rm -r "$T"' EXIT; cp "$1/UnityEngine.CoreModule.dll" "$1/UnityEngine.SharedInternalsModule.dll" "$T"
+mcs -codepage:utf8 -optimize+ -nowarn:0649 -out:"$T/m.exe" -r:"$T/UnityEngine.CoreModule.dll" "$H/MountTests.cs" "$H/../ShipAssembly.cs" "$P"/gundesign/*.cs "$P/destroyerdesign/DestroyerDesign.cs" "$P/destroyerdesign/DestroyerPlan.cs" "$P/destroyerdesign/DestroyerBuilder.cs" "$P/destroyerdesign/DestroyerShipPlan.cs" "$P/destroyerdesign/Antisub.cs" \
+ "$P/water/ShipFigures.cs" "$P"/shipdesign/ShipD*.cs "$P"/shipdesign/ShipPlan.cs "$P"/shipdesign/ShipKit.cs "$P"/shipdesign/HullForm.cs "$P"/shipdesign/ShipBuilder.cs "$P"/designer/MeshKit.cs "$P"/designer/DesignFamily.cs "$P"/designer/Sketch.cs; mono "$T/m.exe" "$P/../../GameData/KerbachEngineering" < /dev/null

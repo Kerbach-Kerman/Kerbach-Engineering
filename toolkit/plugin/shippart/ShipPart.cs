@@ -20,7 +20,7 @@ using ShipFigures = KerbachEngineering.Design.ShipFigures;
 
 namespace KerbachEngineering
 {
-    public class KerbachShip : PartModule, IPartMassModifier, IPartCostModifier, IWaterHull
+    public partial class KerbachShip : PartModule, IPartMassModifier, IPartCostModifier, IWaterHull
     {
         [KSPField(isPersistant = true)] public string design = "";          // ShipDesign.ToString
         [KSPField(isPersistant = true)] public string paint = "Haze gray";
@@ -100,16 +100,16 @@ namespace KerbachEngineering
 
         public override void OnStart(StartState state)
         {
-            Rebuild(); color = paint; StartCoroutine(Toughen());
+            Rebuild(); color = paint; Pilot(); StartCoroutine(Toughen());
             var choose = Fields["color"].uiControlEditor as UI_ChooseOption; if (choose != null) { choose.options = choose.display = ShipPaint.Names; choose.onFieldChanged = (f, o) => { if (color != paint) Take(design, color); }; }
             if (HighLogic.LoadedSceneIsEditor) StartCoroutine(Late());
             if (!HighLogic.LoadedSceneIsFlight) return;
-            body = ShipAfloat.Of(plan, model); part.CoMOffset = new Vector3(0, 0, plan.keel - body.mass);      // z points down
+            body = ShipAfloat.Of(plan, model); part.CoMOffset = Balance();
             if (vessel != null && vessel.mainBody != null && vessel.mainBody.ocean) body.Sea((float)vessel.mainBody.oceanDensity);
             if (left >= 0) { body.blaze.left = Mathf.Min(left, body.blaze.full); body.blaze.fire = fire; body.blaze.lost = lost; } body.Read(rooms); for (int i = 0; i < screwsLost.Length && i < body.drive.lost.Length; i++) body.drive.lost[i] = screwsLost[i] == '1';
             inside = body.Weigh(out moment); StartCoroutine(DragCube()); TimingManager.FixedUpdateAdd(TimingManager.TimingStage.FashionablyLate, Sail); listening = true; ShipEffects.Of(this);
         }
-        IEnumerator Late() { yield return null; yield return null; Undo.Remember(); }
+        IEnumerator Late() { yield return null; yield return null; if (Count()) Rebuild(); Arrange(); Undo.Remember(); }
 
         public override void OnSave(ConfigNode node)
         {
@@ -128,7 +128,7 @@ namespace KerbachEngineering
         /// <summary>From the window or the menu: another design or paint.</summary>
         public void Take(string wanted, string coat)
         {
-            Undo.Begin(); float was = plan.deck - plan.keel; design = wanted; paint = color = coat; Rebuild(); Shift(plan.deck - plan.keel - was); Undo.Remember();
+            Undo.Begin(); float was = plan.deck - plan.keel; design = wanted; paint = color = coat; Rebuild(); Shift(plan.deck - plan.keel - was); Arrange(); Pilot(); Undo.Remember();
             settleTime = .3f; if (!settling) StartCoroutine(Settle());
         }
         // what stands on her deck moves with it: the part's origin is her centre of mass
@@ -140,17 +140,17 @@ namespace KerbachEngineering
         IEnumerator Settle()
         {
             settling = true; while (settleTime > 0 || Input.GetMouseButton(0)) { settleTime -= Time.unscaledDeltaTime; yield return null; }     // one drag is one step to undo
-            settling = false; part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver); Undo.End();
+            settling = false; part.SendMessage("GeometryPartModuleRebuildMeshData", SendMessageOptions.DontRequireReceiver); if (!ShipDesigner.Refit(this)) Undo.End();
         }
 
         void Rebuild()
         {
             if (design == "") design = First; ShipKind kind = ShipKind.Of(design); string shape = design; if (kind == null) { Debug.LogError("[KerbachShips] this version knows no ship of the kind \"" + ShipKind.KeyOf(design) + "\"; a carrier stands in for her"); kind = ShipKind.All[0]; shape = kind.First; }      // the saved line stays as it is
-            plan = kind.Plan(shape); if (shape == design) design = plan.line; model = plan.Model();
+            plan = kind.Plan(shape); if (shape == design) design = plan.line; model = plan.Model(Apart);
             frame = One("HullFrame"); frame.localPosition = new Vector3(0, 0, plan.keel);
             foreach (string skin in ShipPaint.Skins) { PartMesh data; model.skins.TryGetValue(skin, out data); Transform t = One("Ship_" + skin); Mesh m = Shape(skin, data); t.GetComponent<MeshFilter>().sharedMesh = m; t.gameObject.SetActive(m.vertexCount > 0); }
             List<Transform> solids = Copies("Hull", model.solids.Count); for (int i = 0; i < solids.Count; i++) Solid(solids[i], i, model.solids[i].Select(ShipBuilder.Ready).ToArray());
-            Dress(); part.ResetModelRenderersCache(); shown = kind.Family.Name(plan.line); tonnes = Mathf.Round(plan.weight); horsepower = plan.horsepower; caliber = plan.caliber; meters = plan.length; ready = true;
+            Dress(); part.ResetModelRenderersCache(); shown = kind.Family.Name(plan.line); tonnes = Mathf.Round(plan.weight); horsepower = plan.horsepower; caliber = plan.caliber; meters = plan.length; ready = true; Stock();
             if (HighLogic.LoadedScene != GameScenes.LOADING) part.UpdateMass();
         }
 
@@ -203,9 +203,9 @@ namespace KerbachEngineering
         // ---- weight and price. Her armor is in her weight already, so what BDArmory adds by the part's box is taken off again. KSP adds the water at her centre of mass; Sail turns her to where it really is
 
         float Extra(bool cost) { HitpointTracker t = Tracker; return t == null ? 0 : cost ? t.armorCost + t.HullCostAdjust : t.armorMass + t.HullMassAdjust; }
-        public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return plan == null ? 0 : plan.weight - defaultMass - Extra(false) + inside; }
+        public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return plan == null ? 0 : plan.weight - GunTonnes - defaultMass - Extra(false) + inside; }
         public ModifierChangeWhen GetModuleMassChangeWhen() { return ModifierChangeWhen.CONSTANTLY; }
-        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return plan == null ? 0 : plan.cost - defaultCost - Extra(true); }
+        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return plan == null ? 0 : plan.cost - GunCost - defaultCost - Extra(true); }
         public ModifierChangeWhen GetModuleCostChangeWhen() { return ModifierChangeWhen.CONSTANTLY; }
 
         IEnumerator Toughen()
@@ -227,7 +227,7 @@ namespace KerbachEngineering
             due += step;
             if (due >= Every)
             {
-                body.Flood(up, height, due, hurry); due = 0; lost = body.blaze.lost; Keep();
+                body.Flood(up, height, due, hurry); due = 0; lost = body.blaze.lost; Keep(); Supply();
             }
             inside = body.Weigh(out moment); float g = KerbachWater.Gravity(frame.position, vessel.mainBody);
             if (inside > 0) part.AddTorque(frame.TransformDirection(Vector3.Cross(moment / inside - frame.InverseTransformPoint(part.rb.worldCenterOfMass), up * (-inside * g))));
