@@ -15,14 +15,14 @@ namespace KerbachEngineering.Ships
         const int Hull = 10, Wide = 11;                          // rows along the hull; corners in a row
         public readonly List<Vector3> v = new List<Vector3>(); public readonly List<Vector2> uv = new List<Vector2>(); public readonly List<Color> c = new List<Color>(); public readonly List<int> t = new List<int>();
 
-        /// <summary>0 at rest, 1 from about 12 m/s on.</summary>
-        public static float Strong(float speed) { float x = Mathf.Clamp01((speed - 1) / 11); return x * x * (3 - 2 * x); }
+        /// <summary>0 at rest, 1 from about 12 m/s on, or earlier on a short ship: waves go by speed against the root of the length (Froude's number, full from .33 on).</summary>
+        public static float Strong(float speed, float length) { float x = Mathf.Clamp01(Mathf.Max((speed - 1) / 11, (speed - 1) / (.33f * Mathf.Sqrt(9.81f * length) - 1))); return x * x * (3 - 2 * x); }
 
         /// <summary>mid: her middle on the water; ahead, right: level, length 1. half: half her width at the water line, so many metres ahead of her middle. way: metres she has gone in all, so that the foam stays where it is while she moves on. light: 0 to 1.
         /// trail: places behind her, the nearest first.</summary>
         public void Build(Vector3 mid, Vector3 ahead, Vector3 right, float length, float beam, Func<float, float> half, float speed, float way, float light, List<WakeRow> trail)
         {
-            v.Clear(); uv.Clear(); c.Clear(); t.Clear(); float now = Strong(speed);
+            v.Clear(); uv.Clear(); c.Clear(); t.Clear(); float now = Strong(speed, length);
             for (int i = 0; i <= Hull; i++) { float d = length * ((float)i / Hull - .5f); Row(mid - ahead * d, right, d, 0, now, length, beam, Mathf.Max(0, half(-d)), way, light); }
             Vector3 stern = mid - ahead * (length / 2);
             foreach (WakeRow r in trail)
@@ -36,7 +36,7 @@ namespace KerbachEngineering.Ships
 
         void Row(Vector3 at, Vector3 right, float d, float age, float strong, float length, float beam, float half, float way, float light)
         {
-            float old = Mathf.Clamp01(1 - age / Lasts), b = d + length / 2, past = d - length / 2, arm = strong * strong * .95f * Mathf.Exp(-b / length * .8f - Mathf.Max(0, past) / length * .9f) * old, out_ = Mathf.Max(half, beam * .5f * Mathf.Clamp01(b / (length * .2f)) * Mathf.Clamp01(1 - past / length)) + .11f * b * (.4f + .6f * strong), w = beam * .07f + Mathf.Min(b, length) * .03f;
+            float old = Mathf.Clamp01(1 - age / Lasts), b = d + length / 2, past = d - length / 2, arm = strong * strong * .95f * Mathf.Exp(-b / length * .8f - Mathf.Max(0, past) / length * .9f) * old, out_ = Mathf.Max(half, beam * .5f * Mathf.Clamp01(b / (length * .2f)) * Mathf.Clamp01(1 - past / length)) + .11f * b * (.4f + .6f * strong), w = (Mathf.Max(1.2f, beam * .07f) + Mathf.Min(b, length) * .03f) * Mathf.Clamp01(b / (length * .08f));      // from a point at the bow
             foreach (int s in new[] { -1, 1 })
             {
                 // from the hull out: thin foam, the crest, nothing

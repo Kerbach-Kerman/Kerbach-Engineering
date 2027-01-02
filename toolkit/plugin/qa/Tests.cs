@@ -188,8 +188,8 @@ namespace KerbachQA
         public static void LogProblems(Report report, int since, Report.Result result)
         {
             // KSP says this of the crew of the craft before, whenever the test save is made anew;
-            // and the rest of a craft file made without KSP, whose modules stand in another order
-            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]") && !l.Contains("PartModule indexing mismatch") && !l.Contains("module found at index")).Distinct().Take(10))
+            // the rest of a craft file made without KSP, whose modules stand in another order; and BDArmory's false alarm for every gun on land or water about to fire at a target that it sees well
+            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]") && !l.Contains("PartModule indexing mismatch") && !l.Contains("module found at index") && !l.Contains("staleTarget has null entry")).Distinct().Take(10))
                 if (e.StartsWith("[Error, ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
         }
 

@@ -46,15 +46,17 @@ namespace KerbachEngineering.Fires
                 float k = 1 - (float)Math.Exp(-dt / 1.6), rise = u * (float)Math.Exp(-s.age / 7) + .8f; s.vx += ((float)(wind.x + up.x * rise) - s.vx) * k; s.vy += ((float)(wind.y + up.y * rise) - s.vy) * k; s.vz += ((float)(wind.z + up.z * rise) - s.vz) * k;
                 s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.turn += s.spin * dt; smoke[i] = s;
             }
-            float much = smoulder ? .3f : strength; if (much < .03f || (burn <= 0 && !smoulder)) { due = 0; return; } due += dt * (smoulder ? 1.1f : 1.6f + 1.6f * much); if (due < 1) return; due = Math.Min(due - 1, .9f);
+            float much = smoulder ? .3f : strength; if (much < .03f || (burn <= 0 && !smoulder)) { due = 0; return; } float size = wide * (smoulder ? .8f : .75f + .35f * strength); due += dt * Math.Max(smoulder ? 1.1f : 1.6f + 1.6f * much, Math.Min(9, Past(move, wind, u) / (size * .45f))); if (due < 1) return; due = Math.Min(due - 1, .9f);
             float h = smoulder ? 0 : High(wide * (.45f + .55f * strength)) * .62f, a = Roll(0, 6.283f), far = wide * .3f * (float)Math.Sqrt(Roll(0, 1)); Spot p, q; Level(up, out p, out q); double c = far * Math.Cos(a), d = far * Math.Sin(a); Spot lean = Lean(move, wind, wide, h);
             smoke.Add(new Smoke
             {
                 x = at.x + up.x * h + p.x * c + q.x * d + lean.x, y = at.y + up.y * h + p.y * c + q.y * d + lean.y, z = at.z + up.z * h + p.z * c + q.z * d + lean.z,
                 vx = (float)(move.x * Keep + wind.x * (1 - Keep) + up.x * u), vy = (float)(move.y * Keep + wind.y * (1 - Keep) + up.y * u), vz = (float)(move.z * Keep + wind.z * (1 - Keep) + up.z * u),
-                life = Lasts * Roll(.75f, 1.1f) * (smoulder ? .7f : .7f + .3f * strength), size = wide * (smoulder ? .6f : .75f + .35f * strength) * Roll(.85f, 1.2f), turn = Roll(-22, 22), spin = Roll(-3.5f, 3.5f), mirror = Roll(0, 1) < .5f, pale = smoulder ? .36f : .10f
+                life = Lasts * Roll(.9f, 1.1f) * (smoulder ? .7f : .7f + .3f * strength), size = size * Roll(.85f, 1.2f), turn = Roll(-22, 22), spin = Roll(-3.5f, 3.5f), mirror = Roll(0, 1) < .5f, pale = smoulder ? .36f : .10f
             });
         }
+        // how fast a new cloud leaves its seat: they follow each other closely enough to overlap, or a thin column falls apart into beads (seen in KSP 2027-01-01)
+        static float Past(Spot move, Spot wind, float rise) { double x = wind.x - move.x, y = wind.y - move.y, z = wind.z - move.z; return (float)Math.Sqrt(x * x + y * y + z * z + rise * rise); }
         static float Rise(float wide) { return 2.6f + 1.3f * (float)Math.Sqrt(wide); }
 
         // how far the wind over the fire pushes something that is h above it
