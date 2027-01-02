@@ -65,4 +65,4 @@ KSP refuses to save a craft on the water above .3 m/s, rising and sinking includ
 - Widths, sizes and times are guesses by eye.
 
 ## Not built yet
-Guns are plain shapes and don't fire; no crew seats; the engines use no fuel; no research locks. Three paints are plain color on two gray pictures; the arctic camouflage is a third picture, 128 m wide, that the part puts on by itself.
+Guns fire only on destroyers (main guns) and carriers (100 to 133 mm), see `../../guide/ships.md`; the others are plain shapes. No crew seats; the engines use no fuel; no research locks. Three paints are plain color on two gray pictures; the arctic camouflage is a third picture, 128 m wide, that the part puts on by itself.

@@ -37,9 +37,9 @@ Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesign
 ## Checks without KSP, for all kinds together
 `shipdesign/tests/kinds.sh`, `shippart/tests/compile.sh`, then each kind's own scripts, listed on its page.
 
-## Guns that fire: destroyers' main guns, run in KSP
+## Guns that fire: destroyers' main guns, run in KSP; carriers' heavy guns, not yet
 - Each main gun of 100 to 150 mm is a part of its own, a ship mount of the gun designer (`guns.md`, SHIPS' GUNS). The window puts them on deck when the ship is put down and changes them with the design; "Put the guns on deck" does it again, also for ships saved before. One Ctrl+Z takes back the design and its guns.
-- `ShipPlan.DeckGuns` says which guns a design has: place, limits of turning, weight, shells. A kind that wants firing guns overrides it and `Model(apart)`. So far only destroyers do (`DestroyerShipPlan.cs`).
+- `ShipPlan.DeckGuns` says which guns a design has: place, limits of turning, weight, shells. A kind that wants firing guns overrides it and `Model(apart)`. Destroyers (`DestroyerShipPlan.cs`) and carriers (`CarrierPlan` in `ShipPlan.cs`) do.
 - The hull gives the weight and price of every gun on deck up, so the whole ship weighs and floats as designed. Where no gun stands she draws the plain one.
 - The shells lie in the hull (`KerbachShip127Ammo` and so on). A burnt-out ship's magazine is shut. A gun that was shot away is gone with its weight.
 - The guns need the research options `kerbachOption_gunShipMount` and, above 120 mm, `kerbachOption_gunShipLarge`. Until then they stay shapes.
@@ -49,4 +49,12 @@ Shared by all: the part's module and window (`shippart/ShipPart.cs`, `ShipDesign
 - A shell that strikes counts twice on a ship: its hole by caliber, and its charge as a small bomb of unknown kind.
 - Without KSP: `shippart/tests/mounts.sh`. In KSP: `qa/run_ship_guns.cfg`.
 
-NOT BUILT YET: carriers' and submarines' guns, light guns, torpedo tubes and depth charges that work (they are shapes and weight), crew seats, fuel use, options locked by research other than the guns, spray, funnel smoke, engine sound.
+### Carriers' heavy guns, NOT RUN IN KSP YET
+- All single and twin mounts of 100 to 133 mm. Smaller ones, Lexington's 203 mm guns (they wait for the cruisers) and light guns (they wait for the flak battery) stay shapes.
+- Two words at the end of the saved line, `e1` and `e2`: single and twin mounts open (0) or closed (1). A line without them reads as open singles and closed twins. They change no figure of the ship: the ship counts a fixed weight for each mount, so a heavier house leaves less for shells, 400 a barrel instead of 450 (our choice). The country decides the look of the house and the barrel's length. Lexington's L/25 guns become L/38, because the gun designer begins at L/30.
+- BDArmory holds fire only where a collision shape is in the way, and a carrier has none for hangar walls, funnels, sponsons and lift brackets. So `ShipBuilder.Limits` ends each gun's turn where a LEVEL shot would pass through one of them. Guns at the deck edge therefore fire to their own side only, mostly 75 to 85 degrees ahead and astern of abeam, 40 to 70 beside a lift. Twins beside the island also fire across the deck.
+- `ShipBuilder.Along` places the sponsons clear of each other, of lifts and funnels. On a deck edge that is too crowded the last guns stay shapes. Before this, two of Forrestal's sponsons stood under her angled deck and a third too close to it.
+- Parts on the ready-made ships: most on Midway, 18 guns and the hull.
+- In KSP: `qa/run_carrier_guns.cfg`.
+
+NOT BUILT YET: submarines' guns, carriers' big guns, light guns, torpedo tubes and depth charges that work (they are shapes and weight), crew seats, fuel use, options locked by research other than the guns, spray, funnel smoke, engine sound.
