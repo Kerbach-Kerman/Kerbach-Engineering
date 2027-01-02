@@ -1,6 +1,6 @@
 # The designed submarine at sea
 
-**State, 2 January 2027. Second run in KSP (commit 9c41adf): Type VIIC, XXI and XXIII passed everything: periscope depth, 60 and 100 m held within .3 m, blown up in about a minute, Type XXIII crushed at 266 m. The I-400 swung between 19 and 27 m with 20.8 m ordered. All four swung 2 to 3 m wider than in the simulation. Corrected since, not run again yet: nearing the depth ordered, a long boat levels off earlier.** The part is `kerbachShipDesign_hull` with a design that begins with `kind:sub`.
+**State, 2 January 2027: passed in KSP. Type VIIC, XXI, XXIII and I-400 dive, hold periscope depth, run dived within 10 % of the window's speed, hold 60 to 100 m under way and stopped, and come up with every bottle open. The Type XXIII was crushed at 266 m. VIIC and I-400 ran with the steering as it is now, XXI and XXIII with the one before; the other nine boats have only been in KSP's hangar.** The part is `kerbachShipDesign_hull` with a design that begins with `kind:sub`.
 
 | File | What it does |
 | --- | --- |
@@ -38,6 +38,10 @@ Undamaged, every boat went less than 4 m past the depth ordered and never more t
 The water model (../water/WaterHull.cs) has a switch for this, `dives`. Off, it changes nothing for other ships.
 
 ## Simulation and KSP
-Boats in KSP are slower to begin and to stop pitching than `m L L .055` says. With .3 instead, a tenth of the pitching lost each second, and KSP's air drag (about 15 kN on the Type VIIC at 8.4 m/s, also under water), the simulation comes near the depths measured in KSP for the three smaller boats, and roughly for the I-400. That is a fit, not a cause: the shapes that KSP gets would give .045. `ship dives` now writes down KSP's real figure. `DiveTests` sails every boat with the quick and with three slow ones, and she must settle in all of them.
+Boats in KSP swing 1 to 3 m wider around the depth ordered than in the simulation. Why is not known. It is not the turning inertia: KSP has .048 (I-400) and .043 (Type VIIC) times mass times length squared, our simulation .055. It is not KSP's angular drag either, which is next to nothing, nor the weight, which fits at 100 m. A hull with .3 that also loses a tenth of its pitching each second swings about as wide as KSP's, so `DiveTests` sails every boat with such slow hulls, too, and she must settle. With that the I-400 went 2.8 m past the order in KSP (the slow hulls: at most 2.6).
+
+KSP's own air drag also acts under water, .2 kN for each (m/s)2 on the Type VIIC; the boats run up to 9 % slower for it. Left as it is.
+
+Little to spare: the I-400 rises 1.5 m above periscope depth before she settles, just the limit of the test, because the trim she took on while sinking (`heldFor`) runs back slowly.
 
 KSP runs: `../qa/run_submarines.cfg`, `../qa/run_submarines_2.cfg`, then `../qa/run_submarines_3.cfg` for the change after the second run.
