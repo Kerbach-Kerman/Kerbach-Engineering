@@ -55,7 +55,7 @@ namespace KerbachEngineering
             Rebuild(); Drum(); Before(Weapon); Aim();
             if (place >= 0) Hide(Events["DesignGun"]);           // the ship's window designs it
             if (HighLogic.LoadedSceneIsEditor && kind == 2) { GameEvents.onEditorShipModified.Add(Rehang); hears = true; }
-            if (HighLogic.LoadedSceneIsFlight) { StartCoroutine(DragCube()); StartCoroutine(Toughen()); }
+            if (HighLogic.LoadedSceneIsFlight) { StartCoroutine(DragCube()); StartCoroutine(Toughen()); if (OnShip) StartCoroutine(Fasten()); }
         }
 
         // ModuleWeapon takes its rate of fire from the .cfg in its own OnStart, so this comes after it. In the hangar its Unity Start(), which sets rate and
