@@ -16,7 +16,7 @@ A good part of it exists. Engines, guns and tanks are the furthest along. Ships 
 
 | Item | Works already | Missing | Who |
 | --- | --- | --- | --- |
-| Engine designers | Radial and V engines, proved | Jets (rules and mock-up only), rotary and inline engines, perhaps a simple rocket engine designer | Owner's project |
+| Engine designers | Radial and V engines, proved | Jets (rules and mock-up only), rotary and inline engines, a simple rocket engine designer | Owner's project; rockets: teammate |
 | Tanks | Five presets drove and fired, proved. After the later suspension repair only the Panther was driven again | New run for the other four | Owner's project |
 | Seaplanes | Floats and boat hulls; one floatplane took off and landed, proved | A complete flying boat, spray, a person's verdict | Owner's project |
 | Carriers | Essex sails, burns and sinks; a Spitfire parks on deck, goes below and comes back, proved | Working guns, crew seats, fuel use | Teammate |
@@ -52,7 +52,7 @@ Sizes as in the stages below: S is one job, M two to four, L five or more. All a
 5. **Carrier flight operations (L).** Moving elevators, hook, wires, folding wings, and aircraft that the computer lands on deck. First a trial with BDArmory's pilot on a moving ship; if it can't do it, we write a landing autopilot of our own.
 6. **Ship armor, then cruisers and battleships (L).**
 7. **Radar that directs guns (M).**
-8. **Jet designer, then rotary and inline engines, then perhaps a simple rocket engine designer (L).** Turboprops and H engines stay ready-made parts. Depends on nothing else, so it can fill any gap.
+8. **Jet designer, then rotary and inline engines, then a simple rocket engine designer (L).** The teammate makes the rocket designer. Turboprops and H engines stay ready-made parts. Depends on nothing else, so it can fill any gap.
 9. **Mixed battle (M).**
 
 ### First playable cut
@@ -299,7 +299,7 @@ KoI needs work of its own before it can use bases. That is planned there, not he
 
 ## Who works on what
 
-The teammate takes the sea lane. The owner's project takes the others, one or two at a time.
+The teammate takes the sea lane and the rocket engine designer. The owner's project takes the rest, one or two at a time.
 
 | Lane | Starts with | Touches shared code when |
 | --- | --- | --- |
@@ -332,7 +332,7 @@ Settled on 31 December 2026:
 - Bases get a system of our own, to which we hold the rights. Kerbal Konstructs is only the inspiration.
 - KoI stays paused until KE is feature complete.
 
-Added on 1 January 2027: the computer should land aircraft on carriers, with our own autopilot if BDArmory's can't. Jets are part of the engine designers, and a simple rocket engine designer may follow. No question is open now.
+Added on 1 January 2027: the computer should land aircraft on carriers, with our own autopilot if BDArmory's can't. Jets are part of the engine designers, and the teammate makes a simple rocket engine designer. No question is open now.
 
 ## Sources
 
