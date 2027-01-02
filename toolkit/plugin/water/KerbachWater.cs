@@ -71,7 +71,7 @@ namespace KerbachEngineering
             source.Hull.Push(new WaterState
             {
                 up = t.InverseTransformDirection(up), height = height, velocity = t.InverseTransformDirection(speed), spin = t.InverseTransformDirection(part.rb.angularVelocity),
-                gravity = (float)FlightGlobals.getGeeForceAtPosition(t.position).magnitude, density = (float)body.oceanDensity, step = TimeWarp.fixedDeltaTime, mass = vessel.GetTotalMass(),
+                gravity = Gravity(t.position, body), density = (float)body.oceanDensity, step = TimeWarp.fixedDeltaTime, mass = vessel.GetTotalMass(),
             }, push);
             if (push.depth <= 0) return;
             Rudder(t, body);
@@ -79,6 +79,9 @@ namespace KerbachEngineering
             part.AddForceAtPosition(t.TransformDirection(push.force), t.position);
             part.AddTorque(t.TransformDirection(push.torque));
         }
+
+        /// <summary>What a tonne weighs here, in kN. KSP takes the planet's turning off every craft's weight, .051 of 9.81 at Kerbin's equator, and getGeeForceAtPosition leaves that out: with it alone the water lifts half a percent too much, which a submarine feels.</summary>
+        public static float Gravity(Vector3d at, CelestialBody body) { return (float)(FlightGlobals.getGeeForceAtPosition(at) + FlightGlobals.getCentrifugalAcc(at, body)).magnitude; }
 
         void Rudder(Transform t, CelestialBody body)
         {

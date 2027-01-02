@@ -68,6 +68,10 @@ namespace KerbachQA
             EditorDriver.StartEditor(EditorFacility.SPH);
             while (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch == null || EditorLogic.fetch.ship == null) yield return null;
             yield return new WaitForSecondsRealtime(3);
+            // KSP greets a new player in the hangar, TUTORIALS_EDITOR_ENABLE or not: its window covered the ships in every picture of 2027-01-01
+            ScenarioNewGameIntro intro = UnityEngine.Object.FindObjectOfType<ScenarioNewGameIntro>();
+            if (intro != null) { intro.editorComplete = true; Reach.Call(intro, "CloseTutorialWindow"); }
+            InputLockManager.RemoveControlLock("intro_Editor");
         }
 
         // site: the launch site, by KSP's name for it

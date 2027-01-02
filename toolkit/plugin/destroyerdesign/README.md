@@ -1,6 +1,6 @@
 # Ship designer: destroyers
 
-**State, 1 January 2027: rules, shapes, window and the ship at sea are written and checked outside KSP. Nothing here has run in KSP.** A destroyer is a design of the one ship part (../shippart), its line begins with `kind:dd`. How a kind of ship joins: [../shippart/README.md](../shippart/README.md). Real figures and sources: [destroyer-figures.md](../../../docs/research/destroyer-figures.md).
+**State, 2 January 2027: first run in KSP at `b6ad84b`, 6 of 7 tests passed: eleven ships in the hangar, Fletcher and V class afloat, at full speed, hit and sunk. Not yet shown in KSP: a destroyer that burns out and a bomb on the wreck (the test itself was wrong, corrected since), and the window with a destroyer's own tabs.** A destroyer is a design of the one ship part (../shippart), its line begins with `kind:dd`. How a kind of ship joins: [../shippart/README.md](../shippart/README.md). Real figures and sources: [destroyer-figures.md](../../../docs/research/destroyer-figures.md).
 
 | File | What it does |
 | --- | --- |

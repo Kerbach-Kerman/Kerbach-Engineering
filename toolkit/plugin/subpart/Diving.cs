@@ -31,7 +31,7 @@ namespace KerbachEngineering.Ships
         public float order; public bool crash, blow, lowAir, empty;        // depth ordered, 0: on the surface; blow: every bottle open, until she is up
         public float strength = 1; public bool crushed;             // what depth charges have left of the pressure hull
         public float bowPlane, sternPlane;                          // degrees, plus: lifts that end
-        float heldFor, slow;                                        // the depth-keeper's memory
+        float heldFor, slow, wished;                                        // the depth-keeper's memory
 
         public float Pressure(float depth) { return 1 + Mathf.Max(0, depth) * Density * 9.81f / 101.3f; }      // in atmospheres
         float TankPressure(float keel) { return Pressure(keel - tankUp); }
@@ -75,8 +75,10 @@ namespace KerbachEngineering.Ships
             float stream = pump * 2 * power * seconds / Mathf.Sqrt(Pressure(depth)), most = .012f * sub;
             if (down && depth > deck)
             {
-                float off = order - depth, want = Mathf.Clamp(off * .012f - rate * .45f, -.35f, .35f) * .01f * sub + heldFor; heldFor = Mathf.Clamp(heldFor + Mathf.Clamp(off, -2, 2) * 2e-6f * sub * seconds - rate * 2e-5f * sub * seconds, -most, most);
-                trim = Mathf.MoveTowards(trim, Mathf.Clamp(want, -most, most), stream);
+                float off = order - depth, want = Mathf.Clamp(off * .012f - rate * 1.5f, -.8f, .8f) * .01f * sub + heldFor; // what she weighs too much or too little shows in how much slower than wanted she rises or sinks
+                heldFor = Mathf.Clamp(heldFor + Mathf.Clamp(wished - rate, -.25f, .25f) * 1.5e-4f * sub * seconds, Mathf.Max(-most, trim - .0015f * sub), Mathf.Min(most, trim + .0015f * sub));      // never far ahead of what the pump has done
+                want = Mathf.Clamp(want, -most, most); if (want > trim) stream *= 3; else if (off < -3 && rate > 0 && bottles > 0) { stream *= 3; bottles = Mathf.Max(0, bottles - Mathf.Min(stream, trim - want) * p); }      // the sea runs in by itself; sinking too deep, air presses the water out faster than the pump
+                trim = Mathf.MoveTowards(trim, want, stream);
             }
             else if (rising) { trim = Mathf.MoveTowards(trim, 0, stream * 2); heldFor = 0; }
             // ---- rooms of the pressure hull: water presses in until the air left in the room pushes back as hard
@@ -106,7 +108,7 @@ namespace KerbachEngineering.Ships
         {
             bool down = order > 1 && !blow; float limit = (crash ? 15 : depth > deck ? 10 : 6) * Mathf.Deg2Rad, u = Mathf.Abs(speed), sign = speed < 0 ? -1 : 1;
             float goal = down ? order : 0, off = goal - depth, wish = Mathf.Clamp(off / 9, -u * Mathf.Sin(limit) - .05f, u * Mathf.Sin(limit) + .05f);     // m/s down
-            if (!down && depth < deck) wish = 0; float lie = u > .6f ? -Mathf.Asin(Mathf.Clamp(wish / Mathf.Max(u, 1.2f), -Mathf.Sin(limit), Mathf.Sin(limit))) * sign : 0;
+            if (!down && depth < deck) wish = 0; wished = wish; float lie = u > .6f ? -Mathf.Asin(Mathf.Clamp(wish / Mathf.Max(u, 1.2f), -Mathf.Sin(limit), Mathf.Sin(limit))) * sign : 0;
             if (down && depth > deck && Mathf.Abs(off) < 6) lie += Mathf.Clamp((rate - wish) * .06f, -.05f, .05f) * sign;
             float ends = Mathf.Clamp((lie - climb) * 4 - turn * 22, -1, 1) * 28, whole = Mathf.Clamp((rate - wish) * .9f / Mathf.Max(.5f, u * .25f), -1, 1) * 24; if (!down && depth < deck) whole = 0;
             bowPlane = Mathf.MoveTowards(bowPlane, Mathf.Clamp(ends * .55f + whole, -28, 28) * sign, 7 * seconds); sternPlane = Mathf.MoveTowards(sternPlane, Mathf.Clamp(-ends + whole * .15f, -28, 28) * sign, 7 * seconds);

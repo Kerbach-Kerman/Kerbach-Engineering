@@ -36,6 +36,8 @@ namespace KerbachQA
             }
             string text = Reach.CallStatic(of, "Of", w[0].Trim()).ToString(); return w.Length < 2 ? text : Reach.CallStatic(of, "Parse", text + " " + w[1].Trim()).ToString();
         }
+        // a picture's name with the ready-made ship's in it, so that two ships in one run don't overwrite each other's: ship_hit_V_class
+        static string Named(ConfigNode node, string picture) { string w = (node.GetValue("design") ?? "").Split('|')[0].Trim(); if (w.StartsWith("kind:")) w = w.IndexOf(' ') < 0 ? "" : w.Substring(w.IndexOf(' ')).Trim(); return w == "" || w.IndexOf(':') >= 0 ? picture : picture + "_" + w.Replace(' ', '_'); }
         // a design worked out: weight, keel, deck, cost, beam
         static object Plan(string design) { return Reach.Call(Reach.CallStatic(WindowTests.Find("ShipKind"), "Of", design), "Plan", design); }
         // the same of the ship that a test is about: by its design, or the part's own
@@ -136,6 +138,7 @@ namespace KerbachQA
                 Reach.CallStatic(designer, "Open", root()); ((Action)Reach.Get(window, "undo"))(); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive);
                 if (ship() == null || (string)Reach.Get(ship(), "design") != before) result.Fail("one undo does not give the design before"); else { Reach.Call(ship(), "Take", last, (string)Reach.Get(ship(), "paint")); yield return ShapeTests.Settle(alive); }
             }
+            if (ship() != null && last != was) { Reach.CallStatic(designer, "Open", root()); yield return ShapeTests.Settle(alive); yield return WindowTests.Shoot(report, result, "ship_window_last", errors); errors = report.ErrorCount; Reach.Set(window, "open", false); }
             if (ship() != null) { EditorLogic.fetch.ship.SaveShip().Save(file); EditorLogic.LoadShipFromFile(file); yield return ShapeTests.Settle(alive); yield return ShapeTests.Settle(alive); if (ship() == null || (string)Reach.Get(ship(), "design") != last) result.Fail("saved and loaded, she has another design"); else result.Notes.Add("saved and loaded: the same design"); }
             Tests.LogProblems(report, errors, result);
         }
@@ -165,7 +168,7 @@ namespace KerbachQA
             if (high - low > .05 || shake > .05f) result.Fail("does not lie still");
             if (lean > 3) result.Fail("lists " + lean.ToString("0.0") + " degrees undamaged");
             if (Math.Abs(Number(ship, "DraftNow") - draft) > .1) result.Fail("lies " + (Number(ship, "DraftNow") - draft).ToString("0.00") + " m deeper than she should");
-            yield return FlightTests.Screen(report, result, "ship_afloat");
+            yield return FlightTests.Screen(report, result, Named(node, "ship_afloat"));
             yield return Pace(10, "afloat", result, alive);
             result.Notes.Add("the ship's own code without the outer water: " + Number(ship, "StepCost").ToString("0.000") + " ms a physics step");
             report.Write();
@@ -182,7 +185,7 @@ namespace KerbachQA
             result.Notes.Add(string.Format("full power: {0}; {1:0.0} degrees off her course", track, off)); float expect = FlightTests.Number(node, "expect", 15.5f);      // 250 m: 16.3 outside KSP; 330 m: 15.6
             if (Math.Abs(v.srfSpeed / expect - 1) > .23) result.Fail(string.Format("makes {0:0.0} m/s after 4 minutes, about {1:0.0} expected", v.srfSpeed, expect));
             if (Mathf.Abs(off) > 5) result.Fail("does not hold her course");
-            yield return FlightTests.Screen(report, result, "ship_under_way");
+            yield return FlightTests.Screen(report, result, Named(node, "ship_under_way"));
             course = TankTests.Heading(v); Reach.Set(ship, "steer", 1f); lean = 0;
             for (began = Time.time; Time.time - began < 40;) { alive(); if (Lost(v, "turning", result)) yield break; lean = Mathf.Max(lean, Mathf.Abs(Number(ship, "List"))); yield return new WaitForFixedUpdate(); }
             float turned = Mathf.DeltaAngle(course, TankTests.Heading(v));
@@ -228,7 +231,7 @@ namespace KerbachQA
             if (Mathf.Abs(top / real - 1) > .1f) result.Fail(string.Format("{0:0.0} m/s is more than 10 % off the real ships' {1:0.0}", top, real));
             if (Mathf.Abs(top / expect - 1) > .05f) result.Fail(string.Format("{0:0.0} m/s is more than 5 % off the {1:0.0} found outside KSP", top, expect));
             if (Mathf.Abs(off) > 5) result.Fail("does not hold her course"); if (deep > 1) result.Fail("trims by " + deep.ToString("0.0") + " degrees under way");
-            yield return FlightTests.Screen(report, result, "ship_speed"); yield return Pace(10, "at full speed", result, alive); report.Write();
+            yield return FlightTests.Screen(report, result, Named(node, "ship_speed")); yield return Pace(10, "at full speed", result, alive); report.Write();
 
             // full astern until she stops
             double lat = v.latitude, lon = v.longitude; began = Time.time; Reach.Set(ship, "throttle", -1f); Transform f = Frame(ship); float stopped = -1;
@@ -334,7 +337,8 @@ namespace KerbachQA
             if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .2f) result.Fail("does not lie on her draft"); if (Mathf.Abs(Number(ship, "List")) > 3) result.Fail("lists undamaged");
 
             // under way, then the alarm
-            Reach.Set(sub, "pace", 1f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 120, "under way", result, alive);      // pace 1: the battery must last through the whole test if (result.Problems.Count > 0) yield break; result.Notes.Add("under way: " + how());
+            // pace 1: the battery must last through the whole test
+            Reach.Set(sub, "pace", 1f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 60, "under way", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("under way: " + how());
             Reach.Call(sub, "Order", peri, true); float began = Time.time, gone = -1, steep = 0, lowest = 0; string track = ""; float next = 0;
             while (Time.time - began < 180)
             {
@@ -345,14 +349,14 @@ namespace KerbachQA
             if (gone < 0 || gone > 80) result.Fail("does not dive"); if (Mathf.Abs(depth() - peri) > 1.5f) result.Fail("does not hold periscope depth"); if (lowest > peri + 6) result.Fail("goes far past the depth ordered"); if (steep > 20) result.Fail("dives too steeply");
             yield return FlightTests.Screen(report, result, "submarine_periscope"); yield return Pace(10, "at periscope depth", result, alive); report.Write(); if (result.Problems.Count > 0) yield break;
 
-            // full speed under water
-            yield return Wait(v, 180, "dived at full speed", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add(string.Format("dived at full power: {0:0.00} m/s, outside KSP {1:0.00}; {2}", v.srfSpeed, dived, how()));
+            // full speed under water, deep enough that a boat with a snorkel runs on her battery, too
+            Reach.Call(sub, "Order", peri + 10, false); yield return Wait(v, 120, "dived at full speed", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add(string.Format("dived at full power: {0:0.00} m/s, outside KSP {1:0.00}; {2}", v.srfSpeed, dived, how()));
             if (dived > 0 && Math.Abs(v.srfSpeed / dived - 1) > .1) result.Fail(string.Format("makes {0:0.0} m/s dived, {1:0.0} expected", v.srfSpeed, dived));
 
             // deep and slow, then stopped: both must hold
             foreach (float ask in new[] { .25f, 0f })
             {
-                Reach.Set(ship, "throttle", ask); if (ask > 0) Reach.Call(sub, "Order", deep, false); yield return Wait(v, ask > 0 ? 400 : 240, "at " + deep.ToString("0") + " m", result, alive); if (result.Problems.Count > 0) yield break; float low = depth(), high = low;
+                Reach.Set(ship, "throttle", ask); if (ask > 0) Reach.Call(sub, "Order", deep, false); yield return Wait(v, ask > 0 ? 300 : 120, "at " + deep.ToString("0") + " m", result, alive); if (result.Problems.Count > 0) yield break; float low = depth(), high = low;
                 for (float from = Time.time; Time.time - from < 60;) { alive(); if (Lost(v, "deep", result)) yield break; low = Mathf.Max(low, depth()); high = Mathf.Min(high, depth()); yield return new WaitForFixedUpdate(); }
                 result.Notes.Add(string.Format("{0} m ordered, {1}: between {2:0.0} and {3:0.0} m; {4}", deep, ask > 0 ? "a quarter of the power" : "stopped", high, low, how())); if (low > deep + 8 || high < deep - 8) result.Fail("does not hold " + deep.ToString("0") + " m");
             }
@@ -361,7 +365,7 @@ namespace KerbachQA
             // up with every bottle open
             Reach.Call(sub, "Blow"); began = Time.time; float up = -1; while (Time.time - began < 400 && up < 0) { alive(); if (Lost(v, "blowing", result)) yield break; if (depth() < deck - 1) up = Time.time - began; yield return new WaitForFixedUpdate(); }
             result.Notes.Add(up < 0 ? "every bottle open: not up after 400 s; " + how() : string.Format("every bottle open: up after {0:0} s; {1}", up, how())); if (up < 0) { result.Fail("does not come up"); yield break; }
-            yield return Wait(v, 150, "up again", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("up again: " + how()); if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .5f) result.Fail("does not float as before"); yield return FlightTests.Screen(report, result, "submarine_up"); report.Write();
+            yield return Wait(v, 90, "up again", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("up again: " + how()); if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .5f) result.Fail("does not float as before"); yield return FlightTests.Screen(report, result, "submarine_up"); report.Write();
 
             // ordered deeper than her hull can stand: it must give way near the depth the designer says, and she is gone
             if (node.GetValue("crush") == "yes")
@@ -595,25 +599,25 @@ namespace KerbachQA
             if (result.Problems.Count > 0) yield break;
             Vessel v = FlightGlobals.ActiveVessel; PartModule ship = Ship(v), fire = Fire(ship.part); Transform f = Frame(ship); if (fire == null) { result.Fail("the ship has no fire module"); yield break; }
             yield return Wait(v, 15, "afloat", result, alive); if (result.Problems.Count > 0) yield break; var bursts = (IList)Reach.Get(fire, "Bursts"); var strikes = (IList)Reach.Get(ship, "Strikes");
-            result.Notes.Add(string.Format("{0:0} hit points of her own; BDArmory's bar shows {1:0.0} %", Number(fire, "Left"), Number(fire, "BarShows") * 100)); string[] wreck = bombs[bombs.Count - 1];
+            result.Notes.Add(string.Format("{0:0} hit points of her own; BDArmory's bar shows {1:0.0} %", Number(fire, "Left"), Number(fire, "BarShows") * 100)); string[] wreck = bombs[bombs.Count - 1]; float own = Number(fire, "Left");
 
             foreach (string[] b in bombs)
             {
                 string what = string.Join(" ", b); float y = Figure(b[1]), high = Figure(b[2]); int before = bursts.Count, struck = strikes.Count; float left = Number(fire, "Left");
                 if (b == wreck)
                 {
-                    // first the fire: an hour of its time, then nearly nothing left and all ablaze
+                    // first the fire: an hour of its time, then 3 % left and all ablaze. The fire takes a share of her hit points, so a fixed number would only suit one size of ship
                     if (Number(fire, "Fire") <= 0) result.Fail("after the bombs nothing burns"); string track = ""; float last = Number(fire, "Left"), off = 0;
                     for (int i = 0; i <= 4; i++)
                     {
                         float now = Number(fire, "Left"); track += string.Format("{0}{1} s: fire {2:0.00}, {3:0} hit points", i == 0 ? "" : " | ", i * 30, Number(fire, "Fire"), now); if (i > 0 && now >= last && Number(fire, "Fire") > 0) result.Fail("the fire takes no hit points"); last = now;
                         if (i < 4) for (float from = Time.time; Time.time - from < 30;) { alive(); if (Lost(v, "burning", result)) yield break; off = Mathf.Max(off, Mathf.Abs(Number(fire, "BarShows") - Number(fire, "Share"))); yield return new WaitForFixedUpdate(); }
                     }
-                    result.Notes.Add("burning: " + track + string.Format("; BDArmory's bar was off by at most {0:0.00} %", off * 100)); if (off > .005f) result.Fail("BDArmory's hit points do not follow the ship's"); yield return FlightTests.Screen(report, result, "ship_burning"); report.Write();
-                    Reach.Set(ship, "throttle", 1f); Reach.Call(fire, "Try", 900f, 1f); float began = Time.time; while (!(bool)Reach.Get(fire, "BurntOut") && Time.time - began < 120) { alive(); if (Lost(v, "burning out", result)) yield break; yield return new WaitForFixedUpdate(); }
-                    if (!(bool)Reach.Get(fire, "BurntOut")) { result.Fail("not burnt out after 120 s"); yield break; }
+                    result.Notes.Add("burning: " + track + string.Format("; BDArmory's bar was off by at most {0:0.00} %", off * 100)); if (off > .005f) result.Fail("BDArmory's hit points do not follow the ship's"); yield return FlightTests.Screen(report, result, Named(node, "ship_burning")); report.Write();
+                    Reach.Set(ship, "throttle", 1f); float few = own * .03f; Reach.Call(fire, "Try", few, 1f); float began = Time.time; while (!(bool)Reach.Get(fire, "BurntOut") && Time.time - began < 120) { alive(); if (Lost(v, "burning out", result)) yield break; yield return new WaitForFixedUpdate(); }
+                    if (!(bool)Reach.Get(fire, "BurntOut")) { result.Fail(string.Format("not burnt out after 120 s: fire {0:0.00}, {1:0} of {2:0} hit points", Number(fire, "Fire"), Number(fire, "Left"), own)); yield break; }
                     began = Time.time - began; yield return Wait(v, 90, "burnt out", result, alive); if (result.Problems.Count > 0) yield break;
-                    result.Notes.Add(string.Format("burnt out {0:0} s after only 900 hit points were left; 90 s later the part is still there, BDArmory shows {1:0.0} %, engines at {2:0} %", began, Number(fire, "BarShows") * 100, Number(ship, "EnginesAt") * 100));
+                    result.Notes.Add(string.Format("burnt out {0:0} s after only {3:0} hit points were left; 90 s later the part is still there, BDArmory shows {1:0.0} %, engines at {2:0} %", began, Number(fire, "BarShows") * 100, Number(ship, "EnginesAt") * 100, few));
                     if (Number(ship, "Power") > 0 || Number(ship, "EnginesAt") > .05f) result.Fail("burnt out, but the engines still run"); before = bursts.Count; struck = strikes.Count; left = 0;
                 }
                 Vector3 spot = new Vector3(Aside, y, -(deck + high)); Part bomb;
@@ -645,7 +649,7 @@ namespace KerbachQA
                 object first = bursts[before]; if ((string)Reach.Get(first, "Kind") != b[3]) result.Fail(what + ": taken for " + Reach.Get(first, "Kind")); if ((string)Reach.Get(first, "Name") == "unknown") result.Fail(what + ": the bomb was not recognized"); if (bursts.Count - before > 1) result.Fail(what + ": counted " + (bursts.Count - before) + " times");
                 if (b != wreck && Number(fire, "Left") >= left) result.Fail(what + ": took no hit points"); if (Mathf.Abs(Number(fire, "BarShows") - Number(fire, "Share")) > .005f) result.Fail(what + string.Format(": BDArmory shows {0:0.0} %, the ship has {1:0.0} %", Number(fire, "BarShows") * 100, Number(fire, "Share") * 100)); report.Write();
             }
-            yield return FlightTests.Screen(report, result, "ship_burnt_out"); Tests.LogProblems(report, errors, result);
+            yield return FlightTests.Screen(report, result, Named(node, "ship_burnt_out")); Tests.LogProblems(report, errors, result);
         }
         static float Figure(string s) { return float.Parse(s, CultureInfo.InvariantCulture); }
 
@@ -696,13 +700,13 @@ namespace KerbachQA
                 if (Number(tracker, "Hitpoints") < 1000) result.Fail(what + ": the hit points run out");
             }
             for (float from = Time.time; Time.time - from < 40;) { alive(); if (Lost(v, "after the charges", result)) yield break; yield return new WaitForFixedUpdate(); }
-            result.Notes.Add("40 s later: " + How(ship)); yield return FlightTests.Screen(report, result, "ship_hit");
+            result.Notes.Add("40 s later: " + How(ship)); yield return FlightTests.Screen(report, result, Named(node, "ship_hit"));
             if (charges.Count > 0 && Number(ship, "WaterInside") < 50) result.Fail("no water comes in");
             report.Write();
 
             string way = node.GetValue("sink"); if (string.IsNullOrEmpty(way)) yield break;
             Reach.Set(ship, "hurry", 60f); Order(ship, "Mend"); Order(ship, way == "bow" ? "Bow" : "Port");
-            float limit = FlightTests.Number(node, "seconds", 400), began = Time.time, next = 0, deep = Number(ship, "depth") + 25; string track = ""; bool under = false; int shots = 0, tipped = 0;
+            float limit = FlightTests.Number(node, "seconds", 400), began = Time.time, next = 0, deep = Number(ship, "depth") + 25; string track = ""; bool under = false; int shots = 0, tipped = 0; var when = new[] { 4f, 10, 16, 40, 100, 160, 220 };
             while (Time.time - began < limit && !under)
             {
                 alive();
@@ -710,9 +714,9 @@ namespace KerbachQA
                 if (Time.time - began >= next)
                 {
                     next += 20; track += string.Format("{0}{1:0} s: {2}", track == "" ? "" : " | ", Time.time - began, How(ship));
-                    if (shots < 6 && next % 60 < 1) { shots++; yield return FlightTests.Screen(report, result, "ship_sinking_" + shots); }
                 }
-                if (tipped < 3 && Mathf.Abs(Number(ship, "List")) > new[] { 15, 40, 90 }[tipped]) { tipped++; yield return FlightTests.Screen(report, result, "ship_capsizing_" + tipped); }
+                if (shots < when.Length && Time.time - began >= when[shots]) { shots++; yield return FlightTests.Screen(report, result, Named(node, "ship_sinking_" + shots)); }
+                if (tipped < 3 && Mathf.Abs(Number(ship, "List")) > new[] { 15, 40, 90 }[tipped]) { tipped++; yield return FlightTests.Screen(report, result, Named(node, "ship_capsizing_" + tipped)); }
                 under = Number(ship, "DraftNow") > deep && v.altitude < -15;
                 yield return new WaitForFixedUpdate();
             }
