@@ -338,7 +338,7 @@ namespace KerbachQA
 
             // under way, then the alarm
             // pace 1: the battery must last through the whole test
-            Reach.Set(sub, "pace", 1f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 120, "under way", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("under way: " + how());
+            Reach.Set(sub, "pace", 1f); Reach.Set(ship, "throttle", 1f); yield return Wait(v, 60, "under way", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("under way: " + how());
             Reach.Call(sub, "Order", peri, true); float began = Time.time, gone = -1, steep = 0, lowest = 0; string track = ""; float next = 0;
             while (Time.time - began < 180)
             {
@@ -349,14 +349,14 @@ namespace KerbachQA
             if (gone < 0 || gone > 80) result.Fail("does not dive"); if (Mathf.Abs(depth() - peri) > 1.5f) result.Fail("does not hold periscope depth"); if (lowest > peri + 6) result.Fail("goes far past the depth ordered"); if (steep > 20) result.Fail("dives too steeply");
             yield return FlightTests.Screen(report, result, "submarine_periscope"); yield return Pace(10, "at periscope depth", result, alive); report.Write(); if (result.Problems.Count > 0) yield break;
 
-            // full speed under water
-            yield return Wait(v, 180, "dived at full speed", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add(string.Format("dived at full power: {0:0.00} m/s, outside KSP {1:0.00}; {2}", v.srfSpeed, dived, how()));
+            // full speed under water, deep enough that a boat with a snorkel runs on her battery, too
+            Reach.Call(sub, "Order", peri + 10, false); yield return Wait(v, 120, "dived at full speed", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add(string.Format("dived at full power: {0:0.00} m/s, outside KSP {1:0.00}; {2}", v.srfSpeed, dived, how()));
             if (dived > 0 && Math.Abs(v.srfSpeed / dived - 1) > .1) result.Fail(string.Format("makes {0:0.0} m/s dived, {1:0.0} expected", v.srfSpeed, dived));
 
             // deep and slow, then stopped: both must hold
             foreach (float ask in new[] { .25f, 0f })
             {
-                Reach.Set(ship, "throttle", ask); if (ask > 0) Reach.Call(sub, "Order", deep, false); yield return Wait(v, ask > 0 ? 400 : 240, "at " + deep.ToString("0") + " m", result, alive); if (result.Problems.Count > 0) yield break; float low = depth(), high = low;
+                Reach.Set(ship, "throttle", ask); if (ask > 0) Reach.Call(sub, "Order", deep, false); yield return Wait(v, ask > 0 ? 300 : 120, "at " + deep.ToString("0") + " m", result, alive); if (result.Problems.Count > 0) yield break; float low = depth(), high = low;
                 for (float from = Time.time; Time.time - from < 60;) { alive(); if (Lost(v, "deep", result)) yield break; low = Mathf.Max(low, depth()); high = Mathf.Min(high, depth()); yield return new WaitForFixedUpdate(); }
                 result.Notes.Add(string.Format("{0} m ordered, {1}: between {2:0.0} and {3:0.0} m; {4}", deep, ask > 0 ? "a quarter of the power" : "stopped", high, low, how())); if (low > deep + 8 || high < deep - 8) result.Fail("does not hold " + deep.ToString("0") + " m");
             }
@@ -365,7 +365,7 @@ namespace KerbachQA
             // up with every bottle open
             Reach.Call(sub, "Blow"); began = Time.time; float up = -1; while (Time.time - began < 400 && up < 0) { alive(); if (Lost(v, "blowing", result)) yield break; if (depth() < deck - 1) up = Time.time - began; yield return new WaitForFixedUpdate(); }
             result.Notes.Add(up < 0 ? "every bottle open: not up after 400 s; " + how() : string.Format("every bottle open: up after {0:0} s; {1}", up, how())); if (up < 0) { result.Fail("does not come up"); yield break; }
-            yield return Wait(v, 150, "up again", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("up again: " + how()); if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .5f) result.Fail("does not float as before"); yield return FlightTests.Screen(report, result, "submarine_up"); report.Write();
+            yield return Wait(v, 90, "up again", result, alive); if (result.Problems.Count > 0) yield break; result.Notes.Add("up again: " + how()); if (Mathf.Abs(Number(ship, "DraftNow") - Number(ship, "DraftHere")) > .5f) result.Fail("does not float as before"); yield return FlightTests.Screen(report, result, "submarine_up"); report.Write();
 
             // ordered deeper than her hull can stand: it must give way near the depth the designer says, and she is gone
             if (node.GetValue("crush") == "yes")
