@@ -1,6 +1,7 @@
 // A designed gun as a ship's mount (GunFamily.Kind 5): fills the frame Parts/ship_gun.mu (gun_designer_parts.py) with the mount that ../gundesign/ShipMount.cs made, gives BDArmory the longer reach of a ship's gun,
 // lets the barrels run back, and keeps the mount from turning into its own ship. The ship's window puts these parts on deck and sets the fields here; a mount can stand on anything else too, then it turns all the way round.
 // BDArmory counts a turret's turning evenly to both sides of its zero. So where one side is narrower, the base is turned to the middle of what is free, and the gun rests turned back from there.
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -72,6 +73,20 @@ namespace KerbachEngineering
         // BDArmory adds weight for the plates it thinks every part has, by the size of its box: many tonnes on a mount. The design's weight is all there is, so that is taken off again, as on the hulls of tanks and ships
         HitpointTracker tracker; bool lookedFor;
         float Plates(bool cost) { if (!OnShip) return 0; if (!lookedFor) { lookedFor = true; tracker = part.FindModuleImplementing<HitpointTracker>(); } return tracker == null ? 0 : cost ? tracker.armorCost + tracker.HullCostAdjust : tracker.armorMass + tracker.HullMassAdjust; }
+
+        // A mount is bolted to the deck. KSP's usual joint for a part on a surface is a spring without damping, on which 18 to 34 t swing for a long time after each shot. The part's node asks for a rigid joint (the last number of
+        // node_attach); this makes sure of it once physics has begun, and lets Unity work the joint out more exactly. It breaks no later than before, and a mount shot away by BDArmory goes as any part does.
+        IEnumerator Fasten()
+        {
+            while (vessel == null || vessel.packed) yield return new WaitForFixedUpdate();
+            Part on = part.parent; if (on == null || on.rb == null || part.rb == null) yield break; int loose = 0;
+            foreach (ConfigurableJoint j in part.GetComponents<ConfigurableJoint>().Where(j => j.connectedBody == on.rb).Concat(on.GetComponents<ConfigurableJoint>().Where(j => j.connectedBody == part.rb)))
+            {
+                if (j.xMotion == ConfigurableJointMotion.Locked && j.yMotion == ConfigurableJointMotion.Locked && j.zMotion == ConfigurableJointMotion.Locked && j.angularXMotion == ConfigurableJointMotion.Locked && j.angularYMotion == ConfigurableJointMotion.Locked && j.angularZMotion == ConfigurableJointMotion.Locked) continue;
+                j.xMotion = j.yMotion = j.zMotion = j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Locked; loose++;
+            }
+            part.rb.solverIterations = Mathf.Max(part.rb.solverIterations, 30); if (loose > 0) Debug.Log("[KerbachGunDesigner] " + part.name + ": joint to the deck locked");
+        }
 
         // a shot: back in five hundredths of a second, home again within a second
         void RunBack()
