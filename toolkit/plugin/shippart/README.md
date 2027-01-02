@@ -8,7 +8,7 @@
 | ShipAfloat.cs | What any kind of ship is at sea: the calls that ShipPart.cs makes. A kind inherits it and overrides what differs |
 | ShipBody.cs | A design turned into what floats: hull, rooms, pumps, engines, hit points. No calls into the game |
 | Flooding.cs, Drive.cs, Fire.cs, Stow.cs, Lashing.cs, CraftList.cs | Water in the rooms, engines and propellers, bombs and fire, an aircraft written down, lashings, a saved craft's size and weight. No calls into the game |
-| ShipEffects.cs, Wake.cs | For the eye only: flames and smoke while she burns, smoke from a burnt-out wreck, foam along her sides and behind her. Wake.cs makes the foam's shape without calls into the game |
+| ShipEffects.cs, Wake.cs | For the eye only: flames and smoke while she burns, smoke from a burnt-out wreck, foam along her sides and behind her. Wake.cs makes the foam's shape without calls into the game. The fire itself is [../fire](../fire/README.md) |
 | ShipScars.cs | The holes that bombs and torpedoes leave on the skin, drawn by ../marks |
 | Anchor.cs | Stops her and holds her on her place. No calls into the game |
 | ShipHits.cs | BDArmory's explosions and shells become holes, fire and lost hit points |

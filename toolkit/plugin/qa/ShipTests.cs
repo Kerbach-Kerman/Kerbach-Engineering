@@ -361,7 +361,7 @@ namespace KerbachQA
 
             foreach (float fire in new[] { .2f, .9f })
             {
-                Reach.Call(ship, "Try", Number(ship, "Left"), fire); yield return Wait(v, 20, "burning", result, alive); if (result.Problems.Count > 0) yield break; int places = (int)Number(show, "Burning"); result.Notes.Add(string.Format("fire {0:0.00}: burns in {1} places", Number(ship, "Fire"), places)); if (places < 1) result.Fail("a fire of " + fire + " doesn't show");
+                Reach.Call(ship, "Try", Number(ship, "Left"), fire); yield return Wait(v, 20, "burning", result, alive); if (result.Problems.Count > 0) yield break; int places = (int)Number(show, "Burning"); result.Notes.Add(string.Format("fire {0:0.00}: burns in {1} places, {2} pictures of flames and smoke", Number(ship, "Fire"), places, (int)Number(show, "Drawn"))); if (places < 1 || Number(show, "Drawn") < 10) result.Fail("a fire of " + fire + " doesn't show");
                 yield return Shot(report, result, name + "fire_" + (fire * 100).ToString("0"), v, 70, 8, size * 1.6f);
             }
             yield return Pace(8, "with foam, flames and smoke", result, alive); Reach.Call(ship, "Try", 0f, 0f); Reach.Set(ship, "throttle", 0f); yield return Wait(v, 25, "burnt out", result, alive); if (result.Problems.Count > 0) yield break;
