@@ -175,6 +175,7 @@ namespace KerbachEngineering.Design
             t.Add(Slide("hh", "Hangar height", 4.4, 8, .1, B(M(d.hh)), Pays("taller aircraft fit", "the floor comes closer to the water")));
             t.Add(Pick("sides", "Hangar sides", Pays("open: engines warm up below, blast and heat escape", "closed: weigh more, but keep water out when she leans"), O("open", "Open, rolling doors"), O("closed", "Closed")));
             t.Add(Pick("lc", "Lifts, middle", Pays("faster launch and landing", "weight"), Numbers(0, 3))); t.Add(Pick("le", "Lifts, deck edge", Pays("faster still, as they don't stop the flying", "weight, room for guns along the edge"), Numbers(0, 4)));
+            if (d.le > 0) t.Add(Pick("lf", "Edge lifts are", Pays("sticking out: clear of the flying, quickest", "sticking out: no guns at the edge beside them"), O(0, "Sticking out"), O(1, "Within the deck, flush with its edge")));
             t.Add(Slide("lsz", "Size of lifts", 8, 24, .1, B(M(d.lsz) + " by " + M(d.lsz * .9)) + ", carry " + N(r.liftCap, "0") + " t", Pays("larger and heavier aircraft fit", "weight")));
             t.Add(Say("The hangar floor is " + M(r.floor) + " above the water. " + r.below + " aircraft stand below and " + r.deck + " on deck."));
 

@@ -53,6 +53,26 @@ static class ShipDump
             }
         ShipBuilder.Watch = false; Console.WriteLine(wrong == 0 ? "ok     seven styles, three places of the funnel, five hulls: same figures, same ship when changed back, clear of lifts, standing on the deck; without an island nothing stands on the deck of the eleven" : "WRONG  styles"); return wrong;
     }
+    // lifts within the deck: inside its outline, flush with its edge, clear of each other, of the island and of the heavy guns; the ship otherwise as with lifts that stick out
+    static int Flush(string file)
+    {
+        int ships = 0, lifts = 0, wrong = 0, none = 0; string said; ShipBuilder.Watch = true;
+        foreach (string line in ShipDesign.Ships.SelectMany(s => Enumerable.Range(1, 4).Select(n => s.set + " le:" + n)).Concat(File.ReadAllLines(file).Select(l => l.Split('|')[0])))
+        {
+            ShipDesign d = ShipDesign.Parse(line), apart = d.Copy(q => q.lf = 0); if (d.le < 1 || apart.Faults(apart.Figures()).Count > 0) continue; d = d.Copy(q => q.lf = 1); ShipFigures r = d.Figures(); var at = d.SideLifts(r); ships++;
+            bool told = d.Faults(r).Any(f => f.text.StartsWith("No room within")); string e = null; if (told != at.Any(q => !q.within)) e = "a lift without a place isn't reported"; if (told) { none++; }
+            ShipModel m = ShipBuilder.Build(d, r, true); e = e ?? Check(d, r, m, out said); if (e == null && r.t != apart.Figures().t) e = "weighs something else"; if (e == null && m.lifts.Count != d.lc + d.le) e = "lifts are missing"; float l = (float)d.lsz;
+            for (int i = 0; i < at.Count && e == null; i++)
+            {
+                if (!at[i].within) continue; lifts++; Vector3 c = m.lifts[d.lc + i]; float w = (float)at[i].wide / 2; float rim = m.flat.Where(v => v.x * at[i].s > 0).Max(v => v.x * at[i].s);
+                foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) if (!Inside(m.flat, new Vector3(c.x + x * (w - .05f), 0, c.z + z * l / 2))) e = "a lift reaches over the deck's edge"; if (Mathf.Abs(c.x * at[i].s + w - rim) > .02f) e = "a lift isn't flush with the edge";
+                for (int k = 0; k < m.lifts.Count; k++) { float o = k < d.lc ? .45f * l : (float)at[Math.Max(0, k - d.lc)].wide / 2; if (k != d.lc + i && Mathf.Abs(m.lifts[k].x - c.x) < w + o && Mathf.Abs(m.lifts[k].z - c.z) < l) e = "two lifts in one place"; }
+                if (d.side != "none" && m.isle.Any(v => v.y > m.deck + .05f && v.y < m.deck + 4 && Mathf.Abs(v.x - c.x) < w && Mathf.Abs(v.z - c.z) < l / 2)) e = "the island stands on a lift"; if (m.guns.Any(g => g.at.y > m.deck - .5f && Mathf.Abs(g.at.x - c.x) < w && Mathf.Abs(g.at.z - c.z) < l / 2)) e = "a gun stands on a lift";
+            }
+            if (e != null && wrong++ < 12) Console.WriteLine("WRONG  within the deck: " + e + "\n       " + d);
+        }
+        ShipBuilder.Watch = false; Console.WriteLine((wrong == 0 ? "ok     " : "WRONG  ") + lifts + " side lifts within the deck on " + ships + " ships: flush with the edge, clear of each other, the island and the guns; on " + none + " ships not all find a place, and the window says so"); return wrong;
+    }
     static bool Inside(Vector3[] o, Vector3 v) { bool odd = false; for (int i = 0, j = o.Length - 1; i < o.Length; j = i++) if ((o[i].z > v.z) != (o[j].z > v.z) && v.x < (o[j].x - o[i].x) * (v.z - o[i].z) / (o[j].z - o[i].z) + o[i].x) odd = !odd; return odd; }
     static int Main(string[] a)
     {
@@ -60,7 +80,7 @@ static class ShipDump
         {
             int n = 0, failed = 0, most = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); foreach (ShipDesign.Ready s in ShipDesign.Ships) { ShipDesign d = ShipDesign.Parse(s.set); ShipFigures r = d.Figures(); ShipModel m = ShipBuilder.Build(d, r, true); string e = Check(d, r, m, out said); Console.WriteLine((e == null ? "ok     " : "WRONG  ") + s.title + ": " + (e ?? said) + "; " + m.Triangles + " triangles"); if (e != null) failed++; }
             foreach (string line in File.ReadAllLines(a[2])) { ShipDesign d = ShipDesign.Parse(line.Split('|')[0]); ShipFigures r = d.Figures(); if (d.Faults(r).Count > 0) continue; ShipModel m = ShipBuilder.Build(d, r, true); string e = Check(d, r, m, out said); n++; most = Math.Max(most, m.Triangles); if (e != null && failed++ < 12) Console.WriteLine("WRONG  " + e + "\n       " + line.Split('|')[0]); }
-            long ms = clock.ElapsedMilliseconds; failed += Styles();
+            long ms = clock.ElapsedMilliseconds; failed += Styles() + Flush(a[2]);
             Console.WriteLine((failed == 0 ? "ok     " : "WRONG  ") + n + " other designs without a fault of their own, " + failed + " broken shapes, at most " + most + " triangles, " + ms / (n + 11) + " ms each"); return failed == 0 ? 0 : 1;
         }
         var all = new List<string>(); foreach (string text in a.Skip(1)) { ShipDesign.Ready real = ShipDesign.Ships.FirstOrDefault(s => text == s.title || text.StartsWith(s.title + " ") && text.Contains(":")); ShipDesign d = ShipDesign.Parse(real != null ? real.set + text.Substring(real.title.Length) : text); bool armed = Environment.GetEnvironmentVariable("ARMED") == "1"; ShipFigures r = d.Figures(); ShipModel m = ShipBuilder.Build(d, r, armed); string e = Check(d, r, m, out said); Console.WriteLine((e == null ? "ok     " : "WRONG  ") + text + ": " + (e ?? said) + "; " + m.Triangles + " triangles: " + string.Join(", ", m.skins.Select(s => s.Key + " " + s.Value.triangles.Count / 3).ToArray()));

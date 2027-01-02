@@ -113,14 +113,28 @@ namespace KerbachEngineering.Design
             // lifts in the middle: a frame round the plate; at the edge: a platform on brackets
             float[] at = new[] { new float[0], new[] { 0f }, new[] { .46f, -.5f }, new[] { .5f, .02f, -.52f }, new[] { .6f, .22f, -.18f, -.56f } }[d.lc];
             foreach (float a in at) { float z = a * half + mid, w = l * .45f; m.lifts.Add(V(0, fd, z)); foreach (int s in new[] { -1, 1 }) { stripe("wire", new Vector2(s * w, z - l / 2), new Vector2(s * w, z + l / 2), .3f); stripe("wire", new Vector2(-w, z + s * l / 2), new Vector2(w, z + s * l / 2), .3f); } }
-            float[][] edges = d.ang > 0 ? new[] { new[] { .33f, 1f }, new[] { -.1f, 1f }, new[] { -.42f, 1f }, new[] { .44f, -1f } } : new[] { new[] { .05f, -1f }, new[] { -.35f, 1f }, new[] { .35f, 1f }, new[] { -.55f, -1f } };
-            for (int i = 0; i < d.le; i++)
+            foreach (ShipDesign.SideLift q in d.SideLifts(r))
             {
-                float s = edges[i][1] * (d.ang > 0 ? 1 : Way), z = edges[i][0] * half + mid, x = d.ang > 0 ? (s > 0 ? wide - 4 : wide + 4) : wide, w = l * .8f; m.lifts.Add(V(s * (x + w / 2), fd, z)); Box("side", Mathf.Min(s * x, s * (x + w)), Mathf.Max(s * x, s * (x + w)), fd - .8f, fd, z - l / 2, z + l / 2, "deck");
+                int s = q.s; float z = F(q.z), w = F(q.wide), x = s * F(q.x) - w / 2; m.lifts.Add(V(s * (x + w / 2), fd, z)); if (q.within) { Within(s, x, x + w, z, l, stripe); continue; }
+                outer.Add(V(s * (x + w / 2), fd, z)); Box("side", Mathf.Min(s * x, s * (x + w)), Mathf.Max(s * x, s * (x + w)), fd - .8f, fd, z - l / 2, z + l / 2, "deck");
                 foreach (float e in new[] { -.42f, 0, .42f }) Bar("house", V(s * (x - 2), fd - 5.5f, z + e * l), V(s * (x + w * .85f), fd - .8f, z + e * l), .5f);
             }
             // catapults
             for (int i = 0; i < d.nc; i++) { float x = i < 2 ? (d.nc < 2 ? -.3f : i > 0 ? .34f : -.34f) * Mathf.Min(wide, body / 2) : -(body / 2 + (i - 2) * 9 + 2), z = i < 2 ? half * .96f : half * .4f, len = d.cat == "steam" ? 76 : 30; if (i > 1) { z += mid; stripe("wire", new Vector2(x, z), new Vector2(x + len * Mathf.Sin(an) * .9f, z - len), .5f); } else stripe("wire", new Vector2(x, z + mid), new Vector2(x, z + mid - len), .5f); }
+        }
+
+        readonly List<Vector3> outer = new List<Vector3>();     // the lifts that stick out from the deck
+        /// <summary>A lift within the deck from x0 to x1 (the deck's edge) on side s: the joint round its plate, its edge in the deck's side, and below it the opening in the hangar's wall with the rails it runs on.</summary>
+        void Within(int s, float x0, float x1, float z, float l, Action<string, Vector2, Vector2, float> stripe)
+        {
+            foreach (int e in new[] { -1, 1 }) { stripe("wire", new Vector2(s * x0, z + e * l / 2), new Vector2(s * x1, z + e * l / 2), .3f); Box("dark", Mathf.Min(s * (x1 - .1f), s * (x1 + .04f)), Mathf.Max(s * (x1 - .1f), s * (x1 + .04f)), fd - 1, fd + .02f, z + e * l / 2 - .15f, z + e * l / 2 + .15f); }
+            stripe("wire", new Vector2(s * x0, z - l / 2), new Vector2(s * x0, z + l / 2), .3f);
+            float under = fd - 1, wall = Mathf.Max(Mathf.Min(body / 2 - .6f, Mathf.Min(F(d.bwl) * .485f, F(d.hw) / 2 + 2.6f) + 2.2f), 0) + .15f, a = z - l / 2, b = z + l / 2, deep = 1.2f, foot = Mathf.Max(wall - .9f, 1); Func<float, float, float, Vector3> p = (x, y, k) => V(s * x, y, k);
+            if (wall > x1 - .2f) { wall = x1 - .2f; foot = Mathf.Min(foot, wall - .4f); }
+            // a frame that stands out from the wall, and the dark hangar behind it
+            Face("dark", V(s, 0, 0), p(wall - .05f, floor + .25f, a), p(wall - .05f, floor + .25f, b), p(wall - .05f, under, b), p(wall - .05f, under, a));
+            foreach (int e in new[] { -1, 1 }) { float k = z + e * (l / 2 + .35f); Box("house", Mathf.Min(s * (foot - deep), s * (wall + .25f)), Mathf.Max(s * (foot - deep), s * (wall + .25f)), floor, under, k - .35f, k + .35f); Bar("steel", p(wall + .35f, floor, k - e * .55f), p(wall + .35f, under, k - e * .55f), .28f, 6); if (x1 - wall > 1.5f) Bar("house", p(wall, Mathf.Max(floor + .5f, under - Mathf.Min(5, (x1 - wall) * .8f + 1)), k), p(x1 - .6f, under, k), .45f, 6); }
+            Box("house", Mathf.Min(s * (foot - deep), s * (wall + .5f)), Mathf.Max(s * (foot - deep), s * (wall + .5f)), floor - .1f, floor + .25f, a, b, "steel", false);
         }
 
         float Ix { get { float il = Il; return Mathf.Min(F(d.lwl) * .06f, half + mid - il / 2 - 4); } }
@@ -242,7 +256,7 @@ namespace KerbachEngineering.Design
             float far = 0; for (int i = 0; i < m.flat.Length; i++) { Vector3 a = m.flat[i], b = m.flat[(i + 1) % m.flat.Length]; if (Mathf.Abs(a.z - z) <= l) far = Mathf.Max(far, a.x * s); foreach (float q in new[] { z - l, z + l }) if (a.z > q != b.z > q) far = Mathf.Max(far, (a.x + (b.x - a.x) * (q - a.z) / (b.z - a.z)) * s); } return far;
         }
         // like Free, on a side of its own choice
-        float Clear(int s, float z, float long_) { for (int i = 0; i < 120; i++) { float p = z + (i % 2 > 0 ? -1 : 1) * ((i + 1) / 2) * 1.5f; if (m.lifts.All(q => q.x * s < wide * .8f || Mathf.Abs(q.z - p) > long_ + F(d.lsz) / 2 + .3f) && busy.All(q => q.x != s || Mathf.Abs(q.z - p) > long_ + q.y)) return p; } return z; }
+        float Clear(int s, float z, float long_) { for (int i = 0; i < 120; i++) { float p = z + (i % 2 > 0 ? -1 : 1) * ((i + 1) / 2) * 1.5f; if (outer.All(q => q.x * s < 0 || Mathf.Abs(q.z - p) > long_ + F(d.lsz) / 2 + .3f) && busy.All(q => q.x != s || Mathf.Abs(q.z - p) > long_ + q.y)) return p; } return z; }
         // struts from a platform at the deck's edge down to the ship
         void Props(int s, float edge, float z, float l, float y) { for (int i = -1; i < 2; i++) Bar("house", V(s * (edge + 2.4f), y + .1f, z + i * l * .36f), V(s * Mathf.Min(edge - 1, body / 2 - 1.2f), y - 2.6f, z + i * l * .36f), .3f, 6); }
         /// <summary>A funnel in the country's style on a place l long: from foot up; y: the flight deck. One that stands by itself begins on the deck and is taller, for its length.</summary>
@@ -268,7 +282,7 @@ namespace KerbachEngineering.Design
         // the place nearest to z where something half so long stands clear of the lifts on the island's side
         float Free(float z, float half)
         {
-            for (int i = 0; i < 80; i++) { float p = z + (i % 2 > 0 ? -1 : 1) * ((i + 1) / 2) * 2; if (m.lifts.All(q => q.x * Way < wide * .8f || Mathf.Abs(q.z - p) > half + F(d.lsz) / 2 + .3f) && busy.All(q => Mathf.Abs(q.z - p) > half + q.y)) return p; } return z;
+            for (int i = 0; i < 80; i++) { float p = z + (i % 2 > 0 ? -1 : 1) * ((i + 1) / 2) * 2; if (outer.All(q => q.x * Way < 0 || Mathf.Abs(q.z - p) > half + F(d.lsz) / 2 + .3f) && busy.All(q => Mathf.Abs(q.z - p) > half + q.y)) return p; } return z;
         }
         // funnels at the deck's edge: American ones are upright pipes on brackets outside it, Japanese ones bend down to the sea, the others point outwards
         void SideFunnels()
@@ -312,15 +326,18 @@ namespace KerbachEngineering.Design
             var even = Enumerable.Range(0, n).Select(i => half * (.9f - 1.8f * (i / 2 + .5f) / each) + mid).ToArray(); var at = (float[])even.Clone();
             foreach (int s in new[] { -1, 1 })
             {
-                List<int> mine = Enumerable.Range(0, n).Where(i => (i % 2 == 1 ? 1 : -1) == s).ToList(); List<Vector2> shut = m.lifts.Where(q => Mathf.Abs(q.x) > wide * .8f && Mathf.Sign(q.x) == s).Select(q => new Vector2(q.z, F(d.lsz) / 2 + .5f)).Concat(busy.Where(q => q.x == s).Select(q => new Vector2(q.z, q.y))).ToList(); bool good = false;
-                foreach (float room in new[] { 8f, 6, 4, 2, 0 })
+                List<int> mine = Enumerable.Range(0, n).Where(i => (i % 2 == 1 ? 1 : -1) == s).ToList(); List<Vector2> shut = outer.Where(q => Mathf.Sign(q.x) == s).Select(q => new Vector2(q.z, F(d.lsz) / 2 + .5f)).Concat(busy.Where(q => q.x == s).Select(q => new Vector2(q.z, q.y))).ToList(); bool good = false;
+                // clear of the openings of lifts within the deck too, as long as there is room for that
+                List<Vector2> doors = m.lifts.Where(q => Mathf.Abs(q.x) > 1 && Mathf.Sign(q.x) == s && !outer.Contains(q)).Select(q => new Vector2(q.z, F(d.lsz) / 2 + .8f)).ToList();
+                foreach (float room in doors.Count > 0 ? new[] { 8f, 6, 4, 2, 0, -1 } : new[] { 8f, 6, 4, 2, 0 })
                 {
+                    bool past = room < 0;
                     foreach (int i in mine) at[i] = even[i];
                     for (int turn = 0; turn < 400 && !good; turn++)
                     {
                         good = true;
                         for (int k = 0; k + 1 < mine.Count; k++) { int a = mine[k], b = mine[k + 1]; float over = (Long(a, edged) + Long(b, edged)) / 2 + .4f - (at[a] - at[b]); if (over > .02f) { at[a] += over / 2; at[b] -= over / 2; good = false; } }
-                        foreach (int i in mine) { foreach (Vector2 q in shut) { float need = q.y + Long(i, edged) / 2 + (i < edged ? room : 0), off = at[i] - q.x; if (Mathf.Abs(off) > need - .02f) continue; at[i] = q.x + (even[i] < q.x ? -need : need); good = false; } float z = Mathf.Clamp(at[i], mid - half * .88f, mid + half * .88f); if (Mathf.Abs(z - at[i]) > .02f) good = false; at[i] = z; }
+                        foreach (int i in mine) { foreach (Vector2 q in past ? shut : shut.Concat(doors)) { float need = q.y + Long(i, edged) / 2 + (i < edged && !doors.Contains(q) ? Mathf.Max(0, room) : 0), off = at[i] - q.x; if (Mathf.Abs(off) > need - .02f) continue; at[i] = q.x + (even[i] < q.x ? -need : need); good = false; } float z = Mathf.Clamp(at[i], mid - half * .88f, mid + half * .88f); if (Mathf.Abs(z - at[i]) > .02f) good = false; at[i] = z; }
                     }
                     if (good) break;
                 }
@@ -341,7 +358,7 @@ namespace KerbachEngineering.Design
         {
             float q = F(d.hc) / 127, q0 = d.bc > 0 ? F(r.ring) / 6 : 0; var all = new List<Block>(tubs);
             if (d.side != "none") all.Add(new Block(m.island.x, m.island.z, 6.8f, Il, fd, fd + 25));
-            for (int i = 0; i < d.le; i++) { Vector3 c = m.lifts[d.lc + i]; all.Add(new Block(c.x, c.z, F(d.lsz) * .8f, F(d.lsz), fd - 5.5f, fd)); }
+            foreach (Vector3 c in outer) all.Add(new Block(c.x, c.z, F(d.lsz) * .8f, F(d.lsz), fd - 5.5f, fd));
             foreach (Vector3 b in busy) { float x = Rim((int)b.x, b.z, b.y); all.Add(new Block(b.x * (x + 2.5f), b.z, 7, b.y * 2, fd - 8, fd + 5)); }
             var own = new Dictionary<GunPlace, Block>(); int t = 0; foreach (GunPlace g in m.guns)
             {
@@ -402,7 +419,7 @@ namespace KerbachEngineering.Design
             Vector2[] o = Outline(); var cuts = o.Select(q => q.y).Distinct().OrderBy(q => q).ToList(); var rows = cuts.Select(z => { float x0 = 1e9f, x1 = -1e9f; for (int i = 0; i < o.Length; i++) { Vector2 a = o[i], b = o[(i + 1) % o.Length]; if ((a.y - z) * (b.y - z) > 0) continue; foreach (float x in Mathf.Abs(a.y - b.y) < 1e-4f ? new[] { a.x, b.x } : new[] { a.x + (b.x - a.x) * (z - a.y) / (b.y - a.y) }) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); } } return new Vector2(x0, x1); }).ToList();
             for (int i = 0; i + 1 < cuts.Count; i++) if (cuts[i + 1] - cuts[i] > .05f) m.solids.Add(new[] { fd - 1, fd }.SelectMany(y => new[] { V(rows[i].x, y, cuts[i]), V(rows[i].y, y, cuts[i]), V(rows[i + 1].x, y, cuts[i + 1]), V(rows[i + 1].y, y, cuts[i + 1]) }).ToArray());
             if (d.side != "none") m.solids.Add(new[] { fd, fd + 12 }.SelectMany(y => Oval(m.island.x, m.island.z, 6.4f, Il, 8, 5).Select(q => V(q.x, y, q.y))).ToArray());
-            for (int i = 0; i < d.le; i++) { Vector3 c = m.lifts[d.lc + i]; float w = F(d.lsz) * .4f, l = F(d.lsz) / 2; m.solids.Add(new[] { -.8f, 0 }.SelectMany(y => new[] { c + V(-w, y, -l), c + V(w, y, -l), c + V(w, y, l), c + V(-w, y, l) }).ToArray()); }
+            foreach (Vector3 c in outer) { float w = F(d.lsz) * .4f, l = F(d.lsz) / 2; m.solids.Add(new[] { -.8f, 0 }.SelectMany(y => new[] { c + V(-w, y, -l), c + V(w, y, -l), c + V(w, y, l), c + V(-w, y, l) }).ToArray()); }
         }
 
     }

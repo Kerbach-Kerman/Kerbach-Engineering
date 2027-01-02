@@ -36,7 +36,7 @@ The funnel stands in the island, is bent over the side, or stands by itself. The
 
 Checks without KSP (Mono and node; the pictures need `pip install bpy numpy pillow`):
 - `tests/rules.sh`: 1,511 designs, every figure, damage test, fault and cure as in the mock-up, also on a PC that writes 1,5.
-- `tests/ships.sh - test`: the eleven carriers and 65 other designs without a fault of their own. Each displaces its weight within 1 %, and the eleven are as steady as the rules say within 1 %. No face turned inwards, at most about 22,000 triangles with plain guns on her, 40 ms a ship. Every island style with every place of the funnel on five hulls: figures unchanged, the same ship when changed back, clear of lifts, standing on the deck.
+- `tests/ships.sh - test`: the eleven carriers and 65 other designs without a fault of their own. Each displaces its weight within 1 %, and the eleven are as steady as the rules say within 1 %. No face turned inwards, at most about 22,000 triangles with plain guns on her, 40 ms a ship. Every island style with every place of the funnel on five hulls: figures unchanged, the same ship when changed back, clear of lifts, standing on the deck. Side lifts within the deck on 76 ships: flush with the edge, clear of each other, the island and the guns.
 - `tests/ships.sh OUT.json Essex`, then `tests/ship_preview.py OUT.json OUT.jpg`: pictures.
 
 The hull is solved for two things: her weight, and the height of the metacentre that the rules count on. A very fine ship therefore gets V-shaped sides. Real lines were not copied, so the hulls of one length and fullness look alike.

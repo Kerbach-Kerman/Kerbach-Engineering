@@ -49,6 +49,8 @@ namespace KerbachEngineering.Design
         public string craft = "";
         /// <summary>Heavy guns against aircraft, single and twin mounts: 0 open, 1 in a closed house. No part of the ship's own figures: a house is heavier and leaves less for shells (CarrierPlan).</summary>
         public int e1 = 0, e2 = 1;
+        /// <summary>Lifts at the deck's edge: 0 stick out from it on brackets, 1 lie within the deck, their outer side flush with its edge.</summary>
+        public int lf = 0;
 
         // her heavy guns as the gun designer's mounts: CarrierPlan makes them, the builder leaves room for them
         const int Least = 100, Most = 150;                      // mm, the gun designer's limits for ships. Other calibers stay shapes
@@ -98,7 +100,7 @@ namespace KerbachEngineering.Design
             lwl = Clamp(lwl, 60, 330); bwl = Clamp(bwl, 8, 45); cb = Clamp(cb, .4, .75); hgt = Clamp(hgt, 8, 40); ball = Clamp(ball, 0, 20); fl = Clamp(fl, 60, 380); fw = Clamp(fw, 10, 90); ang = Clamp(ang, 0, 12); hh = Clamp(hh, 3, 9); hl = Clamp(hl, 15, 300); hw = Clamp(hw, 6, 44);
             lsz = Clamp(lsz, 6, 26); il = Clamp(il, 4, 60); belt = Clamp(belt, 0, 500); fd = Clamp(fd, 0, 200); hdk = Clamp(hdk, 0, 200); mdk = Clamp(mdk, 0, 300); tb = Clamp(tb, 0, 120); shp = Clamp(shp, 1000, 320000); range = Clamp(range, 1000, 30000); hc = Clamp(hc, 76, 133); str = Clamp(str, 0, 30);
             if (bc != 0) bc = Clamp(bc, 127, 460); lev = In(lev, 1, 2); lc = In(lc, 0, 4); le = In(le, 0, 4); radar = In(radar, 0, 2); lay = In(lay, 0, 5); bulk = In(bulk, 4, 32); pump = In(pump, 0, 2); skill = In(skill, 1, 3); shafts = In(shafts, 1, 4); units = In(units, 0, 1);
-            h1 = In(h1, 0, 24); h2 = In(h2, 0, 16); e1 = In(e1, 0, 1); e2 = In(e2, 0, 1); mb = In(mb, 0, 200); lb = In(lb, 0, 200); bt = In(bt, 1, 3); bi = In(bi, 0, 4); bo = In(bo, 0, 3); bs = In(bs, 0, 12); nc = In(nc, 0, 4); wires = In(wires, 0, 18); barr = In(barr, 0, 1); park = In(park, 0, 1);
+            h1 = In(h1, 0, 24); h2 = In(h2, 0, 16); e1 = In(e1, 0, 1); e2 = In(e2, 0, 1); lf = In(lf, 0, 1); mb = In(mb, 0, 200); lb = In(lb, 0, 200); bt = In(bt, 1, 3); bi = In(bi, 0, 4); bo = In(bo, 0, 3); bs = In(bs, 0, 12); nc = In(nc, 0, 4); wires = In(wires, 0, 18); barr = In(barr, 0, 1); park = In(park, 0, 1);
             bow = One(bow, "open", "closed"); sides = One(sides, "open", "closed"); side = One(side, "star", "port", "none"); fun = One(fun, "island", "side", "apart"); sty = One(sty, Styles.Select(x => x.key).ToArray()); eng = One(eng, "turb", "recip", "high"); h2p = One(h2p, "edge", "isl"); cat = One(cat, "none", "hyd", "steam");
             foreach (Plane p in Types) Named[p.key].SetValue(this, In((int)Named[p.key].GetValue(this), 0, 200));
             if (cat == "none") nc = 0; else if (nc == 0) nc = 1;
@@ -171,6 +173,41 @@ namespace KerbachEngineering.Design
         List<PlaneFit> Fleet() { return Types.Select(p => new PlaneFit { t = p, n = (int)Named[p.key].GetValue(this) }).Concat(Saved().Select(c => new PlaneFit { t = c.Key, n = c.Value })).Where(g => g.n > 0).ToList(); }
 
         static string M1(double v) { return (Nearest(v * 10) / 10).ToString("0.0", Plain) + " m"; }
+        /// <summary>A lift at the deck's edge: its middle (x to starboard, z ahead of her own middle), its width across the ship, its side (1 starboard), and whether it lies within the deck.</summary>
+        public class SideLift { public double x, z, wide; public int s; public bool within; }
+        /// <summary>Where the edge lifts are. One within the deck takes the nearest place to the usual one that is clear of the other lifts, the island and the guns beside it, catapults and barrier, and has the hangar beneath it. With no such place on either side it sticks out, and Faults says so.</summary>
+        public List<SideLift> SideLifts(ShipFigures r)
+        {
+            double half = r.fl / 2, mid = -r.cut / 2, w = fw / 2, body = ang > 0 ? Math.Min(bwl * 1.05, fw) : fw, l = lsz; int way = side == "port" ? -1 : 1; var o = new List<SideLift>();
+            double[][] usual = ang > 0 ? new[] { new[] { .33, 1 }, new[] { -.1, 1 }, new[] { -.42, 1 }, new[] { .44, -1 } } : new[] { new[] { .05, -1 }, new[] { -.35, 1 }, new[] { .35, 1 }, new[] { -.55, -1 } };
+            Func<int, double> edge = s => ang > 0 ? s > 0 ? w - 4 : w + 4 : w; var taken = new List<double[]>(); Action<double, double, double, double> take = (x, z, a, b) => taken.Add(new[] { x - a / 2, x + a / 2, z - b / 2, z + b / 2 });
+            if (lf > 0)
+            {
+                foreach (double a in Middle[lc]) take(0, a * half + mid, l * .9, l);
+                if (side != "none")
+                {
+                    double il_ = Math.Min(il, r.fl * .3), at = Math.Min(lwl * .06, half + mid - il_ / 2 - 4), q = bc > 0 ? r.ring / 6 : 0, e = way * (ang > 0 ? w - 4 * way : w); take(e - way * 4, at, 9, il_ + 3);
+                    if (h2p == "isl") for (int i = 0; i < h2; i++) take(e - way * 3.6, at + (i % 2 > 0 ? -1 : 1) * (il_ / 2 + 5 + i / 2 * 9 + (bi > 0 ? 26 * q : 0)), 2 * Swing(true), 2 * Swing(true) + 1);
+                    for (int i = 0; i < bi; i++) take(e - way * (r.ring * .6 + 1), at + (i % 2 > 0 ? -1 : 1) * (il_ / 2 + 8 * q + i / 2 * 14 * q), r.ring * 1.6, r.ring * 1.6);
+                }
+                for (int i = 0; i < nc; i++) { double long_ = cat == "steam" ? 76 : 30, lean = i > 1 ? long_ * Math.Sin(ang * Math.PI / 180) * .9 : 0, x = i < 2 ? (nc < 2 ? -.3 : i > 0 ? .34 : -.34) * Math.Min(w, body / 2) : -(body / 2 + (i - 2) * 9 + 2); take(x + lean / 2, (i < 2 ? half * .96 : half * .4) + mid - long_ / 2, lean + 2, long_); }
+                if (ang == 0 && barr > 0) foreach (int s in new[] { -1, 1 }) take(s * w * .8, half * .01 + mid, 1, half * .1 + 1);
+            }
+            for (int i = 0; i < le; i++)
+            {
+                int s = (int)usual[i][1] * (ang > 0 ? 1 : way); double z = usual[i][0] * half + mid; SideLift got = null;
+                if (lf > 0) foreach (int t in new[] { s, -s })
+                    {
+                        double b = l * .9, x = t * (edge(t) - b / 2), lo = Math.Max((ang > 0 ? t > 0 ? -.5 : -.45 : -.88) * half + mid, -.5 * hl - .03 * lwl) + l / 2 + 1, hi = Math.Min((ang > 0 ? t > 0 ? .45 : .42 : .82) * half + mid, -.5 * hl - .03 * lwl + r.hl) - l / 2 - 1; if (b > 2 * w - 1) break;
+                        for (int k = 0; k < 2 * half && got == null; k++) { double p = z + (k % 2 > 0 ? -1 : 1) * ((k + 1) / 2); if (p >= lo && p <= hi && taken.All(q => x + b / 2 + .8 < q[0] || x - b / 2 - .8 > q[1] || p + l / 2 + .8 < q[2] || p - l / 2 - .8 > q[3])) got = new SideLift { x = x, z = p, wide = b, s = t, within = true }; }
+                        if (got != null) break;
+                    }
+                if (got == null) got = new SideLift { x = s * (edge(s) + l * .4), z = z, wide = l * .8, s = s }; o.Add(got); if (lf > 0) take(got.x, got.z, got.wide, l);
+            }
+            return o;
+        }
+        /// <summary>Lifts in the middle, for none to four: shares of half the flight deck ahead of its middle.</summary>
+        public static readonly double[][] Middle = { new double[0], new[] { 0.0 }, new[] { .46, -.5 }, new[] { .5, .02, -.52 }, new[] { .6, .22, -.18, -.56 } };
         static bool Through(double w, double l, double W, double L) { return w <= W && l <= L || l <= W && w <= L; }
         /// <summary>Can this aircraft be stowed in the hangar, stand on deck, take off? Folded wings count where the type has them; KSP craft don't fold.</summary>
         public void Fits(ShipFigures r, PlaneFit g)
@@ -253,7 +290,7 @@ namespace KerbachEngineering.Design
             // minutes until two thirds of the aircraft are in the air, and to land them again. GUESS
             int able = r.group.Sum(g => g.fly != "" ? 0 : g.n), strike = (int)Math.Ceiling(able * 2 / 3.0); double ctrl = side == "none" ? 1.3 : 1.14 - .14 * Math.Min(1, Math.Max(0, il - 8) / 25), cats = nc * (cat == "hyd" ? 1 : cat == "steam" ? 1.5 : 0);
             double fly = able == 0 ? 0 : r.group.Sum(g => { if (g.fly != "") return 0; double ro = g.t.run > 0 && g.t.run <= run ? 2 + 1.1 * (g.wide - 1) : 0, ca = g.t.t <= catCap ? cats : 0; return (double)g.n / able * strike / Math.Max(.1, Math.Max(ro, ca) + .3 * Math.Min(ro, ca)); });
-            double bring = Math.Max(0, strike - deck * .45), lifts = Math.Max(.1, lc * .62 + le), up = bring / lifts * 1.5 + (bring > 0 ? (sides == "closed" ? 7 : 2) : 0);
+            double bring = Math.Max(0, strike - deck * .45), lifts = Math.Max(.1, lc * .62 + le * (lf > 0 ? .85 : 1)), up = bring / lifts * 1.5 + (bring > 0 ? (sides == "closed" ? 7 : 2) : 0);
             r.launch = able > 0 ? (5 + Math.Sqrt(fly * fly + up * up)) * ctrl / eff : air > 0 ? double.PositiveInfinity : 0;
             r.land = strike > 0 ? strike * .75 * ctrl * (wires > 0 ? 1 / (1 - Math.Pow(.72, wires)) : 2.6) * (ang > 0 ? .6 : barr > 0 ? 1 : 1.4) * (.75 + .25 / Math.Max(.5, lifts / 2)) * (clear < 20 ? 1.15 : 1) / eff : 0; r.warn = new[] { 4, 18, 28 }[radar] + (side == "none" ? 0 : 2 + Nearest(il * .1));
             r.hp = Nearest((r.hull + 1.5 * (r.armor + stems)) / 100) * 100; double shell = 118 * q * q * q;
