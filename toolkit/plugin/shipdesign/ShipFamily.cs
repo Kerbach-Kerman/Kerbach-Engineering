@@ -224,6 +224,8 @@ namespace KerbachEngineering.Design
             t.Add(Slide("hcat", "Anti-aircraft guns", 0, Flak.Length - 1, 1, B(N(d.hc) + " mm"), Pays("reach higher and hit harder", "weight, slower to load")));
             t.Add(Slide("h1", "Single mounts", 0, 20, 1, B(N(d.h1)) + " at the deck edge", Pays("defense against aircraft", "deck edge, crew, one part each"))); t.Add(Slide("h2", "Twin mounts", 0, 12, 1, B(N(d.h2)), Pays("twice the guns for one part", "weight high up")));
             if (d.side != "none") t.Add(Pick("h2p", "Twins stand", Pays("island: free deck edge, fire over the deck", "island: deck space, stability"), O("edge", "At the deck edge"), O("isl", "Beside the island")));
+            if (d.h1 > 0) t.Add(Pick("e1", "Single mounts are", Pays("closed: load faster, protect their crew", "closed: heavier, so fewer shells"), O(0, "Open"), O(1, "In a closed house"))); if (d.h2 > 0) t.Add(Pick("e2", "Twin mounts are", Pays("closed: load faster, protect their crew", "closed: heavier, so fewer shells"), O(0, "Open"), O(1, "In a closed house")));
+            if (d.h1 + d.h2 > 0) t.Add(Say(d.Fires ? "Each of these mounts is a part of its own that turns and fires. Her other guns are only shapes so far." : "Mounts of less than 100 mm are only shapes: they don't fire."));
             t.Add(Slide("mb", "37 to 40 mm", 0, 100, 2, B(N(d.mb)) + " barrels", Pays("defense at middle range", "weight, crew"))); t.Add(Slide("lb", "20 to 25 mm", 0, 140, 2, B(N(d.lb)) + " barrels", Pays("last defense, cheap", "crew")));
             t.Add(Say("All guns against aircraft fire " + Many(r.flak / 1000) + " t of shells a minute. The light ones are " + r.bat + " parts, set by the window."));
 
