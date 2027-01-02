@@ -227,7 +227,7 @@ namespace KerbachEngineering
             {
                 body.Flood(up, height, due, hurry); due = 0; lost = body.blaze.lost; Keep();
             }
-            inside = body.Weigh(out moment); float g = (float)FlightGlobals.getGeeForceAtPosition(frame.position).magnitude;
+            inside = body.Weigh(out moment); float g = KerbachWater.Gravity(frame.position, vessel.mainBody);
             if (inside > 0) part.AddTorque(frame.TransformDirection(Vector3.Cross(moment / inside - frame.InverseTransformPoint(part.rb.worldCenterOfMass), up * (-inside * g))));
             float ask = throttle > -5 ? throttle : vessel.ctrlState.mainThrottle * (astern ? -1 : 1), turn = steer > -5 ? steer : vessel.ctrlState.yaw; angle = Mathf.MoveTowards(angle, Mathf.Clamp(turn, -1, 1) * 35, 5 * step);
             Vector3 move = frame.InverseTransformDirection(part.rb.velocity + Krakensbane.GetFrameVelocityV3f()), spin = frame.InverseTransformDirection(part.rb.angularVelocity); ahead = move.y;
