@@ -23,7 +23,7 @@ Not reached: stopped at 100 m, every bottle open, afloat again. So there are no 
 
 ## Why she stays too high
 
-Very likely, not proven in KSP: she is about 0.5 % too light. KSP gives every craft the centrifugal force of Kerbin's rotation (0.051 m/s2 at the equator). `shippart/ShipPart.cs` (lines 230 and 235) takes `getGeeForceAtPosition`, which is the pull of the planet alone, for the water's lift and for the water aboard. For a dived Type VIIC that leaves some 4 to 5 t of lift, which the slow trim pump and `heldFor` need many minutes to balance.
+Very likely, not proven in KSP: she is about 0.5 % too light. KSP gives every craft the centrifugal force of Kerbin's rotation (0.051 m/s2 at the equator). `shippart/ShipPart.cs` (lines 230 and 235) takes `getGeeForceAtPosition`, which is the pull of the planet alone (read in KSP's own code: `VesselPrecalculate.CalculateGravity` adds `getCentrifugalAcc`, `getGeeForceAtPosition` does not), for the water's lift and for the water aboard. For a dived Type VIIC that leaves some 4 to 5 t of lift, which the slow trim pump and `heldFor` need many minutes to balance.
 
 The simulation in `subpart/tests/DiveTests.cs`, with the same orders and times, Type VIIC, water of 1.000 t/m3:
 
@@ -36,5 +36,5 @@ The simulation in `subpart/tests/DiveTests.cs`, with the same orders and times, 
 ## Pictures
 
 - `submarine_periscope.jpg`: she is under, level, and looks right.
-- `sheet.jpg`: KSP's welcome message covers the boats in every hangar picture (1 to 14), so their looks can't be judged. That is the test's fault.
+- `sheet.jpg`: KSP's welcome message covers the boats in every hangar picture (1 to 14), so their looks can't be judged. That is the test's fault. `Views` in `toolkit/plugin/qa/ShipTests.cs` on branch `claude/project-thread-46nt9h` draws each design from a camera of its own, without the message.
 - No part was lost ("Exploded!!" does not occur in the log). Errors in the log come from other mods; ours are only warnings about module order in a saved craft.
