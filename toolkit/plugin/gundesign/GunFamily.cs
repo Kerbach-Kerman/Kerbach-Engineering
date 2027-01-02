@@ -208,7 +208,7 @@ namespace KerbachEngineering.Design
             one.rows.Add(Slide("cal", "Caliber", GunDesign.SmallestNaval, GunDesign.LargestNaval, 1, "<b>" + N(d.cal) + " mm</b>"));
             one.rows.Add(Pick("cal", "Presets", GunDesign.NavalCalibers.Select(c => new Option(N(c), N(c) + " mm", null, large(c))).ToArray()));
             one.rows.Add(Say("Shells", Kg(d.Round("HE").kg) + " each, a whole round " + Kg(d.RoundWeight) + ", from the ship or an ammo box"));
-            one = tab("bar", "Barrel"); one.rows.Add(Slide("bar", "Length", 30, 60, 1, "<b>" + N(d.bar) + " calibers</b>, " + N(d.Barrel, "0.00") + " m, " + N(d.Speed, "0") + " m/s")); one.rows.Add(Say("Spread", "8 of 10 shots land within <b>" + N(f.spread / .3f * 5, "0") + " m</b> at 5 km"));
+            one = tab("bar", "Barrel"); one.rows.Add(Slide("bar", "Length", 30, 65, 1, "<b>" + N(d.bar) + " calibers</b>, " + N(d.Barrel, "0.00") + " m, " + N(d.Speed, "0") + " m/s")); one.rows.Add(Say("Spread", "8 of 10 shots land within <b>" + N(f.spread / .3f * 5, "0") + " m</b> at 5 km"));
             one = tab("belt", "Shells"); string[] order = d.Order;
             one.rows.Add(new Row { key = "cut", title = "Order", tight = true, options = order.Select((r, i) => new Option(i, GunDesign.RoundWords[Array.IndexOf(GunDesign.Rounds, r)])).ToList() });
             one.rows.Add(new Row { key = "add", title = "Add a shell", tall = true, options = new[] { "HE", "AP" }.Select(r => { GunRound g = d.Round(r); return new Option(r, GunDesign.RoundWords[Array.IndexOf(GunDesign.Rounds, r)], N(g.damage, "0") + " / " + N(g.steel, "0"), Lock(r), order.Length > 9 ? "ten shells are enough" : null); }).ToList() }); one.rows.Add(Say("", "Damage a hit / mm of steel. Click a shell in the order to take it out"));
