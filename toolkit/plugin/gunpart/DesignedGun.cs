@@ -53,6 +53,7 @@ namespace KerbachEngineering
         public override void OnStart(StartState state)
         {
             Rebuild(); Drum(); Before(Weapon); Aim();
+            if (place >= 0) Hide(Events["DesignGun"]);           // the ship's window designs it
             if (HighLogic.LoadedSceneIsEditor && kind == 2) { GameEvents.onEditorShipModified.Add(Rehang); hears = true; }
             if (HighLogic.LoadedSceneIsFlight) { StartCoroutine(DragCube()); StartCoroutine(Toughen()); }
         }
@@ -71,7 +72,7 @@ namespace KerbachEngineering
         /// <summary>Rounds a minute of all barrels, as designed.</summary>
         public float Rate { get { return Figures.rate; } }
 
-        void OnDestroy() { if (blast != null) blast.Gone(); if (hears) GameEvents.onEditorShipModified.Remove(Rehang); if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); foreach (Mesh one in filled.Values) if (one != null) Destroy(one); }
+        void OnDestroy() { if (blast != null) blast.Gone(); if (hears) GameEvents.onEditorShipModified.Remove(Rehang); if (mesh != null) Destroy(mesh); foreach (Mesh one in hulls) Destroy(one); foreach (Mesh one in filled.Values) if (one != null) Destroy(one); foreach (Material one in coats.Values) if (one != null) Destroy(one); }
 
         // ---- a shot: flash, smoke, and from 34 mm on the barrels run back in their cradles
 
@@ -81,6 +82,7 @@ namespace KerbachEngineering
         {
             if (blast == null) return;
             if (blast.Fired()) ran = Time.time;
+            if (made.Ship) { RunBack(); return; }
             float far = made.Recoil; if (far <= 0 || !away && ran < 0) return;
             // back in three hundredths of a second, home again in at most .7, sooner if the next shot is due
             float t = Time.time - ran, home = Mathf.Min(.25f + 4 * made.cal / 1000, 45 * made.Guns / Mathf.Max(1, Figures.rate)), at = t < .03f ? t / .03f : 1 - Mathf.SmoothStep(0, 1, (t - .03f) / home); bool done = t > home + .03f;
@@ -119,7 +121,8 @@ namespace KerbachEngineering
             GunDesign d = Wanted; design = d.ToString();
             figures = d.Figures(); options = string.Join(" ", GunFamily.One.Used(design).ToArray()); caliber = d.cal; guns = d.Guns; shown = GunFamily.One.Name(design);
             made = d;
-            if (d.Turns) { ShowTurret(d); if (turret == null) return; Barrels(turret.muzzles, turret.ejects); }
+            if (d.Ship) { ShowMount(d); if (mount == null) return; Barrels(mount.muzzles, mount.ejects); }
+            else if (d.Turns) { ShowTurret(d); if (turret == null) return; Barrels(turret.muzzles, turret.ejects); }
             else
             {
                 model = GunBuilder.Build(d); Show(); Barrels(model.muzzles, model.ejects); Hulls();
@@ -198,7 +201,7 @@ namespace KerbachEngineering
 
         void Before(ModuleWeapon weapon)
         {
-            GunDesign d = made; string[] order = d.Order.Select(k => Shells.Name(d, k)).ToArray();
+            Reach(weapon); GunDesign d = made; string[] order = d.Order.Select(k => Shells.Name(d, k)).ToArray();
             weapon.bulletType = string.Join("; ", order.Distinct().ToArray());
             weapon.useCustomBelt = order.Length > 1; weapon.ammoBelt = order.Length > 1 ? string.Join(";", order) : "def"; weapon.AmmoTypeNum = 1;
             weapon.ammoName = d.Ammo; weapon.tracerInterval = d.trace == 0 ? 1000000 : d.trace - 1;
@@ -268,9 +271,9 @@ namespace KerbachEngineering
 
         // a full drum's rounds are weighed as a resource, so they don't count twice
         float Tonnes { get { GunDesign d = made ?? Wanted; return (Figures.kg - (d.feed == "drum" ? d.drum * d.RoundWeight * d.Guns : 0)) / 1000; } }
-        public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return Tonnes - defaultMass; }
-        public ModifierChangeWhen GetModuleMassChangeWhen() { return HighLogic.LoadedSceneIsEditor ? ModifierChangeWhen.CONSTANTLY : ModifierChangeWhen.FIXED; }
-        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return Figures.cost - defaultCost; }
+        public float GetModuleMass(float defaultMass, ModifierStagingSituation situation) { return Tonnes - defaultMass - Plates(false); }
+        public ModifierChangeWhen GetModuleMassChangeWhen() { return HighLogic.LoadedSceneIsEditor || OnShip ? ModifierChangeWhen.CONSTANTLY : ModifierChangeWhen.FIXED; }
+        public float GetModuleCost(float defaultCost, ModifierStagingSituation situation) { return Figures.cost - defaultCost - Plates(true); }
         public ModifierChangeWhen GetModuleCostChangeWhen() { return GetModuleMassChangeWhen(); }
     }
 }

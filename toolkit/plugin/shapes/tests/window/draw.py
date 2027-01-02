@@ -34,10 +34,13 @@ for fn in sys.argv[2:]:
         if k=='window': W=[x,y]; put('window',x,y,w,h,t); continue
         if k=='tri': q=list(map(float,t.split())); d.polygon([(x,y),(w,h),tuple(q)],fill=c); continue
         x+=W[0];y+=W[1]
+        if k=='clip': kept,frame=im.copy(),(round(x),round(y),round(x+w),round(y+h)); continue
+        if k=='unclip': kept.paste(im.crop(frame),frame[:2]); im.paste(kept,(0,0)); continue     # only what lies inside a scrolled frame is seen
         if k=='rect':
             q=math.radians(a)
             if w==h and w>9*f: d.rectangle([x,y,x+w,y+h],fill=c)
             elif abs(w-8*f)<.6 and abs(h-8*f)<.6: d.rectangle([x,y,x+w,y+h],fill=c)
+            elif not a and h>=3*f: d.rectangle([x,y,x+max(0,w-1),y+h-1],fill=c)
             elif w>9*f or a or h<3*f: d.line([x,y+h/2,x+w*math.cos(q),y+h/2+w*math.sin(q)],fill=c,width=max(1,round(h)))
             else: d.line([x,y,x+w,y+h/2],fill=c)
         elif k=='pixels': q=t.split(','); p=Image.frombytes('RGBA',(int(q[0]),int(q[1])),bytes.fromhex(q[2])).transpose(Image.FLIP_TOP_BOTTOM).resize((round(w),round(h)),Image.BILINEAR); im.paste(p,(round(x),round(y)),p)

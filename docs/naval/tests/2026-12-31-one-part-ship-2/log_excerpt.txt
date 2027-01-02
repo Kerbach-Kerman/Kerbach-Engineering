@@ -1,0 +1,10 @@
+[LOG 19:03:46.499] [KerbachShipTest] 3 methods of BDArmory wrapped
+[LOG 19:10:25.857] kerbachTorpedo.mark13 Exploded!! - blast awesomeness: 1
+[LOG 19:10:25.872] [KerbachShipTest] Explosion, starboard 0 m astern of the middle, 4 m over the keel: hole of 11.6 x 8.5 m, 4 compartments (354 kg TNT, 1.2 m away)
+[LOG 19:10:29.844] kerbachTorpedo.mark13 Exploded!! - blast awesomeness: 1
+[LOG 19:10:29.862] [KerbachShipTest] Explosion, port 40 m ahead of the middle, 5 m over the keel: hole of 10.7 x 7.9 m, 2 compartments (354 kg TNT, 2.1 m away)
+[LOG 19:11:13.923] [KerbachShipTest] Torpedo, port 60 m astern of the middle, 4 m over the keel: hole of 12.2 x 8.9 m, 4 compartments (320 kg TNT, 0.0 m away)
+[LOG 19:11:13.923] [KerbachShipTest] Torpedo, port 25 m astern of the middle, 4 m over the keel: hole of 12.2 x 8.9 m, 2 compartments (320 kg TNT, 0.0 m away)
+[LOG 19:11:13.923] [KerbachShipTest] Torpedo, port 10 m ahead of the middle, 4 m over the keel: hole of 12.2 x 8.9 m, 4 compartments (320 kg TNT, 0.0 m away)
+[LOG 19:11:13.923] [KerbachShipTest] Torpedo, port 45 m ahead of the middle, 4 m over the keel: hole of 12.2 x 8.9 m, 4 compartments (320 kg TNT, 0.0 m away)
+[LOG 19:11:13.923] [KerbachShipTest] Torpedo, port 75 m ahead of the middle, 4 m over the keel: hole of 12.2 x 8.9 m, 3 compartments (320 kg TNT, 0.0 m away)

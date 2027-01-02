@@ -1,0 +1,34 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2026-12-31T22:58:32",
+ "written": "2026-12-31T23:04:50",
+ "loadSeconds": 21,
+ "passed": 0,
+ "failed": 1,
+ "results": [
+  {"name": "aircraft below deck and back", "ok": false, "seconds": 359.7, "problems": ["parked, ship to full speed: slid 30.2 m over the deck"], "notes": ["42003 t in 1 part(s), 167 x 35 x 226 m as KSP sees her", "held 160 m up", "sea bed -891 m", "the sea weighs 1.000 t/m3 here, so she should lie 9.73 m deep", "held 2 m up", "parked, ship at rest for 15 s: slid 0.00 m, rose or sank 0.00 m, 33 of 33 parts left, ship at 0.0 m/s, aircraft counts as LANDED", "aircraft Spitfire IX (Claude sample): 2.72 t, 33 parts, crew Jebediah Kerman, 45 figures compared", "parked, ship to full speed for 300 s: slid 30.23 m, rose or sank 0.02 m, 33 of 33 parts left, ship at 16.1 m/s, aircraft counts as LANDED"], "pictures": []}
+ ],
+ "log": [
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 3.\u000aNode 'HitpointTracker' found in loaded data, but 'MissileFire' is defined in prefab.\u000aLooking for HitpointTracker in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 4.\u000aNode 'ModuleSelfSealingTank' found in loaded data, but 'RadarWarningReceiver' is defined in prefab.\u000aLooking for ModuleSelfSealingTank in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 5.\u000aNode 'ModuleHMD' found in loaded data, but 'ModuleWingCommander' is defined in prefab.\u000aLooking for ModuleHMD in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 6.\u000aNode 'KSPTextureSwitch' found in loaded data, but 'BDModulePilotAI' is defined in prefab.\u000aLooking for KSPTextureSwitch in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 7.\u000aNode 'SSTURecolorGUI' found in loaded data, but 'HitpointTracker' is defined in prefab.\u000aLooking for SSTURecolorGUI in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 8.\u000aNode 'TweakScale' found in loaded data, but 'ModuleSelfSealingTank' is defined in prefab.\u000aLooking for TweakScale in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 9.\u000aNode 'KerbalSuitSelector' found in loaded data, but 'ModuleHMD' is defined in prefab.\u000aLooking for KerbalSuitSelector in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachCockpit.spitfire, index 10.\u000aNode 'ModuleTripLogger' found in loaded data, but 'KSPTextureSwitch' is defined in prefab.\u000aLooking for ModuleTripLogger in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbach.merlin, index 7.\u000aNode 'HitpointTracker' found in loaded data, but 'KerbachEngineMount' is defined in prefab.\u000aLooking for HitpointTracker in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbach.merlin, index 8.\u000aNode 'ModuleSelfSealingTank' found in loaded data, but 'HitpointTracker' is defined in prefab.\u000aLooking for ModuleSelfSealingTank in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbach.merlin, index 9.\u000aNode 'KSPTextureSwitch' found in loaded data, but 'ModuleSelfSealingTank' is defined in prefab.\u000aLooking for KSPTextureSwitch in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbach.merlin, index 10.\u000aNode 'SSTURecolorGUI' found in loaded data, but 'KSPTextureSwitch' is defined in prefab.\u000aLooking for SSTURecolorGUI in other indices..."},
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbach.merlin, index 11.\u000aNode 'TweakScale' found in loaded data, but 'SSTURecolorGUI' is defined in prefab.\u000aLooking for TweakScale in other indices..."},
+  {"times": 6, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbach.browning303, index 5.\u000aNode 'TweakScale' found in loaded data, but 'KerbachMuzzle' is defined in prefab.\u000aLooking for TweakScale in other indices..."},
+  {"times": 1, "text": "[Warning, ours] Couldn't create a Convex Mesh from source mesh \"KerbachHull\" within the maximum polygons limit (256). The partial hull will be used. Consider simplifying your mesh."},
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"}
+ ]
+}

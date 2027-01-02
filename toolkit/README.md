@@ -10,6 +10,7 @@ This file holds what every part needs. Then read ONLY the page for the kind of p
 | Kerbals and uniforms seen in a cockpit | [guide/kerbals.md](guide/kerbals.md) |
 | Gun, turret, gun mount, ammo box | [guide/guns.md](guide/guns.md) |
 | Tank designer | [guide/tanks.md](guide/tanks.md) |
+| Ship designer: carriers, destroyers, submarines | [guide/ships.md](guide/ships.md) |
 | Bomb, rocket, torpedo, guided weapon, radar, explosion | [guide/stores.md](guide/stores.md) |
 | Procedural part | [guide/procedural.md](guide/procedural.md), then [plugin/shapes/README.md](plugin/shapes/README.md) |
 | Marks of hits on parts | [guide/marks.md](guide/marks.md) |

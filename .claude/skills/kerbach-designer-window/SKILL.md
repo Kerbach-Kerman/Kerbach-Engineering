@@ -14,6 +14,7 @@ One base part, one window: a clickable drawing, a tab for each component, live f
 | --- | --- | --- |
 | Several parts that belong together (hull, turrets) | `plugin/tankdesign`, `plugin/tankpart` | `guide/tanks.md` |
 | One part with moving pieces | `plugin/engines` | "THE ENGINE DESIGNER" in `guide/propellers.md` |
+| One part of several kinds (carrier, destroyer, submarine) | `plugin/shipdesign`, `plugin/shippart` | `guide/ships.md` |
 | A weapon | `plugin/gundesign`, `plugin/gunpart` | `guide/guns.md` |
 
 Paths are under `toolkit/`. For tags, costs, checks and pushing use the skill `kerbach-build-part`.

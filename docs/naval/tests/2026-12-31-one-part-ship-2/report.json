@@ -1,0 +1,20 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2026-12-31T19:03:28",
+ "written": "2026-12-31T19:13:29",
+ "loadSeconds": 25,
+ "passed": 2,
+ "failed": 0,
+ "results": [
+  {"name": "one-part ship floats and drives", "ok": true, "seconds": 365.2, "problems": [], "notes": ["36960 t in 1 part(s), 163 x 35 x 223 m as KSP sees her", "held 158 m up", "sea bed -891 m", "held 1 m up", "afloat: list 0.0, trim 0.0, draft 8.54 m, 0 t of water inside, bobs 0.0 cm, turns at most 0.000 degrees/s, listed at most 0.0, situation PRELAUNCH, drifts 0.00 m/s", "afloat: she weighs 36960 t without the water inside", "afloat: 100 pictures a second, the game runs at 100 % of real speed", "the ship's own code without the outer water: 0.006 ms a physics step", "full power: 0 s: 0.0 m/s | 30 s: 6.6 m/s | 60 s: 11.5 m/s | 90 s: 13.8 m/s | 120 s: 15.0 m/s | 150 s: 15.4 m/s | 180 s: 15.6 m/s | 210 s: 15.6 m/s; -0.1 degrees off her course; outside KSP about 15.5 m/s after 5 minutes", "rudder to starboard for 40 s: 33 degrees to starboard, listed at most 1.4", "after the turn: she weighs 36960 t without the water inside"], "pictures": ["ship_afloat.jpg", "ship_under_way.jpg"]},
+  {"name": "one-part ship is hit and sinks", "ok": true, "seconds": 213.7, "problems": [], "notes": ["36962 t in 3 part(s), 163 x 35 x 223 m as KSP sees her", "held 158 m up", "sea bed -891 m", "held 1 m up", "500000 hit points", "kerbachTorpedo_mark13 starboard 0 4: Explosion, 354 kg TNT, 1.2 m away, starboard 0 m ahead, 4.4 m over the keel, hole 11.6 x 8.5 m, 4 compartments", "kerbachTorpedo_mark13 port 40 4: Explosion, 354 kg TNT, 2.1 m away, port 40 m ahead, 4.7 m over the keel, hole 10.7 x 7.9 m, 2 compartments", "40 s later: list 3.3, trim 0.4, draft 10.10 m, 8008 t of water inside", "sinking: 0 s: list 3.3, trim 0.4, draft 10.10 m, 8008 t of water inside | 20 s: list -8.1, trim 0.9, draft 12.63 m, 21390 t of water inside | 40 s: list -9.3, trim 1.0, draft 12.94 m, 23337 t of water inside | 60 s: list -10.7, trim 1.0, draft 13.18 m, 24878 t of water inside | 80 s: list -11.4, trim 1.1, draft 13.44 m, 26283 t of water inside | 100 s: list -12.1, trim 1.2, draft 13.71 m, 27714 t of water inside | 120 s: list -38.8, trim 7.6, draft 19.52 m, 39533 t of water inside", "under after 136 s (outside KSP about 150 s after five torpedoes to port)"], "pictures": ["ship_hit.jpg", "ship_sinking_1.jpg", "ship_sinking_2.jpg", "ship_capsizing_1.jpg", "ship_capsizing_2.jpg", "ship_capsizing_3.jpg"]}
+ ],
+ "log": [
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"}
+ ]
+}

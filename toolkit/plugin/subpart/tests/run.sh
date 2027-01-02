@@ -1,0 +1,8 @@
+#!/bin/sh
+# run.sh: dives the real submarines without KSP (needs Mono; each boat on a core of its own). BOATS="Type VIIC;Type XXI" chooses. TRACE="Type VIIC" shows one dive step by step.
+set -e; H=$(cd "$(dirname "$0")" && pwd); P=$H/../..; T=$(mktemp -d); trap 'rm -r "$T"' EXIT
+sed 's/public static class Mathf {/& public static float DeltaAngle(float a,float b){float d=(b-a)%360;if(d>180)d-=360;if(d<-180)d+=360;return d;} public static float Log10(float a){return (float)Math.Log10(a);} public static float MoveTowards(float a,float b,float d){return Math.Abs(b-a)<=d?b:a+Math.Sign(b-a)*d;}/' "$P/../drawing_overlays/unity_stub.cs" > "$T/stub.cs"
+mcs -codepage:utf8 -optimize+ -nowarn:0660,0661,0659,0414,0169 -out:"$T/d.exe" "$T/stub.cs" "$H/DiveTests.cs" "$P"/subpart/Diving.cs "$P"/subpart/SubBody.cs "$P"/subdesign/SubDesign.cs "$P"/subdesign/SubForm.cs "$P"/subdesign/Torpedoes.cs ${BUILDER:-"$P"/subdesign/SubBuilder.cs} "$P"/subdesign/SubPlan.cs "$P/shippart/ShipAfloat.cs" "$P/shippart/Flooding.cs" "$P/shippart/Drive.cs" "$P/shippart/Fire.cs" "$P"/shipdesign/Ship[DBK]*.cs "$P/shipdesign/HullForm.cs" "$P/shipdesign/ShipPlan.cs" "$P/designer/MeshKit.cs" "$P"/water/WaterFigures.cs "$P"/water/ShipFigures.cs "$P"/water/WaterHull.cs
+[ -z "$TRACE" ] || { mono "$T/d.exe" trace "$TRACE"; exit; }
+echo "${BOATS:-Type UB III;E class;Surcouf;T class;Type VIIC;Type IXC;S class;B1 type;Balao class;I-400 type;Type XXI;Type XXIII;Tang class}" | tr ';' '\n' > "$T/list"; n=0
+while read -r s; do n=$((n+1)); { timeout 300 mono "$T/d.exe" "$s" > "$T/$n.log" 2>&1 < /dev/null || touch "$T/bad"; } & [ $((n%$(nproc))) != 0 ] || wait; done < "$T/list"; wait; i=1; while [ $i -le $n ]; do cat "$T/$i.log"; i=$((i+1)); done; [ ! -e "$T/bad" ]

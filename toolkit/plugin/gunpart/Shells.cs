@@ -13,7 +13,7 @@ namespace KerbachEngineering
         public static string Name(GunDesign d, string kind)
         {
             GunRound r = d.Round(kind);
-            string name = "Kerbach_" + Mathf.RoundToInt(d.cal * 10) + "_" + kind + "_" + Mathf.RoundToInt(r.speed) + "_" + Mathf.RoundToInt(r.filling * 1e5f);
+            string name = (d.Ship ? "KerbachShip_" : "Kerbach_") + Mathf.RoundToInt(d.cal * 10) + "_" + kind + "_" + Mathf.RoundToInt(r.speed) + "_" + Mathf.RoundToInt(r.filling * 1e5f);
             if (BulletInfo.bullets == null) BulletInfo.Load();
             if (BulletInfo.bulletNames.Contains(name)) return name;
             string color = r.filling > 0 ? "255, 60, 10, 160" : r.burns ? "255, 190, 40, 160" : "255, 235, 170, 140";

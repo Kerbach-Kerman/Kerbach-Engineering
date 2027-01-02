@@ -1,0 +1,20 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2026-12-31T21:55:30",
+ "written": "2026-12-31T22:58:17",
+ "loadSeconds": 22,
+ "passed": 2,
+ "failed": 0,
+ "results": [
+  {"name": "Essex hull: as designed, ballast, 4 twin 203 mm, 2 triple 356 mm", "ok": true, "seconds": 2862.5, "problems": [], "notes": ["42003 t in 1 part(s), 167 x 35 x 226 m as KSP sees her", "held 160 m up", "sea bed -891 m", "the sea weighs 1.000 t/m3 here, so she should lie 9.73 m deep", "held 2 m up", "KSP's turning inertia, as a radius over the beam: 0.00; the simulation outside KSP takes 0.44", "Essex: she weighs 42003 t without the water inside", "Essex: 1578 t x m lean her 2.00 degrees, metacentric height 1.08 m (her shape 1.08, the designer 1.10); rolls in 23 s; draft 9.70 m", "ballast: she weighs 47282 t without the water inside", "ballast: 3091 t x m lean her 2.00 degrees, metacentric height 1.88 m (her shape 1.87, the designer 1.92); rolls in 16 s; draft 10.66 m", "4 twin 203 mm beside the island: she weighs 43462 t without the water inside", "4 twin 203 mm beside the island: 693 t x m lean her 1.99 degrees, metacentric height 0.46 m (her shape 0.46, the designer 0.46); rolls in 40 s; draft 9.96 m", "Essex: rudder hard to starboard at 16.3 m/s: leans at most 6.9 degrees to port, 5.3 at the end at 8.4 m/s; outside KSP 7.1, the designer 11.2; turned about after 759 m sideways", "ballast: rudder hard to starboard at 15.8 m/s: leans at most 2.9 degrees to port, 1.8 at the end at 8.1 m/s; outside KSP 2.9, the designer 4.6; turned about after 779 m sideways", "4 twin 203 mm beside the island: rudder hard to starboard at 16.2 m/s: leans at most 12.9 degrees to port, 12.3 at the end at 8.7 m/s; outside KSP 13.2, the designer 26.7; turned about after 785 m sideways", "2 triple 356 mm beside the island: leaned past 45 degrees after 81 s"], "pictures": ["ship_turning.jpg", "ship_rolled_over.jpg"]},
+  {"name": "the same hull 4 m wider", "ok": true, "seconds": 885.6, "problems": [], "notes": ["47257 t in 1 part(s), 167 x 35 x 226 m as KSP sees her", "held 160 m up", "sea bed -891 m", "the sea weighs 1.000 t/m3 here, so she should lie 9.59 m deep", "held 2 m up", "KSP's turning inertia, as a radius over the beam: 0.00; the simulation outside KSP takes 0.44", "4 m wider: she weighs 47257 t without the water inside", "4 m wider: 5051 t x m lean her 2.00 degrees, metacentric height 3.07 m (her shape 3.06, the designer 3.23); rolls in 13 s; draft 9.56 m", "4 m wider: rudder hard to starboard at 15.1 m/s: leans at most 2.8 degrees to port, 1.7 at the end at 7.6 m/s; outside KSP 2.8, the designer 4.0; turned about after 715 m sideways"], "pictures": ["ship_turning.jpg"]}
+ ],
+ "log": [
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"}
+ ]
+}

@@ -35,7 +35,7 @@ namespace KerbachEngineering.Water
     {
         class Strip
         {
-            public float y, wide;               // its middle, and how long it is
+            public float y, wide, tall;         // its middle, how long it is, and from its lowest to its highest point
             public bool afterStep;              // the bottom jumps between the strip in front of it and this one
             public Vector2[] a, b;              // the outline's pieces, x and z. The hull is on their left seen with x right and z up
             public Vector2 middle;
@@ -48,6 +48,10 @@ namespace KerbachEngineering.Water
 
         readonly List<Strip> strips = new List<Strip>();        // from the front to the rear
         public float length, volume;
+        /// <summary>A displacement ship: never planes, keeps its stern wet, and its waves and shape drag follow ShipFigures.cs. Floats and boats leave this off.</summary>
+        public bool ship;
+        /// <summary>A ship that also goes under, a submarine: deep down she makes no waves by heaving and rolling, and her side is no higher than she is. Off: nothing changes.</summary>
+        public bool dives;
         public Vector3 centre;                                  // of the whole volume
         public int Count { get { return strips.Count; } }
 
@@ -76,6 +80,7 @@ namespace KerbachEngineering.Water
             foreach (Strip s in hull.strips)
             {
                 Measure(s, new Vector2(0, -1), 1000);
+                float high = s.low; Measure(s, new Vector2(0, 1), 1000); s.tall = Mathf.Max(0, high + s.low - 2000); Measure(s, new Vector2(0, -1), 1000);
                 hull.volume += s.area * s.wide; hull.centre += new Vector3(s.centre.x, s.y, s.centre.y) * (s.area * s.wide);
             }
             if (hull.volume > 0) hull.centre /= hull.volume;
@@ -185,7 +190,7 @@ namespace KerbachEngineering.Water
                 if (s.afterStep)
                 {
                     Strip last = strips[i - 1];
-                    hollow = last.low > 0 && ahead > 0 ? last.low * Dry(ahead, g, last.low) : 0; hollowAt = last.y - last.wide / 2;
+                    hollow = last.low > 0 && ahead > 0 && !ship ? last.low * Dry(ahead, g, last.low) : 0; hollowAt = last.y - last.wide / 2;
                     result.stepDry = hollow > .5f * last.low && hollow > 0;
                 }
                 s.drop = 0;
@@ -196,8 +201,9 @@ namespace KerbachEngineering.Water
             }
             if (result.depth <= 0) return;
 
-            float speed = w.velocity.magnitude, rubbing = 0;
-            if (speed > .01f) { float re = Mathf.Max(1e4f, speed * result.wetLength / WaterFigures.Viscosity), log = Mathf.Log10(re) - 2; rubbing = .075f / (log * log) + WaterFigures.Rough; }
+            float speed = w.velocity.magnitude, rubbing = 0; ShipShape shape = new ShipShape();
+            if (ship) { shape = Shape(up, w, tilt, result); }
+            if (speed > .01f) { float re = Mathf.Max(1e4f, speed * result.wetLength / WaterFigures.Viscosity), log = Mathf.Log10(re) - 2; rubbing = .075f / (log * log) * (ship ? (float)(ShipFigures.Form(shape) + ShipFigures.Fittings) : 1) + WaterFigures.Rough; }
             var blow = new WaterForce();                         // planing and slamming, held back below if it is too much for one step
             Vector3 pull = Vector3.zero; float deepSide = 0, sideArea = 0; Vector3 sideCentre = Vector3.zero;
             for (int i = 0; i < strips.Count; i++)
@@ -215,6 +221,7 @@ namespace KerbachEngineering.Water
                 Vector3 down = -new Vector3(up.x, 0, up.y);
                 down = (down - along * Vector3.Dot(down, along)).normalized;
                 Vector3 moving = w.velocity + Vector3.Cross(w.spin, keel);
+                if (ship) moving -= Vector3.up * moving.y;       // the bow's slope pushes water aside, the stern's takes it back: what is lost is in ShipFigures
                 float into = Vector3.Dot(moving, down);         // how fast the bottom goes into the water, square to it
 
                 // how the pressure falls off towards the edge the water leaves
@@ -222,7 +229,7 @@ namespace KerbachEngineering.Water
                 Strip edge = s; int k = i;
                 while (k + 1 < strips.Count && !strips[k + 1].afterStep) k++;
                 edge = strips[k];
-                if (ahead > 0 && edge.low > 0)
+                if (ahead > 0 && edge.low > 0 && !ship)
                 {
                     float beam = Mathf.Max(.05f, 2 * wide), dry = Dry(ahead, g, edge.low);
                     float far = WaterFigures.TransomReach * beam * ahead / Mathf.Sqrt(g * beam);
@@ -249,11 +256,12 @@ namespace KerbachEngineering.Water
                 Vector3 mid = new Vector3(s.centre.x, s.y, s.centre.y);
                 float lift = rho * g * s.area * s.wide * hold;
                 result.Add(w.up * lift, mid); result.floating += lift;
-                if (last && ahead > 0) { float dry = rho * g * s.moment * tilt * Dry(ahead, g, s.low); pull -= Flat(w) * dry; result.Add(-Flat(w) * dry, mid); result.form += dry; }
+                if (last && ahead > 0 && !ship) { float dry = rho * g * s.moment * tilt * Dry(ahead, g, s.low); pull -= Flat(w) * dry; result.Add(-Flat(w) * dry, mid); result.form += dry; }
 
                 // the waves of bobbing and rolling carry its energy away
                 float still = 2 * WaterFigures.Heave * rho * Mathf.Sqrt(g * 2 * wide * Mathf.PI / 2) * wide * s.wide, sink = Vector3.Dot(moving, -w.up);
                 still += WaterFigures.Calm * rho * wide * wide * Mathf.Abs(ahead) * s.wide;
+                float side_ = s.low; if (dives) { side_ = Mathf.Min(s.low, s.tall); still *= 1 - Mathf.Clamp01((s.low - s.tall) / Mathf.Max(.5f, 2 * wide)); }
                 result.Add(w.up * (still * sink), mid);
                 result.torque -= Vector3.up * (still * wide * wide / 3 * w.spin.y);
 
@@ -266,15 +274,21 @@ namespace KerbachEngineering.Water
                 // sideways
                 var across = new Vector3(up.y, 0, -up.x);
                 float drift = Vector3.Dot(past, across);
-                result.Add(across * (-.5f * rho * WaterFigures.SideDrag * s.low * s.wide * drift * Mathf.Abs(drift)), mid);
-                deepSide = Mathf.Max(deepSide, s.low); sideArea += s.low * s.wide; sideCentre += mid * (s.low * s.wide);
+                result.Add(across * (-.5f * rho * (ship ? (float)ShipFigures.SideDrag : WaterFigures.SideDrag) * side_ * s.wide * drift * Mathf.Abs(drift)), mid);
+                deepSide = Mathf.Max(deepSide, side_); sideArea += side_ * s.wide; sideCentre += mid * (side_ * s.wide);
             }
 
             if (sideArea > 0)
             {
                 sideCentre /= sideArea;
                 var across = new Vector3(up.y, 0, -up.x);
-                float drift = Vector3.Dot(w.velocity + Vector3.Cross(w.spin, sideCentre), across);
+                if (ship)
+                {
+                    double side, yaw; Vector3 starboard = -across, turning = new Vector3(up.x, 0, up.y);
+                    ShipFigures.Steering(shape, ahead, Vector3.Dot(w.velocity + Vector3.Cross(w.spin, new Vector3(sideCentre.x, 0, sideCentre.z)), starboard), Vector3.Dot(w.spin, turning), rho, out side, out yaw);
+                    result.Add(starboard * (float)side, new Vector3(sideCentre.x, 0, sideCentre.z)); result.torque += turning * (float)yaw;
+                }
+                float drift = ship ? 0 : Vector3.Dot(w.velocity + Vector3.Cross(w.spin, sideCentre), across);
                 result.Add(across * (-WaterFigures.SideLift * rho * Mathf.PI / 2 * deepSide * deepSide * Mathf.Abs(ahead) * drift), sideCentre);
             }
 
@@ -282,7 +296,7 @@ namespace KerbachEngineering.Water
             {
                 float froude = speed / Mathf.Sqrt(g * result.wetLength), stubby = 5 / (result.wetLength / Mathf.Pow(result.volume, 1 / 3f));
                 float sunk = Mathf.Clamp01(1 - (float)(result.volume / Mathf.Max(1e-4f, volume) - .95f) * 20);       // deep under it makes none
-                float waves = result.floating * WaterFigures.Wave(froude) * Mathf.Min(4, stubby * stubby) * sunk;
+                float waves = result.floating * (ship ? (float)ShipFigures.Waves(shape, froude) : WaterFigures.Wave(froude) * Mathf.Min(4, stubby * stubby)) * sunk;
                 result.Add(-Flat(w) * waves, sideCentre); result.waves = waves;
             }
 
@@ -290,6 +304,23 @@ namespace KerbachEngineering.Water
             float most = .5f * Mathf.Max(.01f, w.mass) * speed / Mathf.Max(.001f, w.step), much = blow.force.magnitude;
             if (much > most) { blow.force *= most / much; blow.torque *= most / much; }
             result.force += blow.force; result.torque += blow.torque; result.planing = Vector3.Dot(blow.force, w.up);
+        }
+
+        // the part under water as ShipFigures wants it, from the strips as they were just measured
+        ShipShape Shape(Vector2 up, WaterState w, float tilt, WaterForce result)
+        {
+            float deep = result.depth, tall = 0, beam = 0, most = 0, plane = 0, centre = 0, front = float.MinValue, rear = float.MaxValue, middle;
+            foreach (Strip s in strips)
+            {
+                if (s.low <= 0) continue; tall = Mathf.Max(tall, s.tall);
+                float wide = 2 * HalfWidth(s, up, -(w.height + w.up.y * s.y) / tilt, s.low, out middle);
+                beam = Mathf.Max(beam, wide); most = Mathf.Max(most, s.area); plane += wide * s.wide; centre += s.y * s.area * s.wide;
+                front = Mathf.Max(front, s.y + s.wide / 2); rear = Mathf.Min(rear, s.y - s.wide / 2);
+            }
+            if (dives) deep = Mathf.Min(deep, tall);
+            double length = Mathf.Max(1, result.wetLength), v = Mathf.Max(1e-3f, result.volume);
+            return new ShipShape { length = length, beam = beam, draft = deep, volume = v, prismatic = v / (length * Mathf.Max(1e-3f, most)), middle = most / Mathf.Max(1e-3f, beam * deep),
+                plane = plane / (length * Mathf.Max(1e-3f, beam)), centre = 100 * (centre / v - (front + rear) / 2) / length }.Held();
         }
 
         static float Dry(float ahead, float g, float depth) { return Smooth((ahead / Mathf.Sqrt(g * Mathf.Max(.01f, depth)) - WaterFigures.DryFrom) / (WaterFigures.DryAt - WaterFigures.DryFrom)); }
