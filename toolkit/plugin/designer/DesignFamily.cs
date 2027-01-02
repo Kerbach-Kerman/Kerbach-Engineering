@@ -21,14 +21,22 @@ namespace KerbachEngineering.Design
         public List<Option> options;
         public bool search, tall, tight;                       // tall: hints on the buttons even if there are more than five; tight: narrow buttons
         public float least, most, step;
+        // only for families that need them
+        public string below;                                   // small and quiet under the row, as many lines as it takes
+        public bool note;                                      // only text, over the whole width, as many lines as it takes
+        public List<Curve> curves;                             // small graphs side by side
     }
+
+    /// <summary>A small graph. values: 0 to 1, from left to right; marks: places of upright lines, 0 to 1.</summary>
+    public class Curve { public string title; public float[] values; public float[] marks = new float[0]; public int color; }
 
     public class DesignTab { public string id, title; public List<Row> rows = new List<Row>(); }
 
-    public class Dial { public string title, unit; public float value; public int decimals; public Dial(string title, float value, string unit = "", int decimals = 0) { this.title = title; this.value = value; this.unit = unit; this.decimals = decimals; } }
+    /// <summary>text: shown in place of the number, or null. better: 1 if more is better, -1 if less is, 0 if neither. More than ten dials stand in two rows.</summary>
+    public class Dial { public string title, unit, text; public float value; public int decimals, better; public Dial(string title, float value, string unit = "", int decimals = 0) { this.title = title; this.value = value; this.unit = unit; this.decimals = decimals; } }
 
-    /// <summary>uses: what takes the room, in the order of the bar; colors as 0xRRGGBB.</summary>
-    public class RoomBar { public string title; public double room; public string[] uses; public double[] use; public int[] colors; public double Used { get { double s = 0; foreach (double u in use) s += u; return s; } } }
+    /// <summary>uses: what takes the room, in the order of the bar; colors as 0xRRGGBB. say: in place of the cubic metres beside the bar; mark: 0 to 1, a needle, and the bar then shows zones; form: of the numbers in the key.</summary>
+    public class RoomBar { public string title; public double room; public string[] uses; public double[] use; public int[] colors; public string say, form = "0.0"; public double mark = -1; public double Used { get { double s = 0; foreach (double u in use) s += u; return s; } } }
 
     /// <summary>cures: title, key, value.</summary>
     public class Trouble { public string tab, title, text; public List<string[]> cures = new List<string[]>(); }
@@ -57,6 +65,8 @@ namespace KerbachEngineering.Design
         public virtual List<Trouble> Troubles(string design) { return null; }
         /// <summary>Which pieces of the drawing are lit while a tab is open. A piece named "tab:key:value" opens the tab and makes that choice when clicked.</summary>
         public virtual string Lit(string design, string tab) { return tab; }
+        /// <summary>Told before each new drawing which tab is open, for a family whose drawing depends on it.</summary>
+        public virtual void Show(string tab) { }
         // the tab's height (its rows scroll if there are more), the width of the rows' names and of the sliders
         public virtual float High { get { return 232; } }
         public virtual float NameWide { get { return 92; } }

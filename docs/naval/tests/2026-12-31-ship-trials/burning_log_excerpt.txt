@@ -1,0 +1,13 @@
+[LOG 23:05:22.970] [KerbachShipTest] 3 methods of BDArmory wrapped
+[LOG 23:05:57.887] [KerbachFuze] 500 lb GP Bomb armed after 1 s
+[LOG 23:05:59.731] kerbachBomb.gp500 Exploded!! - blast awesomeness: 0
+[ERR 23:05:59.735] Exception handling event onPartDie in class MissileLauncher:System.NullReferenceException: Object reference not set to an instance of an object
+[LOG 23:06:09.893] [KerbachFuze] Type 99 800 kg Armor-Piercing Bomb armed after 1 s
+[LOG 23:06:11.734] kerbachBomb.type99 Exploded!! - blast awesomeness: 0
+[ERR 23:06:11.735] Exception handling event onPartDie in class MissileLauncher:System.NullReferenceException: Object reference not set to an instance of an object
+[LOG 23:06:21.283] kerbachBomb.anm65 (KerbachQA) Exploded!! - blast awesomeness: 1
+[LOG 23:06:21.293] [KerbachShipTest] Explosion, port 30 m ahead of the middle, 19 m over the keel: no compartment opened (1 kg TNT, 7.9 m away)
+[LOG 23:06:21.294] [KerbachShipTest] AN-M65 1000 lb Bomb (armor-piercing, known by the part itself, 472 kg with 1 kg TNT) bursts in the hull 30 m ahead: 75 hit points, fire 0.00
+[LOG 23:06:25.629] kerbachBomb.type99 (KerbachQA) Exploded!! - blast awesomeness: 1
+[LOG 23:06:25.649] [KerbachShipTest] Explosion, port 30 m astern of the middle, 19 m over the keel: no compartment opened (1 kg TNT, 8.0 m away)
+[LOG 23:06:25.649] [KerbachShipTest] Type 99 800 kg Armor-Piercing Bomb (armor-piercing, known by the part itself, 780 kg with 1 kg TNT) bursts in the hull -30 m ahead: 75 hit points, fire 0.00

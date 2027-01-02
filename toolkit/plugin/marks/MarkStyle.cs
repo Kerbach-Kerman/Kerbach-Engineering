@@ -35,6 +35,11 @@ namespace KerbachEngineering.Marks
             }
         }
 
+        /// <summary>m between collision shape and skin: a designed ship's few collision shapes only roughly follow her.</summary>
+        public const float FarShip = 6;
+        /// <summary>Surfaces of a ship that lie on others: a mark on a painted stripe would be cut to the stripe.</summary>
+        public static bool Over(string skin) { return skin == "Ship_mark" || skin == "Ship_wire"; }
+
         public static Rect Place(Mark kind, int look) { return new Rect(look / (float)Looks, (int)kind / (float)Kinds, 1f / Looks, 1f / Kinds); }
 
         public const int Top = 12; public const float Step = .0012f;                // layers, m from one to the next

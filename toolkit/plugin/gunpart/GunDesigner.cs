@@ -97,7 +97,7 @@ namespace KerbachEngineering
         /// <summary>Of the five eras' parts the list shows one, Late WWII or the nearest that can be had: a gun, and a turret with a gunner. The mounts without one come from the window.</summary>
         public static void Tidy()
         {
-            var names = new Dictionary<string, int>(); for (int e = 0; e < 5; e++) for (int k = 0; k < 5; k++) names[GunFamily.PartName(e, k).Replace('_', '.')] = 10 * k + e;
+            var names = new Dictionary<string, int>(); for (int e = 0; e < 5; e++) for (int k = 0; k < 6; k++) names[GunFamily.PartName(e, k).Replace('_', '.')] = 10 * k + e;
             filter = new EditorPartListFilter<AvailablePart>(FilterName, part => {
                 int which; if (part == null) return true; if (part.name.StartsWith("kerbachOption")) return false; if (!names.TryGetValue(part.name, out which)) return true;
                 int kind = which / 10; return (kind == 0 || kind == 2) && which % 10 == Enumerable.Range(0, 5).OrderBy(e => Math.Abs(e - 3)).ThenBy(e => e).Where(e => Blocked(GunFamily.PartName(e, kind)) == null).DefaultIfEmpty(3).First(); });

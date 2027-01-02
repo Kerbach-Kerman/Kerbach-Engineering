@@ -2,11 +2,11 @@
 
 For anyone starting on ships, and their Claude. It covers naval work only; for every other kind of part start with `toolkit/README.md` and the skill `kerbach-build-part`. The mod's rules, decisions and lessons are in `docs/PRIMER.md`. Where ships stand in the whole mod is in `docs/PLAN.md`.
 
-Nothing naval is built yet except seaplane floats and small boat hulls. What comes first, how large ships get and how they should sink was decided on 31 December 2026, see below.
+Built so far: seaplane floats, small boat hulls, and a ship designer for carriers, destroyers and submarines (`toolkit/guide/ships.md`), checked outside KSP. What comes first, how large ships get and how they should sink was decided on 31 December 2026, see below.
 
 ## Start
-The repository brings three skills along in `.claude/skills/`: `kerbach-build-part`, `kerbach-designer-window`, `kerbach-ksp-test`. If Claude doesn't list them, tell it to read the `SKILL.md` files there.
-Read this page and `toolkit/plugin/water/README.md`, then write the scope page. Build nothing before the scope is agreed.
+The repository brings four skills along in `.claude/skills/`: `kerbach-build-ship` (start with it for any ship), `kerbach-build-part`, `kerbach-designer-window`, `kerbach-ksp-test`. If Claude doesn't list them, tell it to read the `SKILL.md` files there.
+Read this page, `toolkit/plugin/water/README.md` and the scope page `docs/research/ship-designer-scope.md` and `toolkit/guide/ships.md`. Show a design before building a new kind of ship.
 
 ## The direction (decided by the mod's owner)
 - One base part with a designer window, real examples as presets, not a long list of single parts. Naval systems use the same window and drawing as engines, guns and tanks.
@@ -24,6 +24,7 @@ Read this page and `toolkit/plugin/water/README.md`, then write the scope page. 
 | --- | --- | --- |
 | Floating, planing, drag, a rudder | Water physics for any closed hull shape | `toolkit/plugin/water/README.md` |
 | A hull | Procedural float with boat hulls, up to 30 m long and 6 m wide | "How floats work" in `toolkit/plugin/shapes/README.md` |
+| Whole ships in one part | Carriers, destroyers and submarines | `toolkit/guide/ships.md` |
 | The designer window | Shared window, drawing, undo, research locks | `toolkit/plugin/designer/`, skill `kerbach-designer-window` |
 | Several parts from one design, armor by side | The tank designer | `toolkit/guide/tanks.md` |
 | Guns and turrets | Gun and turret designer, for aircraft and tanks; no naval guns | `toolkit/guide/guns.md` |
@@ -34,17 +35,17 @@ The floats passed one automatic run in KSP on 31 December 2026: afloat at the ri
 
 ## Not there yet
 - Waves on the sea, spray, a wake to see.
-- Propellers in water: thrust, and how it falls off out of the water.
-- Flooding and sinking; ballast and diving for submarines.
-- Hulls longer than 30 m. How a ship-sized part behaves in KSP (joints, collisions, frame time) is untested.
+- Propellers that turn and can be heard. The thrust is there and worked in KSP.
+- Diving in KSP: submarines dive only in the simulation so far. Flooding and sinking worked in KSP with a plain hull.
+- Hulls longer than 30 m. One part of 250 m has floated, driven, carried aircraft and sunk in KSP, and one of 330 m has steamed at full game speed (`toolkit/plugin/shiptest/README.md`).
 - Getting onto the water: KSP launches only from the runway and the pad. Vessel Mover or KSP's own set-position cheat does it.
 - The role `ke_ship` in the code. `strategy_tags.py` doesn't know it yet, and the parts tab would list a hull as an airframe.
 
 ## Traps to know before writing code
-- `KerbachWater` and `IWaterHull` are compiled into KerbachShapes.dll. A ship plugin that compiles its own copy would bring a second module of the same name, and the first wouldn't recognize the ship's hull. Either build the ship plugin against KerbachShapes.dll, or move the water code into a plugin of its own. (Read from the code, not tried.) Settle this first, in a pull request of its own, because the floats depend on it.
+- `KerbachWater` and `IWaterHull` live in a plugin of their own, KerbachWater.dll. Compile a ship plugin against it and name it in a `KSPAssemblyDependency`; never compile the water sources into a second plugin, or KSP has two modules of the same name. (Not yet run in KSP.)
 - Only parts with `KerbachWater` get the real physics. Every other part of the craft keeps KSP's own water, so turrets and superstructure that dip in behave differently.
 - KSP breaks a part when it hits the water too hard: when the larger of its sinking speed and a tenth of its speed is over 1.2 times its `crashTolerance`.
-- Some water figures are estimates, marked ESTIMATE in `WaterFigures.cs`. Wave drag at low speed is one of them, and that is what decides a ship's top speed. Check it against real ships' power and speed.
+- Some water figures are estimates, marked ESTIMATE in `WaterFigures.cs` and `ShipFigures.cs`. A hull with `ship = true` gets a real ship's wave drag, checked against twelve figures for real carriers.
 - BDArmory's surface pilot (`bdShipAI`) is the one that drives our tanks. It is also meant for boats; that hasn't been tried with our hulls.
 
 ## Suggested first steps (Claude's suggestion, not a decision)

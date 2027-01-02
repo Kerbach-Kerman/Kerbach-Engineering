@@ -19,12 +19,12 @@ A good part of it exists. Engines, guns and tanks are the furthest along. Ships 
 | Engine designers | Radial and V engines, proved | Jets (rules and mock-up only), rotary and inline engines, a simple rocket engine designer | Owner's project; rockets: teammate |
 | Tanks | Five presets drove and fired, proved. After the later suspension repair only the Panther was driven again | New run for the other four | Owner's project |
 | Seaplanes | Floats and boat hulls; one floatplane took off and landed, proved | A complete flying boat, spray, a person's verdict | Owner's project |
-| Carriers | Essex sails, burns and sinks; a Spitfire parks on deck, goes below and comes back, proved | Working guns, crew seats, fuel use | Teammate |
+| Carriers | Essex sails, burns and sinks; a Spitfire parks on deck, goes below and comes back, heavy guns fire and hit, proved | Light guns, crew seats, fuel use | Teammate |
 | Hangar, deck and elevators | One aircraft at a time from the ship's menu, proved | A window for all stored aircraft, places on deck, elevators that move, hook and wires, catapult, landings flown by the computer | Teammate; folding wings too; hook: owner's project |
-| Destroyers | 6 of 7 tests passed; the seventh failed through the test itself | One repeat run, working guns, torpedo tubes, depth charges | Teammate |
-| Submarines | Dives and holds periscope depth, proved; holding 100 m failed | Repeat run with the correction, working torpedo tubes | Teammate |
+| Destroyers | Sail, burn and sink, main guns fire and hit, proved | Torpedo tubes, depth charges | Teammate |
+| Submarines | Dive, hold periscope depth and greater depth, and come up, proved | Working torpedo tubes | Teammate |
 | Cruisers and battleships | Nothing of their own; hull, flooding and window can be reused | Everything else, the largest guns included | Teammate |
-| Ship guns | Gun and turret designer up to 120 mm, proved on aircraft | The ship's guns are shapes only; larger calibers; aiming at long range | Teammate, with the gun designer |
+| Ship guns | Gun and turret designer up to 120 mm, proved on aircraft | Mounts of 100 to 150 mm fire from destroyers and carriers, proved to 8 km. Larger calibers and light guns are still shapes | Teammate, with the gun designer |
 | Ship armor | Armor by side on tanks, proved. On ships it counts in weight and steadiness, and the ship tells piercing bombs from explosive ones | Belt, deck and turrets that stop shells in KSP | Teammate |
 | Flak | BDArmory has fuzes that burst near an aircraft (read in its code) | Our shells burst only on impact; grouped batteries for ships and bases | Owner's project |
 | Radar | Seven ground sets; the Würzburg and the SCR-584 lock an aircraft 9.5 km away, proved | Ship radars, and radar that directs flak | Owner's project; on ships: teammate |
@@ -68,7 +68,7 @@ Plan this battle for **about 10 craft**. In a later speed test, 20 aircraft ran 
 
 ### Skills to keep
 
-Each finished piece leaves written instructions that work without KSP as well. In this order: building a designer window, running automatic tests in a game, ships that float and sink, craft storage, and a base builder. The first two exist, but are written for this mod; a ship skill waits in the teammate's pull request 12.
+Each finished piece leaves written instructions that work without KSP as well. In this order: building a designer window, running automatic tests in a game, ships that float and sink, craft storage, and a base builder. The first two exist, but are written for this mod; the ship skill is in `.claude/skills/kerbach-build-ship`.
 
 ## The whole plan in short
 

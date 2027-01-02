@@ -65,6 +65,17 @@ namespace KerbachQA
                 case "tank designer": return TankDesignTests.Run(node, result, report, alive);
                 case "marks": return MarksTests.Run(node, result, report, alive);
                 case "floats": return FloatTests.Run(node, result, report, alive);
+                case "ship designer": return ShipTests.Designer(node, result, report, alive);
+                case "ship dives": return ShipTests.Dives(node, result, report, alive);
+                case "ship floats": return ShipTests.Floats(node, result, report, alive);
+                case "ship stability": return ShipTests.Stability(node, result, report, alive);
+                case "ship stowing": return ShipTests.Stowing(node, result, report, alive);
+                case "ship looks": return ShipTests.Looks(node, result, report, alive);
+                case "ship burning": return ShipTests.Burning(node, result, report, alive);
+                case "ship speed": return ShipTests.Speed(node, result, report, alive);
+                case "ship deck": return ShipTests.Deck(node, result, report, alive);
+                case "ship guns": return ShipTests.Guns(node, result, report, alive);
+                case "ship hits": return ShipTests.Hits(node, result, report, alive);
                 case "spinner ring": return DesignerTests.Rings(node, result, report, alive);
                 case "portraits": return HangarTests.Portraits(node, result, report, alive);
                 case "bay lag": return HangarTests.BayLag(node, result, report, alive);
@@ -177,8 +188,8 @@ namespace KerbachQA
         public static void LogProblems(Report report, int since, Report.Result result)
         {
             // KSP says this of the crew of the craft before, whenever the test save is made anew;
-            // and the rest of a craft file made without KSP, whose modules stand in another order
-            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]") && !l.Contains("PartModule indexing mismatch") && !l.Contains("module found at index")).Distinct().Take(10))
+            // the rest of a craft file made without KSP, whose modules stand in another order; and BDArmory's false alarm for every gun on land or water about to fire at a target that it sees well
+            foreach (string e in report.ErrorsSince(since).Where(l => !l.Contains("[Protocrewmember]") && !l.Contains("PartModule indexing mismatch") && !l.Contains("module found at index") && !l.Contains("staleTarget has null entry")).Distinct().Take(10))
                 if (e.StartsWith("[Error, ours]") || e.StartsWith("[Exception")) result.Fail(e); else result.Notes.Add(e);
         }
 

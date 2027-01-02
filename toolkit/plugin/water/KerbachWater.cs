@@ -3,7 +3,12 @@
 // KSP's own water (PartBuoyancy) stays on, because it tells the vessel that it is splashed, makes the splash and breaks what hits too hard. But its lift is
 // set to nothing (buoyancy = 0), and its drag and what KSP's aerodynamics make of a part under water are taken back each step, before they are used.
 using KerbachEngineering.Water;
+using System.Reflection;
 using UnityEngine;
+
+[assembly: AssemblyTitle("KerbachWater")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: KSPAssembly("KerbachWater", 1, 0)]                // a plugin of its own: what uses it names it in a KSPAssemblyDependency, so that KSP loads it first
 
 namespace KerbachEngineering
 {
@@ -35,7 +40,7 @@ namespace KerbachEngineering
         {
             foreach (PartModule module in part.Modules) if (module is IWaterHull) source = (IWaterHull)module;
             part.buoyancy = 0;
-            if (source == null) { Debug.LogError("[KerbachShapes] " + part.name + " has water physics but no hull"); return; }
+            if (source == null) { Debug.LogError("[KerbachWater] " + part.name + " has water physics but no hull"); return; }
             if (!HighLogic.LoadedSceneIsFlight) return;
             // before KSP's FlightIntegrator, which uses what is set here
             TimingManager.FixedUpdateAdd(TimingManager.TimingStage.FashionablyLate, Swim);
@@ -66,7 +71,7 @@ namespace KerbachEngineering
             source.Hull.Push(new WaterState
             {
                 up = t.InverseTransformDirection(up), height = height, velocity = t.InverseTransformDirection(speed), spin = t.InverseTransformDirection(part.rb.angularVelocity),
-                gravity = (float)FlightGlobals.getGeeForceAtPosition(t.position).magnitude, density = (float)body.oceanDensity, step = TimeWarp.fixedDeltaTime, mass = vessel.GetTotalMass(),
+                gravity = Gravity(t.position, body), density = (float)body.oceanDensity, step = TimeWarp.fixedDeltaTime, mass = vessel.GetTotalMass(),
             }, push);
             if (push.depth <= 0) return;
             Rudder(t, body);
@@ -75,13 +80,17 @@ namespace KerbachEngineering
             part.AddTorque(t.TransformDirection(push.torque));
         }
 
+        /// <summary>What a tonne weighs here, in kN. KSP takes the planet's turning off every craft's weight, .051 of 9.81 at Kerbin's equator, and getGeeForceAtPosition leaves that out: with it alone the water lifts half a percent too much, which a submarine feels.</summary>
+        public static float Gravity(Vector3d at, CelestialBody body) { return (float)(FlightGlobals.getGeeForceAtPosition(at) + FlightGlobals.getCentrifugalAcc(at, body)).magnitude; }
+
         void Rudder(Transform t, CelestialBody body)
         {
             if (source.RudderArea <= 0) return;
             Vector3 at = source.RudderAt;
             if (FlightGlobals.getAltitudeAtPos((Vector3d)t.TransformPoint(at), body) > vessel.waterOffset) return;
             Vector3 flow = t.InverseTransformDirection(part.rb.GetPointVelocity(t.TransformPoint(at)) + Krakensbane.GetFrameVelocityV3f());
-            push.Add(WaterFigures.Rudder(flow, source.RudderAngle, source.RudderArea, (float)body.oceanDensity), at);
+            if (source.Hull.ship) flow.x *= (float)ShipFigures.Straight;
+            push.Add(WaterFigures.Rudder(flow, source.RudderAngle, source.RudderArea, (float)body.oceanDensity, source.Hull.ship ? (float)ShipFigures.RudderMost : 0), at);
         }
 
         void Update()
