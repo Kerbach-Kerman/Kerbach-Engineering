@@ -50,6 +50,9 @@ namespace KerbachQA
             public float Distance = 2;      // metres, if At is given
         }
 
+        // What Views noticed by itself; the runner writes it into the notes of the test that took the pictures.
+        public static readonly List<string> Noticed = new List<string>();
+
         // Several views of joined parts in one file, three beside each other.
         public static void Views(List<Part> parts, string file, List<View> views)
         {
@@ -66,10 +69,44 @@ namespace KerbachQA
                 Texture2D picture = Shoot(renderers, width, height, root.TransformDirection(v.From).normalized, root.TransformDirection(up), 0.5f, at, v.Distance);
                 all.SetPixels32(i % 3 * width, (rows - 1 - i / 3) * height, width, height, picture.GetPixels32());
                 Object.Destroy(picture);
+                float flicker = Flicker(renderers, width, height, root.TransformDirection(v.From).normalized, root.TransformDirection(up), at, v.Distance);
+                if (flicker > 0.002f)
+                    Noticed.Add(string.Format("FLICKER in {0}, view {1}: {2:0.0} % of the part's pixels change with the camera's near limit alone, so surfaces lie too close together there", Path.GetFileName(file), i + 1, flicker * 100));
             }
             all.Apply();
             File.WriteAllBytes(file, ImageConversion.EncodeToJPG(all, 80));
             Object.Destroy(all);
+        }
+
+        // White specks on a deck come from markings so close above the planks that the graphics card can't tell which is in front.
+        // The same view twice, with near limits like the game's: what differs is exactly that. Shadows depend on the limits too, so they are off.
+        static float Flicker(List<Renderer> renderers, int width, int height, Vector3 from, Vector3 up, Vector3? at, float away)
+        {
+            ShadowQuality shadows = QualitySettings.shadows;
+            Color32[] a, b;
+            try
+            {
+                QualitySettings.shadows = ShadowQuality.Disable;
+                a = Pixels(Shoot(renderers, width, height, from, up, 0.5f, at, away, 0.21f));
+                b = Pixels(Shoot(renderers, width, height, from, up, 0.5f, at, away, 0.27f));
+            }
+            finally { QualitySettings.shadows = shadows; }
+            int part = 0, differ = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (Apart(a[i], Back) >= 12) part++;
+                if (Apart(a[i], b[i]) > 45) differ++;
+            }
+            return part == 0 ? 0 : differ / (float)part;
+        }
+
+        static int Apart(Color32 a, Color32 b) { return Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b); }
+
+        static Color32[] Pixels(Texture2D picture)
+        {
+            Color32[] pixels = picture.GetPixels32();
+            Object.Destroy(picture);
+            return pixels;
         }
 
         static List<Renderer> Visible(Part part)
@@ -120,7 +157,7 @@ namespace KerbachQA
             return look;
         }
 
-        static Texture2D Shoot(List<Renderer> renderers, int Width, int Height, Vector3 from, Vector3 up, float light, Vector3? at = null, float away = 0)
+        static Texture2D Shoot(List<Renderer> renderers, int Width, int Height, Vector3 from, Vector3 up, float light, Vector3? at = null, float away = 0, float near = 0)
         {
             Bounds box = renderers[0].bounds;
             foreach (Renderer r in renderers) box.Encapsulate(r.bounds);
@@ -138,7 +175,7 @@ namespace KerbachQA
                 camera.cullingMask = 1 << renderers[0].gameObject.layer;   // the part, not the hangar
                 camera.fieldOfView = 30;
                 float distance = at != null ? away : Mathf.Max(box.extents.magnitude, 0.05f) / Mathf.Sin(15 * Mathf.Deg2Rad);
-                camera.nearClipPlane = distance * 0.02f;
+                camera.nearClipPlane = near > 0 ? Mathf.Min(near, distance * 0.1f) : distance * 0.02f;
                 camera.farClipPlane = distance * 4 + box.size.magnitude;
                 Vector3 middle = at ?? box.center;
                 holder.transform.position = middle + from * distance;

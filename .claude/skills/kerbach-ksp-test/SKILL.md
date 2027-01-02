@@ -38,7 +38,7 @@ Without the .bat's `-kerbachqa` argument the plugin removes itself at once, so n
 5. **Ask before starting**, unless the person has already said that you may start runs: a run takes over the screen for minutes.
 6. **Start once**, in PowerShell: `Start-Process -FilePath ".\Run QA test.bat" -WorkingDirectory "<KSP>"`. Look every 30 s until the process is gone.
 7. **Read** the newest `<KSP>/KerbachQA/reports/<date_time>/report.json`. `state` = `finished` is a normal end; `running` after KSP has gone means that it crashed or was closed by hand. Then search `<KSP>/KSP.log` for `Exploded!!` and exceptions: a test that lost its part fails later with a misleading message.
-8. **Look at the pictures.** Most faults were found there, not by a number. A part can pass every number and look plainly wrong.
+8. **Look at the pictures**, on one sheet: `python3 toolkit/plugin/qa/look.py <run folder> --good <folder of good pictures>` leaves out what hasn't changed (README, "Looking at the pictures"). Most faults were found there, not by a number. A part can pass every number and look plainly wrong.
 9. **Copy** pictures you want to keep: the next run deletes them.
 
 ## Whose fault is it?
