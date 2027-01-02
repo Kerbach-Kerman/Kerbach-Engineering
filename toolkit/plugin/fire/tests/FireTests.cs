@@ -18,6 +18,11 @@ static class FireTests
         int left = -1; for (int i = 0; i < 1000; i++) { fire.Step(.02f, Still, Still, Still, Up, 8, 0, false); if (left < 0 && !See(fire, Still, Still, 8).Any(p => p.flame)) left = i; }
         Say(left > 50 && left < 200, "put out: last flame after " + (left * .02).ToString("0.0") + " s"); Say(fire.Clouds == 0 && See(fire, Still, Still, 8).Count == 0, "no smoke 20 s later");
         var wreck = Run(40, 8, 0, Still, out at, .02f, 3, true); all = See(wreck, at, Still, 8); Say(all.Count > 3 && !all.Any(p => p.flame), "a wreck smokes without flames");
+        foreach (var g in new[] { new[] { 3f, 8.4f, 1 }, new[] { 3f, 8.4f, 0 }, new[] { 3f, 4, 1 }, new[] { 5f, 18, 1 }, new[] { 5f, 18, 0 }, new[] { 12f, 16, 1 }, new[] { 14f, 0, 1 } })
+        {
+            bool smoulder = g[2] > 0; var by = new Spot(g[1], 0, 0); var f = Run(40, g[0], smoulder ? 0 : 1, by, out at, .02f, 5, smoulder); var l = See(f, at, by, g[0]).Where(p => !p.flame).ToList(); double gap = 0;
+            for (int i = 1; i < l.Count; i++) { if (Math.Max(l[i].a, l[i - 1].a) < .3f) continue; double x = l[i].x - l[i - 1].x, y = l[i].y - l[i - 1].y, z = l[i].z - l[i - 1].z; gap = Math.Max(gap, Math.Sqrt(x * x + y * y + z * z) / ((l[i].high + l[i - 1].high) / 2)); } Say(gap < .95 && f.Clouds < 140, (smoulder ? "smouldering " : "burning ") + g[0] + " m wide at " + g[1] + " m/s: widest gap " + gap.ToString("0.00") + " of a cloud's width, " + f.Clouds + " clouds");
+        }
         // the sheet
         all = See(Run(40, 8, 1, go, out at), at, go, 8); var c = new List<Corner>(); Spot eye = new Spot(at.x, at.y - 200, 30); OpenFire.Order(all, eye); FireSheet.Build(all, at, eye, Up, east, Up, c);
         Say(c.Count % 4 == 0 && c.Count <= all.Count * 8 && c.All(p => p.u > 0 && p.u < 1 && p.v > 0 && p.v < 1 && !float.IsNaN(p.x + p.y + p.z)), c.Count / 4 + " pictures drawn, all within the sheet"); Say(c.Any(p => p.v < .5f) && c.Any(p => p.v > .5f), "flames from the upper half, smoke from the lower");

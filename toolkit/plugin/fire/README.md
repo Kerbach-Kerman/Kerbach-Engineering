@@ -13,4 +13,4 @@ Drawn in KSP by `../shippart/ShipEffects.cs` (`Blazes`), a good example for othe
 
 Height of the flames: Heskestad's rule. Everything else by eye: GUESSES, marked in the code.
 
-**Not run in KSP yet.** To look at there: brightness by day and by night, smoke against clouds and water, the edge where a flame meets the deck.
+**State:** run in KSP on 2027-01-01 on a carrier, a destroyer and a submarine: right by day, against sky and water, 99 pictures a second. A thin column under way fell apart into beads; since then clouds leave by the distance they travel (not seen in KSP yet). Not tried: night, clouds.

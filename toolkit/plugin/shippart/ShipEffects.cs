@@ -13,7 +13,7 @@ namespace KerbachEngineering
         class Site { public Transform at; public OpenFire blaze; public bool burns, smokes; public Vector3d last; public bool has; }
         struct Past { public Vector3d from; public float time, way, strong; }       // from: seen from the planet's middle. Near the ground KSP holds the planet still and moves only the world's origin
 
-        KerbachShip ship; readonly List<Site> sites = new List<Site>(); Light glow; float check, size; int heard;
+        KerbachShip ship; readonly List<Site> sites = new List<Site>(); Light glow; float check, size, side = 1.5f; int heard;
         readonly List<Past> track = new List<Past>(); readonly List<WakeRow> rows = new List<WakeRow>(); readonly WakeShape shape = new WakeShape(); GameObject foam; Mesh mesh; Material paint; Vector3d anchor, last; bool has; float way, draw; bool bare, plain;
         static bool told;
         readonly List<Puff> puffs = new List<Puff>(); readonly List<Corner> corners = new List<Corner>(); readonly List<Vector3> fv = new List<Vector3>(); readonly List<Vector2> fuv = new List<Vector2>(); readonly List<Color> fc = new List<Color>(); readonly List<int> ft = new List<int>(); GameObject blaze; Mesh fires; Material hot;
@@ -36,7 +36,7 @@ namespace KerbachEngineering
         void LateUpdate()
         {
             if (ship == null || ship.Body == null || ship.HullFrame == null || ship.vessel == null || ship.vessel.mainBody == null) return; CelestialBody sea = ship.vessel.mainBody; if (!sea.ocean) return;
-            Vector3 up = FlightGlobals.getUpAxis(sea, ship.HullFrame.position); check -= Time.deltaTime; if (check <= 0) { check = .5f; Burn(up, sea); } Blazes(up, sea);
+            Vector3 up = FlightGlobals.getUpAxis(sea, ship.HullFrame.position); check -= Time.deltaTime; if (check <= 0) { check = .5f; side = Mathf.Clamp((ship.depth - ship.DraftHere) * .6f, .2f, 1.5f); Burn(up, sea); } Blazes(up, sea);
             Steam(up, sea);
         }
 
@@ -72,7 +72,7 @@ namespace KerbachEngineering
 
         bool Ready()
         {
-            hot = Look("KSP/Particles/Alpha Blended", "Explosions/kerbach_fire"); if (hot == null) return false; size = Mathf.Clamp(ship.beam * .42f, 3, 14); fires = new Mesh { name = "KerbachShipFire" }; fires.MarkDynamic(); blaze = new GameObject("KerbachShipBlaze") { layer = ship.gameObject.layer };
+            hot = Look("KSP/Particles/Alpha Blended", "Explosions/kerbach_fire"); if (hot == null) return false; hot.renderQueue = 3030; size = Mathf.Clamp(ship.beam * .42f, 3, 14); fires = new Mesh { name = "KerbachShipFire" }; fires.MarkDynamic(); blaze = new GameObject("KerbachShipBlaze") { layer = ship.gameObject.layer };
             blaze.AddComponent<MeshFilter>().sharedMesh = fires; var r = blaze.AddComponent<MeshRenderer>(); r.sharedMaterial = hot; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; blaze.SetActive(false);
             foreach (float a in Usual) { var at = new GameObject("KerbachShipFire") { layer = ship.gameObject.layer }; at.transform.SetParent(ship.HullFrame, false); at.transform.localPosition = new Vector3(0, a * ship.length, -ship.deck + size * .02f); sites.Add(new Site { at = at.transform, blaze = new OpenFire(sites.Count * 7 + 3) }); }
             var lamp = new GameObject("KerbachShipGlow"); lamp.transform.SetParent(sites[0].at, false); glow = lamp.AddComponent<Light>(); glow.type = LightType.Point; glow.color = new Color(1, .6f, .28f); glow.shadows = LightShadows.None; glow.enabled = false; return true;
@@ -96,9 +96,9 @@ namespace KerbachEngineering
         {
             Transform hull = ship.HullFrame; Vector3 ahead = Vector3.ProjectOnPlane(hull.up, up); if (ahead.sqrMagnitude < .05f) { Hide(); return; } ahead = ahead.normalized; Vector3 right = Vector3.Cross(up, ahead).normalized; Vector3d here = (Vector3d)hull.position - sea.position;
             // a dive takes the foam away with it
-            float speed = Mathf.Max(0, ship.Ahead), dry = Mathf.Clamp01((ship.depth - ship.DraftNow) / 1.5f); if (ship.vessel.packed) speed = 0;
+            float speed = Mathf.Max(0, ship.Ahead), dry = Mathf.Clamp01((ship.depth - ship.DraftNow) / side); if (ship.vessel.packed) speed = 0;
             if (has) { float gone = (float)(here - last).magnitude; if (gone > ship.length) { track.Clear(); way = 0; } else if (ship.Ahead > 0) way += gone; } last = here; has = true;
-            if (speed > .5f && (track.Count == 0 || way - track[track.Count - 1].way > ship.length / 9)) track.Add(new Past { from = here, time = Time.time, way = way, strong = WakeShape.Strong(speed) * dry });
+            if (speed > .5f && (track.Count == 0 || way - track[track.Count - 1].way > ship.length / 9)) track.Add(new Past { from = here, time = Time.time, way = way, strong = WakeShape.Strong(speed, ship.length) * dry });
             while (track.Count > 0 && (Time.time - track[0].time > WakeShape.Lasts * 1.6f || track.Count > 110)) track.RemoveAt(0);
             if (foam != null && foam.activeSelf) foam.transform.position = (Vector3)(anchor + sea.position); draw -= Time.deltaTime; if (draw > 0) return; draw = .1f;
             if (speed * dry < .5f && track.Count == 0) { Hide(); return; }

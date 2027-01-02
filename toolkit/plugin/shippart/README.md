@@ -52,7 +52,7 @@ Made so far: destroyers ([../destroyerdesign](../destroyerdesign/README.md)) and
 Flooding is tuned by three numbers in ShipBody.cs: `leak`, `through` and the pumps, which grow with the ship's weight. The rule in the window is simpler. It still promises too much for Midway and Forrestal.
 
 ## Anchor and saving
-KSP refuses to save while a craft moves over the water, and a large ship takes minutes to run out. "Anchor: down" in her menu (also an action for a key) stops her at no more than .6 m/s2, 34 s and some 220 m from 16 m/s, then holds her on her place and calms her rolling. The engines rest meanwhile. "Saving the game" says whether she lies still. The anchor is saved too. Hit marks are not: a loaded ship has clean skin, but her damage inside is kept.
+KSP refuses to save a craft on the water above .3 m/s, rising and sinking included (read in its code 2027-01-01), and a large ship takes minutes to run out. "Anchor: down" in her menu (also an action for a key) stops her at no more than .6 m/s2, 34 s and some 220 m from 16 m/s, then holds her on her place and calms her rolling. The engines rest meanwhile. "Saving the game" says whether she lies still. The anchor is saved too. Hit marks are not: a loaded ship has clean skin, but her damage inside is kept.
 
 ## Lines on deck, foam and fire
 - From a few hundred metres the white and dark stripes on a flight deck are thinner than a dot of the screen. Then only single dots hit them, and the deck sparkles. So stripes have surfaces of their own, `mark` and `wire`, whose color fades into the deck's between one dot and a quarter of a dot, and then they aren't drawn.
