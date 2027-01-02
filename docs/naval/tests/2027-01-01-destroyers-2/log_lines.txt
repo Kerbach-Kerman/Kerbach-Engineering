@@ -1,0 +1,5 @@
+[LOG 19:26:05.335] [KerbachShips] 3 methods of BDArmory wrapped
+[LOG 19:26:41.006] [KerbachShips] Explosion, port 35 m astern of the middle, 7 m over the keel: hole of 0.7 x 0.5 m, 1 compartments (31 kg TNT, 0.6 m away)
+[LOG 19:26:41.008] [KerbachShips] 250 lb GP Bomb (high-explosive, known by the part itself, 112 kg with 31 kg TNT) bursts in the hull -35 m ahead: 285 hit points, fire 0.05
+[LOG 19:30:30.276] [KerbachShips] Explosion, port 25 m ahead of the middle, 7 m over the keel: hole of 0.0 x 0.0 m, 1 compartments (31 kg TNT, 1.3 m away)
+[LOG 19:30:30.277] [KerbachShips] 250 lb GP Bomb (high-explosive, known by the part itself, 112 kg with 31 kg TNT) bursts in the hull 25 m ahead: 285 hit points, fire 0.05

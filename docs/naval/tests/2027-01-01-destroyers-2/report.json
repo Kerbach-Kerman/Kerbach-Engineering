@@ -1,0 +1,24 @@
+{
+ "state": "finished",
+ "phase": "closed",
+ "started": "2027-01-01T19:25:39",
+ "written": "2027-01-01T19:31:01",
+ "loadSeconds": 43,
+ "passed": 2,
+ "failed": 0,
+ "results": [
+  {"name": "bombs and fire on the Fletcher", "ok": true, "seconds": 264.8, "problems": [], "notes": ["2951 t in 1 part(s), 90 x 13 x 111 m as KSP sees her", "held 154 m up", "sea bed -891 m", "the sea weighs 1.000 t/m3 here, so she should lie 4.29 m deep", "held 0 m up", "3700 hit points of her own; BDArmory's bar shows 100.0 %", "kerbachBomb_gp250 -35 0.6 high-explosive: charge 1 kg, 1 at the start, the part's own 30.8", "kerbachBomb_gp250 -35 0.6 high-explosive: 250 lb GP Bomb, high-explosive, known by the part itself; 112 kg with 31 kg TNT, bursts in the hull -35 m ahead, takes 285 hit points, fire 0.05", "burning: 0 s: fire 0.05, 3414 hit points | 30 s: fire 0.03, 3404 hit points | 60 s: fire 0.00, 3400 hit points | 90 s: fire 0.00, 3400 hit points | 120 s: fire 0.00, 3400 hit points; BDArmory's bar was off by at most 0.00 %", "burnt out 15 s after only 111 hit points were left; 90 s later the part is still there, BDArmory shows 1.0 %, engines at 0 %", "kerbachBomb_gp250 25 0.6 high-explosive: charge 1 kg, 1 at the start, the part's own 30.8", "kerbachBomb_gp250 25 0.6 high-explosive: 250 lb GP Bomb, high-explosive, known by the part itself; 112 kg with 31 kg TNT, bursts in the hull 25 m ahead, takes 285 hit points, fire 0.05", "[Error] [SurfaceObject]: Cannot return to original parent, it no longer exists."], "pictures": ["ship_burning_Fletcher.jpg", "ship_burnt_out_Fletcher.jpg"]},
+  {"name": "four destroyers in the hangar, for the pictures", "ok": true, "seconds": 27.6, "problems": [], "notes": ["window open: 101 pictures a second", "kind:dd V class: 1478 t, costs 127000, 9 x 25 x 94 m, 20 collision shapes, built in 47 ms", "kind:dd Fubuki: 2446 t, costs 287000, 10 x 28 x 119 m, 18 collision shapes, built in 72 ms", "kind:dd Le Fantasque: 3474 t, costs 385000, 12 x 30 x 132 m, 22 collision shapes, built in 61 ms", "kind:dd Fletcher: 2951 t, costs 377000, 12 x 30 x 115 m, 22 collision shapes, built in 57 ms", "saved and loaded: the same design"], "pictures": ["ship_window.jpg", "ship_design_1.jpg", "ship_design_2.jpg", "ship_design_3.jpg", "ship_design_4.jpg", "ship_window_last.jpg"]}
+ ],
+ "log": [
+  {"times": 1, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachShipDesign.hull, index 0.\u000aNode 'KerbachShip' found in loaded data, but 'ModuleCommand' is defined in prefab.\u000aLooking for KerbachShip in other indices..."},
+  {"times": 1, "text": "[Warning, ours] ...KerbachShip module found at index 1."},
+  {"times": 2, "text": "[Warning, ours] [Part]: PartModule indexing mismatch at kerbachShipDesign.hull, index 7.\u000aNode 'ModuleTripLogger' found in loaded data, but 'ModuleSelfSealingTank' is defined in prefab.\u000aLooking for ModuleTripLogger in other indices..."},
+  {"times": 1, "text": "[Exception] FormatException: Method System.Void DoubleCurve::RecomputeTangents() cannot be patched. Reason: Invalid IL code in (wrapper dynamic-method) DoubleCurve:DoubleCurve.RecomputeTangents_Patch0 (DoubleCurve): IL_01ee: ret       \u000a\u000a | HarmonyLib.PatchFunctions.UpdateWrapper (System.Reflection.MethodBase original, HarmonyLib.PatchInfo patchInfo) (at <212c5fc0752a439c852373c986c00088>:0)"},
+  {"times": 1, "text": "[Error] [KSPCommunityFixes] Patch DoubleCurvePreserveTangents not applied, error applying patch"},
+  {"times": 1, "text": "[Error] Error applying ModuleIndexingMismatch patch : couldn't find Part.LoadModule() call in ShipConstruct.LoadShip()"},
+  {"times": 5, "text": "[Error] Cannot find a PartModule of typename 'KASModuleGrab'"},
+  {"times": 1, "text": "[Error] Cannot find a PartModule of typename 'relayIFF'"},
+  {"times": 1, "text": "[Error] [SurfaceObject]: Cannot return to original parent, it no longer exists."}
+ ]
+}
